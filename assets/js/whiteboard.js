@@ -223,7 +223,7 @@
           lastClearedAt = json.clearedAt;
           strokes = [];
           knownIds = {};
-          pending = pending.filter(function (p) { return false; });
+          pending = [];
           if (json.clearedBy) setStatus('Board cleared by ' + json.clearedBy + '.');
         }
         var fresh = Array.isArray(json.strokes) ? json.strokes : [];
