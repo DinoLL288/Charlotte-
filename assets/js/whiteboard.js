@@ -171,7 +171,10 @@
   function poll() {
     if (polling || drawing) return;
     polling = true;
-    fetch('/api/whiteboard', { cache: 'no-store' })
+    // A request that never answers must not freeze syncing forever.
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 8000);
+    fetch('/api/whiteboard', { cache: 'no-store', signal: controller.signal })
       .then(function (res) { return res.json(); })
       .then(function (json) {
         if (json.error) {
@@ -207,14 +210,14 @@
           render();
         }
         if (json.clearedAt !== undefined) lastClearedAt = json.clearedAt;
-        if (!statusEl.textContent || statusEl.textContent.indexOf('Saved') === 0) {
+        if (!statusEl.textContent || statusEl.textContent.indexOf('Saved') === 0 || statusEl.textContent.indexOf('Loading') === 0) {
           setStatus('Synced · ' + strokes.length + ' strokes on the board');
         }
       })
       .catch(function () {
         setStatus('Could not reach the board — retrying…');
       })
-      .finally(function () { polling = false; });
+      .finally(function () { clearTimeout(timer); polling = false; });
   }
 
   // ----- Toolbar -----
