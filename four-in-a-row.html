@@ -25,20 +25,38 @@
     .shell { width: min(560px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 80px; }
     .hud { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 18px; }
     .hud .pill { padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,.9); color: #123a58; font-weight: 700; font-size: .95rem; box-shadow: 0 6px 16px rgba(0,0,0,.12); }
-    .panel { padding: clamp(20px, 5vw, 28px); border-radius: 22px; background: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 50px rgba(20,63,95,.13); text-align: center; }
+    .panel { position: relative; padding: clamp(20px, 5vw, 28px); border-radius: 22px; background: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 50px rgba(20,63,95,.13); text-align: center; }
     .panel h2 { margin: 0; color: #123a58; font-size: 1.5rem; }
     .intro { margin: 8px 0 18px; color: #5c7c93; line-height: 1.5; }
     .turn { font-size: 1.25rem; font-weight: 700; color: #123a58; margin: 0 0 14px; min-height: 1.4em; }
+    .turn.turn-pop { animation: four-turn-pop .35s ease; }
+    @keyframes four-turn-pop { 0% { transform: scale(.85); opacity: .4; } 60% { transform: scale(1.06); } 100% { transform: scale(1); opacity: 1; } }
     .four-drop-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 6px; }
-    .four-drop { border: 0; background: transparent; color: #2a78a8; font-size: 1rem; cursor: pointer; padding: 4px 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .four-drop { border: 0; background: transparent; color: #2a78a8; font-size: 1rem; cursor: pointer; padding: 4px 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .15s ease, color .2s ease; }
+    .four-drop:hover { transform: scale(1.4); }
     .four-drop:active { transform: scale(1.3); }
+    .four-drop-row.turn-charlotte .four-drop { color: #e56b9d; }
     .four-board { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 10px; border-radius: 18px; background: linear-gradient(160deg, #0d2c44, #1d5a80); box-shadow: 0 14px 30px rgba(20,63,95,.25); }
     .four-cell { aspect-ratio: 1; border: 0; border-radius: 50%; background: rgba(255,255,255,.16); box-shadow: inset 0 3px 8px rgba(0,0,0,.35); cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     .four-cell:active { background: rgba(255,255,255,.28); }
-    .four-disc { display: flex; align-items: center; justify-content: center; width: 88%; height: 88%; border-radius: 50%; font-size: clamp(1rem, 5vw, 1.5rem); box-shadow: 0 3px 8px rgba(0,0,0,.35); animation: four-drop-in .25s ease; }
+    .four-cell.four-col-hover { background: rgba(255,255,255,.28); }
+    .four-disc { position: relative; display: flex; align-items: center; justify-content: center; width: 88%; height: 88%; border-radius: 50%; font-size: clamp(1rem, 5vw, 1.5rem); box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+    .four-disc::after { content: ''; position: absolute; top: 10%; left: 16%; width: 30%; height: 22%; border-radius: 50%; background: rgba(255,255,255,.55); filter: blur(1px); pointer-events: none; }
     .four-disc-luke { background: radial-gradient(circle at 35% 30%, #7cc4f5, #2a78a8 70%); }
     .four-disc-charlotte { background: radial-gradient(circle at 35% 30%, #ffb3d1, #e56b9d 70%); }
-    @keyframes four-drop-in { from { transform: translateY(-14px) scale(.7); opacity: .4; } to { transform: translateY(0) scale(1); opacity: 1; } }
+    .four-disc-falling { position: relative; z-index: 3; will-change: transform; animation: four-fall var(--fall-duration, 450ms) both; }
+    @keyframes four-fall {
+      0% { transform: translateY(var(--drop-from, -320px)); animation-timing-function: cubic-bezier(.55, .06, .68, .19); }
+      76% { transform: translateY(0) scale(1, 1); animation-timing-function: ease-out; }
+      84% { transform: translateY(-9px) scale(1.03, .97); animation-timing-function: ease-in-out; }
+      92% { transform: translateY(0) scale(1.07, .9); animation-timing-function: ease-out; }
+      100% { transform: translateY(0) scale(1, 1); }
+    }
+    .four-ghost { opacity: .45; animation: four-ghost-pulse 1s ease-in-out infinite; }
+    @keyframes four-ghost-pulse { 0%, 100% { opacity: .3; } 50% { opacity: .6; } }
+    .four-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+    .four-confetti span { position: absolute; top: -8%; animation: four-confetti-fall linear forwards; }
+    @keyframes four-confetti-fall { to { transform: translateY(100vh) rotate(540deg); opacity: .9; } }
     .four-cell.four-win { outline: 3px solid #f5c542; outline-offset: 1px; animation: four-win-pulse 1s ease infinite; }
     @keyframes four-win-pulse { 0%, 100% { outline-color: #f5c542; } 50% { outline-color: #fff3c4; } }
     .status { min-height: 1.4em; margin: 16px 0 0; color: #73591f; font-weight: 700; line-height: 1.5; }
@@ -69,6 +87,7 @@
       <span class="pill">🪙 Tokens: <span id="tokenCount">0</span></span>
     </div>
     <div class="panel">
+      <div class="four-confetti" id="fourConfetti" aria-hidden="true"></div>
       <h2>Drop your disc</h2>
       <p class="intro">Tap a ▼ arrow — or any spot in a column — to drop your disc there. Four across, down, or diagonal wins the game.</p>
       <p class="turn" id="fourTurn">💙 Luke — your turn</p>
@@ -80,7 +99,7 @@
     </div>
   </main>
   <script src="assets/js/avatar.js"></script>
-  <script type="module" src="assets/js/four-in-a-row.js?v=1"></script>
+  <script type="module" src="assets/js/four-in-a-row.js?v=2"></script>
   <script defer src="assets/js/stickers-overlay.js"></script>
 </body>
 </html>

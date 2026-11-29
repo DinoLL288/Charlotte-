@@ -13,6 +13,7 @@ import {
   emptyWins,
   loadWins,
   saveWins,
+  fallDurationMs,
 } from '../assets/js/four-in-a-row.js';
 
 function fakeStorage(initial) {
@@ -148,4 +149,11 @@ test('win tally saves and loads, and bad data falls back to zero', function () {
 
 test('a win is worth five tokens', function () {
   assert.equal(WIN_TOKENS, 5);
+});
+
+test('fall duration scales with drop distance and stays in range', function () {
+  assert.equal(fallDurationMs(0), 220);
+  assert.equal(fallDurationMs(100), 220);
+  assert.equal(fallDurationMs(300), 420);
+  assert.equal(fallDurationMs(800), 700);
 });

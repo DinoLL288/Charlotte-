@@ -9,6 +9,12 @@ export const WIN_TOKENS = 5;
 export const DRAW_TOKENS = 1;
 export const WINS_KEY = 'four-in-a-row-wins';
 
+// How long a disc takes to fall, in ms, for a drop of distancePx pixels.
+// Short drops still take a beat so the motion reads; long drops cap out.
+export function fallDurationMs(distancePx) {
+  return Math.max(220, Math.min(700, Math.round(distancePx * 1.4)));
+}
+
 export const PLAYERS = [
   { name: 'Luke', disc: 'luke', emoji: '💙' },
   { name: 'Charlotte', disc: 'charlotte', emoji: '🩷' },
@@ -120,6 +126,7 @@ if (typeof document !== 'undefined') {
     var charlotteWinsEl = document.getElementById('charlotteWins');
     var tokenEl = document.getElementById('tokenCount');
     var dropRowEl = document.getElementById('fourDropRow');
+    var confettiEl = document.getElementById('fourConfetti');
 
     var user = 'Unknown';
     try { user = localStorage.getItem('charlotte-user') || 'Unknown'; } catch (e) {}
@@ -128,6 +135,8 @@ if (typeof document !== 'undefined') {
     var current = 0; // index into PLAYERS
     var startingPlayer = 0; // alternates each new game so nobody always starts
     var over = false;
+    var animating = false; // a disc is mid-fall; input waits for it to land
+    var hoverCol = -1; // column currently showing the ghost preview
     var wins = loadWins(localStorage);
     var tokenBalance = 0;
     var pendingTokens = 0;
@@ -182,7 +191,7 @@ if (typeof document !== 'undefined') {
       if (charlotteWinsEl) charlotteWinsEl.textContent = wins.Charlotte;
     }
 
-    function renderBoard() {
+    function renderBoard(falling) {
       boardEl.innerHTML = '';
       for (var row = 0; row < ROWS; row++) {
         for (var col = 0; col < COLS; col++) {
@@ -196,11 +205,71 @@ if (typeof document !== 'undefined') {
             var disc = document.createElement('span');
             disc.className = 'four-disc four-disc-' + (owner === 'Luke' ? 'luke' : 'charlotte');
             disc.textContent = owner === 'Luke' ? '💙' : '🩷';
+            if (falling && falling.row === row && falling.col === col) {
+              disc.classList.add('four-disc-falling');
+              disc.style.setProperty('--drop-from', falling.from + 'px');
+              disc.style.animationDuration = falling.duration + 'ms';
+            }
             cell.appendChild(disc);
           }
           boardEl.appendChild(cell);
         }
       }
+    }
+
+    // Pixels from the landing cell up to just above the top of the board,
+    // measured in the current DOM before the board re-renders.
+    function measureDropFrom(row, col) {
+      var cell = boardEl.children[row * COLS + col];
+      if (!cell) return -320;
+      var cellRect = cell.getBoundingClientRect();
+      var boardRect = boardEl.getBoundingClientRect();
+      return -((cellRect.top - boardRect.top) + cellRect.height);
+    }
+
+    function clearColumnHover() {
+      hoverCol = -1;
+      var hovered = boardEl.querySelectorAll('.four-col-hover');
+      for (var i = 0; i < hovered.length; i++) hovered[i].classList.remove('four-col-hover');
+      var ghosts = boardEl.querySelectorAll('.four-ghost');
+      for (var j = 0; j < ghosts.length; j++) ghosts[j].parentNode.removeChild(ghosts[j]);
+    }
+
+    // Ghost preview: a faint disc where the current player's disc would land,
+    // plus a highlight down the whole column.
+    function showColumnHover(col) {
+      if (over || animating || col === hoverCol) return;
+      clearColumnHover();
+      hoverCol = col;
+      var row = lowestEmptyRow(board, col);
+      for (var r = 0; r < ROWS; r++) {
+        var cell = boardEl.children[r * COLS + col];
+        if (cell) cell.classList.add('four-col-hover');
+      }
+      if (row < 0) return;
+      var target = boardEl.children[row * COLS + col];
+      if (!target) return;
+      var player = PLAYERS[current];
+      var ghost = document.createElement('span');
+      ghost.className = 'four-disc four-ghost four-disc-' + player.disc;
+      ghost.textContent = player.emoji;
+      target.appendChild(ghost);
+    }
+
+    var CONFETTI_EMOJI = ['🎉', '✨', '💙', '🩷', '⭐', '💫'];
+    function launchConfetti() {
+      if (!confettiEl) return;
+      confettiEl.innerHTML = '';
+      for (var i = 0; i < 26; i++) {
+        var piece = document.createElement('span');
+        piece.textContent = CONFETTI_EMOJI[i % CONFETTI_EMOJI.length];
+        piece.style.left = (Math.random() * 100).toFixed(1) + '%';
+        piece.style.fontSize = (14 + Math.random() * 12).toFixed(0) + 'px';
+        piece.style.animationDuration = (1.8 + Math.random() * 1.2).toFixed(2) + 's';
+        piece.style.animationDelay = (Math.random() * 0.5).toFixed(2) + 's';
+        confettiEl.appendChild(piece);
+      }
+      setTimeout(function () { if (confettiEl) confettiEl.innerHTML = ''; }, 3600);
     }
 
     function markWinningCells(cells) {
@@ -213,12 +282,21 @@ if (typeof document !== 'undefined') {
 
     function setTurnText() {
       var player = PLAYERS[current];
-      if (turnEl) turnEl.textContent = player.emoji + ' ' + player.name + ' — your turn';
+      if (turnEl) {
+        turnEl.textContent = player.emoji + ' ' + player.name + ' — your turn';
+        turnEl.classList.remove('turn-pop');
+        void turnEl.offsetWidth; // restart the pop animation
+        turnEl.classList.add('turn-pop');
+      }
+      if (dropRowEl) dropRowEl.className = 'four-drop-row turn-' + player.disc;
     }
 
     function newGame() {
       board = createBoard();
       over = false;
+      animating = false;
+      clearColumnHover();
+      if (confettiEl) confettiEl.innerHTML = '';
       startingPlayer = 1 - startingPlayer;
       current = startingPlayer;
       renderBoard();
@@ -228,17 +306,30 @@ if (typeof document !== 'undefined') {
     }
 
     function playColumn(col) {
-      if (over) return;
+      if (over || animating) return;
       var row = dropDisc(board, col, PLAYERS[current].name);
       if (row < 0) {
         if (statusEl) statusEl.textContent = 'That column is full — pick another one.';
         return;
       }
-      renderBoard();
+      clearColumnHover();
+      var from = measureDropFrom(row, col);
+      var duration = fallDurationMs(-from);
+      renderBoard({ row: row, col: col, from: from, duration: duration });
+      animating = true;
+      setTimeout(function () {
+        animating = false;
+        afterLanding();
+      }, duration);
+    }
+
+    // Runs once the dropped disc has landed: win, draw, or next turn.
+    function afterLanding() {
       var winner = findWinner(board);
       if (winner) {
         over = true;
         markWinningCells(winner.cells);
+        launchConfetti();
         var winnerPlayer = PLAYERS.find(function (p) { return p.name === winner.player; });
         wins[winner.player] += 1;
         saveWins(localStorage, wins);
@@ -271,6 +362,10 @@ if (typeof document !== 'undefined') {
           b.textContent = '▼';
           b.setAttribute('aria-label', 'Drop in column ' + (c + 1));
           b.addEventListener('click', function () { playColumn(c); });
+          b.addEventListener('pointerenter', function () { showColumnHover(c); });
+          b.addEventListener('pointerleave', clearColumnHover);
+          b.addEventListener('focus', function () { showColumnHover(c); });
+          b.addEventListener('blur', clearColumnHover);
           dropRowEl.appendChild(b);
         })(col);
       }
@@ -281,6 +376,13 @@ if (typeof document !== 'undefined') {
       if (!target) return;
       playColumn(Number(target.dataset.col));
     });
+
+    boardEl.addEventListener('pointerover', function (event) {
+      var target = event.target.closest ? event.target.closest('.four-cell') : null;
+      if (!target) return;
+      showColumnHover(Number(target.dataset.col));
+    });
+    boardEl.addEventListener('pointerleave', clearColumnHover);
 
     if (againBtn) againBtn.addEventListener('click', newGame);
     if (resetTallyBtn) {
