@@ -45,6 +45,7 @@ const PRECACHE_ASSETS = [
   '/assets/js/special-dates.js',
   '/assets/js/playful.js',
   '/assets/js/gallery.js',
+  '/assets/js/google-photos.js',
   '/assets/js/gallery-videos.js',
   '/assets/js/vault.js',
   '/assets/js/stickers-overlay.js',

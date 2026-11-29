@@ -170,9 +170,21 @@ export function buildStoryEntries(input) {
   var now = data.now || new Date();
   var entries = [];
 
+  // Moments store a gallery photo reference (photoRef), not a URL, so
+  // resolve it against the gallery photos handed in with the moments.
+  var photosById = {};
+  (data.photos || []).forEach(function (photo) {
+    if (photo && photo.id) photosById[photo.id] = photo;
+  });
+
   (data.moments || []).forEach(function (moment) {
     var date = parseDateKey(moment.date);
     if (!date || !String(moment.title || '').trim()) return;
+    var photoUrl = String(moment.photo || '').trim();
+    if (!photoUrl && moment.photoRef && moment.photoRef.id) {
+      var galleryPhoto = photosById[moment.photoRef.id];
+      if (galleryPhoto) photoUrl = galleryPhoto.fullUrl || galleryPhoto.url || '';
+    }
     entries.push({
       id: 'moment-' + String(moment.id || moment.title),
       kind: 'moment',
@@ -181,7 +193,7 @@ export function buildStoryEntries(input) {
       time: null,
       title: String(moment.title).trim(),
       body: String(moment.body || '').trim(),
-      photo: String(moment.photo || '').trim() || null,
+      photo: photoUrl || null,
       emoji: '🌅',
       author: moment.author || '',
       comingUp: false

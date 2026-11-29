@@ -103,6 +103,26 @@ test('builder merges every source and sorts oldest first', () => {
   assert.equal(entries.filter((entry) => entry.dateKey === '2026-10-26').length, 1);
 });
 
+test('moments resolve their gallery photo reference on the story', () => {
+  const entries = buildStoryEntries({
+    moments: [
+      { id: 'm1', date: '2026-11-10', title: 'Hand hold', photo: '', photoRef: { id: 'p1', provider: 'b2' } },
+      { id: 'm2', date: '2026-11-12', title: 'Old photo moment', photo: 'https://example.test/legacy.jpg', photoRef: null },
+      { id: 'm3', date: '2026-11-14', title: 'Missing photo', photo: '', photoRef: { id: 'gone', provider: 'b2' } }
+    ],
+    calendarEvents: {},
+    moodsByPerson: {},
+    photos: [{ id: 'p1', name: 'us.jpg', uploadedAt: '2026-11-10T10:00:00.000Z', url: 'https://example.test/thumb.jpg', fullUrl: 'https://example.test/full.jpg' }],
+    now: now()
+  });
+  const handHold = entries.find((entry) => entry.title === 'Hand hold');
+  assert.equal(handHold.photo, 'https://example.test/full.jpg');
+  const legacy = entries.find((entry) => entry.title === 'Old photo moment');
+  assert.equal(legacy.photo, 'https://example.test/legacy.jpg');
+  const missing = entries.find((entry) => entry.title === 'Missing photo');
+  assert.equal(missing.photo, null);
+});
+
 test('empty data gives only the fixed milestones, nothing invented', () => {
   const entries = buildStoryEntries({ moments: [], calendarEvents: {}, moodsByPerson: {}, photos: [], now: now() });
   assert.equal(entries.length, 3);

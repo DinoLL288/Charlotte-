@@ -171,9 +171,10 @@
     .composer textarea { min-height: 96px; resize: vertical; }
 
     .photo-pick {
-      flex-direction: row !important;
+      display: flex;
+      flex-direction: row;
       align-items: center;
-      gap: 12px !important;
+      gap: 12px;
       flex-wrap: wrap;
       padding: 12px 14px;
       border: 1px dashed #b9cfdf;
@@ -184,10 +185,163 @@
       font-size: 0.88rem;
       font-weight: 600;
       color: #3f637e;
+    }
+
+    .photo-pick .pick-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex: none;
+    }
+
+    .photo-pick .pick-thumb[hidden] { display: none; }
+
+    .photo-pick .choose-photo-btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 9px 16px;
+      background: #143f5f;
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex: none;
+    }
+
+    .photo-pick .pick-clear {
+      border: 0;
+      background: transparent;
+      color: #8a6d2b;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 8px;
+      flex: none;
+    }
+
+    .photo-pick .pick-clear[hidden] { display: none; }
+
+    .connect-photos {
+      align-self: flex-start;
+      border: 1px solid #c8dceb;
+      border-radius: 999px;
+      padding: 8px 16px;
+      background: #fff;
+      color: #315d78;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
       cursor: pointer;
     }
 
-    .photo-pick input[type="file"] { display: none; }
+    .connect-photos[hidden] { display: none; }
+
+    .photo-picker-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(7, 28, 45, 0.72);
+    }
+
+    .photo-picker-modal[hidden] { display: none; }
+
+    .photo-picker-panel {
+      width: min(680px, 100%);
+      max-height: min(82vh, 640px);
+      overflow: auto;
+      background: #fffdf7;
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    .photo-picker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .photo-picker-head h3 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: 1.3rem;
+      color: #123a58;
+    }
+
+    .photo-picker-close {
+      border: 0;
+      background: transparent;
+      color: #5f7e93;
+      font-size: 1.2rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .photo-picker-note {
+      margin: 10px 0 0;
+      color: #5c7c93;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .photo-picker-note a { color: #326b8c; }
+
+    .photo-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .photo-picker-tile {
+      border: 1px solid #d5e6ef;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #f7fbfe;
+      padding: 0;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+    }
+
+    .photo-picker-tile img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      background: #e8f4f9;
+    }
+
+    .photo-picker-tile .tile-name {
+      display: block;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #3f637e;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .photo-picker-tile[aria-pressed="true"] { outline: 3px solid var(--gold); outline-offset: 1px; }
+
+    .photo-picker-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: #5c7c93;
+      padding: 20px 10px;
+    }
 
     .photo-pick .pick-icon {
       display: inline-flex;
@@ -467,19 +621,35 @@
       <label for="momentBody">What happened?
         <textarea id="momentBody" maxlength="2000" placeholder="A few words about it…"></textarea>
       </label>
-      <label class="photo-pick" for="momentPhoto">
-        <span class="pick-icon" aria-hidden="true">📷</span>
+      <div class="photo-pick" id="photoPick">
+        <img class="pick-thumb" id="photoPickThumb" alt="" hidden>
+        <span class="pick-icon" id="photoPickIcon" aria-hidden="true">📷</span>
         <span class="pick-text">
           <strong id="photoPickTitle">Add a photo</strong>
-          <span id="photoPickHint">Optional — makes it a proper memory</span>
+          <span id="photoPickHint">Optional — pick one from our gallery</span>
         </span>
-        <input id="momentPhoto" type="file" accept="image/*">
-      </label>
+        <button class="choose-photo-btn" id="choosePhoto" type="button">Choose from gallery</button>
+        <button class="pick-clear" id="clearPhoto" type="button" hidden aria-label="Remove photo">✕</button>
+      </div>
+      <button class="connect-photos" id="connectGooglePhotos" type="button" hidden>Connect Google Photos to see our photos</button>
       <div class="form-actions">
         <button class="button" id="addMoment" type="submit">Add to timeline</button>
         <span class="status" id="status" role="status"></span>
       </div>
     </form>
+
+    <div class="photo-picker-modal" id="photoPickerModal" hidden role="dialog" aria-modal="true" aria-labelledby="photoPickerTitle">
+      <div class="photo-picker-panel">
+        <div class="photo-picker-head">
+          <h3 id="photoPickerTitle">Choose a photo</h3>
+          <button class="photo-picker-close" id="closePhotoPicker" type="button" aria-label="Close">✕</button>
+        </div>
+        <p class="photo-picker-note">Photos come from our gallery — if the one you want isn't here yet, add it there first. <a href="gallery.html">Open the gallery →</a></p>
+        <p class="photo-picker-note" id="googlePhotosPickerNote" hidden>Some photos live in Google Photos and need our shared account connected to show here. <button class="button" id="connectGooglePhotosPicker" type="button">Connect Google Photos</button></p>
+        <div class="photo-picker-grid" id="photoPickerGrid"></div>
+        <p class="status" id="photoPickerStatus" role="status"></p>
+      </div>
+    </div>
 
     <div class="timeline-head">
       <h2>Moments</h2>
@@ -488,14 +658,26 @@
     <div class="timeline" id="timeline"></div>
   </main>
 
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="assets/js/google-photos.js"></script>
   <script>
     const momentForm = document.getElementById('momentForm');
     const momentTitle = document.getElementById('momentTitle');
     const momentDate = document.getElementById('momentDate');
     const momentBody = document.getElementById('momentBody');
-    const momentPhoto = document.getElementById('momentPhoto');
     const photoPickTitle = document.getElementById('photoPickTitle');
     const photoPickHint = document.getElementById('photoPickHint');
+    const photoPickThumb = document.getElementById('photoPickThumb');
+    const photoPickIcon = document.getElementById('photoPickIcon');
+    const choosePhoto = document.getElementById('choosePhoto');
+    const clearPhoto = document.getElementById('clearPhoto');
+    const connectGooglePhotos = document.getElementById('connectGooglePhotos');
+    const photoPickerModal = document.getElementById('photoPickerModal');
+    const photoPickerGrid = document.getElementById('photoPickerGrid');
+    const photoPickerStatus = document.getElementById('photoPickerStatus');
+    const googlePhotosPickerNote = document.getElementById('googlePhotosPickerNote');
+    const connectGooglePhotosPicker = document.getElementById('connectGooglePhotosPicker');
+    const closePhotoPicker = document.getElementById('closePhotoPicker');
     const addMoment = document.getElementById('addMoment');
     const statusEl = document.getElementById('status');
     const timeline = document.getElementById('timeline');
@@ -505,6 +687,9 @@
     let moments = [];
     let currentSha = null;
     const profilePics = {};
+    let galleryPhotos = [];
+    let galleryLoaded = false;
+    let selectedPhotoRef = null;
 
     function todayLocal() {
       const now = new Date();
@@ -560,10 +745,146 @@
       });
     }
 
+    // Photos live in the gallery; a moment only stores a reference to one.
+    // Google Photos baseUrls and signed B2 URLs both expire, so the
+    // reference is resolved to a fresh URL every time the page loads.
+    function galleryPhotoById(id) {
+      return galleryPhotos.find(photo => photo.id === id) || null;
+    }
+
+    function photoRefFor(photo) {
+      if (!photo) return null;
+      const ref = { id: photo.id, provider: photo.provider || 'b2' };
+      if (ref.provider === 'google-photos' && photo.mediaItemId) ref.mediaItemId = photo.mediaItemId;
+      return ref;
+    }
+
+    function momentPhotoUrl(moment) {
+      if (moment.photo) return moment.photo;
+      const ref = moment.photoRef;
+      if (!ref || !ref.id) return '';
+      const photo = galleryPhotoById(ref.id);
+      if (!photo) return '';
+      return photo.fullUrl || photo.url || '';
+    }
+
+    function momentsNeedGooglePhotos() {
+      return moments.some(moment => {
+        const ref = moment.photoRef;
+        if (!ref || ref.provider !== 'google-photos') return false;
+        const photo = galleryPhotoById(ref.id);
+        return Boolean(photo) && !photo.url;
+      });
+    }
+
+    async function loadGalleryPhotos() {
+      if (galleryLoaded) return galleryPhotos;
+      galleryLoaded = true;
+      try {
+        const res = await fetch('/api/gallery', { credentials: 'same-origin', cache: 'no-store' });
+        const json = await res.json();
+        galleryPhotos = Array.isArray(json.photos) ? json.photos : [];
+        try { await GooglePhotos.resolvePhotoUrls(galleryPhotos, false); } catch (e) {
+          // Google Photos stays unresolved until the user connects; the
+          // moments still render, just without those photos for now.
+        }
+      } catch (e) {
+        galleryPhotos = [];
+      }
+      return galleryPhotos;
+    }
+
+    async function connectGooglePhotosFlow() {
+      try {
+        await GooglePhotos.getAccessToken('select_account', { force: true });
+        await GooglePhotos.resolvePhotoUrls(galleryPhotos, false);
+        connectGooglePhotos.hidden = true;
+        googlePhotosPickerNote.hidden = true;
+        render();
+        renderPicker();
+      } catch (e) {
+        statusEl.textContent = e.message;
+      }
+    }
+
+    const PLACEHOLDER_TILE = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"%3E%3Crect width="400" height="300" fill="%23e8f4f9"/%3E%3Ctext x="200" y="150" text-anchor="middle" font-size="52"%3E%F0%9F%93%B7%3C/text%3E%3C/svg%3E';
+
+    function renderPicker() {
+      photoPickerGrid.innerHTML = '';
+      const items = galleryPhotos.slice(0, 60);
+      const needsGoogle = galleryPhotos.some(photo => photo.provider === 'google-photos' && !photo.url);
+      googlePhotosPickerNote.hidden = !needsGoogle;
+      if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'photo-picker-empty';
+        empty.textContent = 'No photos in our gallery yet — add one there first.';
+        photoPickerGrid.appendChild(empty);
+        return;
+      }
+      items.forEach(photo => {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'photo-picker-tile';
+        tile.setAttribute('aria-pressed', String(Boolean(selectedPhotoRef) && selectedPhotoRef.id === photo.id));
+        const img = document.createElement('img');
+        img.src = photo.url || PLACEHOLDER_TILE;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        const name = document.createElement('span');
+        name.className = 'tile-name';
+        name.textContent = photo.name || 'A photo';
+        tile.append(img, name);
+        tile.addEventListener('click', () => selectPhoto(photo));
+        photoPickerGrid.appendChild(tile);
+      });
+    }
+
+    function selectPhoto(photo) {
+      selectedPhotoRef = photoRefFor(photo);
+      photoPickTitle.textContent = photo.name || 'Photo from our gallery';
+      photoPickHint.textContent = photo.provider === 'google-photos' ? 'From Google Photos' : 'From our gallery';
+      if (photo.url || photo.fullUrl) {
+        photoPickThumb.src = photo.url || photo.fullUrl;
+        photoPickThumb.hidden = false;
+        photoPickIcon.hidden = true;
+      } else {
+        photoPickThumb.removeAttribute('src');
+        photoPickThumb.hidden = true;
+        photoPickIcon.hidden = false;
+      }
+      clearPhoto.hidden = false;
+      closePicker();
+      renderPicker();
+    }
+
+    function clearSelectedPhoto() {
+      selectedPhotoRef = null;
+      photoPickThumb.removeAttribute('src');
+      photoPickThumb.hidden = true;
+      photoPickIcon.hidden = false;
+      photoPickTitle.textContent = 'Add a photo';
+      photoPickHint.textContent = 'Optional — pick one from our gallery';
+      clearPhoto.hidden = true;
+      renderPicker();
+    }
+
+    async function openPicker() {
+      photoPickerModal.hidden = false;
+      photoPickerStatus.textContent = '';
+      await loadGalleryPhotos();
+      renderPicker();
+    }
+
+    function closePicker() {
+      photoPickerModal.hidden = true;
+    }
+
     function render() {
       timeline.innerHTML = '';
       const ordered = sortedMoments();
       momentCount.textContent = ordered.length === 1 ? '1 moment' : ordered.length + ' moments';
+      connectGooglePhotos.hidden = !momentsNeedGooglePhotos();
 
       if (!ordered.length) {
         const empty = document.createElement('div');
@@ -579,8 +900,9 @@
 
         const author = moment.author || 'Unknown';
         const avatar = profilePics[author] || fallbackAvatar(author);
-        const photo = moment.photo
-          ? `<div class="moment-photo"><img src="${escapeHtml(moment.photo)}" alt="${escapeHtml(moment.title || 'A moment together')}" loading="lazy" decoding="async"><span class="moment-date">${escapeHtml(formatDate(moment.date))}</span></div>`
+        const photoUrl = momentPhotoUrl(moment);
+        const photo = photoUrl
+          ? `<div class="moment-photo"><img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(moment.title || 'A moment together')}" loading="lazy" decoding="async"><span class="moment-date">${escapeHtml(formatDate(moment.date))}</span></div>`
           : `<div class="moment-photo no-photo"><span class="big-date">${escapeHtml(formatDate(moment.date))}</span><span class="big-sub">A moment worth keeping</span></div>`;
 
         const canDelete = !author || author === 'Unknown' || author === user;
@@ -619,18 +941,6 @@
       return json;
     }
 
-    async function uploadPhoto(file) {
-      const data = new FormData();
-      data.append('photo', file);
-      data.append('uploadedBy', user);
-      data.append('folder', 'Timeline');
-
-      const res = await fetch('/api/upload', { method: 'POST', body: data });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Photo upload failed');
-      return json.url || ('/' + json.path);
-    }
-
     async function loadMoments() {
       try {
         const res = await fetch('/api/timeline');
@@ -638,6 +948,7 @@
         moments = Array.isArray(json.moments) ? json.moments : [];
         currentSha = json.sha || null;
 
+        await loadGalleryPhotos();
         await Promise.all([...new Set(moments.map(m => m.author || 'Unknown'))].map(loadProfilePic));
         render();
         await importLocalMoments();
@@ -695,16 +1006,13 @@
       }
     }
 
-    momentPhoto.addEventListener('change', () => {
-      const file = momentPhoto.files && momentPhoto.files[0];
-      if (!file) {
-        photoPickTitle.textContent = 'Add a photo';
-        photoPickHint.textContent = 'Optional — makes it a proper memory';
-        return;
-      }
-      photoPickTitle.textContent = file.name;
-      photoPickHint.textContent = Math.round(file.size / 1024) + ' KB — will be uploaded';
-    });
+    choosePhoto.addEventListener('click', openPicker);
+    clearPhoto.addEventListener('click', clearSelectedPhoto);
+    closePhotoPicker.addEventListener('click', closePicker);
+    photoPickerModal.addEventListener('click', event => { if (event.target === photoPickerModal) closePicker(); });
+    connectGooglePhotos.addEventListener('click', connectGooglePhotosFlow);
+    connectGooglePhotosPicker.addEventListener('click', connectGooglePhotosFlow);
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !photoPickerModal.hidden) closePicker(); });
 
     momentForm.addEventListener('submit', async event => {
       event.preventDefault();
@@ -712,28 +1020,21 @@
       const title = momentTitle.value.trim();
       const date = momentDate.value;
       const body = momentBody.value.trim();
-      const file = momentPhoto.files && momentPhoto.files[0];
 
       if (!date) {
         statusEl.textContent = 'Pick a date first';
         return;
       }
-      if (!title && !body && !file) {
+      if (!title && !body && !selectedPhotoRef) {
         statusEl.textContent = 'Add a photo, a title, or a few words';
         return;
       }
 
       addMoment.disabled = true;
       try {
-        let photo = '';
-        if (file) {
-          statusEl.textContent = 'Uploading photo…';
-          photo = await uploadPhoto(file);
-        }
-
         statusEl.textContent = 'Saving…';
         const json = await postTimeline({
-          moment: { date, title, body, photo, author: user },
+          moment: { date, title, body, photo: '', photoRef: selectedPhotoRef, author: user },
           sha: currentSha
         });
 
@@ -742,8 +1043,7 @@
 
         momentForm.reset();
         momentDate.value = todayLocal();
-        photoPickTitle.textContent = 'Add a photo';
-        photoPickHint.textContent = 'Optional — makes it a proper memory';
+        clearSelectedPhoto();
         statusEl.textContent = 'Saved 🤍';
         render();
       } catch (e) {
