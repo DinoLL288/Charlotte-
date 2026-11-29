@@ -28,6 +28,7 @@
 
   var drawing = false;
   var current = null;
+  var anchor = null; // drag start for shape tools (line, box, circle, arrow)
 
   function boardSize() {
     var rect = canvas.getBoundingClientRect();
@@ -120,6 +121,7 @@
       createdAt: new Date().toISOString()
     };
     pending.push(current);
+    anchor = current.points[0];
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     render();
   }
@@ -127,13 +129,22 @@
   function moveStroke(e) {
     if (!drawing || !current) return;
     e.preventDefault();
-    current.points.push(pointFromEvent(e));
+    var lib = window.WhiteboardShapes;
+    if (lib && lib.isShapeTool(tool) && anchor) {
+      // Shapes redraw from the drag start on every move, so the
+      // shape follows the finger until it is let go.
+      var sizePx = boardSize();
+      current.points = lib.shapePoints(tool, anchor, pointFromEvent(e), sizePx.w / Math.max(1, sizePx.h)) || [anchor];
+    } else {
+      current.points.push(pointFromEvent(e));
+    }
     render();
   }
 
   function endStroke(e) {
     if (!drawing || !current) return;
     drawing = false;
+    anchor = null;
     var finished = current;
     current = null;
     saveStroke(finished);
@@ -248,7 +259,15 @@
 
   // ----- Toolbar -----
   function markActive(container, button) {
-    container.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
+    container.querySelectorAll('.active').forEach(function (el) { el.classList.remove('active'); });
+    if (button) button.classList.add('active');
+  }
+
+  // Only the drawing tools (pen, eraser, shapes) share one active
+  // state — the grid toggle, undo, clear and expand buttons keep
+  // their own state.
+  function markToolActive(button) {
+    document.querySelectorAll('#toolRow button[data-tool]').forEach(function (b) { b.classList.remove('active'); });
     if (button) button.classList.add('active');
   }
 
@@ -257,8 +276,15 @@
       color = btn.dataset.color;
       tool = 'pen';
       markActive(document.getElementById('colourRow'), btn);
-      markActive(document.getElementById('toolRow'), document.querySelector('#toolRow button[data-tool="pen"]'));
+      markToolActive(document.querySelector('#toolRow button[data-tool="pen"]'));
     });
+  });
+
+  document.getElementById('colourPicker').addEventListener('input', function () {
+    color = this.value;
+    tool = 'pen';
+    markActive(document.getElementById('colourRow'), this);
+    markToolActive(document.querySelector('#toolRow button[data-tool="pen"]'));
   });
 
   document.querySelectorAll('#sizeRow button').forEach(function (btn) {
@@ -272,8 +298,22 @@
     btn.addEventListener('click', function () {
       if (!btn.dataset.tool) return; // grid toggle, undo and clear have their own handlers
       tool = btn.dataset.tool;
-      markActive(document.getElementById('toolRow'), btn);
+      markToolActive(btn);
     });
+  });
+
+  document.getElementById('expandBtn').addEventListener('click', function () {
+    var expanded = document.body.classList.toggle('board-expanded');
+    this.textContent = expanded ? '⛶ Shrink' : '⛶ Expand';
+    resizeCanvas();
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && document.body.classList.contains('board-expanded')) {
+      document.body.classList.remove('board-expanded');
+      document.getElementById('expandBtn').textContent = '⛶ Expand';
+      resizeCanvas();
+    }
   });
 
   document.getElementById('gridToggle').addEventListener('click', function () {
@@ -333,6 +373,7 @@
   canvas.addEventListener('pointercancel', function () {
     drawing = false;
     current = null;
+    anchor = null;
   });
 
   window.addEventListener('resize', resizeCanvas);
