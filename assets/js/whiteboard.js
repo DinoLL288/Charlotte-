@@ -1,0 +1,317 @@
+// Shared whiteboard client — draw with mouse or finger, strokes are
+// shared with the other person through /api/whiteboard. Coordinates
+// are stored normalised 0–1 so the same drawing looks the same on
+// any screen size. The board is polled every 2 seconds for new
+// strokes; clearing wipes it for both of them.
+(function () {
+  var user = localStorage.getItem('charlotte-user') || 'Unknown';
+  var canvas = document.getElementById('board');
+  var ctx = canvas.getContext('2d');
+  var wrap = document.getElementById('boardWrap');
+  var statusEl = document.getElementById('boardStatus');
+  var countEl = document.getElementById('boardCounts');
+  var POLL_MS = 2000;
+
+  var strokes = [];      // strokes confirmed by the server
+  var pending = [];      // strokes drawn locally, save in flight
+  var knownIds = {};
+  var lastClearedAt = null;
+  var polling = false;
+  var posting = false;
+
+  var tool = 'pen';
+  var color = '#143f5f';
+  var size = 0.009; // fraction of board width
+
+  var SIZES = { small: 0.004, medium: 0.009, large: 0.016 };
+
+  var drawing = false;
+  var current = null;
+
+  function boardSize() {
+    var rect = canvas.getBoundingClientRect();
+    return { w: rect.width, h: rect.height };
+  }
+
+  function resizeCanvas() {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    render();
+  }
+
+  function drawStroke(stroke) {
+    var sizePx = boardSize();
+    var pts = stroke.points || [];
+    if (!pts.length) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (stroke.eraser) {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.fillStyle = 'rgba(0,0,0,1)';
+      ctx.lineWidth = Math.max(2, stroke.size * sizePx.w * 3);
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = stroke.color || '#143f5f';
+      ctx.fillStyle = stroke.color || '#143f5f';
+      ctx.lineWidth = Math.max(1, stroke.size * sizePx.w);
+    }
+    if (pts.length === 1) {
+      // A tap is a dot, not an invisible stroke.
+      ctx.beginPath();
+      ctx.arc(pts[0][0] * sizePx.w, pts[0][1] * sizePx.h, ctx.lineWidth / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0] * sizePx.w, pts[0][1] * sizePx.h);
+    for (var i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i][0] * sizePx.w, pts[i][1] * sizePx.h);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function render() {
+    var sizePx = boardSize();
+    ctx.clearRect(0, 0, sizePx.w, sizePx.h);
+    var all = strokes.concat(pending);
+    for (var i = 0; i < all.length; i++) drawStroke(all[i]);
+    updateCounts();
+  }
+
+  function updateCounts() {
+    var luke = 0;
+    var charlotte = 0;
+    strokes.forEach(function (s) {
+      if (s.author === 'Luke') luke++;
+      else if (s.author === 'Charlotte') charlotte++;
+    });
+    countEl.textContent = 'Luke: ' + luke + ' strokes · Charlotte: ' + charlotte + ' strokes';
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = text || '';
+  }
+
+  function pointFromEvent(e) {
+    var rect = canvas.getBoundingClientRect();
+    var x = (e.clientX - rect.left) / rect.width;
+    var y = (e.clientY - rect.top) / rect.height;
+    return [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))];
+  }
+
+  function startStroke(e) {
+    e.preventDefault();
+    drawing = true;
+    current = {
+      id: 'local-' + Date.now() + '-' + Math.random().toString(16).slice(2),
+      author: user,
+      color: color,
+      size: size,
+      eraser: tool === 'eraser',
+      points: [pointFromEvent(e)],
+      createdAt: new Date().toISOString()
+    };
+    pending.push(current);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    render();
+  }
+
+  function moveStroke(e) {
+    if (!drawing || !current) return;
+    e.preventDefault();
+    current.points.push(pointFromEvent(e));
+    render();
+  }
+
+  function endStroke(e) {
+    if (!drawing || !current) return;
+    drawing = false;
+    var finished = current;
+    current = null;
+    saveStroke(finished);
+  }
+
+  function saveStroke(stroke) {
+    posting = true;
+    setStatus('Saving…');
+    fetch('/api/whiteboard', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'add', user: user, stroke: stroke })
+    })
+      .then(function (res) { return res.json().then(function (json) { return { res: res, json: json }; }); })
+      .then(function (out) {
+        if (!out.res.ok) throw new Error(out.json.error || 'Could not save that stroke');
+        knownIds[out.json.id] = true;
+        pending = pending.filter(function (p) { return p.id !== stroke.id; });
+        if (Array.isArray(out.json.strokes)) {
+          strokes = out.json.strokes;
+          out.json.strokes.forEach(function (s) { knownIds[s.id] = true; });
+          if (out.json.clearedAt !== undefined) lastClearedAt = out.json.clearedAt;
+        }
+        render();
+        setStatus('Saved ✓');
+      })
+      .catch(function (err) {
+        // Drop the unsaved stroke so the board matches the server.
+        pending = pending.filter(function (p) { return p.id !== stroke.id; });
+        render();
+        setStatus(err.message || 'Could not save that stroke — check your connection and try again.');
+      })
+      .finally(function () { posting = false; });
+  }
+
+  function poll() {
+    if (polling || drawing) return;
+    polling = true;
+    // A request that never answers must not freeze syncing forever.
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 8000);
+    fetch('/api/whiteboard', { cache: 'no-store', signal: controller.signal })
+      .then(function (res) { return res.json(); })
+      .then(function (json) {
+        if (json.error) {
+          setStatus('The shared board could not load — it may need the live site, not this preview.');
+          return;
+        }
+        // A clear from the other person wipes everything we have.
+        if (json.clearedAt && json.clearedAt !== lastClearedAt) {
+          lastClearedAt = json.clearedAt;
+          strokes = [];
+          knownIds = {};
+          pending = pending.filter(function (p) { return false; });
+          if (json.clearedBy) setStatus('Board cleared by ' + json.clearedBy + '.');
+        }
+        var fresh = Array.isArray(json.strokes) ? json.strokes : [];
+        // Drop pending strokes the server now has, then draw new ones.
+        pending = pending.filter(function (p) {
+          return !fresh.some(function (s) { return s.id === p.id; });
+        });
+        var added = 0;
+        fresh.forEach(function (s) {
+          if (s && s.id && !knownIds[s.id]) {
+            knownIds[s.id] = true;
+            strokes.push(s);
+            added++;
+          }
+        });
+        // Keep our list in server order (oldest first) for eraser replay.
+        if (added) {
+          var order = {};
+          fresh.forEach(function (s, i) { order[s.id] = i; });
+          strokes.sort(function (a, b) { return (order[a.id] || 0) - (order[b.id] || 0); });
+          render();
+        }
+        if (json.clearedAt !== undefined) lastClearedAt = json.clearedAt;
+        if (!statusEl.textContent || statusEl.textContent.indexOf('Saved') === 0 || statusEl.textContent.indexOf('Loading') === 0) {
+          setStatus('Synced · ' + strokes.length + ' strokes on the board');
+        }
+      })
+      .catch(function () {
+        setStatus('Could not reach the board — retrying…');
+      })
+      .finally(function () { clearTimeout(timer); polling = false; });
+  }
+
+  // ----- Toolbar -----
+  function markActive(container, button) {
+    container.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
+    if (button) button.classList.add('active');
+  }
+
+  document.querySelectorAll('#colourRow button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      color = btn.dataset.color;
+      tool = 'pen';
+      markActive(document.getElementById('colourRow'), btn);
+      markActive(document.getElementById('toolRow'), document.querySelector('#toolRow button[data-tool="pen"]'));
+    });
+  });
+
+  document.querySelectorAll('#sizeRow button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      size = SIZES[btn.dataset.size] || SIZES.medium;
+      markActive(document.getElementById('sizeRow'), btn);
+    });
+  });
+
+  document.querySelectorAll('#toolRow button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!btn.dataset.tool) return; // grid toggle, undo and clear have their own handlers
+      tool = btn.dataset.tool;
+      markActive(document.getElementById('toolRow'), btn);
+    });
+  });
+
+  document.getElementById('gridToggle').addEventListener('click', function () {
+    wrap.classList.toggle('grid-on');
+    this.classList.toggle('active');
+    this.textContent = wrap.classList.contains('grid-on') ? '▦ Squared paper: on' : '▦ Squared paper: off';
+  });
+
+  document.getElementById('undoBtn').addEventListener('click', function () {
+    fetch('/api/whiteboard', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'undo', user: user })
+    })
+      .then(function (res) { return res.json().then(function (json) { return { res: res, json: json }; }); })
+      .then(function (out) {
+        if (!out.res.ok) throw new Error(out.json.error || 'Nothing to undo');
+        strokes = Array.isArray(out.json.strokes) ? out.json.strokes : strokes;
+        knownIds = {};
+        strokes.forEach(function (s) { knownIds[s.id] = true; });
+        render();
+        setStatus('Undid your last stroke.');
+      })
+      .catch(function (err) { setStatus(err.message); });
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', async function () {
+    var ok = window.siteDialog
+      ? await window.siteDialog.confirm('Clear the whole board for both of you? This cannot be undone.')
+      : window.confirm('Clear the whole board for both of you? This cannot be undone.');
+    if (!ok) return;
+    fetch('/api/whiteboard', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'clear', user: user })
+    })
+      .then(function (res) { return res.json().then(function (json) { return { res: res, json: json }; }); })
+      .then(function (out) {
+        if (!out.res.ok) throw new Error(out.json.error || 'Could not clear the board');
+        strokes = [];
+        pending = [];
+        knownIds = {};
+        lastClearedAt = out.json.clearedAt || lastClearedAt;
+        render();
+        setStatus('Board cleared.');
+      })
+      .catch(function (err) { setStatus(err.message); });
+  });
+
+  // ----- Drawing input: mouse and touch, without scrolling the page -----
+  canvas.addEventListener('pointerdown', startStroke);
+  canvas.addEventListener('pointermove', moveStroke);
+  canvas.addEventListener('pointerup', endStroke);
+  canvas.addEventListener('pointercancel', function () {
+    drawing = false;
+    current = null;
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(resizeCanvas).observe(wrap);
+  }
+
+  resizeCanvas();
+  poll();
+  setInterval(poll, POLL_MS);
+})();
