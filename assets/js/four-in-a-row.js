@@ -8,6 +8,48 @@ export const WIN_LENGTH = 4;
 export const WIN_TOKENS = 5;
 export const DRAW_TOKENS = 1;
 export const WINS_KEY = 'four-in-a-row-wins';
+export const COLOURS_KEY = 'four-in-a-row-colours';
+export const DEFAULT_COLOURS = { Luke: '#2a78a8', Charlotte: '#e56b9d' };
+
+// Only a six-digit #rrggbb colour counts as a stored disc colour.
+export function isValidHex(hex) {
+  return typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex);
+}
+
+// Mix a #rrggbb colour toward white by amount (0 = unchanged, 1 = white),
+// for the light top of a disc's gradient. Returns null for invalid input.
+export function lightenHex(hex, amount) {
+  if (!isValidHex(hex)) return null;
+  var t = Math.max(0, Math.min(1, Number(amount) || 0));
+  var out = '#';
+  for (var i = 1; i < 7; i += 2) {
+    var channel = parseInt(hex.slice(i, i + 2), 16);
+    out += Math.round(channel + (255 - channel) * t).toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+export function defaultColours() {
+  return { Luke: DEFAULT_COLOURS.Luke, Charlotte: DEFAULT_COLOURS.Charlotte };
+}
+
+export function loadColours(storage) {
+  var colours = defaultColours();
+  try {
+    var raw = storage.getItem(COLOURS_KEY);
+    if (!raw) return colours;
+    var parsed = JSON.parse(raw);
+    if (isValidHex(parsed.Luke)) colours.Luke = parsed.Luke;
+    if (isValidHex(parsed.Charlotte)) colours.Charlotte = parsed.Charlotte;
+  } catch (e) { /* fall back to defaults */ }
+  return colours;
+}
+
+export function saveColours(storage, colours) {
+  try {
+    storage.setItem(COLOURS_KEY, JSON.stringify(colours));
+  } catch (e) { /* Colours are a nice-to-have; keep playing if storage fails. */ }
+}
 
 // How long a disc takes to fall, in ms, for a drop of distancePx pixels.
 // Short drops still take a beat so the motion reads; long drops cap out.
@@ -127,6 +169,8 @@ if (typeof document !== 'undefined') {
     var tokenEl = document.getElementById('tokenCount');
     var dropRowEl = document.getElementById('fourDropRow');
     var confettiEl = document.getElementById('fourConfetti');
+    var lukeColourEl = document.getElementById('fourColourLuke');
+    var charlotteColourEl = document.getElementById('fourColourCharlotte');
 
     var user = 'Unknown';
     try { user = localStorage.getItem('charlotte-user') || 'Unknown'; } catch (e) {}
@@ -138,6 +182,7 @@ if (typeof document !== 'undefined') {
     var animating = false; // a disc is mid-fall; input waits for it to land
     var hoverCol = -1; // column currently showing the ghost preview
     var wins = loadWins(localStorage);
+    var colours = loadColours(localStorage); // per-device disc colours
     var tokenBalance = 0;
     var pendingTokens = 0;
     var flushTimer = null;
@@ -191,6 +236,37 @@ if (typeof document !== 'undefined') {
       if (charlotteWinsEl) charlotteWinsEl.textContent = wins.Charlotte;
     }
 
+    // Paint a disc (or ghost) in a player's chosen colour. The face is a
+    // white heart so it reads on any colour, not just blue and pink.
+    function paintDisc(disc, playerName) {
+      disc.style.setProperty('--disc-base', colours[playerName]);
+      disc.style.setProperty('--disc-light', lightenHex(colours[playerName], 0.5));
+    }
+
+    // Sync the colour pickers, the turn arrow colour and the board to the
+    // current disc colours (e.g. after a picker change).
+    function applyColours() {
+      if (lukeColourEl) lukeColourEl.value = colours.Luke;
+      if (charlotteColourEl) charlotteColourEl.value = colours.Charlotte;
+      updateTurnColour();
+      renderBoard();
+    }
+
+    function updateTurnColour() {
+      if (dropRowEl) dropRowEl.style.setProperty('--turn-colour', colours[PLAYERS[current].name]);
+    }
+
+    function bindColourPicker(el, playerName) {
+      if (!el) return;
+      el.addEventListener('input', function () {
+        colours[playerName] = el.value;
+        saveColours(localStorage, colours);
+        applyColours();
+      });
+    }
+    bindColourPicker(lukeColourEl, 'Luke');
+    bindColourPicker(charlotteColourEl, 'Charlotte');
+
     function renderBoard(falling) {
       boardEl.innerHTML = '';
       for (var row = 0; row < ROWS; row++) {
@@ -204,7 +280,8 @@ if (typeof document !== 'undefined') {
           if (owner) {
             var disc = document.createElement('span');
             disc.className = 'four-disc four-disc-' + (owner === 'Luke' ? 'luke' : 'charlotte');
-            disc.textContent = owner === 'Luke' ? '💙' : '🩷';
+            disc.textContent = '🤍';
+            paintDisc(disc, owner);
             if (falling && falling.row === row && falling.col === col) {
               disc.classList.add('four-disc-falling');
               disc.style.setProperty('--drop-from', falling.from + 'px');
@@ -252,7 +329,8 @@ if (typeof document !== 'undefined') {
       var player = PLAYERS[current];
       var ghost = document.createElement('span');
       ghost.className = 'four-disc four-ghost four-disc-' + player.disc;
-      ghost.textContent = player.emoji;
+      ghost.textContent = '🤍';
+      paintDisc(ghost, player.name);
       target.appendChild(ghost);
     }
 
@@ -288,7 +366,7 @@ if (typeof document !== 'undefined') {
         void turnEl.offsetWidth; // restart the pop animation
         turnEl.classList.add('turn-pop');
       }
-      if (dropRowEl) dropRowEl.className = 'four-drop-row turn-' + player.disc;
+      updateTurnColour();
     }
 
     function newGame() {
@@ -395,7 +473,7 @@ if (typeof document !== 'undefined') {
     }
 
     renderWins();
-    renderBoard();
+    applyColours();
     setTurnText();
   })();
 }

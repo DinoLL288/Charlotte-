@@ -14,6 +14,10 @@ import {
   loadWins,
   saveWins,
   fallDurationMs,
+  isValidHex,
+  lightenHex,
+  loadColours,
+  saveColours,
 } from '../assets/js/four-in-a-row.js';
 
 function fakeStorage(initial) {
@@ -156,4 +160,37 @@ test('fall duration scales with drop distance and stays in range', function () {
   assert.equal(fallDurationMs(100), 220);
   assert.equal(fallDurationMs(300), 420);
   assert.equal(fallDurationMs(800), 700);
+});
+
+test('lightenHex mixes a colour toward white', function () {
+  assert.equal(lightenHex('#000000', 0.5), '#808080');
+  assert.equal(lightenHex('#2a78a8', 0.5), '#95bcd4');
+  assert.equal(lightenHex('#e56b9d', 0.5), '#f2b5ce');
+  assert.equal(lightenHex('#ffffff', 0.5), '#ffffff');
+  assert.equal(lightenHex('#123456', 0), '#123456');
+  assert.equal(lightenHex('#000000', 2), '#ffffff');
+  assert.equal(lightenHex('#000000', -1), '#000000');
+  assert.equal(lightenHex('red', 0.5), null);
+  assert.equal(lightenHex('#12', 0.5), null);
+  assert.equal(lightenHex('#gggggg', 0.5), null);
+});
+
+test('isValidHex only accepts six-digit hex colours', function () {
+  assert.equal(isValidHex('#2a78a8'), true);
+  assert.equal(isValidHex('#2A78A8'), true);
+  assert.equal(isValidHex('2a78a8'), false);
+  assert.equal(isValidHex('#abc'), false);
+  assert.equal(isValidHex('#gggggg'), false);
+  assert.equal(isValidHex(''), false);
+});
+
+test('disc colours save and load, and bad data falls back to defaults', function () {
+  var storage = fakeStorage();
+  assert.deepEqual(loadColours(storage), { Luke: '#2a78a8', Charlotte: '#e56b9d' });
+  saveColours(storage, { Luke: '#ff0000', Charlotte: '#00ff00' });
+  assert.deepEqual(loadColours(storage), { Luke: '#ff0000', Charlotte: '#00ff00' });
+  var broken = fakeStorage({ 'four-in-a-row-colours': 'not json{' });
+  assert.deepEqual(loadColours(broken), { Luke: '#2a78a8', Charlotte: '#e56b9d' });
+  var halfBad = fakeStorage({ 'four-in-a-row-colours': JSON.stringify({ Luke: 'nope', Charlotte: '#123456' }) });
+  assert.deepEqual(loadColours(halfBad), { Luke: '#2a78a8', Charlotte: '#123456' });
 });

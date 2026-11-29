@@ -32,18 +32,21 @@
     .turn.turn-pop { animation: four-turn-pop .35s ease; }
     @keyframes four-turn-pop { 0% { transform: scale(.85); opacity: .4; } 60% { transform: scale(1.06); } 100% { transform: scale(1); opacity: 1; } }
     .four-drop-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 6px; }
-    .four-drop { border: 0; background: transparent; color: #2a78a8; font-size: 1rem; cursor: pointer; padding: 4px 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .15s ease, color .2s ease; }
+    .four-drop { border: 0; background: transparent; color: var(--turn-colour, #2a78a8); font-size: 1rem; cursor: pointer; padding: 4px 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .15s ease, color .2s ease; }
     .four-drop:hover { transform: scale(1.4); }
     .four-drop:active { transform: scale(1.3); }
-    .four-drop-row.turn-charlotte .four-drop { color: #e56b9d; }
+    .four-colours { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin: 0 0 16px; }
+    .four-colour-pick { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #123a58; font-size: .95rem; cursor: pointer; }
+    .four-colour-pick input[type="color"] { width: 44px; height: 44px; padding: 2px; border: 2px solid rgba(18,58,88,.25); border-radius: 50%; background: #fff; cursor: pointer; -webkit-appearance: none; appearance: none; }
+    .four-colour-pick input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+    .four-colour-pick input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+    .four-colour-pick input[type="color"]::-moz-color-swatch { border: 0; border-radius: 50%; }
     .four-board { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 10px; border-radius: 18px; background: linear-gradient(160deg, #0d2c44, #1d5a80); box-shadow: 0 14px 30px rgba(20,63,95,.25); }
     .four-cell { aspect-ratio: 1; border: 0; border-radius: 50%; background: rgba(255,255,255,.16); box-shadow: inset 0 3px 8px rgba(0,0,0,.35); cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     .four-cell:active { background: rgba(255,255,255,.28); }
     .four-cell.four-col-hover { background: rgba(255,255,255,.28); }
-    .four-disc { position: relative; display: flex; align-items: center; justify-content: center; width: 88%; height: 88%; border-radius: 50%; font-size: clamp(1rem, 5vw, 1.5rem); box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+    .four-disc { position: relative; display: flex; align-items: center; justify-content: center; width: 88%; height: 88%; border-radius: 50%; font-size: clamp(1rem, 5vw, 1.5rem); box-shadow: 0 3px 8px rgba(0,0,0,.35); background: radial-gradient(circle at 35% 30%, var(--disc-light, #7cc4f5), var(--disc-base, #2a78a8) 70%); }
     .four-disc::after { content: ''; position: absolute; top: 10%; left: 16%; width: 30%; height: 22%; border-radius: 50%; background: rgba(255,255,255,.55); filter: blur(1px); pointer-events: none; }
-    .four-disc-luke { background: radial-gradient(circle at 35% 30%, #7cc4f5, #2a78a8 70%); }
-    .four-disc-charlotte { background: radial-gradient(circle at 35% 30%, #ffb3d1, #e56b9d 70%); }
     .four-disc-falling { position: relative; z-index: 3; will-change: transform; animation: four-fall var(--fall-duration, 450ms) both; }
     @keyframes four-fall {
       0% { transform: translateY(var(--drop-from, -320px)); animation-timing-function: cubic-bezier(.55, .06, .68, .19); }
@@ -89,8 +92,12 @@
     <div class="panel">
       <div class="four-confetti" id="fourConfetti" aria-hidden="true"></div>
       <h2>Drop your disc</h2>
-      <p class="intro">Tap a ▼ arrow — or any spot in a column — to drop your disc there. Four across, down, or diagonal wins the game.</p>
+      <p class="intro">Tap a ▼ arrow — or any spot in a column — to drop your disc there. Four across, down, or diagonal wins the game. Pick your disc colours below — tap a swatch to open the colour picker.</p>
       <p class="turn" id="fourTurn">💙 Luke — your turn</p>
+      <div class="four-colours">
+        <label class="four-colour-pick">💙 Luke <input type="color" id="fourColourLuke" value="#2a78a8" aria-label="Luke's disc colour"></label>
+        <label class="four-colour-pick">🩷 Charlotte <input type="color" id="fourColourCharlotte" value="#e56b9d" aria-label="Charlotte's disc colour"></label>
+      </div>
       <div class="four-drop-row" id="fourDropRow"></div>
       <div class="four-board" id="fourBoard" role="grid" aria-label="Four in a row board"></div>
       <div class="status" id="fourStatus">Tap a column to drop your disc. First to four in a row wins!</div>
@@ -99,7 +106,7 @@
     </div>
   </main>
   <script src="assets/js/avatar.js"></script>
-  <script type="module" src="assets/js/four-in-a-row.js?v=2"></script>
+  <script type="module" src="assets/js/four-in-a-row.js?v=3"></script>
   <script defer src="assets/js/stickers-overlay.js"></script>
 </body>
 </html>
