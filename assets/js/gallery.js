@@ -104,6 +104,107 @@ async function getGoogleTokenClient() {
   }
   return googleTokenClient;
 }
+// Server-side Google Photos sign-in: when the site has a Google client
+// secret and a stored refresh token, one sign-in covers every device.
+// The server mints short-lived access tokens; the browser never holds
+// the refresh token. When the server is not set up (previews, or the
+// secret is missing), the gallery falls back to the browser-only
+// sign-in it has always used.
+let googleServerConfigured = false;
+let googleServerConnected = false;
+let googleServerStatusPromise = null;
+let googleServerMintPromise = null;
+let googleCodeClient = null;
+
+async function checkGoogleServerAuth() {
+  if (!googleServerStatusPromise) {
+    googleServerStatusPromise = fetch('/api/google-auth', { credentials: 'same-origin', cache: 'no-store' })
+      .then(async response => {
+        const status = await response.json().catch(() => ({}));
+        if (!response.ok || !status.ok) throw new Error(status.error || 'Google Photos server sign-in is unavailable.');
+        return { serverConfigured: Boolean(status.serverConfigured), connected: Boolean(status.connected) };
+      })
+      .catch(() => ({ serverConfigured: false, connected: false }));
+  }
+  const status = await googleServerStatusPromise;
+  googleServerConfigured = status.serverConfigured;
+  googleServerConnected = status.connected;
+  return status;
+}
+
+// Mint a fresh short-lived access token from the server's stored
+// connection. The minted token is saved in this browser like any other
+// Google token, so a device does not need to mint again until it
+// expires.
+async function getServerAccessToken() {
+  if (googleServerMintPromise) return googleServerMintPromise;
+  googleServerMintPromise = (async () => {
+    const response = await fetch('/api/google-auth', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ action: 'token' }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.access_token) {
+      if (response.status === 401 || result.connected === false) googleServerConnected = false;
+      throw new Error(result.error || 'Google Photos could not refresh our shared connection.');
+    }
+    googleAccessToken = result.access_token;
+    googleTokenExpiresAt = Date.now() + (Number(result.expires_in) || 3600) * 1000;
+    googleGrantedScopes = result.scope || '';
+    saveGooglePhotosToken(localStorage, { accessToken: googleAccessToken, expiresIn: Number(result.expires_in) || 3600, scope: googleGrantedScopes });
+    return googleAccessToken;
+  })();
+  try { return await googleServerMintPromise; }
+  finally { googleServerMintPromise = null; }
+}
+
+async function getGoogleCodeClient() {
+  if (googleCodeClient) return googleCodeClient;
+  await waitForGoogleIdentity();
+  const clientId = await getGoogleClientId();
+  if (!googleCodeClient) {
+    googleCodeClient = google.accounts.oauth2.initCodeClient({
+      client_id: clientId,
+      scope: googlePhotosScopes,
+      ux_mode: 'popup',
+      // The popup hands the code straight to the browser, so there is
+      // no redirect back to the site: Google expects this literal
+      // value when the server swaps the code for tokens.
+      redirect_uri: 'postmessage',
+      access_type: 'offline',
+      prompt: 'consent',
+      callback: () => {},
+      error_callback: () => {}
+    });
+  }
+  return googleCodeClient;
+}
+
+// Sign in once for every device: Google returns an authorization code,
+// the server swaps it for a lasting connection stored on the site, and
+// from then on every device mints its own short-lived tokens.
+async function connectGooglePhotosServer() {
+  const client = await getGoogleCodeClient();
+  const code = await new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => finish(reject, new Error('Google sign-in did not finish in time. Check that pop-ups are allowed, then try again.')), 120_000);
+    function finish(settle, value) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      settle(value);
+    }
+    client.callback = response => {
+      if (response?.error || !response?.code) { finish(reject, new Error(googleAuthMessage(response?.error, response?.error_description))); return; }
+      finish(resolve, response.code);
+    };
+    client.error_callback = error => finish(reject, new Error(googleAuthMessage(error?.type, error?.message)));
+    try { client.requestCode(); }
+    catch (error) { finish(reject, new Error(`Google sign-in could not start. ${error?.message || ''}`.trim())); }
+  });
+  const response = await fetch('/api/google-auth', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ action: 'exchange', code }) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.ok) throw new Error(result.error || 'Google Photos could not finish connecting.');
+  googleServerConnected = true;
+  return true;
+}
 // Pick up a still-valid token saved in this browser on an earlier visit,
 // so the gallery works without asking Google again. Returns the token or ''.
 function restoreGooglePhotosToken() {
@@ -120,6 +221,17 @@ async function getGoogleAccessToken(prompt = '', options = {}) {
     const restored = restoreGooglePhotosToken();
     if (restored) return restored;
   }
+  // Prefer the shared server connection when the site has one: signing
+  // in once covers every device, and minting needs no popup. If the
+  // server cannot mint (not set up, not connected, connection revoked),
+  // fall through to the browser sign-in below.
+  try {
+    const server = await checkGoogleServerAuth();
+    if (server.serverConfigured) {
+      try { return await getServerAccessToken(); }
+      catch { /* fall through to the browser sign-in below */ }
+    }
+  } catch { /* fall through to the browser sign-in below */ }
   if (googlePendingRequest) return googlePendingRequest;
   const client = await getGoogleTokenClient();
   let pending;
@@ -344,7 +456,8 @@ async function loadLibrary() {
   renderUploadFolders();
   const googleCount = photos.filter(photo => photo.provider === 'google-photos').length;
   const olderCount = photos.filter(photo => photo.provider !== 'google-photos').length;
-  document.getElementById('storageUsage').textContent = `Our gallery has ${googleCount} photos saved in Google Photos and ${olderCount} older memories from previous storage. Google Photos manages the account’s storage allowance.`;
+  const sharedNote = googleServerConnected ? ' Our Google Photos connection is shared across our devices, so one sign-in covers both of us.' : '';
+  document.getElementById('storageUsage').textContent = `Our gallery has ${googleCount} photos saved in Google Photos and ${olderCount} older memories from previous storage.${sharedNote} Google Photos manages the account’s storage allowance.`;
   })();
   try { await refreshPromise; } finally { refreshPromise = null; }
 }
@@ -376,6 +489,11 @@ async function makeThumbnail(file) {
 // browser's user activation, so the click handler should not wait on network
 // requests before asking Google for the token.
 waitForGoogleIdentity().then(() => getGoogleTokenClient()).catch(() => {});
+// Learn whether the site has a shared server-side Google connection, so
+// the Connect button offers the one-sign-in path and the Disconnect
+// button shows when it is connected. Failures just mean the browser-only
+// sign-in below, exactly as before.
+checkGoogleServerAuth().then(updateGoogleButtons).catch(() => {});
 googleConnectButton?.addEventListener('click', async event => {
   const button = event.currentTarget;
   if (button.disabled) return;
@@ -383,6 +501,17 @@ googleConnectButton?.addEventListener('click', async event => {
   button.textContent = 'Connecting…';
   setGoogleStatus('Opening Google sign-in for our shared account…');
   try {
+    const server = await checkGoogleServerAuth();
+    if (server.serverConfigured) {
+      await connectGooglePhotosServer();
+      updateGoogleButtons();
+      button.textContent = 'Google Photos connected ✓';
+      let loaded = 0;
+      try { loaded = await loadGooglePhotoUrls(false); }
+      catch (error) { setGoogleStatus(`Connected to Google, but our saved photos could not load yet: ${error.message}`, 'error'); button.disabled = false; return; }
+      setGoogleStatus(loaded ? `Our shared Google Photos account is connected on every device now. Showing ${loaded} saved photo${loaded === 1 ? '' : 's'}.` : 'Our shared Google Photos account is connected on every device now. Choose albums and save a photo to add the first one.', 'success');
+      return;
+    }
     await getGoogleAccessToken('select_account', { force: true });
     const missingScopes = googlePhotosScopes.split(' ').filter(scope => !googleGrantedScopes.includes(scope));
     if (missingScopes.length) {
@@ -398,6 +527,23 @@ googleConnectButton?.addEventListener('click', async event => {
     button.textContent = 'Connect our shared Google Photos';
     setGoogleStatus(error.message, 'error');
   } finally { button.disabled = false; }
+});
+
+const googleDisconnectButton = document.getElementById('googlePhotosDisconnect');
+function updateGoogleButtons() {
+  if (googleDisconnectButton) googleDisconnectButton.hidden = !googleServerConnected;
+}
+googleDisconnectButton?.addEventListener('click', async () => {
+  const sure = await siteDialog.confirm('Disconnect our shared Google Photos account? The gallery will ask to connect again on every device, and this site will forget the saved connection.', { title: 'Disconnect Google Photos?', confirmText: 'Disconnect', cancelText: 'Keep it connected' });
+  if (!sure) return;
+  try {
+    await fetch('/api/google-auth', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ action: 'disconnect' }) });
+  } catch { /* the local sign-out below happens either way */ }
+  googleServerConnected = false;
+  resetGoogleConnection();
+  updateGoogleButtons();
+  setGoogleStatus('Google Photos is disconnected. Connect our shared account again to see our saved photos.', 'info');
+  render();
 });
 
 createFolder.addEventListener('click', () => {
