@@ -1395,6 +1395,20 @@
         ]
       ],
       "createdAt": "2026-11-29T14:17:36.247Z"
+    },
+    {
+      "id": "f32fa83a-89ff-4112-af8b-b6deaec273d3",
+      "author": "Charlotte",
+      "color": "#143f5f",
+      "size": 0.009,
+      "eraser": false,
+      "points": [
+        [
+          0.5474,
+          0.735
+        ]
+      ],
+      "createdAt": "2026-11-29T14:18:18.002Z"
     }
   ],
   "clearedAt": "2026-11-29T14:00:13.092Z",
