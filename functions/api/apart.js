@@ -1,16 +1,73 @@
 const APART_AUTHORS = ['Charlotte', 'Luke'];
 const MAX_ENTRIES = 200;
 
-import { readStore, writeStore, hasSiteDb } from './_site-store.js';
-
 async function getApart(env) {
-  const store = await readStore({ env }, 'apart', 'data/apart.json', { entries: [] });
-  return { entries: Array.isArray(store.entries) ? store.entries : [], sha: store.sha, version: store.version };
+  const repo = env.GITHUB_REPO;
+  const token = env.GITHUB_TOKEN;
+  const branch = env.GITHUB_BRANCH || 'main';
+  if (!repo) return { entries: [], sha: null };
+
+  const headers = {
+    'Accept': 'application/vnd.github.v3+json',
+    'User-Agent': 'cf-pages-apart'
+  };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(`https://api.github.com/repos/${repo}/contents/data/apart.json?ref=${branch}`, { headers });
+  if (res.status === 404) return { entries: [], sha: null };
+
+  const json = await res.json();
+  try {
+    const content = atob((json.content || '').replace(/\n/g, ''));
+    const data = JSON.parse(decodeURIComponent(escape(content)) || '{"entries":[]}');
+    return { entries: data.entries || [], sha: json.sha };
+  } catch {
+    const content = atob((json.content || '').replace(/\n/g, ''));
+    const data = JSON.parse(content || '{"entries":[]}');
+    return { entries: data.entries || [], sha: json.sha };
+  }
 }
 
-async function saveApart(env, entries, sha, version, message) {
-  const saved = await writeStore({ env }, 'apart', 'data/apart.json', { entries, sha, version }, message);
-  return saved;
+async function saveApart(env, entries, sha, message) {
+  const repo = env.GITHUB_REPO;
+  const token = env.GITHUB_TOKEN;
+  const branch = env.GITHUB_BRANCH || 'main';
+  if (!repo || !token) throw new Error('Missing GITHUB_REPO or GITHUB_TOKEN');
+
+  const headers = {
+    'Authorization': `Bearer ${token}`,
+    'Accept': 'application/vnd.github.v3+json',
+    'User-Agent': 'cf-pages-apart'
+  };
+
+  let currentSha = sha;
+  if (!currentSha) {
+    const getRes = await fetch(`https://api.github.com/repos/${repo}/contents/data/apart.json?ref=${branch}`, { headers });
+    if (getRes.status === 200) {
+      const getJson = await getRes.json();
+      currentSha = getJson.sha;
+    }
+  }
+
+  const updatedContent = JSON.stringify({ entries }, null, 2);
+  const content = btoa(unescape(encodeURIComponent(updatedContent)));
+
+  const body = {
+    message: message || 'Update quiet days',
+    content: content,
+    branch: branch
+  };
+  if (currentSha) body.sha = currentSha;
+
+  const res = await fetch(`https://api.github.com/repos/${repo}/contents/data/apart.json`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify(body)
+  });
+
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.message || 'GitHub API error');
+  return json.content.sha;
 }
 
 function cleanText(value, max) {
@@ -42,7 +99,7 @@ export async function onRequestPost(context) {
   try {
     const body = await context.request.json();
     const { env } = context;
-    const { entries, sha: currentSha, version } = await getApart(env);
+    const { entries, sha: currentSha } = await getApart(env);
 
     if (body.action === 'delete') {
       const id = typeof body.id === 'string' ? body.id : '';
@@ -66,15 +123,14 @@ export async function onRequestPost(context) {
       }
 
       entries.splice(index, 1);
-      const saved = await saveApart(
+      const newSha = await saveApart(
         env,
         entries,
         currentSha,
-        version,
         `Remove quiet days: ${target.from} to ${target.until}`
       );
 
-      return new Response(JSON.stringify({ ok: true, sha: saved.sha, version: saved.version, entries }), {
+      return new Response(JSON.stringify({ ok: true, sha: newSha, entries }), {
         status: 200,
         headers: { 'content-type': 'application/json' }
       });
@@ -137,15 +193,14 @@ export async function onRequestPost(context) {
     };
 
     entries.push(entry);
-    const saved = await saveApart(
+    const newSha = await saveApart(
       env,
       entries,
       currentSha,
-      version,
       `Quiet days for ${author}: ${from} to ${until}`
     );
 
-    return new Response(JSON.stringify({ ok: true, sha: saved.sha, version: saved.version, entry, entries }), {
+    return new Response(JSON.stringify({ ok: true, sha: newSha, entry, entries }), {
       status: 200,
       headers: { 'content-type': 'application/json' }
     });

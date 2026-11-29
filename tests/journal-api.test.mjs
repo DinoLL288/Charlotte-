@@ -77,11 +77,11 @@ test('GET returns an empty list when the store is empty', async () => {
   } finally { ctx.restore(); }
 });
 
-test('GET reports missing storage configuration', async () => {
+test('GET reports missing GitHub configuration', async () => {
   const res = await onRequestGet({ env: {}, request: getRequest() });
   const json = await res.json();
   assert.equal(res.status, 500);
-  assert.match(json.error, /Missing storage configuration/);
+  assert.match(json.error, /Missing GitHub configuration/);
 });
 
 test('add stores a new entry at the top, newest first', async () => {
@@ -180,90 +180,4 @@ test('isOwnEntry only matches the entry author', () => {
   assert.equal(isOwnEntry({ author: 'Luke' }, 'Charlotte'), false);
   assert.equal(isOwnEntry({ author: 'Luke' }, ''), false);
   assert.equal(isOwnEntry(null, 'Luke'), false);
-});
-
-// A tiny in-memory D1 stand-in for the site_data table.
-class FakeD1 {
-  constructor() {
-    this.tableExists = false;
-    this.rows = new Map();
-  }
-
-  prepare(sql) {
-    const self = this;
-    const stmt = {
-      _args: [],
-      bind: function (...args) { stmt._args = args; return stmt; },
-      first: async function () {
-        if (!self.tableExists) throw new Error('no such table: site_data');
-        if (/SELECT/i.test(sql)) {
-          const row = self.rows.get(stmt._args[0]);
-          return row ? { data: row.data, version: row.version } : null;
-        }
-        return null;
-      },
-      run: async function () {
-        if (/CREATE TABLE/i.test(sql)) {
-          self.tableExists = true;
-          return { meta: { changes: 0 } };
-        }
-        if (!self.tableExists) throw new Error('no such table: site_data');
-        if (/INSERT/i.test(sql)) {
-          const [key, data] = stmt._args;
-          if (self.rows.has(key)) throw new Error('UNIQUE constraint failed: site_data.key');
-          self.rows.set(key, { data, version: 0 });
-          return { meta: { changes: 1 } };
-        }
-        if (/UPDATE/i.test(sql)) {
-          const [data, key, version] = stmt._args;
-          const row = self.rows.get(key);
-          if (!row || row.version !== version) return { meta: { changes: 0 } };
-          self.rows.set(key, { data, version: version + 1 });
-          return { meta: { changes: 1 } };
-        }
-        return { meta: { changes: 0 } };
-      }
-    };
-    return stmt;
-  }
-}
-
-// On the D1 path GitHub is never touched: a fetch call is a failure.
-function noFetch() {
-  return async function () { throw new Error('GitHub should not be touched on the D1 path'); };
-}
-
-test('D1: GET reads entries from D1, not GitHub', async () => {
-  const fake = new FakeD1();
-  fake.tableExists = true;
-  fake.rows.set('journal', { data: JSON.stringify({ entries: [older, newer] }), version: 3 });
-  const ctx = context(noFetch());
-  try {
-    const res = await onRequestGet({ env: { ...ctx.env, SITE_DB: fake }, request: getRequest() });
-    const json = await res.json();
-    assert.equal(res.status, 200);
-    assert.deepEqual(json.entries.map(e => e.id), ['e2', 'e1']);
-    assert.equal(json.version, 3);
-    assert.equal(json.sha, null);
-  } finally { ctx.restore(); }
-});
-
-test('D1: add stores the entry in D1 and bumps the version', async () => {
-  const fake = new FakeD1();
-  fake.tableExists = true;
-  fake.rows.set('journal', { data: JSON.stringify({ entries: [older] }), version: 3 });
-  const ctx = context(noFetch());
-  try {
-    const res = await onRequestPost({
-      env: { ...ctx.env, SITE_DB: fake },
-      request: postRequest({ action: 'add', user: 'Charlotte', entry: { title: 'Today', body: 'A lovely day' } })
-    });
-    const json = await res.json();
-    assert.equal(res.status, 200);
-    assert.equal(json.ok, true);
-    assert.equal(json.version, 4);
-    assert.equal(json.sha, null);
-    assert.equal(JSON.parse(fake.rows.get('journal').data).entries.length, 2);
-    assert.equal(fake.rows.get('journal').version, 4);
-  } finally { ctx.restore(); }
 });

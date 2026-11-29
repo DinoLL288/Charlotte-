@@ -1,5 +1,4 @@
 import { roomRequest } from './_gallery-auth.js';
-import { readStore } from './_site-store.js';
 
 function escapeIcs(value) {
   return String(value || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
@@ -9,6 +8,21 @@ function foldLine(line) {
   while (line.length > 70) { chunks.push(line.slice(0, 70)); line = ' ' + line.slice(70); }
   chunks.push(line);
   return chunks.join('\r\n');
+}
+function decodeContent(content) {
+  const bytes = Uint8Array.from(atob(String(content || '').replace(/\s/g, '')), char => char.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+async function readRepoFile(env, path, fallback) {
+  const repo = env.GITHUB_REPO, token = env.GITHUB_TOKEN, branch = env.GITHUB_BRANCH || 'main';
+  if (!repo) return fallback;
+  const headers = { Accept: 'application/vnd.github.v3+json', 'User-Agent': 'project-lover-boy-calendar-feed' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`, { headers });
+  if (response.status === 404) return fallback;
+  if (!response.ok) throw new Error('Calendar source unavailable');
+  const file = await response.json();
+  return JSON.parse(decodeContent(file.content));
 }
 const toDate = value => String(value || '').replace(/-/g, '');
 function addAllDay(lines, uid, date, title, description = '', recurring = false) {
@@ -32,8 +46,8 @@ export async function onRequestGet({ request, env }) {
     const verified = await roomRequest(env, { action: 'verify-calendar-feed-link', token });
     if (!verified.ok || !(await verified.json()).ok) return new Response('Not found', { status: 404 });
     const [calendar, apart] = await Promise.all([
-      readStore({ env }, 'calendar', 'data/calendar-events.json', { events: {} }),
-      readStore({ env }, 'apart', 'data/apart.json', { entries: [] })
+      readRepoFile(env, 'data/calendar-events.json', { events: {} }),
+      readRepoFile(env, 'data/apart.json', { entries: [] })
     ]);
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Project Lover Boy//Shared Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'REFRESH-INTERVAL;VALUE=DURATION:PT15M', 'X-PUBLISHED-TTL:PT15M', 'X-WR-CALNAME:Us'];
     for (const [date, items] of Object.entries(calendar.events || {})) {

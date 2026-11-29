@@ -24,8 +24,3 @@ script_name = "charlotte-question-room"
 binding = "WHITEBOARD_DB"
 database_name = "charlotte-whiteboard"
 database_id = "ade51581-08d1-4145-9013-62db70c85cf7"
-
-[[env.production.d1_databases]]
-binding = "SITE_DB"
-database_name = "charlotte-whiteboard"
-database_id = "ade51581-08d1-4145-9013-62db70c85cf7"

@@ -1,15 +1,72 @@
 const TIMELINE_AUTHORS = ['Charlotte', 'Luke'];
 
-import { readStore, writeStore } from './_site-store.js';
-
 async function getTimeline(env) {
-  const store = await readStore({ env }, 'timeline', 'data/timeline.json', { moments: [] });
-  return { moments: Array.isArray(store.moments) ? store.moments : [], sha: store.sha, version: store.version };
+  const repo = env.GITHUB_REPO;
+  const token = env.GITHUB_TOKEN;
+  const branch = env.GITHUB_BRANCH || 'main';
+  if (!repo) return { moments: [], sha: null };
+
+  const headers = {
+    'Accept': 'application/vnd.github.v3+json',
+    'User-Agent': 'cf-pages-timeline'
+  };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(`https://api.github.com/repos/${repo}/contents/data/timeline.json?ref=${branch}`, { headers });
+  if (res.status === 404) return { moments: [], sha: null };
+
+  const json = await res.json();
+  try {
+    const content = atob((json.content || '').replace(/\n/g, ''));
+    const data = JSON.parse(decodeURIComponent(escape(content)) || '{"moments":[]}');
+    return { moments: data.moments || [], sha: json.sha };
+  } catch {
+    const content = atob((json.content || '').replace(/\n/g, ''));
+    const data = JSON.parse(content || '{"moments":[]}');
+    return { moments: data.moments || [], sha: json.sha };
+  }
 }
 
-async function saveTimeline(env, moments, sha, version, message) {
-  const saved = await writeStore({ env }, 'timeline', 'data/timeline.json', { moments, sha, version }, message);
-  return saved;
+async function saveTimeline(env, moments, sha, message) {
+  const repo = env.GITHUB_REPO;
+  const token = env.GITHUB_TOKEN;
+  const branch = env.GITHUB_BRANCH || 'main';
+  if (!repo || !token) throw new Error('Missing GITHUB_REPO or GITHUB_TOKEN');
+
+  const headers = {
+    'Authorization': `Bearer ${token}`,
+    'Accept': 'application/vnd.github.v3+json',
+    'User-Agent': 'cf-pages-timeline'
+  };
+
+  let currentSha = sha;
+  if (!currentSha) {
+    const getRes = await fetch(`https://api.github.com/repos/${repo}/contents/data/timeline.json?ref=${branch}`, { headers });
+    if (getRes.status === 200) {
+      const getJson = await getRes.json();
+      currentSha = getJson.sha;
+    }
+  }
+
+  const updatedContent = JSON.stringify({ moments }, null, 2);
+  const content = btoa(unescape(encodeURIComponent(updatedContent)));
+
+  const body = {
+    message: message || 'Update timeline',
+    content: content,
+    branch: branch
+  };
+  if (currentSha) body.sha = currentSha;
+
+  const res = await fetch(`https://api.github.com/repos/${repo}/contents/data/timeline.json`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify(body)
+  });
+
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.message || 'GitHub API error');
+  return json.content.sha;
 }
 
 export async function onRequestGet(context) {
@@ -35,7 +92,7 @@ export async function onRequestPost(context) {
   try {
     const body = await context.request.json();
     const { env } = context;
-    const { moments, sha: currentSha, version } = await getTimeline(env);
+    const { moments, sha: currentSha } = await getTimeline(env);
 
     if (body.action === 'delete') {
       const id = typeof body.id === 'string' ? body.id : '';
@@ -59,8 +116,8 @@ export async function onRequestPost(context) {
       }
 
       moments.splice(index, 1);
-      const saved = await saveTimeline(env, moments, body.sha || currentSha, version, `Delete timeline moment: ${target.title || target.date || 'Untitled'}`);
-      return new Response(JSON.stringify({ ok: true, sha: saved.sha, version: saved.version }), {
+      const newSha = await saveTimeline(env, moments, body.sha || currentSha, `Delete timeline moment: ${target.title || target.date || 'Untitled'}`);
+      return new Response(JSON.stringify({ ok: true, sha: newSha }), {
         status: 200,
         headers: { 'content-type': 'application/json' }
       });
@@ -115,15 +172,14 @@ export async function onRequestPost(context) {
     };
 
     moments.push(moment);
-    const saved = await saveTimeline(
+    const newSha = await saveTimeline(
       env,
       moments,
       body.sha || currentSha,
-      version,
       `Add timeline moment: ${title || date} by ${author}`
     );
 
-    return new Response(JSON.stringify({ ok: true, sha: saved.sha, version: saved.version, moment }), {
+    return new Response(JSON.stringify({ ok: true, sha: newSha, moment }), {
       status: 200,
       headers: { 'content-type': 'application/json' }
     });

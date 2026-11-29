@@ -1,15 +1,71 @@
 const NOTE_AUTHORS = ['Charlotte', 'Luke'];
 
-import { readStore, writeStore } from './_site-store.js';
-
 async function getNotes(env) {
-  const store = await readStore({ env }, 'notes', 'data/notes.json', { notes: [] });
-  return { notes: Array.isArray(store.notes) ? store.notes : [], sha: store.sha, version: store.version };
+  const repo = env.GITHUB_REPO;
+  const token = env.GITHUB_TOKEN;
+  const branch = env.GITHUB_BRANCH || 'main';
+  if (!repo) return { notes: [], sha: null };
+
+  const headers = {
+    'Accept': 'application/vnd.github.v3+json',
+    'User-Agent': 'cf-pages-notes'
+  };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(`https://api.github.com/repos/${repo}/contents/data/notes.json?ref=${branch}`, { headers });
+  if (res.status === 404) return { notes: [], sha: null };
+  const json = await res.json();
+  try {
+    const content = atob((json.content || '').replace(/\n/g, ''));
+    const data = JSON.parse(decodeURIComponent(escape(content)) || '{"notes":[]}');
+    return { notes: data.notes || [], sha: json.sha };
+  } catch {
+    const content = atob((json.content || '').replace(/\n/g, ''));
+    const data = JSON.parse(content || '{"notes":[]}');
+    return { notes: data.notes || [], sha: json.sha };
+  }
 }
 
-async function saveNotes(env, notes, sha, version, message) {
-  const saved = await writeStore({ env }, 'notes', 'data/notes.json', { notes, sha, version }, message);
-  return saved;
+async function saveNotes(env, notes, sha, message) {
+  const repo = env.GITHUB_REPO;
+  const token = env.GITHUB_TOKEN;
+  const branch = env.GITHUB_BRANCH || 'main';
+  if (!repo || !token) throw new Error('Missing GITHUB_REPO or GITHUB_TOKEN');
+
+  const headers = {
+    'Authorization': `Bearer ${token}`,
+    'Accept': 'application/vnd.github.v3+json',
+    'User-Agent': 'cf-pages-notes'
+  };
+
+  let currentSha = sha;
+  if (!currentSha) {
+    const getRes = await fetch(`https://api.github.com/repos/${repo}/contents/data/notes.json?ref=${branch}`, { headers });
+    if (getRes.status === 200) {
+      const getJson = await getRes.json();
+      currentSha = getJson.sha;
+    }
+  }
+
+  const updatedContent = JSON.stringify({ notes }, null, 2);
+  const content = btoa(unescape(encodeURIComponent(updatedContent)));
+
+  const body = {
+    message: message || 'Update notes',
+    content: content,
+    branch: branch
+  };
+  if (currentSha) body.sha = currentSha;
+
+  const res = await fetch(`https://api.github.com/repos/${repo}/contents/data/notes.json`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify(body)
+  });
+
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.message || 'GitHub API error');
+  return json.content.sha;
 }
 
 export async function onRequestGet(context) {
@@ -56,7 +112,7 @@ export async function onRequestPost(context) {
     
     if (body.action === 'delete') {
       const { id, sha, currentUser, note } = body;
-      const { notes, sha: currentSha, version } = await getNotes(env);
+      const { notes, sha: currentSha } = await getNotes(env);
       const index = findNoteIndex(notes, id, note);
       if (index === -1) {
         return new Response(JSON.stringify({ error: 'Note not found' }), {
@@ -80,8 +136,8 @@ export async function onRequestPost(context) {
       }
 
       notes.splice(index, 1);
-      const saved = await saveNotes(env, notes, sha || currentSha, version, `Delete note ${id || target.title || 'Untitled'}`);
-      return new Response(JSON.stringify({ ok: true, sha: saved.sha, version: saved.version }), {
+      const newSha = await saveNotes(env, notes, sha || currentSha, `Delete note ${id || target.title || 'Untitled'}`);
+      return new Response(JSON.stringify({ ok: true, sha: newSha }), {
         status: 200,
         headers: { 'content-type': 'application/json' }
       });
@@ -96,7 +152,7 @@ export async function onRequestPost(context) {
         });
       }
 
-      const { notes, sha: currentSha, version } = await getNotes(env);
+      const { notes, sha: currentSha } = await getNotes(env);
       const target = notes.find(entry => entry.id === id);
       if (!target) {
         return new Response(JSON.stringify({ error: 'Note not found' }), {
@@ -124,8 +180,8 @@ export async function onRequestPost(context) {
       target.body = newBody;
       target.editedAt = new Date().toLocaleString();
 
-      const saved = await saveNotes(env, notes, sha || currentSha, version, `Edit note ${id}`);
-      return new Response(JSON.stringify({ ok: true, sha: saved.sha, version: saved.version, note: target }), {
+      const newSha = await saveNotes(env, notes, sha || currentSha, `Edit note ${id}`);
+      return new Response(JSON.stringify({ ok: true, sha: newSha, note: target }), {
         status: 200,
         headers: { 'content-type': 'application/json' }
       });
@@ -140,7 +196,7 @@ export async function onRequestPost(context) {
         });
       }
 
-      const { notes, sha: currentSha, version } = await getNotes(env);
+      const { notes, sha: currentSha } = await getNotes(env);
       const target = notes.find(entry => entry.id === id);
       if (!target) {
         return new Response(JSON.stringify({ error: 'Note not found' }), {
@@ -185,14 +241,13 @@ export async function onRequestPost(context) {
         delete target.lockedAt;
       }
 
-      const saved = await saveNotes(
+      const newSha = await saveNotes(
         env,
         notes,
         sha || currentSha,
-        version,
         `${body.action === 'lock' ? 'Protect' : 'Unprotect'} note ${id}`
       );
-      return new Response(JSON.stringify({ ok: true, sha: saved.sha, version: saved.version, note: target }), {
+      return new Response(JSON.stringify({ ok: true, sha: newSha, note: target }), {
         status: 200,
         headers: { 'content-type': 'application/json' }
       });
@@ -213,10 +268,10 @@ export async function onRequestPost(context) {
       });
     }
     const newNote = { ...note, author };
-    const { notes, sha: currentSha, version } = await getNotes(env);
+    const { notes, sha: currentSha } = await getNotes(env);
     notes.push(newNote);
-    const saved = await saveNotes(env, notes, sha || currentSha, version, `Add note: ${newNote.title || 'Untitled'} by ${author}`);
-    return new Response(JSON.stringify({ ok: true, sha: saved.sha, version: saved.version }), {
+    const newSha = await saveNotes(env, notes, sha || currentSha, `Add note: ${newNote.title || 'Untitled'} by ${author}`);
+    return new Response(JSON.stringify({ ok: true, sha: newSha }), {
       status: 200,
       headers: { 'content-type': 'application/json' }
     });

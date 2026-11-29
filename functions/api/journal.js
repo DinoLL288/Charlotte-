@@ -1,9 +1,14 @@
 // Shared journal — a short dated diary Luke and Charlotte both write in.
-// The store lives in D1 (see functions/api/_site-store.js); the GitHub
-// file data/journal.json is the seed source and the fallback when no
-// D1 binding is configured (for example on a preview).
-
-import { readStore, writeStore, hasSiteDb } from './_site-store.js';
+// Stored in data/journal.json on GitHub, the same way the calendar and
+// the watch queue are stored (see functions/api/calendar.js and
+// functions/api/watch-together.js).
+//
+// This replaces the earlier journal that lived in the question-room
+// Durable Object (journal.html used to read /api/question-room?view=journal
+// with journal-save / journal-delete actions). The GitHub-backed store is
+// the site's standard pattern: it survives worker redeploys and the
+// entries are visible in the repo. The old question-room journal actions
+// are now unused.
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -13,6 +18,32 @@ function jsonResponse(data, status = 200) {
       'cache-control': 'no-store'
     }
   });
+}
+
+function githubHeaders(token) {
+  const headers = {
+    'Accept': 'application/vnd.github.v3+json',
+    'User-Agent': 'cf-pages-journal'
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+function decodeContent(content) {
+  const binary = atob((content || '').replace(/\s/g, ''));
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+function encodeContent(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
 }
 
 function newId() {
@@ -48,26 +79,69 @@ export function isOwnEntry(entry, user) {
 }
 
 async function getStore(context) {
-  const store = await readStore(context, 'journal', STORE_PATH, { entries: [] });
+  const { env } = context;
+  const repo = env.GITHUB_REPO;
+  const token = env.GITHUB_TOKEN;
+  const branch = env.GITHUB_BRANCH || 'main';
+  if (!repo || !token) {
+    throw new Error('Missing GITHUB_REPO or GITHUB_TOKEN');
+  }
+  const headers = githubHeaders(token);
+  const url = `https://api.github.com/repos/${repo}/contents/${STORE_PATH}?ref=${encodeURIComponent(branch)}`;
+  const response = await fetch(url, { headers });
+  if (response.status === 404) {
+    return { entries: [], sha: null };
+  }
+  if (!response.ok) {
+    throw new Error(`GitHub read failed (${response.status})`);
+  }
+  const json = await response.json();
+  if (typeof json.content !== 'string') {
+    throw new Error(`Invalid ${STORE_PATH} from GitHub`);
+  }
+  let data;
+  try {
+    data = JSON.parse(decodeContent(json.content));
+  } catch {
+    throw new Error(`Could not parse ${STORE_PATH}`);
+  }
   return {
-    entries: Array.isArray(store.entries) ? store.entries : [],
-    sha: store.sha,
-    version: store.version
+    entries: Array.isArray(data.entries) ? data.entries : [],
+    sha: json.sha
   };
 }
 
 async function saveStore(context, store, message) {
-  return writeStore(context, 'journal', STORE_PATH, { entries: store.entries, sha: store.sha, version: store.version }, message);
+  const { env } = context;
+  const repo = env.GITHUB_REPO;
+  const token = env.GITHUB_TOKEN;
+  const branch = env.GITHUB_BRANCH || 'main';
+  const content = encodeContent(JSON.stringify({ entries: store.entries }, null, 2));
+  const putBody = { message, content, branch };
+  if (store.sha) putBody.sha = store.sha;
+  const response = await fetch(
+    `https://api.github.com/repos/${repo}/contents/${STORE_PATH}`,
+    {
+      method: 'PUT',
+      headers: { ...githubHeaders(token), 'content-type': 'application/json' },
+      body: JSON.stringify(putBody)
+    }
+  );
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(json.message || 'GitHub API error');
+  }
+  return json.content?.sha || null;
 }
 
 export async function onRequestGet(context) {
   try {
     const { env } = context;
-    if (!hasSiteDb(context) && (!env.GITHUB_REPO || !env.GITHUB_TOKEN)) {
-      return jsonResponse({ entries: [], error: 'Missing storage configuration' }, 500);
+    if (!env.GITHUB_REPO || !env.GITHUB_TOKEN) {
+      return jsonResponse({ entries: [], error: 'Missing GitHub configuration' }, 500);
     }
     const store = await getStore(context);
-    return jsonResponse({ entries: sortEntriesNewestFirst(store.entries), sha: store.sha, version: store.version });
+    return jsonResponse({ entries: sortEntriesNewestFirst(store.entries), sha: store.sha });
   } catch (e) {
     return jsonResponse({ entries: [], error: e.message }, 500);
   }
@@ -76,8 +150,8 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   try {
     const { request, env } = context;
-    if (!hasSiteDb(context) && (!env.GITHUB_REPO || !env.GITHUB_TOKEN)) {
-      return jsonResponse({ error: 'Missing storage configuration' }, 500);
+    if (!env.GITHUB_REPO || !env.GITHUB_TOKEN) {
+      return jsonResponse({ error: 'Missing GITHUB_REPO or GITHUB_TOKEN' }, 500);
     }
     let body;
     try {
@@ -132,8 +206,8 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: 'Unknown action', received: action }, 400);
     }
 
-    const saved = await saveStore(context, store, message);
-    return jsonResponse({ ok: true, sha: saved.sha, version: saved.version, entries: sortEntriesNewestFirst(store.entries), ...result });
+    const sha = await saveStore(context, store, message);
+    return jsonResponse({ ok: true, sha, entries: sortEntriesNewestFirst(store.entries), ...result });
   } catch (e) {
     return jsonResponse({ error: e.message || 'Internal server error' }, 500);
   }
