@@ -309,12 +309,6 @@
     try { await refreshPromise; } finally { refreshPromise = null; }
   }
 
-  function formatBytes(value) {
-    if (value < 1024) return `${value} bytes`;
-    const units = ['KB', 'MB', 'GB']; let size = value / 1024; let index = 0;
-    while (size >= 1024 && index < units.length - 1) { size /= 1024; index++; }
-    return `${size.toFixed(size < 10 ? 1 : 0)} ${units[index]}`;
-  }
   async function makeThumbnail(file) {
     if (typeof createImageBitmap !== 'function') return null;
     let bitmap;
