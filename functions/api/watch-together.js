@@ -1,7 +1,8 @@
 // Watch together — a shared YouTube queue and a shared "now playing"
 // state so Luke and Charlotte can queue videos and watch them in sync.
-// Stored in data/watch-queue.json on GitHub, the same way the calendar
-// is stored (see functions/api/calendar.js).
+// The store lives in D1 (see functions/api/_site-store.js); the GitHub
+// file is the seed source and the fallback when no D1 binding is
+// configured.
 //
 // TODO (shared Google account): once the eu.org domain is approved and
 // Google sign-in works for the site, connect the shared Google/YouTube
@@ -11,6 +12,8 @@
 // this page uses the site login (Luke/Charlotte) only; no Google OAuth
 // and no YouTube Data API are involved.
 
+import { readStore, writeStore, hasSiteDb } from './_site-store.js';
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -19,32 +22,6 @@ function jsonResponse(data, status = 200) {
       'cache-control': 'no-store'
     }
   });
-}
-
-function githubHeaders(token) {
-  const headers = {
-    'Accept': 'application/vnd.github.v3+json',
-    'User-Agent': 'cf-pages-watch-together'
-  };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  return headers;
-}
-
-function decodeContent(content) {
-  const binary = atob((content || '').replace(/\s/g, ''));
-  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
-function encodeContent(text) {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
 }
 
 function newId() {
@@ -105,70 +82,27 @@ async function fetchVideoTitle(videoId) {
 const STORE_PATH = 'data/watch-queue.json';
 
 async function getStore(context) {
-  const { env } = context;
-  const repo = env.GITHUB_REPO;
-  const token = env.GITHUB_TOKEN;
-  const branch = env.GITHUB_BRANCH || 'main';
-  if (!repo || !token) {
-    throw new Error('Missing GITHUB_REPO or GITHUB_TOKEN');
-  }
-  const headers = githubHeaders(token);
-  const url = `https://api.github.com/repos/${repo}/contents/${STORE_PATH}?ref=${encodeURIComponent(branch)}`;
-  const response = await fetch(url, { headers });
-  if (response.status === 404) {
-    return { queue: [], nowPlaying: null, sha: null };
-  }
-  if (!response.ok) {
-    throw new Error(`GitHub read failed (${response.status})`);
-  }
-  const json = await response.json();
-  if (typeof json.content !== 'string') {
-    throw new Error(`Invalid ${STORE_PATH} from GitHub`);
-  }
-  let data;
-  try {
-    data = JSON.parse(decodeContent(json.content));
-  } catch {
-    throw new Error(`Could not parse ${STORE_PATH}`);
-  }
+  const store = await readStore(context, 'watch-queue', STORE_PATH, { queue: [], nowPlaying: null });
   return {
-    queue: Array.isArray(data.queue) ? data.queue : [],
-    nowPlaying: data.nowPlaying && typeof data.nowPlaying === 'object' ? data.nowPlaying : null,
-    sha: json.sha
+    queue: Array.isArray(store.queue) ? store.queue : [],
+    nowPlaying: store.nowPlaying && typeof store.nowPlaying === 'object' ? store.nowPlaying : null,
+    sha: store.sha,
+    version: store.version
   };
 }
 
 async function saveStore(context, store, message) {
-  const { env } = context;
-  const repo = env.GITHUB_REPO;
-  const token = env.GITHUB_TOKEN;
-  const branch = env.GITHUB_BRANCH || 'main';
-  const content = encodeContent(JSON.stringify({ queue: store.queue, nowPlaying: store.nowPlaying }, null, 2));
-  const putBody = { message, content, branch };
-  if (store.sha) putBody.sha = store.sha;
-  const response = await fetch(
-    `https://api.github.com/repos/${repo}/contents/${STORE_PATH}`,
-    {
-      method: 'PUT',
-      headers: { ...githubHeaders(token), 'content-type': 'application/json' },
-      body: JSON.stringify(putBody)
-    }
-  );
-  const json = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(json.message || 'GitHub API error');
-  }
-  return json.content?.sha || null;
+  return writeStore(context, 'watch-queue', STORE_PATH, { queue: store.queue, nowPlaying: store.nowPlaying, sha: store.sha, version: store.version }, message);
 }
 
 export async function onRequestGet(context) {
   try {
     const { env } = context;
-    if (!env.GITHUB_REPO || !env.GITHUB_TOKEN) {
-      return jsonResponse({ queue: [], nowPlaying: null, error: 'Missing GitHub configuration' }, 500);
+    if (!hasSiteDb(context) && (!env.GITHUB_REPO || !env.GITHUB_TOKEN)) {
+      return jsonResponse({ queue: [], nowPlaying: null, error: 'Missing storage configuration' }, 500);
     }
     const store = await getStore(context);
-    return jsonResponse({ queue: store.queue, nowPlaying: store.nowPlaying, sha: store.sha });
+    return jsonResponse({ queue: store.queue, nowPlaying: store.nowPlaying, sha: store.sha, version: store.version });
   } catch (e) {
     return jsonResponse({ queue: [], nowPlaying: null, error: e.message }, 500);
   }
@@ -177,8 +111,8 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   try {
     const { request, env } = context;
-    if (!env.GITHUB_REPO || !env.GITHUB_TOKEN) {
-      return jsonResponse({ error: 'Missing GITHUB_REPO or GITHUB_TOKEN' }, 500);
+    if (!hasSiteDb(context) && (!env.GITHUB_REPO || !env.GITHUB_TOKEN)) {
+      return jsonResponse({ error: 'Missing storage configuration' }, 500);
     }
     let body;
     try {
@@ -257,8 +191,8 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: 'Unknown action', received: action }, 400);
     }
 
-    const sha = await saveStore(context, store, message);
-    return jsonResponse({ ok: true, sha, queue: store.queue, nowPlaying: store.nowPlaying, ...result });
+    const saved = await saveStore(context, store, message);
+    return jsonResponse({ ok: true, sha: saved.sha, version: saved.version, queue: store.queue, nowPlaying: store.nowPlaying, ...result });
   } catch (e) {
     return jsonResponse({ error: e.message || 'Internal server error' }, 500);
   }

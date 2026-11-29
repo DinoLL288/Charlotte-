@@ -1,59 +1,34 @@
 const TYPES = new Set(['jar', 'letters', 'traditions', 'wishes', 'places', 'songs', 'checkins', 'quizzes', 'futureNotes', 'insideJokes', 'bingo', 'hunts', 'recipes', 'shelf', 'awards', 'projects']);
 const LIMITS = { jar: 300, letters: 1500, traditions: 500, wishes: 500, places: 700, songs: 500, checkins: 700, quizzes: 700, futureNotes: 1500, insideJokes: 700, bingo: 150, hunts: 700, recipes: 1500, shelf: 700, awards: 500, projects: 1000 };
 
+import { readStore, writeStore } from './_site-store.js';
+
 function response(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }
 
-function decode(value) {
-  const binary = atob((value || '').replace(/\s/g, ''));
-  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
-function encode(value) {
-  const bytes = new TextEncoder().encode(value);
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
 async function read(env) {
-  const { GITHUB_REPO: repo, GITHUB_TOKEN: token, GITHUB_BRANCH = 'main' } = env;
-  if (!repo) return { data: {}, sha: null };
-  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'charlotte-heart-pages' };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`https://api.github.com/repos/${repo}/contents/data/heart.json?ref=${encodeURIComponent(GITHUB_BRANCH)}`, { headers });
-  if (res.status === 404) return { data: {}, sha: null };
-  if (!res.ok) throw new Error(`Could not load shared memories (${res.status})`);
-  const file = await res.json();
-  return { data: JSON.parse(decode(file.content)), sha: file.sha };
+  const store = await readStore({ env }, 'heart', 'data/heart.json', {});
+  const { sha, version, ...data } = store;
+  return { data, sha, version };
 }
 
-async function write(env, data, sha, message) {
-  const { GITHUB_REPO: repo, GITHUB_TOKEN: token, GITHUB_BRANCH = 'main' } = env;
-  if (!repo || !token) throw new Error('Shared saving is not configured yet');
-  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'charlotte-heart-pages' };
-  const body = { message, content: encode(JSON.stringify(data, null, 2)), branch: GITHUB_BRANCH };
-  if (sha) body.sha = sha;
-  const res = await fetch(`https://api.github.com/repos/${repo}/contents/data/heart.json`, { method: 'PUT', headers, body: JSON.stringify(body) });
-  const result = await res.json();
-  if (!res.ok) throw new Error(result.message || 'Could not save this yet');
-  return result.content.sha;
+async function write(env, data, sha, version, message) {
+  return writeStore({ env }, 'heart', 'data/heart.json', { ...data, sha, version }, message);
 }
 
 function clean(value, limit) { return typeof value === 'string' ? value.trim().slice(0, limit) : ''; }
 
 export async function onRequestGet({ env, request }) {
   try {
-    const { data, sha } = await read(env);
+    const { data, sha, version } = await read(env);
     const url = new URL(request.url);
     const visible = { ...data };
     delete visible.fridayQuestions;
     delete visible.questionSessions;
     delete visible.questionResponses;
     delete visible.questionSchedule;
-    return response({ data: visible, sha });
+    return response({ data: visible, sha, version });
   } catch (error) { return response({ error: error.message }, 500); }
 }
 
@@ -62,7 +37,7 @@ export async function onRequestPost({ request, env }) {
     const body = await request.json();
     const type = body.type;
     if (!TYPES.has(type)) return response({ error: 'Unknown keepsake type' }, 400);
-    const { data, sha } = await read(env);
+    const { data, sha, version } = await read(env);
     const list = Array.isArray(data[type]) ? data[type] : [];
     if (body.action === 'guess' && type === 'quizzes') {
       const entry = list.find(item => item.id === body.id);
@@ -127,12 +102,12 @@ export async function onRequestPost({ request, env }) {
       data[type] = list;
     } else return response({ error: 'Unknown action' }, 400);
 
-    const nextSha = await write(env, data, sha, `Update shared ${type}`);
+    const saved = await write(env, data, sha, version, `Update shared ${type}`);
     const visible = { ...data };
     delete visible.fridayQuestions;
     delete visible.questionSessions;
     delete visible.questionResponses;
     delete visible.questionSchedule;
-    return response({ ok: true, data: visible, sha: nextSha });
+    return response({ ok: true, data: visible, sha: saved.sha, version: saved.version });
   } catch (error) { return response({ error: error.message }, 500); }
 }

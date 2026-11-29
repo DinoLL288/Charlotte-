@@ -1,9 +1,12 @@
 // Open when… — sealed letters for Charlotte, written by Luke in his own
-// words. Letter text is stored in data/open-when.json on GitHub, the same
-// way the wishlist is stored (see functions/api/wishlist.js). Only Luke
-// can edit a letter — Charlotte reads them. The page falls back to the
-// built-in letters in assets/js/open-when-letters.js when this API is
-// unavailable (for example on a preview, which has no GitHub secrets).
+// words. Letter text lives in D1 (see functions/api/_site-store.js);
+// the GitHub file is the seed source and the fallback when no D1
+// binding is configured. Only Luke can edit a letter — Charlotte reads
+// them. The page falls back to the built-in letters in
+// assets/js/open-when-letters.js when this API is unavailable (for
+// example on a preview, which has no GitHub secrets).
+
+import { readStore, writeStore, hasSiteDb } from './_site-store.js';
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -13,32 +16,6 @@ function jsonResponse(data, status = 200) {
       'cache-control': 'no-store'
     }
   });
-}
-
-function githubHeaders(token) {
-  const headers = {
-    'Accept': 'application/vnd.github.v3+json',
-    'User-Agent': 'cf-pages-open-when'
-  };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  return headers;
-}
-
-function decodeContent(content) {
-  const binary = atob((content || '').replace(/\s/g, ''));
-  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
-function encodeContent(text) {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
 }
 
 // Split textarea text into paragraphs on blank lines; an array input is
@@ -70,69 +47,26 @@ export function applyLetterEdit(letters, id, body) {
 const STORE_PATH = 'data/open-when.json';
 
 async function getStore(context) {
-  const { env } = context;
-  const repo = env.GITHUB_REPO;
-  const token = env.GITHUB_TOKEN;
-  const branch = env.GITHUB_BRANCH || 'main';
-  if (!repo || !token) {
-    throw new Error('Missing GITHUB_REPO or GITHUB_TOKEN');
-  }
-  const headers = githubHeaders(token);
-  const url = `https://api.github.com/repos/${repo}/contents/${STORE_PATH}?ref=${encodeURIComponent(branch)}`;
-  const response = await fetch(url, { headers });
-  if (response.status === 404) {
-    return { letters: [], sha: null };
-  }
-  if (!response.ok) {
-    throw new Error(`GitHub read failed (${response.status})`);
-  }
-  const json = await response.json();
-  if (typeof json.content !== 'string') {
-    throw new Error(`Invalid ${STORE_PATH} from GitHub`);
-  }
-  let data;
-  try {
-    data = JSON.parse(decodeContent(json.content));
-  } catch {
-    throw new Error(`Could not parse ${STORE_PATH}`);
-  }
+  const store = await readStore(context, 'open-when', STORE_PATH, { letters: [] });
   return {
-    letters: Array.isArray(data.letters) ? data.letters : [],
-    sha: json.sha
+    letters: Array.isArray(store.letters) ? store.letters : [],
+    sha: store.sha,
+    version: store.version
   };
 }
 
 async function saveStore(context, store, message) {
-  const { env } = context;
-  const repo = env.GITHUB_REPO;
-  const token = env.GITHUB_TOKEN;
-  const branch = env.GITHUB_BRANCH || 'main';
-  const content = encodeContent(JSON.stringify({ letters: store.letters }, null, 2));
-  const putBody = { message, content, branch };
-  if (store.sha) putBody.sha = store.sha;
-  const response = await fetch(
-    `https://api.github.com/repos/${repo}/contents/${STORE_PATH}`,
-    {
-      method: 'PUT',
-      headers: { ...githubHeaders(token), 'content-type': 'application/json' },
-      body: JSON.stringify(putBody)
-    }
-  );
-  const json = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(json.message || 'GitHub API error');
-  }
-  return json.content?.sha || null;
+  return writeStore(context, 'open-when', STORE_PATH, { letters: store.letters, sha: store.sha, version: store.version }, message);
 }
 
 export async function onRequestGet(context) {
   try {
     const { env } = context;
-    if (!env.GITHUB_REPO || !env.GITHUB_TOKEN) {
-      return jsonResponse({ letters: [], error: 'Missing GitHub configuration' }, 500);
+    if (!hasSiteDb(context) && (!env.GITHUB_REPO || !env.GITHUB_TOKEN)) {
+      return jsonResponse({ letters: [], error: 'Missing storage configuration' }, 500);
     }
     const store = await getStore(context);
-    return jsonResponse({ letters: store.letters, sha: store.sha });
+    return jsonResponse({ letters: store.letters, sha: store.sha, version: store.version });
   } catch (e) {
     return jsonResponse({ letters: [], error: e.message }, 500);
   }
@@ -141,8 +75,8 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   try {
     const { request, env } = context;
-    if (!env.GITHUB_REPO || !env.GITHUB_TOKEN) {
-      return jsonResponse({ error: 'Missing GITHUB_REPO or GITHUB_TOKEN' }, 500);
+    if (!hasSiteDb(context) && (!env.GITHUB_REPO || !env.GITHUB_TOKEN)) {
+      return jsonResponse({ error: 'Missing storage configuration' }, 500);
     }
     let body;
     try {
@@ -172,8 +106,8 @@ export async function onRequestPost(context) {
     }
     store.letters = updated;
     const letter = store.letters.find(function (l) { return l.id === body.id; });
-    const sha = await saveStore(context, store, `Edit open-when letter: ${letter ? letter.title : body.id}`);
-    return jsonResponse({ ok: true, sha, id: body.id, letters: store.letters });
+    const saved = await saveStore(context, store, `Edit open-when letter: ${letter ? letter.title : body.id}`);
+    return jsonResponse({ ok: true, sha: saved.sha, version: saved.version, id: body.id, letters: store.letters });
   } catch (e) {
     return jsonResponse({ error: e.message || 'Internal server error' }, 500);
   }

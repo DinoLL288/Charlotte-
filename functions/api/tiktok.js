@@ -1,6 +1,8 @@
 const PLANS_PATH = 'data/tiktok-plans.json';
 const EVENTS_PATH = 'data/calendar-events.json';
 
+import { readStore, writeStore, hasSiteDb } from './_site-store.js';
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -9,67 +11,6 @@ function jsonResponse(data, status = 200) {
       'cache-control': 'no-store'
     }
   });
-}
-
-function githubHeaders(env) {
-  const headers = {
-    'Accept': 'application/vnd.github.v3+json',
-    'User-Agent': 'cf-pages-tiktok'
-  };
-  if (env.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
-  return headers;
-}
-
-function decodeContent(content) {
-  const binary = atob((content || '').replace(/\s/g, ''));
-  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
-function encodeContent(text) {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
-async function readJson(env, path, fallback) {
-  const repo = env.GITHUB_REPO;
-  const branch = env.GITHUB_BRANCH || 'main';
-  const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`, {
-    headers: githubHeaders(env)
-  });
-  if (res.status === 404) return { data: fallback, sha: null };
-  if (!res.ok) throw new Error(`Could not read ${path} (${res.status})`);
-  const meta = await res.json();
-  if (!meta || Array.isArray(meta) || typeof meta.content !== 'string') {
-    throw new Error(`${path} is not a file`);
-  }
-  try {
-    return { data: JSON.parse(decodeContent(meta.content)), sha: meta.sha };
-  } catch {
-    return { data: fallback, sha: meta.sha };
-  }
-}
-
-async function writeJson(env, path, data, sha, message) {
-  const repo = env.GITHUB_REPO;
-  const branch = env.GITHUB_BRANCH || 'main';
-  const body = {
-    message,
-    content: encodeContent(JSON.stringify(data, null, 2)),
-    branch
-  };
-  if (sha) body.sha = sha;
-
-  const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
-    method: 'PUT',
-    headers: githubHeaders(env),
-    body: JSON.stringify(body)
-  });
-  const out = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(out.message || `Could not save ${path} (${res.status})`);
-  return out.content ? out.content.sha : null;
 }
 
 function cleanText(value, max) {
@@ -128,8 +69,8 @@ function sortPlans(plans) {
 }
 
 async function syncCalendar(env, plan) {
-  const { data, sha } = await readJson(env, EVENTS_PATH, { events: {} });
-  const events = data && data.events && typeof data.events === 'object' ? data.events : {};
+  const store = await readStore({ env }, 'calendar', EVENTS_PATH, { events: {} });
+  const events = store.events && typeof store.events === 'object' ? store.events : {};
   let changed = false;
 
   // Remove any calendar entry this plan created earlier (reschedules must not duplicate).
@@ -156,19 +97,19 @@ async function syncCalendar(env, plan) {
   }
 
   if (changed) {
-    await writeJson(env, EVENTS_PATH, { events }, sha, `Sync TikTok plan to calendar: ${plan.title || plan.id}`);
+    await writeStore({ env }, 'calendar', EVENTS_PATH, { events, sha: store.sha, version: store.version }, `Sync TikTok plan to calendar: ${plan.title || plan.id}`);
   }
   return changed;
 }
 
 async function handleSave(env, body) {
-  if (!env.GITHUB_REPO || !env.GITHUB_TOKEN) {
-    return jsonResponse({ error: 'Saving needs GITHUB_REPO and GITHUB_TOKEN set in Cloudflare' }, 500);
+  if (!hasSiteDb({ env }) && (!env.GITHUB_REPO || !env.GITHUB_TOKEN)) {
+    return jsonResponse({ error: 'Saving needs storage configured in Cloudflare' }, 500);
   }
 
   const raw = body.plan || {};
-  const { data, sha } = await readJson(env, PLANS_PATH, { plans: [] });
-  const plans = Array.isArray(data.plans) ? data.plans : [];
+  const store = await readStore({ env }, 'tiktok-plans', PLANS_PATH, { plans: [] });
+  const plans = Array.isArray(store.plans) ? store.plans : [];
 
   const id = cleanText(raw.id, 100);
   const existingIndex = id ? plans.findIndex(p => p.id === id) : -1;
@@ -202,7 +143,7 @@ async function handleSave(env, body) {
   if (existingIndex >= 0) plans[existingIndex] = plan;
   else plans.push(plan);
 
-  await writeJson(env, PLANS_PATH, { plans }, sha, `${existing ? 'Update' : 'Add'} TikTok plan: ${plan.title}`);
+  await writeStore({ env }, 'tiktok-plans', PLANS_PATH, { plans, sha: store.sha, version: store.version }, `${existing ? 'Update' : 'Add'} TikTok plan: ${plan.title}`);
 
   let calendarSynced = true;
   let calendarWarning = '';
@@ -217,19 +158,19 @@ async function handleSave(env, body) {
 }
 
 async function handleDelete(env, body) {
-  if (!env.GITHUB_REPO || !env.GITHUB_TOKEN) {
-    return jsonResponse({ error: 'Saving needs GITHUB_REPO and GITHUB_TOKEN set in Cloudflare' }, 500);
+  if (!hasSiteDb({ env }) && (!env.GITHUB_REPO || !env.GITHUB_TOKEN)) {
+    return jsonResponse({ error: 'Saving needs storage configured in Cloudflare' }, 500);
   }
 
   const id = cleanText(body.id, 100);
   if (!id) return jsonResponse({ error: 'Missing plan id' }, 400);
 
-  const { data, sha } = await readJson(env, PLANS_PATH, { plans: [] });
-  const plans = Array.isArray(data.plans) ? data.plans : [];
+  const store = await readStore({ env }, 'tiktok-plans', PLANS_PATH, { plans: [] });
+  const plans = Array.isArray(store.plans) ? store.plans : [];
   const remaining = plans.filter(p => p.id !== id);
 
   if (remaining.length !== plans.length) {
-    await writeJson(env, PLANS_PATH, { plans: remaining }, sha, 'Delete TikTok plan');
+    await writeStore({ env }, 'tiktok-plans', PLANS_PATH, { plans: remaining, sha: store.sha, version: store.version }, 'Delete TikTok plan');
   }
 
   let calendarSynced = true;
@@ -247,9 +188,9 @@ async function handleDelete(env, body) {
 export async function onRequestGet(context) {
   try {
     const { env } = context;
-    if (!env.GITHUB_REPO) return jsonResponse({ plans: [] });
-    const { data } = await readJson(env, PLANS_PATH, { plans: [] });
-    const plans = Array.isArray(data.plans) ? data.plans : [];
+    if (!env.GITHUB_REPO && !hasSiteDb(context)) return jsonResponse({ plans: [] });
+    const store = await readStore(context, 'tiktok-plans', PLANS_PATH, { plans: [] });
+    const plans = Array.isArray(store.plans) ? store.plans : [];
     return jsonResponse({ plans: sortPlans(plans) });
   } catch (e) {
     return jsonResponse({ plans: [], error: e.message });

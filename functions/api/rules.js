@@ -3,6 +3,8 @@ const SECTIONS = ['rules', 'boundaries'];
 const LABELS = { rules: 'rule', boundaries: 'boundary' };
 const MAX_LENGTH = 500;
 
+import { readStore, writeStore } from './_site-store.js';
+
 function emptyRules() {
   return { rules: [], boundaries: [] };
 }
@@ -12,72 +14,18 @@ function isUnknownAuthor(item) {
 }
 
 async function getRules(env) {
-  const repo = env.GITHUB_REPO;
-  const token = env.GITHUB_TOKEN;
-  const branch = env.GITHUB_BRANCH || 'main';
-  if (!repo) return { ...emptyRules(), sha: null };
-
-  const headers = {
-    'Accept': 'application/vnd.github.v3+json',
-    'User-Agent': 'cf-pages-rules'
+  const store = await readStore({ env }, 'rules', FILE_PATH, emptyRules());
+  return {
+    rules: Array.isArray(store.rules) ? store.rules : [],
+    boundaries: Array.isArray(store.boundaries) ? store.boundaries : [],
+    sha: store.sha,
+    version: store.version
   };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-
-  const res = await fetch(`https://api.github.com/repos/${repo}/contents/${FILE_PATH}?ref=${branch}`, { headers });
-  if (res.status === 404) return { ...emptyRules(), sha: null };
-  const json = await res.json();
-
-  try {
-    const content = atob((json.content || '').replace(/\n/g, ''));
-    const data = JSON.parse(decodeURIComponent(escape(content)) || '{}');
-    return { rules: data.rules || [], boundaries: data.boundaries || [], sha: json.sha };
-  } catch {
-    const content = atob((json.content || '').replace(/\n/g, ''));
-    const data = JSON.parse(content || '{}');
-    return { rules: data.rules || [], boundaries: data.boundaries || [], sha: json.sha };
-  }
 }
 
-async function saveRules(env, data, sha, message) {
-  const repo = env.GITHUB_REPO;
-  const token = env.GITHUB_TOKEN;
-  const branch = env.GITHUB_BRANCH || 'main';
-  if (!repo || !token) throw new Error('Missing GITHUB_REPO or GITHUB_TOKEN');
-
-  const headers = {
-    'Authorization': `Bearer ${token}`,
-    'Accept': 'application/vnd.github.v3+json',
-    'User-Agent': 'cf-pages-rules'
-  };
-
-  let currentSha = sha;
-  if (!currentSha) {
-    const getRes = await fetch(`https://api.github.com/repos/${repo}/contents/${FILE_PATH}?ref=${branch}`, { headers });
-    if (getRes.status === 200) {
-      const getJson = await getRes.json();
-      currentSha = getJson.sha;
-    }
-  }
-
-  const updatedContent = JSON.stringify(data, null, 2);
-  const content = btoa(unescape(encodeURIComponent(updatedContent)));
-
-  const body = {
-    message: message || 'Update rules',
-    content,
-    branch
-  };
-  if (currentSha) body.sha = currentSha;
-
-  const res = await fetch(`https://api.github.com/repos/${repo}/contents/${FILE_PATH}`, {
-    method: 'PUT',
-    headers,
-    body: JSON.stringify(body)
-  });
-
-  const json = await res.json();
-  if (!res.ok) throw new Error(json.message || 'GitHub API error');
-  return json.content.sha;
+async function saveRules(env, data, sha, version, message) {
+  const saved = await writeStore({ env }, 'rules', FILE_PATH, { ...data, sha, version }, message);
+  return saved;
 }
 
 function jsonResponse(payload, status = 200) {
@@ -106,7 +54,7 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: 'Unknown section' }, 400);
     }
 
-    const { rules, boundaries, sha: currentSha } = await getRules(env);
+    const { rules, boundaries, sha: currentSha, version } = await getRules(env);
     const data = { rules, boundaries };
 
     if (action === 'delete') {
@@ -121,8 +69,8 @@ export async function onRequestPost(context) {
       }
 
       data[section].splice(index, 1);
-      const newSha = await saveRules(env, data, sha || currentSha, `Delete ${LABELS[section]}`);
-      return jsonResponse({ ok: true, sha: newSha, ...data });
+      const saved = await saveRules(env, data, sha || currentSha, version, `Delete ${LABELS[section]}`);
+      return jsonResponse({ ok: true, sha: saved.sha, version: saved.version, ...data });
     }
 
     const text = typeof item?.text === 'string' ? item.text.trim() : '';
@@ -141,8 +89,8 @@ export async function onRequestPost(context) {
     };
     data[section].push(entry);
 
-    const newSha = await saveRules(env, data, sha || currentSha, `Add ${LABELS[section]}: ${text.slice(0, 60)}`);
-    return jsonResponse({ ok: true, sha: newSha, ...data });
+    const saved = await saveRules(env, data, sha || currentSha, version, `Add ${LABELS[section]}: ${text.slice(0, 60)}`);
+    return jsonResponse({ ok: true, sha: saved.sha, version: saved.version, ...data });
   } catch (e) {
     return jsonResponse({ error: e.message }, 500);
   }
