@@ -73,7 +73,7 @@ test('applyLetterEdit replaces only that letter, without mutating the original',
   const updated = applyLetterEdit(letters, 'miss-me', 'My own words.\n\nSecond para.');
   assert.ok(updated);
   assert.equal(updated.find(function (l) { return l.id === 'miss-me'; }).body.join(' '), 'My own words. Second para.');
-  assert.equal(letters.find(function (l) { return l.id === 'miss-me'; }).body[0], 'Hi, my favourite person.');
+  assert.equal(letters.find(function (l) { return l.id === 'miss-me'; }).body[0], 'I miss youuuu');
   assert.equal(updated.length, letters.length);
   assert.equal(updated.find(function (l) { return l.id === 'bad-day'; }).body[0], letters.find(function (l) { return l.id === 'bad-day'; }).body[0]);
   assert.equal(applyLetterEdit(letters, 'no-such-letter', 'Hi'), null);

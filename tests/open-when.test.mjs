@@ -31,7 +31,10 @@ test('eight letters, each with a unique id, emoji, title and a real letter', fun
     assert.ok(Array.isArray(letter.body) && letter.body.length >= 3, 'at least 3 paragraphs: ' + letter.id);
     letter.body.forEach(function (para) {
       assert.equal(typeof para, 'string');
-      assert.ok(para.trim().length >= 20, 'paragraph too short: ' + letter.id);
+      // Luke's own words include short lines ("I love you", "❤️"), so
+      // paragraphs only need to be non-empty — the word count below is
+      // what keeps each letter a real letter.
+      assert.ok(para.trim().length > 0, 'empty paragraph: ' + letter.id);
     });
     var words = letter.body.join(' ').split(/\s+/).length;
     assert.ok(words >= 40 && words <= 120, 'letter reads in under a minute: ' + letter.id + ' (' + words + ' words)');

@@ -45,6 +45,7 @@
     .letter .letter-rule { width: 64px; height: 2px; margin: 12px auto 18px; background: #e9d9b4; border: 0; }
     .letter p { margin: 0 0 14px; line-height: 1.65; font-size: 1.05rem; }
     .letter .signoff { margin: 20px 0 0; font-family: var(--font-display); font-style: italic; font-size: 1.15rem; color: #7a5d1a; }
+    .letter .letter-written { margin: 10px 0 0; text-align: center; font-size: .85rem; color: #8a9aa8; }
     .letter .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
     .btn { border: 1px solid #143f5f; border-radius: 999px; padding: 11px 22px; color: #fff; background: #143f5f; font: inherit; font-weight: 700; font-size: .95rem; cursor: pointer; }
     .btn.secondary { color: #315d78; background: #eef7fb; border-color: #cddfe8; }
@@ -78,6 +79,7 @@
       <hr class="letter-rule">
       <div id="letterBody"></div>
       <p class="signoff">Love you always, Luke 🤍</p>
+      <p class="letter-written" id="letterWritten"></p>
       <div class="edit-area" id="editArea">
         <textarea id="editText" aria-label="Your letter in your own words"></textarea>
         <p class="edit-hint">Write it how you&rsquo;d say it. Leave a blank line between paragraphs &mdash; each block becomes its own paragraph.</p>
@@ -126,6 +128,14 @@
       document.getElementById('letterBody').innerHTML = letter.body.map(function (p) {
         return '<p>' + escapeHtml(p) + '</p>';
       }).join('');
+      var writtenEl = document.getElementById('letterWritten');
+      if (letter.written) {
+        writtenEl.textContent = 'Written ' + letter.written;
+        writtenEl.style.display = '';
+      } else {
+        writtenEl.textContent = '';
+        writtenEl.style.display = 'none';
+      }
     }
 
     function renderCount() {
