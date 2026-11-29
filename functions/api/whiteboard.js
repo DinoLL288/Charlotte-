@@ -274,9 +274,9 @@ async function getStoreD1(context) {
     }
   }
   if (!row) {
-    // First use: carry tonight's drawing over from the GitHub file
-    // so the move does not wipe the board. If GitHub has nothing
-    // (or is not configured), the board simply starts empty.
+    // First use: try the legacy GitHub file. It was removed from the
+    // repo after the D1 move, so this finds nothing now — if GitHub
+    // has nothing (or is not configured), the board starts empty.
     const seeded = await getStoreGitHub(context).catch(() => ({
       strokes: [], clearedAt: null, clearedBy: '', sha: null
     }));
