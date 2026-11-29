@@ -369,3 +369,160 @@ test('gives up after repeated clashes instead of retrying forever', async () => 
     assert.equal(putCalls, 5);
   } finally { ctx.restore(); }
 });
+
+// A tiny in-memory D1 stand-in: one table, one row, version-checked
+// updates, and a hook that lets the other person's save land in
+// between our read and our write.
+class FakeD1 {
+  constructor() {
+    this.tableExists = false;
+    this.row = null;
+    this.partnerStroke = null;
+    this._partnerApplied = false;
+  }
+
+  prepare(sql) {
+    const self = this;
+    const stmt = {
+      _args: [],
+      bind: function (...args) { stmt._args = args; return stmt; },
+      first: async function () {
+        if (!self.tableExists) throw new Error('no such table: whiteboard');
+        return self.row;
+      },
+      run: async function () {
+        if (/CREATE TABLE/i.test(sql)) {
+          self.tableExists = true;
+          return { meta: { changes: 0 } };
+        }
+        if (!self.tableExists) throw new Error('no such table: whiteboard');
+        if (/INSERT/i.test(sql)) {
+          if (self.row) throw new Error('UNIQUE constraint failed: whiteboard.id');
+          const [strokes, clearedAt, clearedBy, version] = stmt._args;
+          self.row = { strokes, cleared_at: clearedAt, cleared_by: clearedBy, version };
+          return { meta: { changes: 1 } };
+        }
+        if (/UPDATE/i.test(sql)) {
+          if (self.partnerStroke && !self._partnerApplied) {
+            self._partnerApplied = true;
+            const strokes = JSON.parse(self.row.strokes);
+            strokes.push(self.partnerStroke);
+            self.row = { ...self.row, strokes: JSON.stringify(strokes), version: self.row.version + 1 };
+          }
+          const [strokes, clearedAt, clearedBy, version] = stmt._args;
+          if (!self.row || self.row.version !== version) return { meta: { changes: 0 } };
+          self.row = { strokes, cleared_at: clearedAt, cleared_by: clearedBy, version: version + 1 };
+          return { meta: { changes: 1 } };
+        }
+        return { meta: { changes: 0 } };
+      }
+    };
+    return stmt;
+  }
+}
+
+function d1Env(ctx, fake) {
+  return { ...ctx.env, WHITEBOARD_DB: fake };
+}
+
+function seedD1(fake, strokes, version) {
+  fake.tableExists = true;
+  fake.row = {
+    strokes: JSON.stringify(strokes),
+    cleared_at: null,
+    cleared_by: '',
+    version: version || 0
+  };
+}
+
+test('D1: GET reads the board from D1, not GitHub', async () => {
+  const fake = new FakeD1();
+  seedD1(fake, [strokeA, strokeB], 3);
+  const made = makeFetch({ strokes: [], clearedAt: null, clearedBy: '' });
+  const ctx = context(made.fetchStub);
+  try {
+    const res = await onRequestGet({ env: d1Env(ctx, fake), request: getRequest() });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.deepEqual(json.strokes.map(s => s.id), ['s1', 's2']);
+    assert.equal(json.version, 3);
+  } finally { ctx.restore(); }
+});
+
+test('D1: add stores a stroke and bumps the version', async () => {
+  const fake = new FakeD1();
+  seedD1(fake, [strokeA], 3);
+  const made = makeFetch({ strokes: [], clearedAt: null, clearedBy: '' });
+  const ctx = context(made.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: d1Env(ctx, fake),
+      request: postRequest({
+        action: 'add', user: 'Charlotte',
+        stroke: { color: '#E56B9D', points: [[0.5, 0.5], [0.6, 0.6]] }
+      })
+    });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(json.ok, true);
+    assert.equal(json.strokes.length, 2);
+    assert.equal(json.version, 4);
+    assert.equal(fake.row.version, 4);
+  } finally { ctx.restore(); }
+});
+
+test('D1: add survives a clash with the other person’s save', async () => {
+  const fake = new FakeD1();
+  seedD1(fake, [strokeA], 0);
+  fake.partnerStroke = { ...strokeB, id: 's-partner' };
+  const made = makeFetch({ strokes: [], clearedAt: null, clearedBy: '' });
+  const ctx = context(made.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: d1Env(ctx, fake),
+      request: postRequest({
+        action: 'add', user: 'Luke',
+        stroke: { color: '#143f5f', points: [[0.3, 0.3], [0.4, 0.4]] }
+      })
+    });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(json.ok, true);
+    // The partner's stroke and ours are both there — nothing lost.
+    assert.deepEqual(json.strokes.map(s => s.id), ['s1', 's-partner', json.stroke.id]);
+    assert.equal(fake.row.version, 2);
+  } finally { ctx.restore(); }
+});
+
+test('D1: undo survives a clash with the other person’s save', async () => {
+  const fake = new FakeD1();
+  seedD1(fake, [strokeA, strokeB], 0);
+  fake.partnerStroke = { ...strokeB, id: 's-partner' };
+  const made = makeFetch({ strokes: [], clearedAt: null, clearedBy: '' });
+  const ctx = context(made.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: d1Env(ctx, fake),
+      request: postRequest({ action: 'undo', user: 'Luke' })
+    });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(json.ok, true);
+    // Luke's own stroke goes; both of Charlotte's stay.
+    assert.deepEqual(json.strokes.map(s => s.id), ['s2', 's-partner']);
+  } finally { ctx.restore(); }
+});
+
+test('D1: first use seeds the board from the GitHub file', async () => {
+  const fake = new FakeD1();
+  const made = makeFetch({ strokes: [strokeA, strokeB], clearedAt: null, clearedBy: '' });
+  const ctx = context(made.fetchStub);
+  try {
+    const res = await onRequestGet({ env: d1Env(ctx, fake), request: getRequest() });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.deepEqual(json.strokes.map(s => s.id), ['s1', 's2']);
+    assert.equal(fake.tableExists, true);
+    assert.equal(JSON.parse(fake.row.strokes).length, 2);
+  } finally { ctx.restore(); }
+});

@@ -145,7 +145,7 @@ export function applyClear(user) {
   };
 }
 
-async function getStore(context) {
+async function getStoreGitHub(context) {
   const { env } = context;
   const repo = env.GITHUB_REPO;
   const token = env.GITHUB_TOKEN;
@@ -180,7 +180,7 @@ async function getStore(context) {
   };
 }
 
-async function saveStore(context, store, message) {
+async function saveStoreGitHub(context, store, message) {
   const { env } = context;
   const repo = env.GITHUB_REPO;
   const token = env.GITHUB_TOKEN;
@@ -213,6 +213,117 @@ async function saveStore(context, store, message) {
   return json.content?.sha || null;
 }
 
+// --- D1 store (the proper home for the board) ---
+//
+// The whole board lives in one row of one table, so a poll reads
+// exactly one row and a save writes exactly one row. Saves use the
+// row's version number the same way the GitHub store used the file
+// sha: a save only lands when the version is still the one we read,
+// so two people saving at once cannot silently overwrite each other.
+
+const D1_SELECT =
+  'SELECT strokes, cleared_at, cleared_by, version FROM whiteboard WHERE id = 1';
+
+function hasD1(context) {
+  return Boolean(context.env && context.env.WHITEBOARD_DB);
+}
+
+async function ensureD1Table(db) {
+  await db.prepare(
+    `CREATE TABLE IF NOT EXISTS whiteboard (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      strokes TEXT NOT NULL DEFAULT '[]',
+      cleared_at TEXT,
+      cleared_by TEXT NOT NULL DEFAULT '',
+      version INTEGER NOT NULL DEFAULT 0
+    )`
+  ).run();
+}
+
+function parseD1Row(row) {
+  let strokes = [];
+  try {
+    strokes = JSON.parse(row.strokes || '[]');
+  } catch {
+    strokes = [];
+  }
+  return {
+    strokes: Array.isArray(strokes) ? strokes : [],
+    clearedAt: typeof row.cleared_at === 'string' ? row.cleared_at : null,
+    clearedBy: typeof row.cleared_by === 'string' ? row.cleared_by : '',
+    version: Number(row.version) || 0
+  };
+}
+
+async function getStoreD1(context) {
+  const db = context.env.WHITEBOARD_DB;
+  let row;
+  try {
+    row = await db.prepare(D1_SELECT).first();
+  } catch (e) {
+    // First use: the table does not exist yet.
+    if (/no such table/i.test(e.message || '')) {
+      await ensureD1Table(db);
+      row = await db.prepare(D1_SELECT).first();
+    } else {
+      throw e;
+    }
+  }
+  if (!row) {
+    // First use: carry tonight's drawing over from the GitHub file
+    // so the move does not wipe the board. If GitHub has nothing
+    // (or is not configured), the board simply starts empty.
+    const seeded = await getStoreGitHub(context).catch(() => ({
+      strokes: [], clearedAt: null, clearedBy: '', sha: null
+    }));
+    const strokes = Array.isArray(seeded.strokes) ? seeded.strokes : [];
+    try {
+      await db.prepare(
+        'INSERT INTO whiteboard (id, strokes, cleared_at, cleared_by, version) VALUES (1, ?, ?, ?, 0)'
+      ).bind(JSON.stringify(strokes), seeded.clearedAt, seeded.clearedBy || '').run();
+    } catch (e) {
+      // Another request seeded the board a moment before us.
+    }
+    row = await db.prepare(D1_SELECT).first();
+    if (!row) return { strokes, clearedAt: seeded.clearedAt, clearedBy: seeded.clearedBy || '', version: 0 };
+  }
+  return parseD1Row(row);
+}
+
+async function saveStoreD1(context, store, message) {
+  const db = context.env.WHITEBOARD_DB;
+  const res = await db.prepare(
+    'UPDATE whiteboard SET strokes = ?, cleared_at = ?, cleared_by = ?, version = version + 1 WHERE id = 1 AND version = ?'
+  ).bind(JSON.stringify(store.strokes), store.clearedAt, store.clearedBy, store.version).run();
+  const changed = res && res.meta ? res.meta.changes : 0;
+  if (!changed) {
+    // The version moved since we read it — the other person's save
+    // landed first. Same as a GitHub sha clash: re-read and retry.
+    const error = new Error('Whiteboard changed while saving');
+    error.isConflict = true;
+    throw error;
+  }
+  return store.version + 1;
+}
+
+// The board's store: D1 when the binding is configured (production),
+// the GitHub file otherwise (previews, which have no D1 binding).
+async function getStore(context) {
+  return hasD1(context) ? getStoreD1(context) : getStoreGitHub(context);
+}
+
+// Returns { sha, version }: the GitHub file sha, or the D1 row's new
+// version number. Throws a conflict error when the board changed
+// underneath us.
+async function saveStore(context, store, message) {
+  if (hasD1(context)) {
+    const version = await saveStoreD1(context, store, message);
+    return { sha: null, version };
+  }
+  const sha = await saveStoreGitHub(context, store, message);
+  return { sha, version: null };
+}
+
 // A save that clashes with the other person's save is worth
 // retrying, not dropping. Five tries with a growing pause is
 // plenty: clashes are milliseconds apart, not seconds.
@@ -233,7 +344,7 @@ export async function onRequestGet(context) {
       return jsonResponse({ strokes: [], clearedAt: null, clearedBy: '', error: 'Missing GitHub configuration' }, 500);
     }
     const store = await getStore(context);
-    return jsonResponse({ strokes: store.strokes, clearedAt: store.clearedAt, clearedBy: store.clearedBy, sha: store.sha });
+    return jsonResponse({ strokes: store.strokes, clearedAt: store.clearedAt, clearedBy: store.clearedBy, sha: store.sha || null, version: typeof store.version === 'number' ? store.version : null });
   } catch (e) {
     return jsonResponse({ strokes: [], clearedAt: null, clearedBy: '', error: e.message }, 500);
   }
@@ -311,8 +422,8 @@ export async function onRequestPost(context) {
       }
 
       try {
-        const sha = await saveStore(context, store, message);
-        return jsonResponse({ ok: true, sha, strokes: store.strokes, clearedAt: store.clearedAt, clearedBy: store.clearedBy, ...result });
+        const saved = await saveStore(context, store, message);
+        return jsonResponse({ ok: true, sha: saved.sha, version: saved.version, strokes: store.strokes, clearedAt: store.clearedAt, clearedBy: store.clearedBy, ...result });
       } catch (e) {
         if (isConflictError(e) && attempt < MAX_SAVE_ATTEMPTS) {
           await sleep(50 * attempt);
