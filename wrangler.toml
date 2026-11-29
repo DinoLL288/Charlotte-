@@ -3,6 +3,11 @@ name = "charlotte"
 pages_build_output_dir = "."
 compatibility_date = "2026-10-31"
 
+[[d1_databases]]
+binding = "WHITEBOARD_DB"
+database_name = "charlotte-whiteboard"
+database_id = "ade51581-08d1-4145-9013-62db70c85cf7"
+
 [vars]
 B2_ENDPOINT = "https://s3.eu-central-003.backblazeb2.com"
 B2_REGION = "eu-central-003"
