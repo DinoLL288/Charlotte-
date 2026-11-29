@@ -170,40 +170,6 @@
 
     .composer textarea { min-height: 96px; resize: vertical; }
 
-    .photo-pick {
-      flex-direction: row !important;
-      align-items: center;
-      gap: 12px !important;
-      flex-wrap: wrap;
-      padding: 12px 14px;
-      border: 1px dashed #b9cfdf;
-      border-radius: 12px;
-      background: #f7fbfe;
-      letter-spacing: normal;
-      text-transform: none;
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: #3f637e;
-      cursor: pointer;
-    }
-
-    .photo-pick input[type="file"] { display: none; }
-
-    .photo-pick .pick-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: #e8f3fb;
-      font-size: 1rem;
-    }
-
-    .photo-pick .pick-text { flex: 1; min-width: 140px; }
-    .photo-pick .pick-text strong { display: block; color: #123a58; font-size: 0.9rem; }
-    .photo-pick .pick-text span { font-weight: 500; color: #67849a; font-size: 0.8rem; }
-
     .button {
       border: 0;
       border-radius: 999px;
@@ -467,14 +433,6 @@
       <label for="momentBody">What happened?
         <textarea id="momentBody" maxlength="2000" placeholder="A few words about it…"></textarea>
       </label>
-      <label class="photo-pick" for="momentPhoto">
-        <span class="pick-icon" aria-hidden="true">📷</span>
-        <span class="pick-text">
-          <strong id="photoPickTitle">Add a photo</strong>
-          <span id="photoPickHint">Optional — makes it a proper memory</span>
-        </span>
-        <input id="momentPhoto" type="file" accept="image/*">
-      </label>
       <div class="form-actions">
         <button class="button" id="addMoment" type="submit">Add to timeline</button>
         <span class="status" id="status" role="status"></span>
@@ -493,9 +451,6 @@
     const momentTitle = document.getElementById('momentTitle');
     const momentDate = document.getElementById('momentDate');
     const momentBody = document.getElementById('momentBody');
-    const momentPhoto = document.getElementById('momentPhoto');
-    const photoPickTitle = document.getElementById('photoPickTitle');
-    const photoPickHint = document.getElementById('photoPickHint');
     const addMoment = document.getElementById('addMoment');
     const statusEl = document.getElementById('status');
     const timeline = document.getElementById('timeline');
@@ -568,7 +523,7 @@
       if (!ordered.length) {
         const empty = document.createElement('div');
         empty.className = 'empty';
-        empty.innerHTML = '<strong>No moments yet</strong>Add our first one above — a photo and a date is all it takes.';
+        empty.innerHTML = '<strong>No moments yet</strong>Add our first one above — a date and a few words is all it takes.';
         timeline.appendChild(empty);
         return;
       }
@@ -617,18 +572,6 @@
       if (!res.ok) throw new Error(json.error || 'Something went wrong');
       currentSha = json.sha || currentSha;
       return json;
-    }
-
-    async function uploadPhoto(file) {
-      const data = new FormData();
-      data.append('photo', file);
-      data.append('uploadedBy', user);
-      data.append('folder', 'Timeline');
-
-      const res = await fetch('/api/upload', { method: 'POST', body: data });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Photo upload failed');
-      return json.url || ('/' + json.path);
     }
 
     async function loadMoments() {
@@ -695,41 +638,24 @@
       }
     }
 
-    momentPhoto.addEventListener('change', () => {
-      const file = momentPhoto.files && momentPhoto.files[0];
-      if (!file) {
-        photoPickTitle.textContent = 'Add a photo';
-        photoPickHint.textContent = 'Optional — makes it a proper memory';
-        return;
-      }
-      photoPickTitle.textContent = file.name;
-      photoPickHint.textContent = Math.round(file.size / 1024) + ' KB — will be uploaded';
-    });
-
     momentForm.addEventListener('submit', async event => {
       event.preventDefault();
 
       const title = momentTitle.value.trim();
       const date = momentDate.value;
       const body = momentBody.value.trim();
-      const file = momentPhoto.files && momentPhoto.files[0];
-
       if (!date) {
         statusEl.textContent = 'Pick a date first';
         return;
       }
-      if (!title && !body && !file) {
-        statusEl.textContent = 'Add a photo, a title, or a few words';
+      if (!title && !body) {
+        statusEl.textContent = 'Add a title or a few words';
         return;
       }
 
       addMoment.disabled = true;
       try {
-        let photo = '';
-        if (file) {
-          statusEl.textContent = 'Uploading photo…';
-          photo = await uploadPhoto(file);
-        }
+        const photo = '';
 
         statusEl.textContent = 'Saving…';
         const json = await postTimeline({
@@ -742,8 +668,6 @@
 
         momentForm.reset();
         momentDate.value = todayLocal();
-        photoPickTitle.textContent = 'Add a photo';
-        photoPickHint.textContent = 'Optional — makes it a proper memory';
         statusEl.textContent = 'Saved 🤍';
         render();
       } catch (e) {
