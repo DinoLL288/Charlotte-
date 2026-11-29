@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d2c44">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Charlotte">
+  <script src="assets/js/site-shell-guard.js"></script>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Whiteboard · Draw together</title>
+  <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
+  <link rel="stylesheet" href="assets/css/site-bundle.css" data-site-polish="true" data-site-theme="true">
+  <style>
+    .hero{padding:78px 20px 66px;text-align:center;color:#fff;background:linear-gradient(160deg,#0d2c44,#2a78a8)}.hero .eyebrow{color:var(--gold-soft)}.hero h1{margin:10px 0;font-size:clamp(2.2rem,7vw,3.5rem);font-weight:400}.hero p:last-child{max-width:54ch;margin:0 auto;color:#e6f3fc;line-height:1.6}.top-bar{position:absolute;top:16px;left:16px;z-index:2}.shell{width:min(920px,100%);margin:-30px auto 60px;padding:0 18px;position:relative}
+    .toolbar{padding:16px;border-radius:20px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(29,90,128,.1);margin-bottom:14px}
+    .tool-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+    .tool-row:last-child{margin-bottom:0}
+    .tool-label{font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8a6d2b;width:64px;flex:none}
+    .swatch{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #c8dceb;cursor:pointer;padding:0}
+    .swatch.active{box-shadow:0 0 0 2px #143f5f}
+    .tool-btn{border:1px solid #c8dceb;border-radius:999px;padding:8px 14px;color:#315d78;background:#fff;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}
+    .tool-btn.active{color:#fff;background:#143f5f;border-color:#143f5f}
+    .tool-btn.danger{color:#8a5238;border-color:#e8d4c9}
+    .tool-btn.danger.active{color:#fff;background:#8a5238;border-color:#8a5238}
+    .board-wrap{position:relative;height:min(62vh,560px);min-height:380px;border-radius:20px;background:#fff;border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(29,90,128,.1);overflow:hidden}
+    .board-wrap.grid-on{background-color:#fff;background-image:linear-gradient(#dce9f0 1px,transparent 1px),linear-gradient(90deg,#dce9f0 1px,transparent 1px),linear-gradient(#b9d2de 1px,transparent 1px),linear-gradient(90deg,#b9d2de 1px,transparent 1px);background-size:28px 28px,28px 28px,140px 140px,140px 140px}
+    #board{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+    .status{min-height:1.4em;margin:12px 0 0;color:#73591f;font-weight:700}
+    .counts{color:#5c7c93;font-size:.85rem;margin-top:4px}
+    .hint{color:#5c7c93;font-size:.85rem;line-height:1.5;margin:14px 2px 0}
+  </style>
+</head>
+<body>
+  <div class="top-bar"><a class="button" href="index.html">← Back to hub</a></div>
+  <header class="hero"><p class="eyebrow">Draw it out together</p><h1>Whiteboard</h1><p>One shared board for both of you. Draw with a finger or a mouse — whatever the other person draws shows up here within a couple of seconds.</p></header>
+  <main class="shell">
+    <div class="toolbar">
+      <div class="tool-row" id="colourRow">
+        <span class="tool-label">Pen</span>
+        <button class="swatch active" type="button" data-color="#143f5f" style="background:#143f5f" aria-label="Navy pen"></button>
+        <button class="swatch" type="button" data-color="#2a78a8" style="background:#2a78a8" aria-label="Blue pen"></button>
+        <button class="swatch" type="button" data-color="#e56b9d" style="background:#e56b9d" aria-label="Pink pen"></button>
+        <button class="swatch" type="button" data-color="#2e9e6b" style="background:#2e9e6b" aria-label="Green pen"></button>
+        <button class="swatch" type="button" data-color="#c9a24b" style="background:#c9a24b" aria-label="Gold pen"></button>
+        <button class="swatch" type="button" data-color="#222222" style="background:#222222" aria-label="Black pen"></button>
+      </div>
+      <div class="tool-row" id="sizeRow">
+        <span class="tool-label">Size</span>
+        <button class="tool-btn" type="button" data-size="small">Thin</button>
+        <button class="tool-btn active" type="button" data-size="medium">Medium</button>
+        <button class="tool-btn" type="button" data-size="large">Thick</button>
+      </div>
+      <div class="tool-row" id="toolRow">
+        <span class="tool-label">Tool</span>
+        <button class="tool-btn active" type="button" data-tool="pen">✏️ Pen</button>
+        <button class="tool-btn" type="button" data-tool="eraser">🧽 Eraser</button>
+        <button class="tool-btn active" type="button" id="gridToggle">▦ Squared paper: on</button>
+        <button class="tool-btn" type="button" id="undoBtn">↩️ Undo mine</button>
+        <button class="tool-btn danger" type="button" id="clearBtn">🗑️ Clear board</button>
+      </div>
+    </div>
+    <div class="board-wrap grid-on" id="boardWrap">
+      <canvas id="board" aria-label="Shared whiteboard — draw here"></canvas>
+    </div>
+    <p class="status" id="boardStatus" role="status">Loading the board…</p>
+    <p class="counts" id="boardCounts"></p>
+    <p class="hint">Squared paper is on by default — handy for maths. Clearing wipes the board for both of you, and Undo only ever removes your own last stroke, never the other person's.</p>
+  </main>
+  <script defer src="assets/js/dialog.js"></script><script src="assets/js/avatar.js"></script>
+  <script src="assets/js/whiteboard.js?v=1"></script>
+<script defer src="assets/js/stickers-overlay.js"></script>
+</body>
+</html>
