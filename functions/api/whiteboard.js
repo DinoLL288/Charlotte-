@@ -202,9 +202,28 @@ async function saveStore(context, store, message) {
   );
   const json = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(json.message || 'GitHub API error');
+    const error = new Error(json.message || 'GitHub API error');
+    // 409 means the file changed since we read it — almost always
+    // because the other person saved a stroke a moment before us.
+    // That is recoverable: re-read and try again, it is not a
+    // failure of the stroke itself.
+    if (response.status === 409) error.isConflict = true;
+    throw error;
   }
   return json.content?.sha || null;
+}
+
+// A save that clashes with the other person's save is worth
+// retrying, not dropping. Five tries with a growing pause is
+// plenty: clashes are milliseconds apart, not seconds.
+const MAX_SAVE_ATTEMPTS = 5;
+
+function isConflictError(error) {
+  return Boolean(error && error.isConflict);
+}
+
+function sleep(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms); });
 }
 
 export async function onRequestGet(context) {
@@ -236,50 +255,78 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: 'Invalid request body' }, 400);
     }
 
-    const store = await getStore(context);
     const action = body.action || '';
     const user = normalizePerson(body.user);
-    let message = '';
-    let result = {};
 
+    // Validate before the retry loop: a bad request is not a clash
+    // and must not be retried. For 'add' the stroke is normalised
+    // once, so a retry saves the exact same stroke, not a copy.
+    if (action !== 'add' && action !== 'undo' && action !== 'clear') {
+      return jsonResponse({ error: 'Unknown action', received: action }, 400);
+    }
+    let stroke = null;
     if (action === 'add') {
-      const stroke = normalizeStroke(body.stroke, user);
+      stroke = normalizeStroke(body.stroke, user);
       if (!stroke) {
         return jsonResponse({ error: 'Draw something first' }, 400);
       }
-      store.strokes = capStrokes([...store.strokes, stroke]);
-      message = `Whiteboard stroke by ${stroke.author}`;
-      result = { id: stroke.id, stroke };
-    } else if (action === 'undo') {
-      // Only your own last stroke is undone — never the other
-      // person's drawing.
-      let index = -1;
-      for (let i = store.strokes.length - 1; i >= 0; i--) {
-        if (store.strokes[i] && store.strokes[i].author === user) {
-          index = i;
-          break;
-        }
-      }
-      if (index === -1) {
-        return jsonResponse({ error: 'Nothing of yours to undo' }, 404);
-      }
-      const removed = store.strokes.splice(index, 1)[0];
-      message = `Whiteboard undo by ${user}`;
-      result = { id: removed.id };
-    } else if (action === 'clear') {
-      // Clearing is shared: it wipes the board for both of them.
-      const cleared = applyClear(user);
-      store.strokes = cleared.strokes;
-      store.clearedAt = cleared.clearedAt;
-      store.clearedBy = cleared.clearedBy;
-      message = `Whiteboard cleared by ${user}`;
-      result = { clearedAt: store.clearedAt, clearedBy: store.clearedBy };
-    } else {
-      return jsonResponse({ error: 'Unknown action', received: action }, 400);
     }
 
-    const sha = await saveStore(context, store, message);
-    return jsonResponse({ ok: true, sha, strokes: store.strokes, clearedAt: store.clearedAt, clearedBy: store.clearedBy, ...result });
+    // Read, change, save — and when the save clashes with the other
+    // person's save a moment earlier, read the fresh board and try
+    // again instead of dropping the stroke.
+    for (let attempt = 1; attempt <= MAX_SAVE_ATTEMPTS; attempt++) {
+      const store = await getStore(context);
+      let message = '';
+      let result = {};
+
+      if (action === 'add') {
+        store.strokes = capStrokes([...store.strokes, stroke]);
+        message = `Whiteboard stroke by ${stroke.author}`;
+        result = { id: stroke.id, stroke };
+      } else if (action === 'undo') {
+        // Only your own last stroke is undone — never the other
+        // person's drawing.
+        let index = -1;
+        for (let i = store.strokes.length - 1; i >= 0; i--) {
+          if (store.strokes[i] && store.strokes[i].author === user) {
+            index = i;
+            break;
+          }
+        }
+        if (index === -1) {
+          return jsonResponse({ error: 'Nothing of yours to undo' }, 404);
+        }
+        const removed = store.strokes.splice(index, 1)[0];
+        message = `Whiteboard undo by ${user}`;
+        result = { id: removed.id };
+      } else {
+        // Clearing is shared: it wipes the board for both of them.
+        const cleared = applyClear(user);
+        store.strokes = cleared.strokes;
+        store.clearedAt = cleared.clearedAt;
+        store.clearedBy = cleared.clearedBy;
+        message = `Whiteboard cleared by ${user}`;
+        result = { clearedAt: store.clearedAt, clearedBy: store.clearedBy };
+      }
+
+      try {
+        const sha = await saveStore(context, store, message);
+        return jsonResponse({ ok: true, sha, strokes: store.strokes, clearedAt: store.clearedAt, clearedBy: store.clearedBy, ...result });
+      } catch (e) {
+        if (isConflictError(e) && attempt < MAX_SAVE_ATTEMPTS) {
+          await sleep(50 * attempt);
+          continue;
+        }
+        if (isConflictError(e)) {
+          // Still clashing after every retry: say so in plain words
+          // instead of leaking GitHub's "sha does not match".
+          return jsonResponse({ error: 'The board kept changing while saving — please try again' }, 500);
+        }
+        throw e;
+      }
+    }
+    return jsonResponse({ error: 'The board kept changing while saving — please try again' }, 500);
   } catch (e) {
     return jsonResponse({ error: e.message || 'Internal server error' }, 500);
   }

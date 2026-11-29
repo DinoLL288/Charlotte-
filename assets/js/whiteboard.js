@@ -14,10 +14,11 @@
 
   var strokes = [];      // strokes confirmed by the server
   var pending = [];      // strokes drawn locally, save in flight
+  var saveQueue = [];    // strokes waiting to be saved, in draw order
+  var saving = false;    // a save is in flight
   var knownIds = {};
   var lastClearedAt = null;
   var polling = false;
-  var posting = false;
 
   var tool = 'pen';
   var color = '#143f5f';
@@ -138,8 +139,20 @@
     saveStroke(finished);
   }
 
+  // Strokes are saved one at a time, in the order they were drawn.
+  // Sending them all at once used to clash on the server and the
+  // loser was deleted — now each waits its turn, and a stroke that
+  // fails is tried again instead of being thrown away.
   function saveStroke(stroke) {
-    posting = true;
+    saveQueue.push({ stroke: stroke, attempts: 0 });
+    processSaveQueue();
+  }
+
+  function processSaveQueue() {
+    if (saving || saveQueue.length === 0) return;
+    saving = true;
+    var item = saveQueue[0];
+    var stroke = item.stroke;
     setStatus('Saving…');
     fetch('/api/whiteboard', {
       method: 'POST',
@@ -156,16 +169,29 @@
           out.json.strokes.forEach(function (s) { knownIds[s.id] = true; });
           if (out.json.clearedAt !== undefined) lastClearedAt = out.json.clearedAt;
         }
+        saveQueue.shift();
         render();
-        setStatus('Saved ✓');
+        saving = false;
+        setStatus(saveQueue.length ? 'Saving…' : 'Saved ✓');
+        processSaveQueue();
       })
       .catch(function (err) {
-        // Drop the unsaved stroke so the board matches the server.
+        item.attempts += 1;
+        if (item.attempts < 3) {
+          // Usually just a clash with the other person's save — wait
+          // a beat and try the same stroke again.
+          saving = false;
+          setTimeout(processSaveQueue, 300 * item.attempts);
+          return;
+        }
+        // Give up on this one so the rest can still save.
+        saveQueue.shift();
         pending = pending.filter(function (p) { return p.id !== stroke.id; });
         render();
         setStatus(err.message || 'Could not save that stroke — check your connection and try again.');
-      })
-      .finally(function () { posting = false; });
+        saving = false;
+        processSaveQueue();
+      });
   }
 
   function poll() {
@@ -289,6 +315,9 @@
         if (!out.res.ok) throw new Error(out.json.error || 'Could not clear the board');
         strokes = [];
         pending = [];
+        // Anything still waiting to save was drawn before the clear
+        // — drop it so it cannot reappear on the empty board.
+        saveQueue.length = 0;
         knownIds = {};
         lastClearedAt = out.json.clearedAt || lastClearedAt;
         render();

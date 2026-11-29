@@ -255,3 +255,117 @@ test('applyClear returns an empty board stamped with the clearer', () => {
   assert.equal(typeof cleared.clearedAt, 'string');
   assert.equal(applyClear('Nobody').clearedBy, 'Unknown');
 });
+
+// A stub that behaves like GitHub when two people save at once: the
+// first PUT finds the file changed underneath it (the other person's
+// stroke landed in between) and gets a 409; the retry reads the fresh
+// file and succeeds instead of dropping the stroke.
+function makeRacingFetch(initialStore) {
+  let current = JSON.parse(JSON.stringify(initialStore));
+  let sha = 'sha-1';
+  let putCalls = 0;
+  const fetchStub = async function (url, options) {
+    const method = (options && options.method) || 'GET';
+    if (method === 'GET') {
+      return new Response(JSON.stringify({
+        content: b64(JSON.stringify(current)),
+        sha
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    putCalls++;
+    const body = JSON.parse(options.body);
+    if (putCalls === 1) {
+      // The other person's save lands between our read and our write.
+      current = {
+        strokes: [...current.strokes, { ...strokeB, id: 's-partner' }],
+        clearedAt: current.clearedAt,
+        clearedBy: current.clearedBy
+      };
+      sha = 'sha-2';
+      return new Response(JSON.stringify({ message: 'sha does not match' }), {
+        status: 409, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (body.sha !== sha) {
+      return new Response(JSON.stringify({ message: 'sha does not match' }), {
+        status: 409, headers: { 'content-type': 'application/json' }
+      });
+    }
+    current = JSON.parse(Buffer.from(body.content, 'base64').toString('utf8'));
+    sha = 'sha-' + (putCalls + 1);
+    return new Response(JSON.stringify({ content: { sha } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  return {
+    fetchStub,
+    savedStore: function () { return current; },
+    putCalls: function () { return putCalls; }
+  };
+}
+
+test('add survives a clash with the other person’s save', async () => {
+  const made = makeRacingFetch({ strokes: [strokeA], clearedAt: null, clearedBy: '' });
+  const ctx = context(made.fetchStub);
+  try {
+    const res = await onRequestPost({
+      ...ctx,
+      request: postRequest({
+        action: 'add', user: 'Luke',
+        stroke: { color: '#143f5f', points: [[0.3, 0.3], [0.4, 0.4]] }
+      })
+    });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(json.ok, true);
+    // The partner's stroke and ours are both there — nothing lost.
+    assert.deepEqual(json.strokes.map(s => s.id), ['s1', 's-partner', json.stroke.id]);
+    assert.equal(made.putCalls(), 2);
+    assert.equal(made.savedStore().strokes.length, 3);
+  } finally { ctx.restore(); }
+});
+
+test('undo survives a clash with the other person’s save', async () => {
+  const made = makeRacingFetch({ strokes: [strokeA, strokeB], clearedAt: null, clearedBy: '' });
+  const ctx = context(made.fetchStub);
+  try {
+    const res = await onRequestPost({ ...ctx, request: postRequest({ action: 'undo', user: 'Luke' }) });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(json.ok, true);
+    // Luke's own stroke goes; both of Charlotte's stay.
+    assert.deepEqual(json.strokes.map(s => s.id), ['s2', 's-partner']);
+    assert.equal(made.putCalls(), 2);
+  } finally { ctx.restore(); }
+});
+
+test('gives up after repeated clashes instead of retrying forever', async () => {
+  let putCalls = 0;
+  const fetchStub = async function (url, options) {
+    const method = (options && options.method) || 'GET';
+    if (method === 'GET') {
+      return new Response(JSON.stringify({
+        content: b64(JSON.stringify({ strokes: [], clearedAt: null, clearedBy: '' })),
+        sha: 'abc123'
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    putCalls++;
+    return new Response(JSON.stringify({ message: 'sha does not match' }), {
+      status: 409, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const ctx = context(fetchStub);
+  try {
+    const res = await onRequestPost({
+      ...ctx,
+      request: postRequest({
+        action: 'add', user: 'Luke',
+        stroke: { color: '#143f5f', points: [[0.3, 0.3]] }
+      })
+    });
+    assert.equal(res.status, 500);
+    const json = await res.json();
+    assert.match(json.error, /kept changing/);
+    assert.equal(putCalls, 5);
+  } finally { ctx.restore(); }
+});
