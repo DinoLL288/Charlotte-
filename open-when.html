@@ -48,6 +48,13 @@
     .letter .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
     .btn { border: 1px solid #143f5f; border-radius: 999px; padding: 11px 22px; color: #fff; background: #143f5f; font: inherit; font-weight: 700; font-size: .95rem; cursor: pointer; }
     .btn.secondary { color: #315d78; background: #eef7fb; border-color: #cddfe8; }
+    .edit-area { display: none; margin-top: 6px; }
+    .edit-area.open { display: block; }
+    .edit-area textarea { width: 100%; min-height: 220px; box-sizing: border-box; padding: 14px; border-radius: 12px; border: 1px solid #cddfe8; background: #fff; color: #22303c; font: inherit; font-size: 1rem; line-height: 1.6; resize: vertical; }
+    .edit-hint { margin: 8px 0 0; font-size: .85rem; color: #5c7c93; line-height: 1.5; }
+    .edit-status { min-height: 1.3em; margin: 10px 0 0; font-size: .9rem; font-weight: 700; color: #73591f; }
+    .luke-note { display: none; margin: 14px 0 0; text-align: center; color: #7a5d1a; font-size: .9rem; line-height: 1.5; }
+    .luke-note.show { display: block; }
   </style>
 </head>
 <body>
@@ -61,6 +68,7 @@
     <div class="count-banner" id="countBanner">💌 No letters opened yet</div>
     <div class="envelope-grid" id="envelopeGrid"></div>
     <p class="fine-print">Opened letters stay open &mdash; the seal remembers. You can read one again any time, as many times as you like.</p>
+    <p class="luke-note" id="lukeNote">You&rsquo;re Luke &mdash; open any letter and tap &ldquo;Edit this letter&rdquo; to write it in your own words. Charlotte only ever sees what you save.</p>
   </main>
 
   <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="letterTitle">
@@ -70,7 +78,17 @@
       <hr class="letter-rule">
       <div id="letterBody"></div>
       <p class="signoff">Love you always, Luke 🤍</p>
+      <div class="edit-area" id="editArea">
+        <textarea id="editText" aria-label="Your letter in your own words"></textarea>
+        <p class="edit-hint">Write it how you&rsquo;d say it. Leave a blank line between paragraphs &mdash; each block becomes its own paragraph.</p>
+        <p class="edit-status" id="editStatus"></p>
+        <div class="actions">
+          <button class="btn" id="saveEditBtn" type="button">Save my words</button>
+          <button class="btn secondary" id="cancelEditBtn" type="button">Cancel</button>
+        </div>
+      </div>
       <div class="actions">
+        <button class="btn secondary" id="editBtn" type="button" style="display:none">✏️ Edit this letter</button>
         <button class="btn" id="sealBtn" type="button">Seal it back up</button>
       </div>
     </article>
@@ -80,22 +98,46 @@
     import { OPEN_WHEN_LETTERS, loadOpened, saveOpened, markOpened, openedCount, formatOpenedDate, escapeHtml } from './assets/js/open-when-letters.js';
 
     var user = localStorage.getItem('charlotte-user') || 'guest';
+    var isLuke = user === 'Luke';
     var opened = loadOpened(localStorage, user);
     var grid = document.getElementById('envelopeGrid');
     var banner = document.getElementById('countBanner');
     var overlay = document.getElementById('overlay');
+    var editBtn = document.getElementById('editBtn');
+    var editArea = document.getElementById('editArea');
+    var editText = document.getElementById('editText');
+    var editStatus = document.getElementById('editStatus');
     var currentId = null;
+    var editing = false;
+
+    // The letters live in data/open-when.json via /api/open-when, so Luke's
+    // own words reach Charlotte's phone. When the API is unavailable
+    // (previews have no GitHub secrets), the built-in letters stand in.
+    var letters = OPEN_WHEN_LETTERS;
+    if (isLuke) document.getElementById('lukeNote').classList.add('show');
+
+    function findLetter(id) {
+      return letters.find(function (l) { return l.id === id; });
+    }
+
+    function renderLetterBody(letter) {
+      document.getElementById('letterEmoji').textContent = letter.emoji;
+      document.getElementById('letterTitle').textContent = letter.title;
+      document.getElementById('letterBody').innerHTML = letter.body.map(function (p) {
+        return '<p>' + escapeHtml(p) + '</p>';
+      }).join('');
+    }
 
     function renderCount() {
       var n = openedCount(opened);
-      var total = OPEN_WHEN_LETTERS.length;
+      var total = letters.length;
       banner.textContent = n === 0
         ? '💌 No letters opened yet'
         : '💌 ' + n + ' of ' + total + ' letters opened';
     }
 
     function renderGrid() {
-      grid.innerHTML = OPEN_WHEN_LETTERS.map(function (letter) {
+      grid.innerHTML = letters.map(function (letter) {
         var isOpened = Boolean(opened[letter.id]);
         var mark = isOpened
           ? '<span class="opened-mark">Opened ✓ ' + escapeHtml(formatOpenedDate(opened[letter.id])) + '</span>'
@@ -110,14 +152,12 @@
     }
 
     function openLetter(id) {
-      var letter = OPEN_WHEN_LETTERS.find(function (l) { return l.id === id; });
+      var letter = findLetter(id);
       if (!letter) return;
       currentId = id;
-      document.getElementById('letterEmoji').textContent = letter.emoji;
-      document.getElementById('letterTitle').textContent = letter.title;
-      document.getElementById('letterBody').innerHTML = letter.body.map(function (p) {
-        return '<p>' + escapeHtml(p) + '</p>';
-      }).join('');
+      renderLetterBody(letter);
+      exitEditMode();
+      editBtn.style.display = isLuke ? '' : 'none';
       overlay.classList.add('open');
       document.body.style.overflow = 'hidden';
       if (!opened[id]) {
@@ -133,6 +173,60 @@
       overlay.classList.remove('open');
       document.body.style.overflow = '';
       currentId = null;
+      exitEditMode();
+    }
+
+    function enterEditMode() {
+      var letter = findLetter(currentId);
+      if (!letter || !isLuke) return;
+      editing = true;
+      editText.value = letter.body.join('\n\n');
+      editStatus.textContent = '';
+      document.getElementById('letterBody').style.display = 'none';
+      editArea.classList.add('open');
+      editBtn.style.display = 'none';
+      editText.focus();
+    }
+
+    function exitEditMode() {
+      editing = false;
+      editArea.classList.remove('open');
+      document.getElementById('letterBody').style.display = '';
+      editStatus.textContent = '';
+    }
+
+    function saveEdit() {
+      var text = editText.value;
+      if (!text.trim()) {
+        editStatus.textContent = 'Write something first — an empty letter stays sealed.';
+        return;
+      }
+      editStatus.textContent = 'Saving…';
+      fetch('/api/open-when', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'edit', id: currentId, body: text, user: user })
+      })
+        .then(function (r) { return r.json().then(function (j) { return { status: r.status, json: j }; }); })
+        .then(function (result) {
+          if (result.status !== 200 || !result.json.ok) {
+            throw new Error((result.json && result.json.error) || 'Save failed');
+          }
+          if (Array.isArray(result.json.letters) && result.json.letters.length) {
+            letters = result.json.letters;
+          }
+          var letter = findLetter(currentId);
+          if (letter) renderLetterBody(letter);
+          renderGrid();
+          editStatus.textContent = 'Saved — that one is in your words now.';
+          setTimeout(function () { exitEditMode(); }, 1600);
+        })
+        .catch(function (e) {
+          var message = (e && e.message) || 'Save failed';
+          editStatus.textContent = /GitHub/i.test(message)
+            ? 'Couldn\u2019t save — previews can\u2019t save letters yet. It\u2019ll work once this is live.'
+            : 'Couldn\u2019t save that: ' + message;
+        });
     }
 
     grid.addEventListener('click', function (event) {
@@ -140,12 +234,28 @@
       if (btn) openLetter(btn.getAttribute('data-id'));
     });
     document.getElementById('sealBtn').addEventListener('click', closeLetter);
+    editBtn.addEventListener('click', enterEditMode);
+    document.getElementById('saveEditBtn').addEventListener('click', saveEdit);
+    document.getElementById('cancelEditBtn').addEventListener('click', exitEditMode);
     overlay.addEventListener('click', function (event) {
       if (event.target === overlay) closeLetter();
     });
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && overlay.classList.contains('open')) closeLetter();
     });
+
+    // Load Luke's saved words; keep the built-in letters when the API
+    // cannot be reached (preview) or has nothing saved yet.
+    fetch('/api/open-when', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && Array.isArray(j.letters) && j.letters.length) {
+          letters = j.letters;
+          renderGrid();
+          renderCount();
+        }
+      })
+      .catch(function () { /* Built-in letters stand in. */ });
 
     renderGrid();
     renderCount();

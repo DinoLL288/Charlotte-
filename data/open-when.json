@@ -1,0 +1,85 @@
+{
+  "letters": [
+    {
+      "id": "miss-me",
+      "emoji": "💌",
+      "title": "Open when you miss me",
+      "body": [
+        "Hi, my favourite person.",
+        "If you’re reading this, you miss me — and I want you to know I miss you too. Probably right this second, wherever I am.",
+        "So here’s a hug in letter form: close your eyes, picture me next to you, and know I’m thinking of you. It won’t be long until we’re together again.",
+        "Until then — I’m yours, always."
+      ]
+    },
+    {
+      "id": "cant-sleep",
+      "emoji": "🌙",
+      "title": "Open when you can’t sleep",
+      "body": [
+        "Hey, night owl. It’s late, your brain won’t switch off, and I’m probably asleep — sorry about that.",
+        "Try this: breathe in for four, out for six. Picture our favourite place. Count the good things about today, not the worries.",
+        "And if you’re still awake in ten minutes, that’s okay too. I’ll be here in the morning, and I’ll make you laugh about it."
+      ]
+    },
+    {
+      "id": "bad-day",
+      "emoji": "🌧️",
+      "title": "Open when you’re having a bad day",
+      "body": [
+        "Bad days happen, even to the best people. Today was one of them, and I’m sorry it was rough.",
+        "You don’t have to fix everything tonight. Drink something warm, put on something comfy, and let today be done.",
+        "Tomorrow is a fresh start, and I’ll be cheering you on — like always. You’re stronger than today made you feel."
+      ]
+    },
+    {
+      "id": "need-a-laugh",
+      "emoji": "😂",
+      "title": "Open when you need a laugh",
+      "body": [
+        "Emergency laugh, reporting for duty.",
+        "Why did the scarecrow win an award? Because he was outstanding in his field.",
+        "Okay, that one was terrible. But you smiled, didn’t you? That’s the whole job. Whenever you need another one, you know where to find me."
+      ]
+    },
+    {
+      "id": "need-courage",
+      "emoji": "💪",
+      "title": "Open when you need courage",
+      "body": [
+        "You’ve got this. Whatever is in front of you right now — the scary thing, the big step, the hard conversation — you can do it.",
+        "Remember all the things you’ve already done that once felt impossible? This is just the next one.",
+        "I’m so proud of you, and I’ll be right here when you come out the other side."
+      ]
+    },
+    {
+      "id": "amazing-day",
+      "emoji": "⭐",
+      "title": "Open when something amazing happened",
+      "body": [
+        "SOMETHING AMAZING HAPPENED AND I AM SO EXCITED FOR YOU.",
+        "I wish I could have seen your face when it happened. Tell me everything — every little detail — when you get a chance.",
+        "You deserve every good thing that comes your way. Now go celebrate. This one is yours."
+      ]
+    },
+    {
+      "id": "far-apart",
+      "emoji": "🌏",
+      "title": "Open when we feel far apart",
+      "body": [
+        "Distance is rubbish, I know. It doesn’t matter if it’s a few streets or a whole ocean — missing you feels the same.",
+        "But here’s the thing: you’re my favourite person whether you’re next to me or not. The distance doesn’t change that, not even a little.",
+        "So until we’re in the same place again — same sky, same us. Always."
+      ]
+    },
+    {
+      "id": "special-day",
+      "emoji": "🎉",
+      "title": "Open when it’s a special day",
+      "body": [
+        "Happy special day, my love. Birthday, anniversary, or just a day worth celebrating — I’m glad it’s today.",
+        "Thank you for being you: for every laugh, every late-night chat, every little moment that added up to us.",
+        "Here’s to today, and to all the special days still coming. I love you."
+      ]
+    }
+  ]
+}
