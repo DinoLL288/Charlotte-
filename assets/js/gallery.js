@@ -22,13 +22,6 @@
   let currentIndex = 0;
   let signedAt = 0;
   let refreshPromise = null;
-  let googleAccessToken = '';
-  let googleTokenExpiresAt = 0;
-  let googleGrantedScopes = '';
-  let googleTokenClient = null;
-  let googleClientIdPromise = null;
-  let googlePendingRequest = null;
-  const googlePhotosScopes = 'https://www.googleapis.com/auth/photoslibrary.appendonly https://www.googleapis.com/auth/photoslibrary.readonly.appcreateddata';
   const googleConnectButton = document.getElementById('googlePhotosConnect');
   const googleStatus = document.getElementById('googlePhotosStatus');
 
@@ -37,19 +30,6 @@
     googleStatus.textContent = message || '';
     googleStatus.dataset.tone = tone;
   }
-  function googleAuthMessage(code, detail) {
-    switch (code) {
-      case 'popup_closed': return 'Google sign-in was closed before it finished. Try Connect our shared Google Photos again.';
-      case 'popup_failed_to_open': return 'This browser blocked Google’s sign-in window. Allow pop-ups for this site, then try again.';
-      case 'access_denied': return 'Google did not allow access. Add the shared account (secretdino.ll27) as a test user on the OAuth consent screen, or submit the app for verification, then try again.';
-      case 'invalid_scope': return 'The Google app is not allowed to use the Photos scopes yet. Add photoslibrary.appendonly and photoslibrary.readonly.appcreateddata to the OAuth consent screen, then try again.';
-      case 'origin_mismatch': return 'This website is not an authorised JavaScript origin for the Google OAuth client. Add it in Google Cloud Console, then try again.';
-      case 'idpiframe_initialization_failed': return 'Google sign-in could not start in this browser. Third-party cookies may be blocked for this site.';
-      case 'interaction_required': return 'Google needs you to sign in again before it can connect our shared account.';
-      default: return `Google sign-in did not finish${code ? ` (${code})` : ''}.${detail ? ` ${detail}` : ''}`;
-    }
-  }
-
   const escapeHtml = value => { const el = document.createElement('span'); el.textContent = value || ''; return el.innerHTML; };
   const albumName = name => name === 'Old Photos' ? 'Older photos' : name === 'General' ? 'Our memories' : name;
   const photoDate = photo => {
@@ -60,108 +40,25 @@
   const groupKey = photo => { const date = photoDate(photo); return date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` : 'undated'; };
   const groupLabel = key => key === 'undated' ? 'A little while ago' : new Date(`${key}-01T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' });
 
-  async function waitForGoogleIdentity() {
-    for (let attempt = 0; attempt < 40; attempt++) {
-      if (window.google?.accounts?.oauth2) return;
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    throw new Error('Google sign-in did not load. Please refresh and try again.');
-  }
-  async function getGoogleClientId() {
-    if (!googleClientIdPromise) {
-      googleClientIdPromise = fetch('/api/youtube-config', { credentials: 'same-origin', cache: 'no-store' })
-        .then(async response => {
-          const config = await response.json().catch(() => ({}));
-          if (!response.ok || !config.clientId) throw new Error(config.error || 'Google Photos sign-in is not configured yet.');
-          return config.clientId;
-        })
-        .catch(error => { googleClientIdPromise = null; throw error; });
-    }
-    return googleClientIdPromise;
-  }
-  async function getGoogleTokenClient() {
-    if (googleTokenClient) return googleTokenClient;
-    await waitForGoogleIdentity();
-    const clientId = await getGoogleClientId();
-    if (!googleTokenClient) {
-      googleTokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: googlePhotosScopes,
-        // Replaced for every request below. Keeping the handlers present means a
-        // cancelled or blocked popup always rejects instead of hanging forever.
-        callback: () => {},
-        error_callback: () => {}
-      });
-    }
-    return googleTokenClient;
-  }
-  async function getGoogleAccessToken(prompt = '', options = {}) {
-    if (!options.force && googleAccessToken && Date.now() < googleTokenExpiresAt - 60_000) return googleAccessToken;
-    if (googlePendingRequest) return googlePendingRequest;
-    const client = await getGoogleTokenClient();
-    let pending;
-    pending = new Promise((resolve, reject) => {
-      let settled = false;
-      const timer = setTimeout(() => finish(reject, new Error('Google sign-in did not finish in time. Check that pop-ups are allowed, then try again.')), 120_000);
-      function finish(settle, value) {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (googlePendingRequest === pending) googlePendingRequest = null;
-        settle(value);
-      }
-      client.callback = response => {
-        if (response?.error || !response?.access_token) { finish(reject, new Error(googleAuthMessage(response?.error, response?.error_description))); return; }
-        googleAccessToken = response.access_token;
-        googleTokenExpiresAt = Date.now() + (Number(response.expires_in) || 3600) * 1000;
-        googleGrantedScopes = response.scope || '';
-        finish(resolve, googleAccessToken);
-      };
-      client.error_callback = error => finish(reject, new Error(googleAuthMessage(error?.type, error?.message)));
-      try { client.requestAccessToken({ prompt }); }
-      catch (error) { finish(reject, new Error(`Google sign-in could not start. ${error?.message || ''}`.trim())); }
-    });
-    googlePendingRequest = pending;
-    return pending;
-  }
   function resetGoogleConnection(label = 'Connect our shared Google Photos') {
-    googleAccessToken = '';
-    googleTokenExpiresAt = 0;
-    googleGrantedScopes = '';
+    GooglePhotos.reset();
     photos.forEach(photo => { if (photo.provider === 'google-photos') { photo.url = ''; photo.fullUrl = ''; } });
     if (googleConnectButton) googleConnectButton.textContent = label;
   }
   async function loadGooglePhotoUrls(allowPrompt = false) {
-    const googlePhotos = photos.filter(photo => photo.provider === 'google-photos');
-    const uniquePhotos = [...new Map(googlePhotos.map(photo => [photo.mediaItemId, photo])).values()];
-    if (!uniquePhotos.length) return 0;
-    if (!allowPrompt && (!googleAccessToken || Date.now() >= googleTokenExpiresAt - 60_000)) {
+    if (!allowPrompt && !GooglePhotos.isConnected()) {
       resetGoogleConnection('Connect our shared Google Photos');
       return 0;
     }
-    const token = await getGoogleAccessToken(allowPrompt ? 'consent' : '');
-    const byMediaId = new Map();
-    googlePhotos.forEach(photo => { if (!byMediaId.has(photo.mediaItemId)) byMediaId.set(photo.mediaItemId, []); byMediaId.get(photo.mediaItemId).push(photo); });
-    for (let start = 0; start < uniquePhotos.length; start += 50) {
-      const batch = uniquePhotos.slice(start, start + 50);
-      const query = new URLSearchParams();
-      batch.forEach(photo => query.append('mediaItemIds', photo.mediaItemId));
-      const response = await fetch(`https://photoslibrary.googleapis.com/v1/mediaItems:batchGet?${query}`, { headers: { authorization: `Bearer ${token}` } });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        if (response.status === 401) resetGoogleConnection('Reconnect our shared Google Photos');
-        throw new Error(result.error?.message || 'Google Photos could not load our saved photos. Connect the shared account again.');
-      }
-      for (const entry of result.mediaItemResults || []) {
-        const media = entry.mediaItem;
-        const photo = batch.find(item => item.mediaItemId === media?.id);
-        if (!photo || !media?.baseUrl) continue;
-        byMediaId.get(media.id)?.forEach(copy => { copy.url = `${media.baseUrl}=w400-h400`; copy.fullUrl = `${media.baseUrl}=d`; });
-      }
+    try {
+      const loaded = await GooglePhotos.resolvePhotoUrls(photos, allowPrompt);
+      if (googleConnectButton) googleConnectButton.textContent = 'Google Photos connected ✓';
+      render();
+      return loaded;
+    } catch (error) {
+      if (!GooglePhotos.isConnected()) resetGoogleConnection('Reconnect our shared Google Photos');
+      throw error;
     }
-    if (googleConnectButton) googleConnectButton.textContent = 'Google Photos connected ✓';
-    render();
-    return uniquePhotos.length;
   }
 
   input.addEventListener('change', () => { filename.textContent = input.files?.[0]?.name || 'No photo selected yet'; });
@@ -332,10 +229,6 @@
     } catch { return null; }
     finally { bitmap?.close(); }
   }
-  // Warm up Google sign-in before the first click: the OAuth popup needs the
-  // browser's user activation, so the click handler should not wait on network
-  // requests before asking Google for the token.
-  waitForGoogleIdentity().then(() => getGoogleTokenClient()).catch(() => {});
   googleConnectButton?.addEventListener('click', async event => {
     const button = event.currentTarget;
     if (button.disabled) return;
@@ -343,8 +236,8 @@
     button.textContent = 'Connecting…';
     setGoogleStatus('Opening Google sign-in for our shared account…');
     try {
-      await getGoogleAccessToken('select_account', { force: true });
-      const missingScopes = googlePhotosScopes.split(' ').filter(scope => !googleGrantedScopes.includes(scope));
+      await GooglePhotos.getAccessToken('select_account', { force: true });
+      const missingScopes = GooglePhotos.SCOPES.split(' ').filter(scope => !GooglePhotos.getGrantedScopes().includes(scope));
       if (missingScopes.length) {
         resetGoogleConnection();
         throw new Error('Google signed in, but it did not grant photo access. In Google Cloud (project molten-crowbar-513403-j7) add photoslibrary.appendonly and photoslibrary.readonly.appcreateddata to the OAuth consent screen, then connect again.');
@@ -390,11 +283,11 @@
     const uploadFileName = file.name.normalize('NFKD').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 200) || 'memory';
     uploadButton.disabled = true; status.textContent = 'Adding our memory…';
     try {
-      if (!googleAccessToken || Date.now() >= googleTokenExpiresAt - 60_000) {
+      if (!GooglePhotos.isConnected()) {
         setGoogleStatus('Connect our shared Google Photos account first, then save the photo.', 'error');
         throw new Error('Connect our shared Google Photos account first, then save the photo.');
       }
-      const token = await getGoogleAccessToken('');
+      const token = await GooglePhotos.getAccessToken('');
       const uploadToken = await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', 'https://photoslibrary.googleapis.com/v1/uploads');
