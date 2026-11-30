@@ -121,6 +121,7 @@ test('fetchPhotoViaProxy returns the proxied photo bytes', async () => {
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, '/api/sticker-photo');
   assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.credentials, 'same-origin');
   assert.deepEqual(JSON.parse(calls[0].init.body), { url: 'https://lh3.googleusercontent.com/pw/AAAA=d' });
 });
 
@@ -178,11 +179,27 @@ test('loadPhotoBitmap falls back to the proxy when the direct read and the image
   }
 });
 
-test('loadPhotoBitmap keeps the old error when the proxy fails too', async () => {
+test('loadPhotoBitmap surfaces the proxy error when the proxy fails too', async () => {
   const restore = stubCreateImageBitmap();
   try {
     const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
-    const fetchViaProxy = async () => { throw new Error('proxy refused'); };
+    const fetchViaProxy = async () => { throw new Error('That photo could not be downloaded.'); };
+    // The proxy's own reason reaches the user instead of the generic
+    // "could not be read" message, which hid why the sticker failed.
+    await assert.rejects(
+      loadPhotoBitmap({ fullUrl: 'https://lh3.googleusercontent.com/pw/AAAA=d' }, { fetchImpl, fetchViaProxy }),
+      error => /could not be downloaded/.test(error.message)
+    );
+  } finally {
+    restore();
+  }
+});
+
+test('loadPhotoBitmap only falls back to the generic message when the proxy error has none', async () => {
+  const restore = stubCreateImageBitmap();
+  try {
+    const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
+    const fetchViaProxy = async () => { throw new Error(''); };
     await assert.rejects(
       loadPhotoBitmap({ fullUrl: 'https://lh3.googleusercontent.com/pw/AAAA=d' }, { fetchImpl, fetchViaProxy }),
       error => /could not be read for a sticker/.test(error.message)

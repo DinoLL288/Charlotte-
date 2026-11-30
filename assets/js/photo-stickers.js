@@ -135,6 +135,7 @@ function loadImageElement(url) {
 export async function fetchPhotoViaProxy(url, fetchImpl = globalThis.fetch) {
   const response = await fetchImpl('/api/sticker-photo', {
     method: 'POST',
+    credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ url }),
   });
@@ -149,6 +150,10 @@ export async function fetchPhotoViaProxy(url, fetchImpl = globalThis.fetch) {
 // <img> load, then the same-origin proxy as the last resort: the photo
 // hosts send no CORS headers on GET, so the first two fail for every
 // gallery photo while the proxy reads the bytes server-side.
+// When the proxy fails too, its own error message is the real reason
+// (not signed in, host not served, download failed) — surface it so the
+// user sees why, instead of a generic "could not be read". The generic
+// message is only the fallback when the proxy error carries no message.
 // fetchImpl and fetchViaProxy are injectable so tests can stub the
 // network; production uses the global fetch and the real proxy.
 export async function loadPhotoBitmap(photo, { fetchImpl = globalThis.fetch, fetchViaProxy = fetchPhotoViaProxy } = {}) {
@@ -165,8 +170,11 @@ export async function loadPhotoBitmap(photo, { fetchImpl = globalThis.fetch, fet
     } catch {
       try {
         return await createImageBitmap(await fetchViaProxy(url));
-      } catch {
-        throw new Error('That photo could not be read for a sticker. Try a photo saved from this device instead.');
+      } catch (proxyError) {
+        const message = typeof proxyError?.message === 'string' && proxyError.message.trim()
+          ? proxyError.message
+          : '';
+        throw new Error(message || 'That photo could not be read for a sticker. Try a photo saved from this device instead.');
       }
     }
   }

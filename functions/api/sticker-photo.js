@@ -108,7 +108,11 @@ export async function onRequestPost({ request, env }) {
     });
   } catch (error) {
     const status = [400, 413, 502].includes(error?.status) ? error.status : 502;
-    const message = status === 502 ? 'That photo could not be read for a sticker.' : error.message;
+    // Return the specific reason: the fetch errors above are already
+    // worded for the user ("could not be downloaded", "came back empty"),
+    // and a generic message here would hide why the sticker failed.
+    // The generic message is only the fallback when there is no message.
+    const message = error?.message || 'That photo could not be read for a sticker.';
     return json({ error: message }, status);
   }
   return new Response(result.bytes, {

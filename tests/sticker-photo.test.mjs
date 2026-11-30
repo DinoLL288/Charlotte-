@@ -176,6 +176,27 @@ test('the sticker-photo endpoint rejects a missing or disallowed photo link', as
   assert.equal((await stickerPhotoPost({ request: disallowed, env })).status, 400);
 });
 
+test('the sticker-photo endpoint returns the specific reason when the download fails', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    // A network failure at the photo host: a 502 with the specific
+    // reason, not the generic "could not be read" message.
+    globalThis.fetch = async () => { throw new Error('network down'); };
+    const request = await authedRequest('/api/sticker-photo', { body: { url: googleUrl } });
+    const response = await stickerPhotoPost({ request, env: makeEnv() });
+    assert.equal(response.status, 502);
+    assert.equal((await response.json()).error, 'That photo could not be downloaded.');
+    // A 500 from the photo host is the same specific reason.
+    globalThis.fetch = async () => stubResponse({ ok: false, status: 500, url: googleUrl });
+    const second = await authedRequest('/api/sticker-photo', { body: { url: googleUrl } });
+    const secondResponse = await stickerPhotoPost({ request: second, env: makeEnv() });
+    assert.equal(secondResponse.status, 502);
+    assert.equal((await secondResponse.json()).error, 'That photo could not be downloaded.');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('the sticker-photo endpoint serves a B2 photo when the endpoint is configured', async () => {
   const bytes = new Uint8Array([0xff, 0xd8, 0xff]);
   const originalFetch = globalThis.fetch;
