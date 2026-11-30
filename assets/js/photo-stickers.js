@@ -154,6 +154,9 @@ export async function fetchPhotoViaProxy(url, fetchImpl = globalThis.fetch) {
 // (not signed in, host not served, download failed) — surface it so the
 // user sees why, instead of a generic "could not be read". The generic
 // message is only the fallback when the proxy error carries no message.
+// When the proxy succeeds but the bytes will not decode, the error
+// names the download's size and type instead, so the failing stage
+// (download vs decode) is visible to the user.
 // fetchImpl and fetchViaProxy are injectable so tests can stub the
 // network; production uses the global fetch and the real proxy.
 export async function loadPhotoBitmap(photo, { fetchImpl = globalThis.fetch, fetchViaProxy = fetchPhotoViaProxy } = {}) {
@@ -168,13 +171,29 @@ export async function loadPhotoBitmap(photo, { fetchImpl = globalThis.fetch, fet
     try {
       return await createImageBitmap(await loadImageElement(url));
     } catch {
+      let blob;
       try {
-        return await createImageBitmap(await fetchViaProxy(url));
+        blob = await fetchViaProxy(url);
       } catch (proxyError) {
         const message = typeof proxyError?.message === 'string' && proxyError.message.trim()
           ? proxyError.message
           : '';
         throw new Error(message || 'That photo could not be read for a sticker. Try a photo saved from this device instead.');
+      }
+      // The download and the decode are separate steps with separate
+      // errors on purpose: if the proxy returns bytes the bitmap
+      // decoder rejects, the message says what came back (size and
+      // type) so the failure stage is visible instead of hiding behind
+      // the generic "could not be read" message.
+      try {
+        return await createImageBitmap(blob);
+      } catch (decodeError) {
+        const size = blob?.size ?? 'unknown';
+        const type = blob?.type || 'unknown type';
+        const detail = typeof decodeError?.message === 'string' && decodeError.message.trim()
+          ? ` (${decodeError.message.trim()})`
+          : '';
+        throw new Error(`That photo downloaded (${size} bytes, ${type}) but could not be turned into a sticker image${detail}.`);
       }
     }
   }

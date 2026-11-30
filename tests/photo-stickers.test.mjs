@@ -208,3 +208,47 @@ test('loadPhotoBitmap only falls back to the generic message when the proxy erro
     restore();
   }
 });
+
+// Like stubCreateImageBitmap, but the decoder rejects so the proxy
+// download succeeds and only the decode fails.
+function stubFailingCreateImageBitmap(message) {
+  const original = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = async () => { throw new Error(message); };
+  return () => {
+    if (original === undefined) delete globalThis.createImageBitmap;
+    else globalThis.createImageBitmap = original;
+  };
+}
+
+test('loadPhotoBitmap names the download when the proxy bytes will not decode', async () => {
+  const restore = stubFailingCreateImageBitmap('The image could not be decoded.');
+  try {
+    const proxyBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
+    const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
+    const fetchViaProxy = async () => proxyBlob;
+    // The download worked, so the error must say what came back
+    // (size and type) instead of the generic "could not be read".
+    await assert.rejects(
+      loadPhotoBitmap({ fullUrl: 'https://lh3.googleusercontent.com/pw/AAAA=d' }, { fetchImpl, fetchViaProxy }),
+      error => /That photo downloaded \(3 bytes, image\/jpeg\) but could not be turned into a sticker image \(The image could not be decoded\.\)/.test(error.message)
+    );
+  } finally {
+    restore();
+  }
+});
+
+test('loadPhotoBitmap still names the download when the decode error has no message', async () => {
+  const restore = stubFailingCreateImageBitmap('');
+  try {
+    const proxyBlob = new Blob([new Uint8Array([1, 2, 3, 4, 5])], { type: 'image/png' });
+    const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
+    const fetchViaProxy = async () => proxyBlob;
+    await assert.rejects(
+      loadPhotoBitmap({ fullUrl: 'https://lh3.googleusercontent.com/pw/AAAA=d' }, { fetchImpl, fetchViaProxy }),
+      error => /That photo downloaded \(5 bytes, image\/png\) but could not be turned into a sticker image\.$/.test(error.message)
+        && !error.message.includes('()')
+    );
+  } finally {
+    restore();
+  }
+});
