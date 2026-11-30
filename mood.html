@@ -114,7 +114,15 @@
       });
     }
     async function deleteCustomMood(m){
-      if(!confirm('Remove "'+m.name+'" for both of you? Moods already logged with it stay in the calendar.'))return;
+      const message='Remove "'+m.name+'" for both of you? Moods already logged with it stay in the calendar.';
+      // The site's own dialog, not the browser's confirm popup: the
+      // native popup is swallowed in some browsers and web views, so
+      // tapping ✕ silently did nothing. Fall back to confirm only if
+      // the dialog script has not loaded.
+      const confirmed=window.siteDialog&&typeof window.siteDialog.confirm==='function'
+        ? await window.siteDialog.confirm(message,{title:'Remove this emotion?',confirmText:'Remove it',cancelText:'Keep it',danger:true})
+        : confirm(message);
+      if(!confirmed)return;
       const status=document.getElementById('customMoodStatus');
       try{
         const r=await fetch('/api/custom-moods',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'delete',user,id:m.id})});
