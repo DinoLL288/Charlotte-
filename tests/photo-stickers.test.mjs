@@ -7,6 +7,8 @@ import {
   askStickerStyle,
   dataUrlFits,
   downscaleSize,
+  fetchPhotoViaProxy,
+  loadPhotoBitmap,
   shouldFallbackToWholePhoto,
   sizeStepForAttempt,
   stickerNameFor,
@@ -102,4 +104,90 @@ test('askStickerStyle falls back to the whole photo when no dialog loaded at all
   assert.equal(await askStickerStyle(undefined), 'whole');
   assert.equal(await askStickerStyle(null), 'whole');
   assert.equal(await askStickerStyle({}), 'whole');
+});
+
+test('fetchPhotoViaProxy returns the proxied photo bytes', async () => {
+  const blob = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init });
+    return new Response(blob, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+  };
+  const result = await fetchPhotoViaProxy('https://lh3.googleusercontent.com/pw/AAAA=d', fetchImpl);
+  // Response.blob() returns a new Blob, so compare its contents.
+  assert.equal(result.type, 'image/jpeg');
+  assert.equal(result.size, 3);
+  assert.deepEqual(new Uint8Array(await result.arrayBuffer()), new Uint8Array([0xff, 0xd8, 0xff]));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/sticker-photo');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0].init.body), { url: 'https://lh3.googleusercontent.com/pw/AAAA=d' });
+});
+
+test('fetchPhotoViaProxy surfaces the proxy refusal instead of a bare status', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ error: 'That photo comes from a place this site does not serve photos from.' }), { status: 400, headers: { 'content-type': 'application/json' } });
+  await assert.rejects(
+    fetchPhotoViaProxy('https://evil.example/photo.jpg', fetchImpl),
+    error => /does not serve photos/.test(error.message)
+  );
+  const bareImpl = async () => new Response('nope', { status: 502 });
+  await assert.rejects(
+    fetchPhotoViaProxy('https://lh3.googleusercontent.com/pw/AAAA=d', bareImpl),
+    error => /HTTP 502/.test(error.message)
+  );
+});
+
+// Node has no createImageBitmap: stub it for the loadPhotoBitmap tests
+// and restore whatever was there afterwards.
+function stubCreateImageBitmap() {
+  const original = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = async blob => ({ bitmapFor: blob });
+  return () => {
+    if (original === undefined) delete globalThis.createImageBitmap;
+    else globalThis.createImageBitmap = original;
+  };
+}
+
+test('loadPhotoBitmap reads the photo straight from the direct fetch', async () => {
+  const restore = stubCreateImageBitmap();
+  try {
+    const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
+    const fetchImpl = async () => new Response(blob, { status: 200 });
+    const bitmap = await loadPhotoBitmap({ fullUrl: 'https://lh3.googleusercontent.com/pw/AAAA=d' }, { fetchImpl });
+    assert.deepEqual(bitmap, { bitmapFor: blob });
+  } finally {
+    restore();
+  }
+});
+
+test('loadPhotoBitmap falls back to the proxy when the direct read and the image load both fail', async () => {
+  const restore = stubCreateImageBitmap();
+  try {
+    const proxyBlob = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
+    const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
+    const fetchViaProxy = async url => {
+      assert.equal(url, 'https://lh3.googleusercontent.com/pw/AAAA=d');
+      return proxyBlob;
+    };
+    // No Image in Node, so the <img> fallback fails exactly as it does
+    // in a browser without CORS headers — and the proxy is tried next.
+    const bitmap = await loadPhotoBitmap({ fullUrl: 'https://lh3.googleusercontent.com/pw/AAAA=d' }, { fetchImpl, fetchViaProxy });
+    assert.deepEqual(bitmap, { bitmapFor: proxyBlob });
+  } finally {
+    restore();
+  }
+});
+
+test('loadPhotoBitmap keeps the old error when the proxy fails too', async () => {
+  const restore = stubCreateImageBitmap();
+  try {
+    const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
+    const fetchViaProxy = async () => { throw new Error('proxy refused'); };
+    await assert.rejects(
+      loadPhotoBitmap({ fullUrl: 'https://lh3.googleusercontent.com/pw/AAAA=d' }, { fetchImpl, fetchViaProxy }),
+      error => /could not be read for a sticker/.test(error.message)
+    );
+  } finally {
+    restore();
+  }
 });

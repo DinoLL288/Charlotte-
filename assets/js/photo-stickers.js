@@ -1,9 +1,18 @@
-// Turn a gallery photo into a placeable sticker. Everything runs in the
-// browser: the photo is downscaled on a canvas, an optional background
-// cutout runs through the @imgly/background-removal library (loaded on
-// demand from jsDelivr, never on page load), and the finished image is
-// imported through the question-room sticker-import action — the same
-// store the 🎨 palette reads. No new server API, no API keys.
+// Turn a gallery photo into a placeable sticker. The photo is
+// downscaled on a canvas, an optional background cutout runs through
+// the @imgly/background-removal library (loaded on demand from
+// jsDelivr, never on page load), and the finished image is imported
+// through the question-room sticker-import action — the same store the
+// 🎨 palette reads. No API keys.
+//
+// Reading the photo is the hard part: a canvas read needs a CORS-clean
+// image, and neither photo host sends CORS headers on GET (B2's CORS
+// rule allows only PUT; Google Photos download URLs do not serve
+// CORS-clean bytes either). So the photo is read three ways, in order:
+// a direct fetch, an <img> load, and finally the same-origin proxy
+// /api/sticker-photo, which fetches the bytes server-side where CORS
+// does not apply. The proxy only serves the photo hosts this site
+// already uses, so it cannot fetch arbitrary URLs.
 //
 // The sticker-import server limit is a 350,000-character data URL, so the
 // image is encoded small (longest side 512px first) and shrunk further
@@ -118,22 +127,47 @@ function loadImageElement(url) {
   });
 }
 
-// Read the photo as a bitmap we can draw. Fetch first: Google Photos and
-// B2 photo URLs allow cross-origin reads, and a fetched blob keeps the
-// canvas clean for export. An <img> load is the fallback.
-async function loadPhotoBitmap(photo) {
+// Fetch a photo through the same-origin proxy
+// (functions/api/sticker-photo.js). The proxy fetches the bytes
+// server-side, where CORS does not apply, and returns them with an
+// image content-type. Throws when the proxy refuses or the download
+// fails; the caller decides what the failure means for the user.
+export async function fetchPhotoViaProxy(url, fetchImpl = globalThis.fetch) {
+  const response = await fetchImpl('/api/sticker-photo', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || `The photo proxy could not read that photo (HTTP ${response.status}).`);
+  }
+  return await response.blob();
+}
+
+// Read the photo as a bitmap we can draw. Direct fetch first, then an
+// <img> load, then the same-origin proxy as the last resort: the photo
+// hosts send no CORS headers on GET, so the first two fail for every
+// gallery photo while the proxy reads the bytes server-side.
+// fetchImpl and fetchViaProxy are injectable so tests can stub the
+// network; production uses the global fetch and the real proxy.
+export async function loadPhotoBitmap(photo, { fetchImpl = globalThis.fetch, fetchViaProxy = fetchPhotoViaProxy } = {}) {
   const url = photo?.fullUrl || photo?.url;
   if (!url) throw new Error('That photo has no image to turn into a sticker yet.');
   try {
-    const response = await fetch(url, { mode: 'cors' });
+    const response = await fetchImpl(url, { mode: 'cors' });
     if (!response.ok) throw new Error(`Photo download failed (HTTP ${response.status}).`);
     const blob = await response.blob();
     return await createImageBitmap(blob);
-  } catch (fetchError) {
+  } catch {
     try {
       return await createImageBitmap(await loadImageElement(url));
     } catch {
-      throw new Error('That photo could not be read for a sticker. Try a photo saved from this device instead.');
+      try {
+        return await createImageBitmap(await fetchViaProxy(url));
+      } catch {
+        throw new Error('That photo could not be read for a sticker. Try a photo saved from this device instead.');
+      }
     }
   }
 }
