@@ -29,6 +29,9 @@ install on your own devices (no App Store). That is all Luke needs.
 
 ## Android
 
+**Branch:** `feature/android-app` — this branch is Android only. (iOS lives
+on `feature/ios-app`.)
+
 **What you need:** Android Studio (free) on any computer, or the Android
 SDK + JDK 17 on the command line.
 
@@ -40,11 +43,17 @@ SDK + JDK 17 on the command line.
    The APK lands at `android/app/build/outputs/apk/debug/app-debug.apk`.
    Copy it to the phone and tap it to install (allow "install unknown apps"
    for your file manager the first time).
-4. App icon/splash: the defaults are Capacitor's placeholders — replace
-   `android/app/src/main/res/mipmap-*/ic_launcher*.png` with the site's
-   `icons/icon-512.png` (or run `npx @capacitor/assets generate`).
+4. App icon/splash: done — the launcher icon and splash screens were
+   generated from the site's `icons/icon-512.png` with
+   `npx @capacitor/assets generate --android` (adaptive background
+   `#0d2c44`, the site navy). To regenerate after the site icon changes,
+   put `icon.png` in a folder (with a copy at `<folder>/android/icon.png`)
+   and run `npx @capacitor/assets generate --android --assetPath <folder>
+   --iconBackgroundColor '#0d2c44'`.
 
 ## iOS (free Apple ID, no paid account)
+
+Built on branch `feature/ios-app` — this branch is Android only.
 
 **What you need:** a Mac with Xcode (free from the Mac App Store) and a free
 Apple ID. You cannot build iOS apps on Linux or Windows.
@@ -130,4 +139,3 @@ verified).
 | `ios/` | Capacitor iOS project (Xcode) |
 | `apps/capacitor-web/` | Tiny offline fallback page bundled in the mobile apps |
 | `src-tauri/` | Tauri desktop project (Rust) |
-| `tests/native-apps.test.mjs` | Tests that the app configs are valid and point at the live site |
