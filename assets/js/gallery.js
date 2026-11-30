@@ -3,7 +3,7 @@ import {
   readGooglePhotosToken,
   clearGooglePhotosToken,
 } from './google-photos-token.js';
-import { askStickerStyle, makePhotoSticker } from './photo-stickers.js';
+import { askStickerStyle, makePhotoSticker } from './photo-stickers.js?v=2';
 
 const form = document.getElementById('uploadForm');
 const input = document.getElementById('photoInput');
