@@ -1,11 +1,3 @@
 {
-  "moods": [
-    {
-      "id": "c3a602ea-c0cd-4d29-b002-687c13b32272",
-      "emoji": "🫠",
-      "name": "Melting",
-      "author": "Luke",
-      "createdAt": "2026-11-30T13:03:05.813Z"
-    }
-  ]
+  "moods": []
 }
