@@ -502,6 +502,10 @@
 
     // expose re-render of palette when data changes
     window.__renderStickerPalette = renderPalette;
+    // Let other pages (the gallery's photo-sticker flow) reload the
+    // sticker list right after an import, so the new sticker shows in
+    // the palette without waiting for the next sync broadcast.
+    window.__refreshStickers = load;
     renderPalette();
   }
 

@@ -3,6 +3,7 @@ import {
   readGooglePhotosToken,
   clearGooglePhotosToken,
 } from './google-photos-token.js';
+import { makePhotoSticker } from './photo-stickers.js';
 
 const form = document.getElementById('uploadForm');
 const input = document.getElementById('photoInput');
@@ -424,12 +425,74 @@ function makeTile(photo) {
     } catch (error) { status.textContent = error.message; }
   });
   tile.appendChild(copy);
+  // Photos only: turn this photo into a placeable sticker. The sticker
+  // button sits left of the copy button and is always visible (unlike the
+  // copy button, which only shows on hover — there is no hover on a phone).
+  if (!isVideo) {
+    const sticker = document.createElement('button');
+    sticker.type = 'button'; sticker.className = 'sticker-btn'; sticker.textContent = '🎨';
+    sticker.title = 'Turn this photo into a sticker';
+    sticker.setAttribute('aria-label', 'Turn this photo into a sticker');
+    sticker.addEventListener('click', async event => {
+      event.stopPropagation();
+      await makeStickerFromPhoto(photo, sticker);
+    });
+    tile.appendChild(sticker);
+  }
   tile.addEventListener('click', () => {
     if (!isVideo && photo.provider === 'google-photos' && !photo.url) { status.textContent = 'Connect our shared Google Photos account to view this memory.'; document.getElementById('googlePhotosConnect').focus(); return; }
     openLightbox(photo);
   });
   tile.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (!isVideo && photo.provider === 'google-photos' && !photo.url) { status.textContent = 'Connect our shared Google Photos account to view this memory.'; document.getElementById('googlePhotosConnect').focus(); return; } openLightbox(photo); } });
   return tile;
+}
+
+// Turn one gallery photo into a sticker in the 🎨 palette. The choice
+// dialog and the final result use the site's own dialog; progress goes to
+// the gallery status line and the button itself, so the wait is visible
+// while the cutout tool downloads on first use.
+async function makeStickerFromPhoto(photo, button) {
+  if (!photo.url && !photo.fullUrl) {
+    status.textContent = 'Connect our shared Google Photos account to view this memory.';
+    document.getElementById('googlePhotosConnect')?.focus();
+    return;
+  }
+  const choice = await siteDialog.choice('How should this sticker look?', {
+    title: 'Make a sticker',
+    eyebrow: 'From this photo',
+    choices: [
+      { value: 'whole', label: 'Whole photo' },
+      { value: 'cutout', label: 'Cut out background' },
+    ],
+    cancelText: 'Not now',
+  });
+  if (!choice) return;
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = '⏳';
+  try {
+    const { fellBack } = await makePhotoSticker(photo, {
+      user,
+      mode: choice,
+      onStatus: message => { status.textContent = message; },
+    });
+    const message = fellBack
+      ? 'The cutout did not work, so the whole photo became your sticker instead. Added to your stickers — open the 🎨 palette on any page to place it.'
+      : 'Added to your stickers — open the 🎨 palette on any page to place it.';
+    status.textContent = message;
+    // The palette on this page reloads its stickers when the question-room
+    // sync broadcasts, but refresh it directly too so the new sticker
+    // shows without waiting.
+    if (typeof window.__refreshStickers === 'function') window.__refreshStickers();
+    await siteDialog.alert(message, { title: 'Sticker added' });
+  } catch (error) {
+    const message = error?.message || 'Could not make that sticker.';
+    status.textContent = message;
+    await siteDialog.alert(message, { title: 'Sticker' });
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
 }
 
 async function loadLibrary() {
