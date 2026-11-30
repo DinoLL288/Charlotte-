@@ -68,7 +68,7 @@
   <main class="shell">
     <div class="count-banner" id="countBanner">💌 No letters opened yet</div>
     <div class="envelope-grid" id="envelopeGrid"></div>
-    <p class="fine-print">Opened letters stay open &mdash; the seal remembers. You can read one again any time, as many times as you like.</p>
+    <p class="fine-print">Opened letters stay open &mdash; the seal remembers. Tap &ldquo;Seal it back up&rdquo; and it looks closed again, like it never happened. You can read one again any time, as many times as you like.</p>
     <p class="luke-note" id="lukeNote">You&rsquo;re Luke &mdash; open any letter and tap &ldquo;Edit this letter&rdquo; to write it in your own words. Charlotte only ever sees what you save.</p>
   </main>
 
@@ -97,7 +97,7 @@
   </div>
 
   <script type="module">
-    import { OPEN_WHEN_LETTERS, loadOpened, saveOpened, markOpened, openedCount, formatOpenedDate, escapeHtml } from './assets/js/open-when-letters.js';
+    import { OPEN_WHEN_LETTERS, loadOpened, saveOpened, markOpened, unmarkOpened, shouldMarkOpened, openedCount, formatOpenedDate, escapeHtml } from './assets/js/open-when-letters.js';
 
     var user = localStorage.getItem('charlotte-user') || 'guest';
     var isLuke = user === 'Luke';
@@ -170,7 +170,10 @@
       editBtn.style.display = isLuke ? '' : 'none';
       overlay.classList.add('open');
       document.body.style.overflow = 'hidden';
-      if (!opened[id]) {
+      // Luke only ever opens his own words to read or edit them, so his
+      // opens never break the seal — a letter stays closed until
+      // Charlotte (or a guest) opens it.
+      if (!opened[id] && shouldMarkOpened(user)) {
         opened = markOpened(opened, id, new Date());
         saveOpened(localStorage, user, opened);
         renderGrid();
@@ -184,6 +187,19 @@
       document.body.style.overflow = '';
       currentId = null;
       exitEditMode();
+    }
+
+    // "Seal it back up" means it: remove this letter's opened mark, so
+    // the envelope looks sealed again, then close the reader. This is
+    // also how Luke reseals the one he already opened.
+    function sealLetter() {
+      if (currentId && opened[currentId]) {
+        opened = unmarkOpened(opened, currentId);
+        saveOpened(localStorage, user, opened);
+        renderGrid();
+        renderCount();
+      }
+      closeLetter();
     }
 
     function enterEditMode() {
@@ -243,7 +259,7 @@
       var btn = event.target.closest('.envelope');
       if (btn) openLetter(btn.getAttribute('data-id'));
     });
-    document.getElementById('sealBtn').addEventListener('click', closeLetter);
+    document.getElementById('sealBtn').addEventListener('click', sealLetter);
     editBtn.addEventListener('click', enterEditMode);
     document.getElementById('saveEditBtn').addEventListener('click', saveEdit);
     document.getElementById('cancelEditBtn').addEventListener('click', exitEditMode);
