@@ -3,7 +3,7 @@ import {
   readGooglePhotosToken,
   clearGooglePhotosToken,
 } from './google-photos-token.js';
-import { makePhotoSticker } from './photo-stickers.js';
+import { askStickerStyle, makePhotoSticker } from './photo-stickers.js';
 
 const form = document.getElementById('uploadForm');
 const input = document.getElementById('photoInput');
@@ -457,15 +457,10 @@ async function makeStickerFromPhoto(photo, button) {
     document.getElementById('googlePhotosConnect')?.focus();
     return;
   }
-  const choice = await siteDialog.choice('How should this sticker look?', {
-    title: 'Make a sticker',
-    eyebrow: 'From this photo',
-    choices: [
-      { value: 'whole', label: 'Whole photo' },
-      { value: 'cutout', label: 'Cut out background' },
-    ],
-    cancelText: 'Not now',
-  });
+  // Ask how the sticker should look. askStickerStyle falls back to a
+  // confirm (then to the whole photo) when the loaded dialog.js is a
+  // stale copy without choice(), so the button can never go dead.
+  const choice = await askStickerStyle(window.siteDialog);
   if (!choice) return;
   const original = button.textContent;
   button.disabled = true;
@@ -484,11 +479,11 @@ async function makeStickerFromPhoto(photo, button) {
     // sync broadcasts, but refresh it directly too so the new sticker
     // shows without waiting.
     if (typeof window.__refreshStickers === 'function') window.__refreshStickers();
-    await siteDialog.alert(message, { title: 'Sticker added' });
+    await window.siteDialog?.alert?.(message, { title: 'Sticker added' });
   } catch (error) {
     const message = error?.message || 'Could not make that sticker.';
     status.textContent = message;
-    await siteDialog.alert(message, { title: 'Sticker' });
+    await window.siteDialog?.alert?.(message, { title: 'Sticker' });
   } finally {
     button.disabled = false;
     button.textContent = original;

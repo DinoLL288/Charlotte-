@@ -4,6 +4,7 @@ import {
   BACKGROUND_REMOVAL_URL,
   STICKER_DATA_URL_LIMIT,
   STICKER_SIZE_STEPS,
+  askStickerStyle,
   dataUrlFits,
   downscaleSize,
   shouldFallbackToWholePhoto,
@@ -81,4 +82,24 @@ test('the cutout library loads from the jsDelivr ESM build', () => {
   // The plain dist file has bare imports (onnxruntime-web) that a browser
   // cannot resolve without an import map; the +esm build rewrites them.
   assert.equal(BACKGROUND_REMOVAL_URL, 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm');
+});
+
+test('askStickerStyle uses the choice dialog when it exists', async () => {
+  const dialog = { choice: async () => 'cutout' };
+  assert.equal(await askStickerStyle(dialog), 'cutout');
+  const cancelled = { choice: async () => null };
+  assert.equal(await askStickerStyle(cancelled), null);
+});
+
+test('askStickerStyle falls back to a confirm when choice() is missing (stale dialog.js)', async () => {
+  const confirmed = { confirm: async () => true };
+  assert.equal(await askStickerStyle(confirmed), 'whole');
+  const declined = { confirm: async () => false };
+  assert.equal(await askStickerStyle(declined), null);
+});
+
+test('askStickerStyle falls back to the whole photo when no dialog loaded at all', async () => {
+  assert.equal(await askStickerStyle(undefined), 'whole');
+  assert.equal(await askStickerStyle(null), 'whole');
+  assert.equal(await askStickerStyle({}), 'whole');
 });

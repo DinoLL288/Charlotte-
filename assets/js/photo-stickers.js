@@ -66,6 +66,31 @@ export function shouldFallbackToWholePhoto(error) {
   return !error || error.name !== 'AbortError';
 }
 
+// Ask how the sticker should look. dialog.js only gained choice() with
+// photo stickers, so a stale cached copy has confirm() but no choice() —
+// and a stale cache must never leave the button dead. Fall back to a
+// confirm for the whole photo, and to the whole photo outright when no
+// dialog loaded at all. Resolves with 'whole', 'cutout', or null
+// (cancelled).
+export async function askStickerStyle(dialog) {
+  if (dialog && typeof dialog.choice === 'function') {
+    return await dialog.choice('How should this sticker look?', {
+      title: 'Make a sticker',
+      eyebrow: 'From this photo',
+      choices: [
+        { value: 'whole', label: 'Whole photo' },
+        { value: 'cutout', label: 'Cut out background' },
+      ],
+      cancelText: 'Not now',
+    });
+  }
+  if (dialog && typeof dialog.confirm === 'function') {
+    const sure = await dialog.confirm('Make the whole photo into a sticker?', { title: 'Make a sticker', confirmText: 'Make it', cancelText: 'Not now' });
+    return sure ? 'whole' : null;
+  }
+  return 'whole';
+}
+
 function drawToCanvas(source, width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
