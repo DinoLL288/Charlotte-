@@ -386,14 +386,23 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
           });
         });
         var gallery = results[4] || {};
-        var entries = buildStoryEntries({
-          moments: timeline.moments || [],
-          calendarEvents: calendar.events || {},
-          moodsByPerson: moodsByPerson,
-          photos: gallery.photos || [],
-          now: new Date()
+        var photos = gallery.photos || [];
+        // Google Photos URLs expire, so resolve them fresh via the shared
+        // server connection before building the entries; B2 photos already
+        // carry URLs. A failure just leaves those photos unresolved.
+        var resolve = window.GooglePhotos && typeof window.GooglePhotos.resolvePhotoUrls === 'function'
+          ? window.GooglePhotos.resolvePhotoUrls(photos).catch(function () {})
+          : Promise.resolve();
+        return resolve.then(function () {
+          var entries = buildStoryEntries({
+            moments: timeline.moments || [],
+            calendarEvents: calendar.events || {},
+            moodsByPerson: moodsByPerson,
+            photos: photos,
+            now: new Date()
+          });
+          render(entries, list, status, count);
         });
-        render(entries, list, status, count);
       }).catch(function () {
         if (status) status.textContent = 'Our story could not load just now — try again in a moment.';
       });
