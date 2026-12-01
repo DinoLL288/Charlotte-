@@ -4,7 +4,7 @@
       "https://charlotte-3ts.pages.dev",
       "http://localhost:8788"
     ],
-    "AllowedMethods": ["PUT"],
+    "AllowedMethods": ["PUT", "GET"],
     "AllowedHeaders": ["Content-Type"],
     "MaxAgeSeconds": 3600
   }

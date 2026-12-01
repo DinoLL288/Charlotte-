@@ -167,6 +167,20 @@ export function markOpened(opened, id, now) {
   return next;
 }
 
+// Pure: returns a new opened map with `id` removed, so the letter looks
+// sealed again. An id that was never opened leaves the map unchanged.
+export function unmarkOpened(opened, id) {
+  var next = Object.assign({}, opened || {});
+  delete next[id];
+  return next;
+}
+
+// Who breaks the seal by opening a letter? Luke only ever opens his own
+// words to read or edit them, so his opens never mark a letter opened.
+export function shouldMarkOpened(user) {
+  return user !== 'Luke';
+}
+
 export function openedCount(opened) {
   return Object.keys(opened || {}).length;
 }
