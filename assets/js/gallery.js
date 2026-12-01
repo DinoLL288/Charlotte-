@@ -4,6 +4,7 @@ import {
   clearGooglePhotosToken,
 } from './google-photos-token.js';
 import { askStickerStyle, makePhotoSticker } from './photo-stickers.js?v=2';
+import { fetchLibraryLists } from './gallery-load.js?v=1';
 
 const form = document.getElementById('uploadForm');
 const input = document.getElementById('photoInput');
@@ -490,32 +491,37 @@ async function makeStickerFromPhoto(photo, button) {
   }
 }
 
+// The storage line under the grid; its shared-connection note depends
+// on googleServerConnected, which is only known once the Google URLs
+// resolve, so it is refreshed again after that finishes.
+function updateStorageUsage() {
+  const googleCount = photos.filter(photo => photo.provider === 'google-photos').length;
+  const olderCount = photos.filter(photo => photo.provider !== 'google-photos').length;
+  const sharedNote = googleServerConnected ? ' Our Google Photos connection is shared across our devices, so one sign-in covers both of us.' : '';
+  document.getElementById('storageUsage').textContent = `Our gallery has ${googleCount} photos saved in Google Photos and ${olderCount} older memories from previous storage.${sharedNote} Google Photos manages the account’s storage allowance.`;
+}
+
 async function loadLibrary() {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
-  const response = await fetch('/api/gallery', { cache: 'no-store', credentials: 'same-origin' });
-  const result = await response.json();
+  const { galleryResponse: response, galleryResult: result, videoResponse, videoResult } = await fetchLibraryLists(fetch);
   if (response.status === 401) { if (window.__charlottePreviewBypass) throw new Error('Our photos are not available on this preview — the preview has no login configured.'); localStorage.removeItem('charlotte-user'); location.href = 'login.html'; return; }
   if (!response.ok) throw new Error(result.error || 'Could not load our photos.');
-  let videoResponse = null;
-  let videoResult = {};
-  try {
-    videoResponse = await fetch('/api/youtube-videos', { cache: 'no-store', credentials: 'same-origin' });
-    videoResult = await videoResponse.json().catch(() => ({}));
-  } catch (error) { videoResult.error = error.message || 'Our video shelf could not load.'; }
   folders = [...new Set([...(result.folders || []), ...((videoResult.videos || []).flatMap(video => video.albums || ['General'])), 'General'])];
   photos = result.photos || [];
   videos = videoResponse?.ok ? (videoResult.videos || []).map(video => ({ ...video, albums: video.albums?.length ? video.albums : ['General'] })) : [];
   if (!videoResponse?.ok) document.getElementById('videoUploadStatus').textContent = videoResult.error || 'Our video shelf could not load.';
   signedAt = Date.now();
   photos.sort((a, b) => (photoDate(b)?.getTime() || 0) - (photoDate(a)?.getTime() || 0));
-  try { await loadGooglePhotoUrls(false); } catch (error) { status.textContent = error.message; }
+  // Show the library now. The B2 photos are already here, and the
+  // Google Photos URLs resolve in the background: Google tiles render
+  // as placeholders first and fill in when their URLs land
+  // (loadGooglePhotoUrls re-renders itself), instead of the whole grid
+  // waiting behind the Google sign-in chain.
   renderAlbumFilters(); render();
   renderUploadFolders();
-  const googleCount = photos.filter(photo => photo.provider === 'google-photos').length;
-  const olderCount = photos.filter(photo => photo.provider !== 'google-photos').length;
-  const sharedNote = googleServerConnected ? ' Our Google Photos connection is shared across our devices, so one sign-in covers both of us.' : '';
-  document.getElementById('storageUsage').textContent = `Our gallery has ${googleCount} photos saved in Google Photos and ${olderCount} older memories from previous storage.${sharedNote} Google Photos manages the account’s storage allowance.`;
+  updateStorageUsage();
+  loadGooglePhotoUrls(false).then(updateStorageUsage).catch(error => { status.textContent = error.message; });
   })();
   try { await refreshPromise; } finally { refreshPromise = null; }
 }

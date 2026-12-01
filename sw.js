@@ -5,7 +5,7 @@
 // old answer. Navigation requests with no cached copy fall back to the
 // offline page instead of a browser error.
 
-const CACHE_NAME = 'charlotte-v27';
+const CACHE_NAME = 'charlotte-v28';
 const OFFLINE_URL = '/offline.html';
 
 // Static assets to precache — keep in sync with what pages actually load.
@@ -44,7 +44,8 @@ const PRECACHE_ASSETS = [
   '/assets/js/surprises.js',
   '/assets/js/special-dates.js',
   '/assets/js/playful.js',
-  '/assets/js/gallery.js',
+  '/assets/js/gallery.js?v=5',
+  '/assets/js/gallery-load.js?v=1',
   '/assets/js/photo-stickers.js?v=2',
   '/assets/js/gallery-videos.js',
   '/assets/js/vault.js',
