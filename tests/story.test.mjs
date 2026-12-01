@@ -1,4 +1,6 @@
 import test from 'node:test';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import '../assets/js/format-time.js';
 import {
@@ -181,4 +183,67 @@ test('share text names the day count and the moment count', () => {
     buildShareText({ now: new Date(2026, 9, 27, 12, 0, 0), momentCount: 1 }),
     'Luke & Charlotte — together since 26 Oct 2026, 1 day and counting 💛 · 1 moment in our story'
   );
+});
+
+test('the story renders before Google photo URLs resolve', async () => {
+  // Load the module source with its exports stripped (it is an ES module;
+  // the vm runs it as a classic script) under a fake DOM + fetch, so the
+  // real boot path runs: five fetches, render, then Google resolution.
+  const source = readFileSync(new URL('../assets/js/story.js', import.meta.url), 'utf8')
+    .replace(/^export /gm, '');
+  const elements = {};
+  function fakeElement() {
+    return { textContent: '', innerHTML: '', addEventListener: () => {} };
+  }
+  let domReadyHandler = null;
+  const googlePhoto = { id: 'g1', provider: 'google-photos', mediaItemId: 'AF1QipOgoogle', url: '', fullUrl: '' };
+  const b2Photo = { id: 'b1', provider: 'b2', url: 'https://example.b2/photo.jpg', fullUrl: 'https://example.b2/photo.jpg', uploadedAt: '2026-11-29T10:00:00.000Z', caption: 'Beach walk' };
+  let releaseGoogle;
+  const googlePending = new Promise(resolve => { releaseGoogle = resolve; });
+  const sandbox = {
+    window: {
+      GooglePhotos: {
+        resolvePhotoUrls: async (photos) => {
+          await googlePending;
+          photos.filter(photo => photo.provider === 'google-photos').forEach(photo => {
+            photo.url = 'https://lh3.googleusercontent.com/AF1QipOgoogle=w400-h400';
+            photo.fullUrl = 'https://lh3.googleusercontent.com/AF1QipOgoogle=d';
+          });
+          return 1;
+        }
+      }
+    },
+    document: {
+      getElementById: (id) => (elements[id] ||= fakeElement()),
+      addEventListener: (event, handler) => { if (event === 'DOMContentLoaded') domReadyHandler = handler; },
+      createElement: () => fakeElement(),
+      body: { appendChild: () => {}, removeChild: () => {} },
+      execCommand: () => true
+    },
+    fetch: async (url) => {
+      const body = String(url).includes('/api/timeline')
+        ? { moments: [{ id: 'm1', date: '2026-11-30', title: 'Beach day', body: '', photo: '', photoRef: { id: 'g1', provider: 'google-photos', mediaItemId: 'AF1QipOgoogle' }, author: 'Luke' }] }
+        : String(url).includes('/api/calendar') ? { events: {} }
+        : String(url).includes('/api/gallery') ? { photos: [googlePhoto, b2Photo] }
+        : {};
+      return { json: async () => body };
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+  assert.ok(domReadyHandler, 'story.js hooks DOMContentLoaded');
+  domReadyHandler();
+  // Let the five fetches and the first render run while Google
+  // resolution is still pending.
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  const list = elements['story-timeline'];
+  assert.ok(list.innerHTML.includes('Beach day'), 'the moment renders before Google URLs resolve');
+  assert.ok(list.innerHTML.includes('https://example.b2/photo.jpg'), 'the B2 photo shows at once');
+  assert.ok(!list.innerHTML.includes('lh3.googleusercontent.com'), 'the Google photo is not there yet');
+  // Now let the Google resolution land and re-render.
+  releaseGoogle();
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(list.innerHTML.includes('lh3.googleusercontent.com'), 'the Google photo fills in after resolution');
 });

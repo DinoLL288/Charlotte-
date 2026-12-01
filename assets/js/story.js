@@ -387,13 +387,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
         });
         var gallery = results[4] || {};
         var photos = gallery.photos || [];
-        // Google Photos URLs expire, so resolve them fresh via the shared
-        // server connection before building the entries; B2 photos already
-        // carry URLs. A failure just leaves those photos unresolved.
-        var resolve = window.GooglePhotos && typeof window.GooglePhotos.resolvePhotoUrls === 'function'
-          ? window.GooglePhotos.resolvePhotoUrls(photos).catch(function () {})
-          : Promise.resolve();
-        return resolve.then(function () {
+        function buildAndRender() {
           var entries = buildStoryEntries({
             moments: timeline.moments || [],
             calendarEvents: calendar.events || {},
@@ -402,7 +396,18 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
             now: new Date()
           });
           render(entries, list, status, count);
-        });
+        }
+        // Show the story straight away: B2 photos already carry URLs.
+        // Google Photos URLs expire, so resolve them fresh via the shared
+        // server connection in the background and fill them in when they
+        // land, the same way the gallery does — instead of holding the
+        // whole page on "Loading our story…" behind the Google round-trip.
+        buildAndRender();
+        if (window.GooglePhotos && typeof window.GooglePhotos.resolvePhotoUrls === 'function') {
+          window.GooglePhotos.resolvePhotoUrls(photos).then(function (resolved) {
+            if (resolved) buildAndRender();
+          }).catch(function () {});
+        }
       }).catch(function () {
         if (status) status.textContent = 'Our story could not load just now — try again in a moment.';
       });
