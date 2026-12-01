@@ -154,7 +154,7 @@
         el.addEventListener('click', e => { e.stopPropagation(); selectPlacement(pl.id); });
         el.addEventListener('dblclick', async e => {
           e.stopPropagation();
-          if (!confirm('Remove this sticker?')) return;
+          if (!await siteDialog.confirm('Remove this sticker?')) return;
           await removePlacement(pl.id);
         });
         el.addEventListener('contextmenu', e => {

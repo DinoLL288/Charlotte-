@@ -126,7 +126,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
     async function removeItem(id) {
       const item = items.find(v => v && v.id === id);
       if (!item) return;
-      if (!window.confirm(`Remove “${item.text}” from the bucket list?`)) return;
+      if (!await window.siteDialog.confirm(`Remove “${item.text}” from the bucket list?`, { title: 'Remove from the bucket list?', confirmText: 'Remove it', cancelText: 'Keep it', danger: true })) return;
       try {
         await post({ action: 'remove', id });
       } catch (e) {
