@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchLibraryLists } from '../assets/js/gallery-load.js';
+import { fetchLibraryLists, splitVisibleFirst, resolveGooglePhotoUrls, VISIBLE_FIRST_COUNT } from '../assets/js/gallery-load.js';
 
 function fakeResponse(body, { ok = true, status = 200 } = {}) {
   return { ok, status, json: async () => body };
@@ -52,4 +52,84 @@ test('a failing gallery request rejects', async () => {
 test('a failing gallery request rejects even when the video shelf also fails', async () => {
   const fetchStub = (url) => Promise.reject(new Error(`${url} down`));
   await assert.rejects(fetchLibraryLists(fetchStub), /\/api\/gallery down/);
+});
+
+function makePhotos(count, prefix = 'photo') {
+  return Array.from({ length: count }, (_, i) => ({ mediaItemId: `${prefix}-${i}`, url: '', fullUrl: '' }));
+}
+
+function batchGetStub({ ok = true, status = 200, errorMessage } = {}) {
+  const calls = [];
+  const fetchStub = async (url) => {
+    calls.push(url);
+    const ids = new URL(url).searchParams.getAll('mediaItemIds');
+    return {
+      ok,
+      status,
+      json: async () => (ok
+        ? { mediaItemResults: ids.map(id => ({ mediaItem: { id, baseUrl: `https://example.invalid/${id}` } })) }
+        : { error: { message: errorMessage || 'Something broke' } }),
+    };
+  };
+  return { fetchStub, calls };
+}
+
+test('splitVisibleFirst takes the first screenful and leaves the rest', () => {
+  const photos = makePhotos(20);
+  const { first, rest } = splitVisibleFirst(photos);
+  assert.equal(first.length, VISIBLE_FIRST_COUNT);
+  assert.equal(rest.length, 20 - VISIBLE_FIRST_COUNT);
+  assert.deepEqual(first.map(photo => photo.mediaItemId), photos.slice(0, VISIBLE_FIRST_COUNT).map(photo => photo.mediaItemId));
+  assert.deepEqual(rest.map(photo => photo.mediaItemId), photos.slice(VISIBLE_FIRST_COUNT).map(photo => photo.mediaItemId));
+});
+
+test('splitVisibleFirst keeps everything in the first wave when there are few photos', () => {
+  assert.deepEqual(splitVisibleFirst(makePhotos(5)), { first: makePhotos(5), rest: [] });
+  assert.deepEqual(splitVisibleFirst([]), { first: [], rest: [] });
+});
+
+test('resolveGooglePhotoUrls sets urls on every copy of each resolved photo', async () => {
+  const photos = makePhotos(3);
+  const duplicate = { mediaItemId: 'photo-1', url: '', fullUrl: '' };
+  const byMediaId = new Map([
+    ['photo-0', [photos[0]]],
+    ['photo-1', [photos[1], duplicate]],
+    ['photo-2', [photos[2]]],
+  ]);
+  const { fetchStub, calls } = batchGetStub();
+  const resolved = await resolveGooglePhotoUrls(fetchStub, 'token-1', photos, byMediaId);
+  assert.equal(resolved, 3);
+  assert.equal(calls.length, 1);
+  assert.equal(photos[0].url, 'https://example.invalid/photo-0=w400-h400');
+  assert.equal(photos[0].fullUrl, 'https://example.invalid/photo-0=d');
+  assert.equal(duplicate.url, 'https://example.invalid/photo-1=w400-h400');
+  assert.equal(duplicate.fullUrl, 'https://example.invalid/photo-1=d');
+});
+
+test('resolveGooglePhotoUrls batches fifty at a time', async () => {
+  const photos = makePhotos(55);
+  const byMediaId = new Map(photos.map(photo => [photo.mediaItemId, [photo]]));
+  const { fetchStub, calls } = batchGetStub();
+  await resolveGooglePhotoUrls(fetchStub, 'token-1', photos, byMediaId);
+  assert.equal(calls.length, 2);
+  assert.equal(new URL(calls[0]).searchParams.getAll('mediaItemIds').length, 50);
+  assert.equal(new URL(calls[1]).searchParams.getAll('mediaItemIds').length, 5);
+  assert.equal(photos[54].url, 'https://example.invalid/photo-54=w400-h400');
+});
+
+test('resolveGooglePhotoUrls throws with the status on a 401', async () => {
+  const photos = makePhotos(2);
+  const byMediaId = new Map(photos.map(photo => [photo.mediaItemId, [photo]]));
+  const { fetchStub } = batchGetStub({ ok: false, status: 401, errorMessage: 'Unauthenticated' });
+  await assert.rejects(
+    resolveGooglePhotoUrls(fetchStub, 'stale-token', photos, byMediaId),
+    (error) => error.status === 401 && /Unauthenticated/.test(error.message),
+  );
+});
+
+test('resolveGooglePhotoUrls throws the API message on other failures', async () => {
+  const photos = makePhotos(2);
+  const byMediaId = new Map(photos.map(photo => [photo.mediaItemId, [photo]]));
+  const { fetchStub } = batchGetStub({ ok: false, status: 500, errorMessage: 'Google is having a moment' });
+  await assert.rejects(resolveGooglePhotoUrls(fetchStub, 'token-1', photos, byMediaId), /Google is having a moment/);
 });

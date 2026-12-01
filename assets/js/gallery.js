@@ -4,7 +4,7 @@ import {
   clearGooglePhotosToken,
 } from './google-photos-token.js';
 import { askStickerStyle, makePhotoSticker } from './photo-stickers.js?v=2';
-import { fetchLibraryLists } from './gallery-load.js?v=1';
+import { fetchLibraryLists, splitVisibleFirst, resolveGooglePhotoUrls } from './gallery-load.js?v=2';
 
 const form = document.getElementById('uploadForm');
 const input = document.getElementById('photoInput');
@@ -296,25 +296,25 @@ async function loadGooglePhotoUrls(allowPrompt = false) {
   const token = await getGoogleAccessToken(allowPrompt ? 'consent' : '');
   const byMediaId = new Map();
   googlePhotos.forEach(photo => { if (!byMediaId.has(photo.mediaItemId)) byMediaId.set(photo.mediaItemId, []); byMediaId.get(photo.mediaItemId).push(photo); });
-  for (let start = 0; start < uniquePhotos.length; start += 50) {
-    const batch = uniquePhotos.slice(start, start + 50);
-    const query = new URLSearchParams();
-    batch.forEach(photo => query.append('mediaItemIds', photo.mediaItemId));
-    const response = await fetch(`https://photoslibrary.googleapis.com/v1/mediaItems:batchGet?${query}`, { headers: { authorization: `Bearer ${token}` } });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      if (response.status === 401) resetGoogleConnection('Reconnect our shared Google Photos');
-      throw new Error(result.error?.message || 'Google Photos could not load our saved photos. Connect the shared account again.');
-    }
-    for (const entry of result.mediaItemResults || []) {
-      const media = entry.mediaItem;
-      const photo = batch.find(item => item.mediaItemId === media?.id);
-      if (!photo || !media?.baseUrl) continue;
-      byMediaId.get(media.id)?.forEach(copy => { copy.url = `${media.baseUrl}=w400-h400`; copy.fullUrl = `${media.baseUrl}=d`; });
+  async function resolveWave(wave) {
+    try {
+      await resolveGooglePhotoUrls(fetch, token, wave, byMediaId);
+    } catch (error) {
+      if (error.status === 401) resetGoogleConnection('Reconnect our shared Google Photos');
+      throw new Error(error.message || 'Google Photos could not load our saved photos. Connect the shared account again.');
     }
   }
+  // The photos you can see get their images first; the rest resolve
+  // in the background and fill in after, so the top of the grid never
+  // waits on photos you have not scrolled to yet.
+  const { first, rest } = splitVisibleFirst(uniquePhotos);
+  await resolveWave(first);
   if (googleConnectButton) googleConnectButton.textContent = 'Google Photos connected ✓';
   render();
+  if (rest.length) {
+    await resolveWave(rest);
+    render();
+  }
   return uniquePhotos.length;
 }
 
@@ -413,6 +413,15 @@ function makeTile(photo) {
   if (isVideo) tile.dataset.title = photo.title || 'Our video';
   const img = document.createElement('img'); img.src = isVideo ? `https://i.ytimg.com/vi/${encodeURIComponent(photo.videoId)}/hqdefault.jpg` : (photo.url || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"%3E%3Crect width="400" height="300" fill="%23e8f4f9"/%3E%3Ctext x="200" y="150" text-anchor="middle" font-size="52"%3E%F0%9F%93%B7%3C/text%3E%3C/svg%3E'); img.alt = isVideo ? `Video: ${photo.title || 'Our video'}` : `Photo from ${albumName(photo.album)}`; img.loading = 'lazy'; img.decoding = 'async'; if (isVideo) { img.width = 480; img.height = 360; } else if (Number(photo.width) > 0 && Number(photo.height) > 0) { img.width = photo.width; img.height = photo.height; }
   tile.appendChild(img);
+  // A Google photo whose image has not resolved yet shows a loading
+  // spinner instead of a blank tile, so you can see it is on its way.
+  if (!isVideo && !photo.url) {
+    tile.classList.add('tile-loading');
+    const spinner = document.createElement('span');
+    spinner.className = 'tile-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    tile.appendChild(spinner);
+  }
   if (isVideo) { const play = document.createElement('span'); play.className = 'video-play'; play.innerHTML = '<span aria-hidden="true">▶</span>'; tile.appendChild(play); }
   const copy = document.createElement('button'); copy.type = 'button'; copy.textContent = '+'; copy.title = `Add this ${isVideo ? 'video' : 'photo'} to another album`; copy.setAttribute('aria-label', 'Add to another album');
   copy.addEventListener('click', async event => {

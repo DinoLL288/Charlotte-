@@ -29,3 +29,39 @@ export async function fetchLibraryLists(fetchImpl) {
   }
   return { galleryResponse, galleryResult, videoResponse, videoResult };
 }
+
+// How many Google Photos get their URLs resolved first: roughly the
+// first screenful of tiles. Those are the ones you can see, so they
+// get real images first; the rest resolve in the background after.
+export const VISIBLE_FIRST_COUNT = 12;
+
+export function splitVisibleFirst(uniquePhotos, count = VISIBLE_FIRST_COUNT) {
+  return { first: uniquePhotos.slice(0, count), rest: uniquePhotos.slice(count) };
+}
+
+// Resolve Google Photos URLs for the given photos via
+// mediaItems:batchGet (50 at a time), setting each copy's url/fullUrl
+// from the media item's baseUrl. Throws an Error carrying a `status`
+// property on a bad response, so the caller can tell a 401 (reconnect)
+// from any other failure.
+export async function resolveGooglePhotoUrls(fetchImpl, token, photosToResolve, byMediaId) {
+  for (let start = 0; start < photosToResolve.length; start += 50) {
+    const batch = photosToResolve.slice(start, start + 50);
+    const query = new URLSearchParams();
+    batch.forEach(photo => query.append('mediaItemIds', photo.mediaItemId));
+    const response = await fetchImpl(`https://photoslibrary.googleapis.com/v1/mediaItems:batchGet?${query}`, { headers: { authorization: `Bearer ${token}` } });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(result.error?.message || 'Google Photos could not load our saved photos. Connect the shared account again.');
+      error.status = response.status;
+      throw error;
+    }
+    for (const entry of result.mediaItemResults || []) {
+      const media = entry.mediaItem;
+      const photo = batch.find(item => item.mediaItemId === media?.id);
+      if (!photo || !media?.baseUrl) continue;
+      byMediaId.get(media.id)?.forEach(copy => { copy.url = `${media.baseUrl}=w400-h400`; copy.fullUrl = `${media.baseUrl}=d`; });
+    }
+  }
+  return photosToResolve.length;
+}
