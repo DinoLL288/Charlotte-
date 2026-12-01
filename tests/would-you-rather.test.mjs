@@ -25,8 +25,8 @@ test('a match earns 2 tokens each', function () {
   assert.equal(MATCH_TOKENS, 2);
 });
 
-test('question list is long, clean, and has no duplicates', function () {
-  assert.ok(QUESTIONS.length >= 60, 'expected a real question list, got ' + QUESTIONS.length);
+test('question list is a full year, clean, and has no duplicates', function () {
+  assert.equal(QUESTIONS.length, 365, 'expected a year of questions, got ' + QUESTIONS.length);
   const seen = new Set();
   for (const q of QUESTIONS) {
     assert.equal(typeof q.a, 'string', JSON.stringify(q));
@@ -41,7 +41,7 @@ test('question list is long, clean, and has no duplicates', function () {
   }
 });
 
-test('the same date always picks the same question, and dates spread across the list', function () {
+test('the same date always picks the same question, and a year walks the whole list with no repeats', function () {
   const first = pickQuestionForDate('2026-12-02');
   assert.deepEqual(pickQuestionForDate('2026-12-02'), first);
   assert.ok(first.index >= 0 && first.index < QUESTIONS.length);
@@ -53,7 +53,7 @@ test('the same date always picks the same question, and dates spread across the 
     const key = date.toISOString().slice(0, 10);
     seen.add(pickQuestionForDate(key).index);
   }
-  assert.ok(seen.size >= 40, 'only ' + seen.size + ' distinct questions over a year');
+  assert.equal(seen.size, 365, 'only ' + seen.size + ' distinct questions over a year');
 });
 
 test('hashString is stable', function () {

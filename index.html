@@ -253,6 +253,32 @@
     .plant-side { grid-column: 2; grid-row: 1; position: sticky; top: 20px; }
   }
 
+  /* ---------- Would you rather side panel (desktop only, left) ---------- */
+  /* Hidden on phones entirely — it never stacks above or below the
+     sections there. On wide desktops it sits in a left rail, so the
+     hub's links stay in the middle and the plant stays on the right. */
+  .wyr-side { display: none; padding: 20px; border-radius: 18px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 8px 24px rgba(29,90,128,.1); }
+  .wyr-side-eyebrow { margin: 0 0 8px; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; }
+  .wyr-side-title { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: #123a58; }
+  .wyr-side-date { margin: 2px 0 12px; color: #7a97a9; font-size: .85rem; font-weight: 600; }
+  .wyr-side-options { display: grid; gap: 8px; }
+  .wyr-side .wyr-option { display: block; width: 100%; padding: 12px 14px; border: 2px solid #fff; border-radius: 16px; color: #174866; background: linear-gradient(135deg, #e8f6fb, #fffefa); text-align: left; font: inherit; box-shadow: 0 6px 16px rgba(23,72,102,.1); cursor: pointer; }
+  .wyr-side .wyr-option:hover:not(:disabled) { transform: translateY(-2px); }
+  .wyr-side .wyr-option:disabled { cursor: default; opacity: .55; }
+  .wyr-side .wyr-option.picked { border-color: #d9a521; background: linear-gradient(135deg, #fff0c5, #fffefa); opacity: 1; }
+  .wyr-side .wyr-option.revealed-match { border-color: #2e9e5b; background: linear-gradient(135deg, #dff5e6, #fffefa); opacity: 1; }
+  .wyr-side .wyr-option-text { font: 700 .95rem/1.4 var(--font-body); }
+  .wyr-side-or { margin: 0; color: #8a6d2b; font: 700 .8rem var(--font-body); letter-spacing: .2em; text-align: center; }
+  .wyr-side-status { margin: 12px 0 0; color: #73591f; font-weight: 700; font-size: .88rem; line-height: 1.5; }
+  .wyr-side-link { display: inline-block; margin-top: 10px; color: #2a78a8; font-weight: 700; font-size: .9rem; text-decoration: none; }
+  @media (min-width: 1200px) {
+    .calm-home { width: min(1260px, calc(100% - 32px)); }
+    .calm-layout { grid-template-columns: 280px minmax(0, 1fr) 300px; }
+    .wyr-side { grid-column: 1; grid-row: 1; display: block; position: sticky; top: 20px; }
+    .calm-wrap { grid-column: 2; }
+    .plant-side { grid-column: 3; }
+  }
+
   /* ---------- Loading shimmer for data that arrives after the page ---------- */
   @keyframes hub-shimmer { 0% { opacity: .45; } 50% { opacity: 1; } 100% { opacity: .45; } }
   [data-together].is-loading, .calm-row.next-up.is-loading .calm-title { animation: hub-shimmer 1.4s ease-in-out infinite; }
@@ -376,6 +402,18 @@
       </a>
     </section>
     <div class="calm-layout">
+      <aside class="wyr-side" aria-label="Would you rather">
+        <p class="wyr-side-eyebrow">🤔 Would you rather</p>
+        <h2 class="wyr-side-title" id="wyrQuestion">Would you rather…</h2>
+        <p class="wyr-side-date" id="wyrDate"></p>
+        <div class="wyr-side-options">
+          <button class="wyr-option" id="wyrOptionA" type="button"><span class="wyr-option-text"></span></button>
+          <p class="wyr-side-or">— OR —</p>
+          <button class="wyr-option" id="wyrOptionB" type="button"><span class="wyr-option-text"></span></button>
+        </div>
+        <p class="wyr-side-status" id="wyrStatus">Loading today's question…</p>
+        <a class="wyr-side-link" href="would-you-rather.html">See today's question →</a>
+      </aside>
       <aside class="plant-side" aria-label="Our plant">
         <p class="plant-side-eyebrow">Our plant</p>
         <div class="plant-side-emoji" id="plantEmoji" aria-hidden="true">🌱</div>
@@ -442,6 +480,7 @@
         <a class="calm-row" href="play.html"><span class="calm-icon">🎲</span><span class="calm-body"><span class="calm-title">Play &amp; ask</span><span class="calm-sub">A question ritual and little games</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="love-store.html"><span class="calm-icon">💖</span><span class="calm-body"><span class="calm-title">Love store</span><span class="calm-sub">Spend love tokens on little promises</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="games.html"><span class="calm-icon">🎮</span><span class="calm-body"><span class="calm-title">Games</span><span class="calm-sub">All fifteen games in one place</span></span><span class="calm-arrow">→</span></a>
+        <a class="calm-row" href="would-you-rather.html"><span class="calm-icon">🤔</span><span class="calm-body"><span class="calm-title">Would you rather</span><span class="calm-sub">One silly question a day — pick, then see if you matched</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="whiteboard.html"><span class="calm-icon">📝</span><span class="calm-body"><span class="calm-title">Whiteboard</span><span class="calm-sub">A shared board to draw on together — squared paper for maths</span></span><span class="calm-arrow">→</span></a>
       </div>
       <div class="calm-section">
@@ -680,6 +719,7 @@
 <script type="module" src="assets/js/back-to-top.js?v=1"></script>
 <script type="module" src="assets/js/journey.js?v=1"></script>
 <script type="module" src="assets/js/plant.js?v=1"></script>
+<script type="module" src="assets/js/would-you-rather.js?v=2"></script>
 <script defer src="assets/js/stickers-overlay.js?v=2"></script>
 </body>
 </html>
