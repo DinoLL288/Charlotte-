@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import {
   WORD_LENGTH,
@@ -214,4 +215,12 @@ test('bad state data falls back to an empty game', function () {
   assert.deepEqual(loadState(storage, '2026-11-30'), { date: '2026-11-30', guesses: [], status: 'playing' });
   var junk = fakeStorage({ 'our-word-state': JSON.stringify({ date: '2026-11-30', guesses: 'nope', status: 'won' }) });
   assert.deepEqual(loadState(junk, '2026-11-30'), { date: '2026-11-30', guesses: [], status: 'playing' });
+});
+
+test('the page shows today’s date under the heading', function () {
+  const page = readFileSync(new URL('../our-word.html', import.meta.url), 'utf8');
+  assert.ok(page.includes('id="wordDate"'), 'our-word.html needs a wordDate element');
+  const script = readFileSync(new URL('../assets/js/our-word.js', import.meta.url), 'utf8');
+  assert.ok(script.includes("getElementById('wordDate')"), 'our-word.js needs to find the date element');
+  assert.ok(script.includes('wordDateEl.textContent = formatDateKey(dateKey)'), 'our-word.js needs to fill in today’s date');
 });

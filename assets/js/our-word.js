@@ -416,6 +416,7 @@ if (typeof document !== 'undefined') {
     var streakEl = document.getElementById('streakCount');
     var bestEl = document.getElementById('bestStreak');
     var shareBtn = document.getElementById('wordShare');
+    var wordDateEl = document.getElementById('wordDate');
     var confettiEl = document.getElementById('wordConfetti');
 
     var user = 'Unknown';
@@ -423,6 +424,7 @@ if (typeof document !== 'undefined') {
 
     var dateKey = todayKey();
     var answer = pickWordForDate(dateKey);
+    if (wordDateEl) wordDateEl.textContent = formatDateKey(dateKey);
     var state = loadState(localStorage, dateKey);
     var streak = loadStreak(localStorage);
     var current = ''; // letters typed for the row in progress

@@ -28,6 +28,7 @@
     .panel { position: relative; padding: clamp(20px, 5vw, 28px); border-radius: 22px; background: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 50px rgba(20,63,95,.13); text-align: center; overflow: hidden; }
     .panel h2 { margin: 0; color: #123a58; font-size: 1.5rem; }
     .intro { margin: 8px 0 18px; color: #5c7c93; line-height: 1.5; }
+    .word-date { margin: 2px 0 0; color: #7a97a9; font-size: 0.9rem; font-weight: 600; }
     .word-board { display: flex; flex-direction: column; gap: 6px; max-width: 330px; margin: 0 auto 18px; }
     .word-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
     .word-row.shake { animation: word-shake .4s ease; }
@@ -78,6 +79,7 @@
     <div class="panel">
       <div class="word-confetti" id="wordConfetti" aria-hidden="true"></div>
       <h2>Today's word</h2>
+      <p class="word-date" id="wordDate"></p>
       <p class="intro">Guess the five-letter word in six tries. Green means the right letter in the right spot, yellow means it's in the word but in the wrong spot.</p>
       <div class="word-board" id="wordBoard" role="grid" aria-label="Our Word board"></div>
       <div class="word-keyboard" id="wordKeyboard"></div>
@@ -87,7 +89,7 @@
     </div>
   </main>
   <script src="assets/js/avatar.js"></script>
-  <script type="module" src="assets/js/our-word.js?v=1"></script>
+  <script type="module" src="assets/js/our-word.js?v=2"></script>
   <script defer src="assets/js/stickers-overlay.js"></script>
 </body>
 </html>
