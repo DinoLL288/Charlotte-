@@ -118,4 +118,9 @@ test('the hub has a week panel beside the plant panel', async () => {
     html.indexOf('<aside class="week-side"') > html.indexOf('<aside class="plant-side"'),
     'week panel is not stacked under the plant panel'
   );
+  assert.ok(html.includes('.calm-wrap { order: 1; }'), 'sections do not come first on phones');
+  assert.ok(
+    html.includes('.hub-side { display: grid; gap: 24px; align-content: start; order: 2; }'),
+    'side panels do not sit below the sections on phones'
+  );
 });

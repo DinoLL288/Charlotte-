@@ -232,7 +232,10 @@
 
   /* ---------- Plant side panel ---------- */
   .calm-layout { display: grid; gap: 24px; }
-  .hub-side { display: grid; gap: 24px; align-content: start; }
+  /* On phones the sections come first — the side panels sit below them,
+     so the hub's links are right there instead of a screen of panels. */
+  .calm-wrap { order: 1; }
+  .hub-side { display: grid; gap: 24px; align-content: start; order: 2; }
   .plant-side, .week-side { padding: 20px; border-radius: 18px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 8px 24px rgba(29,90,128,.1); }
   .plant-side-eyebrow { margin: 0 0 8px; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; }
   .plant-side-emoji { font-size: 3rem; line-height: 1; margin-bottom: 6px; }
