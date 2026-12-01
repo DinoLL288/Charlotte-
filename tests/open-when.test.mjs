@@ -6,6 +6,8 @@ import {
   loadOpened,
   saveOpened,
   markOpened,
+  unmarkOpened,
+  shouldMarkOpened,
   openedCount,
   formatOpenedDate,
 } from '../assets/js/open-when-letters.js';
@@ -56,6 +58,37 @@ test('opened state is per user and survives a round trip', function () {
   // Marking again replaces the date, it does not add a second entry.
   var again = markOpened(loaded, 'miss-me', new Date(2026, 10, 29, 9, 0, 0));
   assert.equal(openedCount(again), 1);
+});
+
+test('sealing a letter back up removes its opened mark', function () {
+  var when = new Date(2026, 10, 28, 0, 5, 0);
+  var opened = markOpened(markOpened({}, 'miss-me', when), 'cant-sleep', when);
+  var sealed = unmarkOpened(opened, 'miss-me');
+  assert.deepEqual(Object.keys(sealed), ['cant-sleep']);
+  // The original map is untouched — unmark returns a new map.
+  assert.equal(openedCount(opened), 2);
+  // Sealing a letter that was never opened changes nothing.
+  assert.deepEqual(unmarkOpened(sealed, 'miss-me'), sealed);
+  assert.deepEqual(unmarkOpened({}, 'miss-me'), {});
+  // A sealed letter can be opened again afterwards.
+  assert.equal(openedCount(markOpened(sealed, 'miss-me', when)), 2);
+});
+
+test('only non-Luke opens break the seal', function () {
+  assert.equal(shouldMarkOpened('Charlotte'), true);
+  assert.equal(shouldMarkOpened('guest'), true);
+  assert.equal(shouldMarkOpened('Luke'), false);
+});
+
+test('a resealed letter looks closed again after a save/load round trip', function () {
+  var storage = fakeStorage();
+  var when = new Date(2026, 10, 28, 0, 5, 0);
+  var opened = markOpened({}, 'miss-me', when);
+  saveOpened(storage, 'Charlotte', opened);
+  assert.equal(openedCount(loadOpened(storage, 'Charlotte')), 1);
+  var sealed = unmarkOpened(loadOpened(storage, 'Charlotte'), 'miss-me');
+  saveOpened(storage, 'Charlotte', sealed);
+  assert.deepEqual(loadOpened(storage, 'Charlotte'), {});
 });
 
 test('corrupt stored data starts fresh instead of breaking the page', function () {

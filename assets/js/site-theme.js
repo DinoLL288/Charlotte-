@@ -7,8 +7,8 @@
   // Keep the default and blue site backgrounds consistent with original-heart.html.
   const skyBackground = document.createElement('style');
   skyBackground.textContent = `
-    :root:not([data-dark-mode="true"]):not([data-quiet-days="on"]):not([data-couple-theme]) body,
-    :root:not([data-dark-mode="true"]):not([data-quiet-days="on"])[data-couple-theme="blue"] body {
+    :root:not([data-quiet-days="on"]):not([data-couple-theme]) body,
+    :root:not([data-quiet-days="on"])[data-couple-theme="blue"] body {
       background-color: #a4deff !important;
       background-image: linear-gradient(145deg, #c8edff 0%, #a4deff 55%, #8ccfff 100%) !important;
     }
@@ -26,11 +26,10 @@
     root.dataset.showReactions = String(preferences.showReactions !== false);
     root.dataset.showPresence = String(preferences.showPresence !== false);
     root.dataset.homeLayout = preferences.homeLayout === 'doors' ? 'doors' : 'calm';
-    root.dataset.darkMode = String(Boolean(preferences.darkMode));
-    if (preferences.darkMode) {
-      const toggle = document.getElementById('darkModeToggle');
-      if (toggle) toggle.textContent = '☀️';
-    }
+    // Dark mode was removed: clear the flag if an older visit left it behind,
+    // so nobody stays stuck on the dark colours.
+    root.removeAttribute('data-dark-mode');
+    delete preferences.darkMode;
     try { localStorage.setItem(key, JSON.stringify(preferences)); } catch {}
     if (window.parent !== window) window.parent.postMessage({ type: 'charlotte-theme', preferences }, location.origin);
   }
