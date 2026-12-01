@@ -230,6 +230,29 @@
   .calm-arrow { color: #8a6d2b; opacity: .5; font-size: 1.1rem; }
   @media (max-width: 480px) { .calm-row { padding: 14px 14px; } .calm-title { font-size: .95rem; } .calm-sub { font-size: .78rem; } }
 
+  /* ---------- Plant side panel ---------- */
+  .calm-layout { display: grid; gap: 24px; }
+  .plant-side { padding: 20px; border-radius: 18px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 8px 24px rgba(29,90,128,.1); }
+  .plant-side-eyebrow { margin: 0 0 8px; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; }
+  .plant-side-emoji { font-size: 3rem; line-height: 1; margin-bottom: 6px; }
+  .plant-side-name { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: #123a58; }
+  .plant-side-stage { margin: 2px 0 10px; font-weight: 700; color: #123a58; }
+  .plant-side-progress-track { height: 8px; border-radius: 999px; background: #dbe8ef; overflow: hidden; }
+  .plant-side-progress-track span { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #7fb069, #2a78a8); transition: width .4s ease; }
+  .plant-side-progress-label { margin: 6px 0 0; color: #5c7c93; font-size: .82rem; }
+  .plant-side-watered { margin: 12px 0; color: #4a7291; font-size: .9rem; line-height: 1.5; }
+  .plant-side-water { width: 100%; padding: 12px 16px; border: 0; border-radius: 999px; background: #2a78a8; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  .plant-side-water:hover:not(:disabled) { background: #1f6390; }
+  .plant-side-water:disabled { opacity: .6; cursor: default; }
+  .plant-side-stats { margin: 12px 0 0; color: #5c7c93; font-size: .82rem; }
+  .plant-side-link { display: inline-block; margin-top: 10px; color: #2a78a8; font-weight: 700; font-size: .9rem; text-decoration: none; }
+  @media (min-width: 860px) {
+    .calm-home { width: min(1020px, calc(100% - 32px)); }
+    .calm-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+    .calm-wrap { grid-column: 1; grid-row: 1; min-width: 0; }
+    .plant-side { grid-column: 2; grid-row: 1; position: sticky; top: 20px; }
+  }
+
   /* ---------- Loading shimmer for data that arrives after the page ---------- */
   @keyframes hub-shimmer { 0% { opacity: .45; } 50% { opacity: 1; } 100% { opacity: .45; } }
   [data-together].is-loading, .calm-row.next-up.is-loading .calm-title { animation: hub-shimmer 1.4s ease-in-out infinite; }
@@ -353,13 +376,25 @@
         </div>
       </a>
     </section>
-    <div class="calm-wrap">
+    <div class="calm-layout">
+      <aside class="plant-side" aria-label="Our plant">
+        <p class="plant-side-eyebrow">Our plant</p>
+        <div class="plant-side-emoji" id="plantEmoji" aria-hidden="true">🌱</div>
+        <p class="plant-side-name" id="plantName">Our little plant</p>
+        <p class="plant-side-stage" id="plantStage">A tiny seed</p>
+        <div class="plant-side-progress-track"><span id="plantProgress"></span></div>
+        <p class="plant-side-progress-label" id="plantProgressLabel">Loading our plant…</p>
+        <p class="plant-side-watered" id="wateredLine">Loading our plant…</p>
+        <button class="plant-side-water" id="waterBtn" type="button">💧 Water the plant</button>
+        <p class="plant-side-stats" id="plantStats"></p>
+        <a class="plant-side-link" href="plant.html">See our plant →</a>
+      </aside>
+      <div class="calm-wrap">
       <div class="calm-section">
         <h2 class="calm-section-title">Us</h2>
         <a class="calm-row" href="love.html"><span class="calm-icon">🤍</span><span class="calm-body"><span class="calm-title">Our love</span><span class="calm-sub">The heart &amp; our little memory</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="messages.html"><span class="calm-icon">✉️</span><span class="calm-body"><span class="calm-title">Notes</span><span class="calm-sub">Messages we leave for each other</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="open-when.html"><span class="calm-icon">💌</span><span class="calm-body"><span class="calm-title">Open when…</span><span class="calm-sub">Letters for the moments I&rsquo;m not there</span></span><span class="calm-arrow">→</span></a>
-        <a class="calm-row" href="plant.html"><span class="calm-icon">🪴</span><span class="calm-body"><span class="calm-title">Our plant</span><span class="calm-sub">A little plant we grow together</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="timeline.html"><span class="calm-icon">🌅</span><span class="calm-body"><span class="calm-title">Our timeline</span><span class="calm-sub">The story so far, in pictures</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="our-life.html"><span class="calm-icon">🧩</span><span class="calm-body"><span class="calm-title">Things we make together</span><span class="calm-sub">Recipes, recommendations, awards and projects</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="wishlist.html"><span class="calm-icon">🎁</span><span class="calm-body"><span class="calm-title">Wishlist</span><span class="calm-sub">Things we want, or want to buy each other</span></span><span class="calm-arrow">→</span></a>
@@ -417,6 +452,7 @@
         <a class="calm-row" href="bathroom.html"><span class="calm-icon">🚻</span><span class="calm-body"><span class="calm-title">Bathroom check-ins</span><span class="calm-sub">A little update when one of us steps away</span></span><span class="calm-arrow">→</span></a>
       </div>
     </div>
+    </div>
   </main>
 
   <main id="main-doors" class="doors-home" hidden>
@@ -428,6 +464,7 @@
           <a href="love.html">Our love</a>
           <a href="messages.html">Notes</a>
           <a href="open-when.html">Open when…</a>
+          <a href="plant.html">Our plant</a>
           <a href="timeline.html">Timeline</a>
           <a href="story.html">Our story</a>
           <a href="our-life.html">Things we make</a>
@@ -675,6 +712,7 @@
     });
   </script>
 <script type="module" src="assets/js/back-to-top.js?v=1"></script>
-<script defer src="assets/js/stickers-overlay.js"></script>
+<script type="module" src="assets/js/plant.js?v=1"></script>
+<script defer src="assets/js/stickers-overlay.js?v=2"></script>
 </body>
 </html>

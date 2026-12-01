@@ -49,7 +49,7 @@ const PRECACHE_ASSETS = [
   '/assets/js/photo-stickers.js?v=2',
   '/assets/js/gallery-videos.js',
   '/assets/js/vault.js',
-  '/assets/js/stickers-overlay.js',
+  '/assets/js/stickers-overlay.js?v=2',
 ];
 
 // Install: precache static assets. Each asset is added on its own so one
