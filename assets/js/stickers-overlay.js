@@ -102,19 +102,42 @@
     return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
   }
 
-  // Confirm via the site's own styled dialog when it is loaded; only fall
-  // back to the browser dialog on pages that do not load dialog.js.
-  function askConfirm(message) {
-    if (window.siteDialog && typeof window.siteDialog.confirm === 'function') {
-      return window.siteDialog.confirm(message, { title: 'Remove sticker?', confirmText: 'Remove it', cancelText: 'Keep it', danger: true });
+  // Every popup on the site uses the site's own dialog — never the
+  // browser's alert/confirm. The overlay runs on pages that do not load
+  // dialog.js (the hub, games...), so load it on demand here instead of
+  // falling back to a browser popup. The dialog's styles live in
+  // theme.css / site-bundle.css, which those pages already load.
+  let siteDialogPromise = null;
+  function ensureSiteDialog() {
+    if (window.siteDialog && typeof window.siteDialog.confirm === 'function') return Promise.resolve(window.siteDialog);
+    if (!siteDialogPromise) {
+      siteDialogPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'assets/js/dialog.js?v=2';
+        script.onload = () => resolve(window.siteDialog);
+        script.onerror = () => { siteDialogPromise = null; reject(new Error('Could not load the site dialog')); };
+        document.head.appendChild(script);
+      });
     }
-    return Promise.resolve(confirm(message));
+    return siteDialogPromise;
   }
-  function showAlert(message) {
-    if (window.siteDialog && typeof window.siteDialog.alert === 'function') {
-      return window.siteDialog.alert(message, { title: 'Stickers' });
+  async function askConfirm(message) {
+    try {
+      const dialog = await ensureSiteDialog();
+      return dialog.confirm(message, { title: 'Remove sticker?', confirmText: 'Remove it', cancelText: 'Keep it', danger: true });
+    } catch (e) {
+      // No confirmation without the site's dialog: never delete blind.
+      return false;
     }
-    alert(message);
+  }
+  async function showAlert(message) {
+    try {
+      const dialog = await ensureSiteDialog();
+      return dialog.alert(message, { title: 'Stickers' });
+    } catch (e) {
+      // Nowhere to show it without the site's dialog; the error is
+      // already recorded by the caller.
+    }
   }
 
   async function load() {
@@ -502,6 +525,10 @@
 
     // expose re-render of palette when data changes
     window.__renderStickerPalette = renderPalette;
+    // Let other pages (the gallery's photo-sticker flow) reload the
+    // sticker list right after an import, so the new sticker shows in
+    // the palette without waiting for the next sync broadcast.
+    window.__refreshStickers = load;
     renderPalette();
   }
 

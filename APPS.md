@@ -19,6 +19,15 @@ hidden inside the native apps, since the site is already installed there
 (`assets/js/install-prompt.js` checks for `window.Capacitor` /
 `window.__TAURI__`). Nothing else about the site was redesigned.
 
+## The app projects are not in this repo
+
+The generated platform folders (`android/`, `ios/`, `src-tauri/`) and the
+native-apps test were removed from the website branch, so they are not here
+to open. Generate them on the build machine first, then follow the steps
+below. `capacitor.config.json` and the offline fallback page in
+`apps/capacitor-web/` are still in the repo, so a freshly generated project
+picks them up.
+
 ## Apple: no paid account needed
 
 You do **not** need a paid Apple Developer account for any of this. A free
@@ -33,8 +42,9 @@ install on your own devices (no App Store). That is all Luke needs.
 SDK + JDK 17 on the command line.
 
 1. `npm install`
-2. `npx cap sync android` (copies the config + fallback page in)
-3. Open `android/` in Android Studio, plug in the phone, press Run — or
+2. `npx cap add android` (creates the `android/` project — it is not in the repo)
+3. `npx cap sync android` (copies the config + fallback page in)
+4. Open `android/` in Android Studio, plug in the phone, press Run — or
    build a debug APK from the command line:
    `cd android && ./gradlew assembleDebug`
    The APK lands at `android/app/build/outputs/apk/debug/app-debug.apk`.
@@ -49,7 +59,7 @@ SDK + JDK 17 on the command line.
 **What you need:** a Mac with Xcode (free from the Mac App Store) and a free
 Apple ID. You cannot build iOS apps on Linux or Windows.
 
-1. On the Mac: `npm install`, then `npx cap sync ios`.
+1. On the Mac: `npm install`, then `npx cap add ios` (creates the `ios/` project — it is not in the repo), then `npx cap sync ios`.
 2. Open `ios/App/App.xcworkspace` in Xcode (open the `.xcworkspace`, not the
    `.xcodeproj`).
 3. Select the **App** target → **Signing & Capabilities** → tick
@@ -74,7 +84,8 @@ Apple ID. You cannot build iOS apps on Linux or Windows.
 (`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`).
 
 1. `npm install`
-2. `npx @tauri-apps/cli build` (or `cargo tauri build` if the Tauri CLI is
+2. Re-create the Tauri project first — `src-tauri/` is not in the repo (see above).
+3. `npx @tauri-apps/cli build` (or `cargo tauri build` if the Tauri CLI is
    installed). This produces `Charlotte & Luke.app` and a `.dmg` in
    `src-tauri/target/release/bundle/`.
 3. The app is **ad-hoc signed** — no Apple ID or certificate is needed to
@@ -90,7 +101,8 @@ Apple ID. You cannot build iOS apps on Linux or Windows.
 with Windows 11 / Edge; installable free on Windows 10).
 
 1. `npm install`
-2. `npx @tauri-apps/cli build` — produces an `.msi` and an `.nsis` installer
+2. Re-create the Tauri project first — `src-tauri/` is not in the repo (see above).
+3. `npx @tauri-apps/cli build` — produces an `.msi` and an `.nsis` installer
    in `src-tauri/target/release/bundle/`.
 3. Run the installer. No signing certificate is needed for your own PC;
    Windows SmartScreen may ask "run anyway" the first time.
@@ -106,6 +118,7 @@ on a Windows machine.
 sudo apt update
 sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 npm install
+# Re-create the Tauri project first — src-tauri/ is not in the repo (see above).
 npx @tauri-apps/cli build
 ```
 
@@ -113,21 +126,21 @@ This produces an `.AppImage` and a `.deb` in
 `src-tauri/target/release/bundle/`. Run the AppImage directly, or install
 the `.deb` with `sudo dpkg -i`.
 
-**Note:** the Linux build was not completed on this VM — its package
-manager refuses the webkit dev stack because the VM's own `libzstd1`
-build (`1.5.5+dfsg2-2build1.1+hatch2`) conflicts with the exact version
-`libzstd-dev` requires. The Tauri project is complete and ready; build it
-on a normal Linux box (or after fixing that one package conflict) and it
-should just work. Rust itself installs fine here (`cargo 1.100.0` was
-verified).
+**Note:** the Tauri project itself was removed from the repo, so re-create
+it on the build machine first. The Linux build was not completed on this
+VM — its package manager refuses the webkit dev stack because the VM's own
+`libzstd1` build (`1.5.5+dfsg2-2build1.1+hatch2`) conflicts with the exact
+version `libzstd-dev` requires. Build it on a normal Linux box (or after
+fixing that one package conflict) and it should just work. Rust itself
+installs fine here (`cargo 1.100.0` was verified).
 
 ## Files
 
 | Path | What it is |
 | --- | --- |
 | `capacitor.config.json` | Capacitor config — app id `com.charlotte.luke`, live site URL |
-| `android/` | Capacitor Android project |
-| `ios/` | Capacitor iOS project (Xcode) |
+| `android/` | Capacitor Android project — not in the repo; generate with `npx cap add android` |
+| `ios/` | Capacitor iOS project (Xcode) — not in the repo; generate with `npx cap add ios` |
 | `apps/capacitor-web/` | Tiny offline fallback page bundled in the mobile apps |
-| `src-tauri/` | Tauri desktop project (Rust) |
-| `tests/native-apps.test.mjs` | Tests that the app configs are valid and point at the live site |
+| `src-tauri/` | Tauri desktop project (Rust) — not in the repo; re-create on the build machine |
+| `tests/native-apps.test.mjs` | Tests that the app configs are valid and point at the live site — removed with the app projects |

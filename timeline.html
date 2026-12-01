@@ -358,6 +358,7 @@
     .photo-pick .pick-text strong { display: block; color: #123a58; font-size: 0.9rem; }
     .photo-pick .pick-text span { font-weight: 500; color: #67849a; font-size: 0.8rem; }
 
+
     .button {
       border: 0;
       border-radius: 999px;
@@ -590,7 +591,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/theme.css?v=2">
   <style>.moment{content-visibility:auto;contain-intrinsic-size:0 200px}.moment-photo img{transition:transform .4s ease}.moment:hover .moment-photo img{transform:scale(1.035)}</style>
   <style>.moment,.moment-card{content-visibility:auto;contain-intrinsic-size:0 120px}</style>
   <link rel="preconnect" href="https://ui-avatars.com" crossorigin>
@@ -632,6 +633,7 @@
         <button class="pick-clear" id="clearPhoto" type="button" hidden aria-label="Remove photo">✕</button>
       </div>
       <button class="connect-photos" id="connectGooglePhotos" type="button" hidden>Connect Google Photos to see our photos</button>
+
       <div class="form-actions">
         <button class="button" id="addMoment" type="submit">Add to timeline</button>
         <span class="status" id="status" role="status"></span>
@@ -658,8 +660,7 @@
     <div class="timeline" id="timeline"></div>
   </main>
 
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="assets/js/google-photos.js"></script>
+  <script src="assets/js/google-photos.js?v=1"></script>
   <script>
     const momentForm = document.getElementById('momentForm');
     const momentTitle = document.getElementById('momentTitle');
@@ -678,6 +679,7 @@
     const googlePhotosPickerNote = document.getElementById('googlePhotosPickerNote');
     const connectGooglePhotosPicker = document.getElementById('connectGooglePhotosPicker');
     const closePhotoPicker = document.getElementById('closePhotoPicker');
+
     const addMoment = document.getElementById('addMoment');
     const statusEl = document.getElementById('status');
     const timeline = document.getElementById('timeline');
@@ -889,7 +891,7 @@
       if (!ordered.length) {
         const empty = document.createElement('div');
         empty.className = 'empty';
-        empty.innerHTML = '<strong>No moments yet</strong>Add our first one above — a photo and a date is all it takes.';
+        empty.innerHTML = '<strong>No moments yet</strong>Add our first one above — a date and a few words is all it takes.';
         timeline.appendChild(empty);
         return;
       }
@@ -1014,6 +1016,7 @@
     connectGooglePhotosPicker.addEventListener('click', connectGooglePhotosFlow);
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && !photoPickerModal.hidden) closePicker(); });
 
+
     momentForm.addEventListener('submit', async event => {
       event.preventDefault();
 
@@ -1021,17 +1024,20 @@
       const date = momentDate.value;
       const body = momentBody.value.trim();
 
+
       if (!date) {
         statusEl.textContent = 'Pick a date first';
         return;
       }
       if (!title && !body && !selectedPhotoRef) {
         statusEl.textContent = 'Add a photo, a title, or a few words';
+
         return;
       }
 
       addMoment.disabled = true;
       try {
+
         statusEl.textContent = 'Saving…';
         const json = await postTimeline({
           moment: { date, title, body, photo: '', photoRef: selectedPhotoRef, author: user },
@@ -1044,6 +1050,7 @@
         momentForm.reset();
         momentDate.value = todayLocal();
         clearSelectedPhoto();
+
         statusEl.textContent = 'Saved 🤍';
         render();
       } catch (e) {
@@ -1055,8 +1062,8 @@
 
     loadMoments();
   </script>
-  <script src="assets/js/avatar.js"></script>
-  <script defer src="assets/js/dialog.js"></script>
+  <script src="assets/js/avatar.js?v=2"></script>
+  <script defer src="assets/js/dialog.js?v=2"></script>
   <script>
     // Fade in moments as they scroll into view
     (function() {
@@ -1094,6 +1101,7 @@
       }
     })();
   </script>
-<script defer src="assets/js/stickers-overlay.js"></script>
+<script defer src="assets/js/stickers-overlay.js?v=2"></script>
+
 </body>
 </html>
