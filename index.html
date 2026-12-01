@@ -232,7 +232,8 @@
 
   /* ---------- Plant side panel ---------- */
   .calm-layout { display: grid; gap: 24px; }
-  .plant-side { padding: 20px; border-radius: 18px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 8px 24px rgba(29,90,128,.1); }
+  .hub-side { display: grid; gap: 24px; align-content: start; }
+  .plant-side, .week-side { padding: 20px; border-radius: 18px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 8px 24px rgba(29,90,128,.1); }
   .plant-side-eyebrow { margin: 0 0 8px; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; }
   .plant-side-emoji { font-size: 3rem; line-height: 1; margin-bottom: 6px; }
   .plant-side-name { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: #123a58; }
@@ -246,11 +247,19 @@
   .plant-side-water:disabled { opacity: .6; cursor: default; }
   .plant-side-stats { margin: 12px 0 0; color: #5c7c93; font-size: .82rem; }
   .plant-side-link { display: inline-block; margin-top: 10px; color: #2a78a8; font-weight: 700; font-size: .9rem; text-decoration: none; }
+  /* ---------- This week side panel ---------- */
+  .week-day { margin-top: 14px; }
+  .week-day:first-child { margin-top: 12px; }
+  .week-day-title { margin: 0 0 2px; font-weight: 700; font-size: .85rem; color: #123a58; }
+  .week-event { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: .9rem; line-height: 1.4; }
+  .week-event-title { color: #123a58; }
+  .week-event-time { flex: none; color: #5c7c93; font-size: .82rem; white-space: nowrap; }
+  .week-empty { margin: 12px 0 0; color: #4a7291; font-size: .9rem; line-height: 1.5; }
   @media (min-width: 860px) {
     .calm-home { width: min(1020px, calc(100% - 32px)); }
     .calm-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
     .calm-wrap { grid-column: 1; grid-row: 1; min-width: 0; }
-    .plant-side { grid-column: 2; grid-row: 1; position: sticky; top: 20px; }
+    .hub-side { grid-column: 2; grid-row: 1; position: sticky; top: 20px; }
   }
 
   /* ---------- Loading shimmer for data that arrives after the page ---------- */
@@ -376,6 +385,7 @@
       </a>
     </section>
     <div class="calm-layout">
+      <div class="hub-side">
       <aside class="plant-side" aria-label="Our plant">
         <p class="plant-side-eyebrow">Our plant</p>
         <div class="plant-side-emoji" id="plantEmoji" aria-hidden="true">🌱</div>
@@ -388,6 +398,12 @@
         <p class="plant-side-stats" id="plantStats"></p>
         <a class="plant-side-link" href="plant.html">See our plant →</a>
       </aside>
+      <aside class="week-side" aria-label="This week ahead">
+        <p class="plant-side-eyebrow">This week</p>
+        <div id="weekList"><p class="week-empty">Loading this week…</p></div>
+        <a class="plant-side-link" href="calendar.html">See the calendar →</a>
+      </aside>
+      </div>
       <div class="calm-wrap">
       <div class="calm-section">
         <h2 class="calm-section-title">Us</h2>
@@ -680,6 +696,7 @@
 <script type="module" src="assets/js/back-to-top.js?v=1"></script>
 <script type="module" src="assets/js/journey.js?v=1"></script>
 <script type="module" src="assets/js/plant.js?v=1"></script>
+<script type="module" src="assets/js/calendar-hub.js?v=1"></script>
 <script defer src="assets/js/stickers-overlay.js?v=2"></script>
 </body>
 </html>

@@ -33,8 +33,12 @@ test('the plant panel sits beside the sections on wide screens', () => {
     'side panel has no wide-screen column'
   );
   assert.ok(
-    html.includes('.plant-side { grid-column: 2;'),
-    'plant panel is not placed in the side column'
+    html.includes('.hub-side { grid-column: 2;'),
+    'side column is not placed beside the sections'
+  );
+  assert.ok(
+    html.indexOf('<aside class="plant-side"') > html.indexOf('<div class="hub-side">'),
+    'plant panel is not inside the side column'
   );
 });
 
