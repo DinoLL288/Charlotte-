@@ -341,9 +341,7 @@
   });
 
   document.getElementById('clearBtn').addEventListener('click', async function () {
-    var ok = window.siteDialog
-      ? await window.siteDialog.confirm('Clear the whole board for both of you? This cannot be undone.')
-      : window.confirm('Clear the whole board for both of you? This cannot be undone.');
+    var ok = await window.siteDialog.confirm('Clear the whole board for both of you? This cannot be undone.', { title: 'Clear the board?', confirmText: 'Clear it', cancelText: 'Keep it', danger: true });
     if (!ok) return;
     fetch('/api/whiteboard', {
       method: 'POST',

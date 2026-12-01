@@ -9,7 +9,7 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="index, follow">
   <title>Charlotte and Luke Video Uploader</title>
-  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/theme.css?v=2">
   <style>
     body{margin:0;min-height:100vh;font-family:var(--font-body);background:linear-gradient(160deg,#eaf7ff,#c3e6fb 42%,#8ecbeb 100%);color:#10344f;line-height:1.7}
     .page{width:min(760px,calc(100% - 32px));margin:48px auto 64px}
@@ -38,7 +38,7 @@
       <h2>How it uses Google data</h2>
       <p>The only Google integration is optional and is used for the gallery:</p>
       <ul>
-        <li><strong>Google Photos:</strong> when we choose to connect, the browser asks Google for permission to add photos to our shared Google Photos account and to read only the photos added through this website. The browser uploads and retrieves photos directly with Google. Google access tokens stay in the browser session and are not sent to or stored by our website. We store the Google media IDs and our album labels in Cloudflare so the website can find those app-created items again.</li>
+        <li><strong>Google Photos:</strong> when we choose to connect, the browser asks Google for permission to add photos to our shared Google Photos account and to read only the photos added through this website. Signing in once connects every device: the site keeps a lasting Google connection (a refresh token) encrypted on its server in Cloudflare, and our devices ask the site for a short-lived access token when they need one. The browser still uploads and retrieves photos directly with Google, and may keep a short-lived access token in this device's browser storage between visits. We can disconnect the shared connection from the gallery, or remove the site’s access in Google Account settings. We store the Google media IDs and our album labels in Cloudflare so the website can find those app-created items again.</li>
         <li><strong>YouTube:</strong> when we choose to upload a video, the browser asks Google for permission to upload to YouTube and read the uploaded video's details. The app uses that authorization to upload the video and confirm its YouTube details. We do not receive or store our Google password, and the temporary Google access token is not stored after the upload and verification request.</li>
       </ul>
       <p>Google Photos and YouTube data is used only to provide the visible gallery and video features, and its use follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Google may process photos and videos under its own terms and privacy policy.</p>
@@ -48,7 +48,7 @@
     </article>
     <footer>Charlotte &amp; Luke · made with care</footer>
   </main>
-<script defer src="assets/js/stickers-overlay.js"></script>
+<script defer src="assets/js/stickers-overlay.js?v=2"></script>
 </body>
 </html>
 "
