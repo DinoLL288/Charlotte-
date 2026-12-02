@@ -77,6 +77,13 @@ test('times are 12-hour, all-day first, then by start time', () => {
   assert.equal(formatEventTime({ title: 'Charlotte kisses Luke' }, day), 'All day');
   assert.equal(formatEventTime({ title: 'Coffee', startTime: '15:00' }, day), '3:00 PM');
   assert.equal(formatEventTime({ title: 'Shift', startTime: '16:00', endTime: '20:00' }, day), '4:00 PM – 8:00 PM');
+  // A shift with a break note in `time` still shows its hours, not the note.
+  assert.equal(
+    formatEventTime({ title: "Luke's job shift", startTime: '14:00', endTime: '21:00', time: 'Break 6:30 PM - 7:00 PM' }, day),
+    '2:00 PM – 9:00 PM'
+  );
+  // A free-text time with no start time is shown as-is.
+  assert.equal(formatEventTime({ title: 'Coffee', time: 'after school' }, day), 'after school');
   const days = weekDays(EVENTS, morning());
   const friday = days.find(d => d.dateKey === '2026-12-04');
   assert.deepEqual(friday.items, [{ title: "Luke's job shift", time: '4:00 PM – 8:00 PM' }]);
@@ -108,7 +115,7 @@ test('the hub has a week panel beside the plant panel', async () => {
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   assert.ok(html.includes('<aside class="week-side"'), 'hub has no week side panel');
   assert.ok(html.includes('id="weekList"'), 'week panel has no list element');
-  assert.ok(html.includes('assets/js/calendar-hub.js?v=1'), 'hub does not load calendar-hub.js');
+  assert.ok(html.includes('assets/js/calendar-hub.js?v=2'), 'hub does not load calendar-hub.js');
   assert.ok(html.includes('See the calendar'), 'week panel has no link to the calendar page');
   assert.ok(
     html.indexOf('<aside class="week-side"') > html.indexOf('<div class="hub-side">'),

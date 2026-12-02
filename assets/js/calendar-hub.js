@@ -47,12 +47,18 @@ export function isWeekEvent(ev) {
 }
 
 // "3:00 PM – 9:00 PM", "3:00 PM", or "All day" for an all-day event.
+// The clock times win when they exist: the roster scanner stores a shift's
+// break note in `time`, and the panel must still show the shift's hours
+// (the calendar page shows the note as a detail under the clock). A
+// free-text `time` with no start time is shown as-is.
 export function formatEventTime(ev, day) {
-  if (ev.time) return String(ev.time);
   var start = applyTime(day, ev.startTime);
-  if (!start) return 'All day';
-  var end = applyTime(day, ev.endTime);
-  return end ? formatClock(start) + ' – ' + formatClock(end) : formatClock(start);
+  if (start) {
+    var end = applyTime(day, ev.endTime);
+    return end ? formatClock(start) + ' – ' + formatClock(end) : formatClock(start);
+  }
+  if (ev.time) return String(ev.time);
+  return 'All day';
 }
 
 function dayLabel(day, offset) {
