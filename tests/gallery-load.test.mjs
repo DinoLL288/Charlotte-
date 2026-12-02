@@ -133,3 +133,35 @@ test('resolveGooglePhotoUrls throws the API message on other failures', async ()
   const { fetchStub } = batchGetStub({ ok: false, status: 500, errorMessage: 'Google is having a moment' });
   await assert.rejects(resolveGooglePhotoUrls(fetchStub, 'token-1', photos, byMediaId), /Google is having a moment/);
 });
+
+test('resolveGooglePhotoUrls marks a deleted photo gone so its tile stops loading forever', async () => {
+  const photos = makePhotos(4);
+  const byMediaId = new Map(photos.map(photo => [photo.mediaItemId, [photo]]));
+  // batchGet answers in the order asked: one good photo, one deleted
+  // (NOT_FOUND), one refused (permission — not deletion), one with no
+  // media item and no status at all.
+  const fetchStub = async (url) => {
+    const ids = new URL(url).searchParams.getAll('mediaItemIds');
+    assert.deepEqual(ids, ['photo-0', 'photo-1', 'photo-2', 'photo-3']);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        mediaItemResults: [
+          { mediaItem: { id: 'photo-0', baseUrl: 'https://example.invalid/photo-0' } },
+          { status: { code: 5, message: 'The media item was not found.' } },
+          { status: { code: 7, message: 'Permission denied.' } },
+          {},
+        ],
+      }),
+    };
+  };
+  const resolved = await resolveGooglePhotoUrls(fetchStub, 'token-1', photos, byMediaId);
+  assert.equal(resolved, 4);
+  assert.equal(photos[0].url, 'https://example.invalid/photo-0=w400-h400');
+  assert.equal(photos[0].gone, undefined, 'a resolved photo is not gone');
+  assert.equal(photos[1].gone, true, 'a NOT_FOUND photo is gone');
+  assert.equal(photos[1].url, '', 'a gone photo gets no url');
+  assert.equal(photos[2].gone, undefined, 'a permission-denied photo is not deletion — it keeps waiting');
+  assert.equal(photos[3].gone, true, 'a result with no media item and no status is gone');
+});

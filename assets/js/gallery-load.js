@@ -56,12 +56,27 @@ export async function resolveGooglePhotoUrls(fetchImpl, token, photosToResolve, 
       error.status = response.status;
       throw error;
     }
+    // Resolve every returned media item by id, as before.
     for (const entry of result.mediaItemResults || []) {
       const media = entry.mediaItem;
       const photo = batch.find(item => item.mediaItemId === media?.id);
       if (!photo || !media?.baseUrl) continue;
       byMediaId.get(media.id)?.forEach(copy => { copy.url = `${media.baseUrl}=w400-h400`; copy.fullUrl = `${media.baseUrl}=d`; });
     }
+    // A result with no mediaItem belongs to the photo asked for at the
+    // same position — batchGet answers in the order asked. NOT_FOUND,
+    // or no status at all, means Google no longer has that photo: it
+    // was deleted there. Mark every copy gone so the gallery stops
+    // waiting on it instead of spinning forever. Any other per-item
+    // error (permission, a transient failure) is not deletion, so
+    // those photos keep waiting, exactly as before.
+    (result.mediaItemResults || []).forEach((entry, index) => {
+      if (entry.mediaItem?.baseUrl) return;
+      const item = batch[index];
+      if (!item) return;
+      const gone = !entry.status || entry.status.code === 5;
+      if (gone) byMediaId.get(item.mediaItemId)?.forEach(copy => { copy.gone = true; });
+    });
   }
   return photosToResolve.length;
 }

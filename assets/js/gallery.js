@@ -4,7 +4,7 @@ import {
   clearGooglePhotosToken,
 } from './google-photos-token.js';
 import { askStickerStyle, makePhotoSticker, warmCutoutTool } from './photo-stickers.js?v=3';
-import { fetchLibraryLists, splitVisibleFirst, resolveGooglePhotoUrls } from './gallery-load.js?v=2';
+import { fetchLibraryLists, splitVisibleFirst, resolveGooglePhotoUrls } from './gallery-load.js?v=3';
 
 const form = document.getElementById('uploadForm');
 const input = document.getElementById('photoInput');
@@ -273,7 +273,7 @@ function resetGoogleConnection(label = 'Connect our shared Google Photos') {
   googleTokenExpiresAt = 0;
   googleGrantedScopes = '';
   clearGooglePhotosToken(localStorage);
-  photos.forEach(photo => { if (photo.provider === 'google-photos') { photo.url = ''; photo.fullUrl = ''; } });
+  photos.forEach(photo => { if (photo.provider === 'google-photos') { photo.url = ''; photo.fullUrl = ''; photo.gone = false; } });
   if (googleConnectButton) googleConnectButton.textContent = label;
 }
 async function loadGooglePhotoUrls(allowPrompt = false) {
@@ -360,7 +360,7 @@ function render() {
   folderView.replaceChildren();
   const query = search.value.trim().toLowerCase();
   if (viewMode === 'albums') { renderAlbums(query); return; }
-  const photoItems = photos.filter(photo => viewMode !== 'videos' && matchesSearch(photo, query) && (activeAlbum === 'all' || photo.album === activeAlbum)).map(photo => ({ ...photo, type: 'photo' }));
+  const photoItems = photos.filter(photo => !photo.gone && viewMode !== 'videos' && matchesSearch(photo, query) && (activeAlbum === 'all' || photo.album === activeAlbum)).map(photo => ({ ...photo, type: 'photo' }));
   const videoItems = videos.filter(video => viewMode !== 'photos' && matchesSearch(video, query) && (activeAlbum === 'all' || (video.albums || ['General']).includes(activeAlbum))).map(video => ({ ...video, type: 'video' }));
   visibleItems = [...photoItems, ...videoItems].sort((a, b) => (itemDate(b)?.getTime() || 0) - (itemDate(a)?.getTime() || 0));
   visiblePhotos = visibleItems;
@@ -386,7 +386,7 @@ function render() {
 }
 
 function renderAlbums(query) {
-  const media = [...photos.map(photo => ({ ...photo, type: 'photo' })), ...videos.map(video => ({ ...video, type: 'video' }))];
+  const media = [...photos.filter(photo => !photo.gone).map(photo => ({ ...photo, type: 'photo' })), ...videos.map(video => ({ ...video, type: 'video' }))];
   const albums = folders.filter(name => name !== 'Old Photos').map(name => ({
     name,
     items: media.filter(item => (item.albums || (item.album ? [item.album] : ['General'])).includes(name) && matchesSearch(item, query))
