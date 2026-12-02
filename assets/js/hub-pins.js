@@ -73,6 +73,9 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       return row.dataset.pinId || row.getAttribute('href') || '';
     }
     function rowTitle(row) {
+      // The Next up card's title is the live countdown text, which
+      // changes as it loads — its pin label uses the steady name.
+      if (row.dataset.pinId === 'next-up') return 'Next up together';
       const title = row.querySelector('.calm-title');
       return (title ? title.textContent : row.getAttribute('href') || 'this row').trim();
     }

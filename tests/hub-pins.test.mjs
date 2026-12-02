@@ -57,7 +57,7 @@ test('the hub has a Pinned section at the top of the sections, hidden when empty
     html.indexOf('id="pinnedSection"') < html.indexOf('<h2 class="calm-section-title">Us</h2>'),
     'pinned section is not before the first section'
   );
-  assert.ok(html.includes('assets/js/hub-pins.js?v=2'), 'hub does not load hub-pins.js');
+  assert.ok(html.includes('assets/js/hub-pins.js?v=3'), 'hub does not load hub-pins.js');
 });
 
 test('the pin toggle has a subtle style and a highlighted pinned row', () => {
