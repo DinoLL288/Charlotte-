@@ -3,7 +3,7 @@ import {
   readGooglePhotosToken,
   clearGooglePhotosToken,
 } from './google-photos-token.js';
-import { askStickerStyle, makePhotoSticker } from './photo-stickers.js?v=2';
+import { askStickerStyle, makePhotoSticker, warmCutoutTool } from './photo-stickers.js?v=3';
 import { fetchLibraryLists, splitVisibleFirst, resolveGooglePhotoUrls } from './gallery-load.js?v=2';
 
 const form = document.getElementById('uploadForm');
@@ -468,6 +468,11 @@ async function makeStickerFromPhoto(photo, button) {
     document.getElementById('googlePhotosConnect')?.focus();
     return;
   }
+  // Start the cutout tool downloading now, while the choice dialog is
+  // still open — the wait overlaps deciding instead of starting after.
+  // If the choice ends up being the whole photo, the download just
+  // caches the tool for the next cut-out.
+  warmCutoutTool();
   // Ask how the sticker should look. askStickerStyle falls back to a
   // confirm (then to the whole photo) when the loaded dialog.js is a
   // stale copy without choice(), so the button can never go dead.

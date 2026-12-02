@@ -199,6 +199,54 @@ export async function loadPhotoBitmap(photo, { fetchImpl = globalThis.fetch, fet
   }
 }
 
+// One shared default importer: warmCutoutTool and the cutout itself
+// must pass the *same function* or the warmed module is never reused.
+const defaultImportCutoutLibrary = url => import(url);
+
+// The cutout tool, warmed in the background while the user is still
+// choosing whole vs cut-out, so the ~40 MB model download overlaps the
+// decision instead of starting after it. The library caches the model
+// in the browser afterwards, so the next cutout skips the download
+// entirely. Warming never throws and never breaks sticker making: a
+// failed warm-up is forgotten and the real cutout loads the tool fresh.
+let warmedCutout = null; // { importer, promise } | null
+
+export function warmCutoutTool(importCutoutLibrary = defaultImportCutoutLibrary) {
+  if (!warmedCutout || warmedCutout.importer !== importCutoutLibrary) {
+    const promise = (async () => {
+      const module = await importCutoutLibrary(BACKGROUND_REMOVAL_URL);
+      // preload() downloads the model now; removeBackground() would
+      // download it on first use instead. An older cached copy of the
+      // library may not export preload — then the import alone still
+      // saves the library download later.
+      if (typeof module.preload === 'function') {
+        await module.preload({ model: 'isnet_quint8' });
+      }
+      return module;
+    })();
+    warmedCutout = { importer: importCutoutLibrary, promise };
+    promise.catch(() => {
+      if (warmedCutout && warmedCutout.promise === promise) warmedCutout = null;
+    });
+  }
+  return warmedCutout.promise;
+}
+
+// The warmed module when the warm-up got there first with the same
+// importer; otherwise a fresh import. A failed warm-up falls through
+// to the fresh import instead of failing the cutout.
+async function loadCutoutModule(importCutoutLibrary) {
+  if (warmedCutout && warmedCutout.importer === importCutoutLibrary) {
+    try {
+      const module = await warmedCutout.promise;
+      if (module) return module;
+    } catch {
+      // Warm-up failed; load the tool fresh below.
+    }
+  }
+  return importCutoutLibrary(BACKGROUND_REMOVAL_URL);
+}
+
 // Remove the background from a bitmap with the on-demand cutout library.
 // The smallest model (~40 MB download, cached by the browser afterwards)
 // is plenty for a sticker. Throws on any failure; the caller decides
@@ -207,7 +255,7 @@ async function cutoutBitmap(bitmap, onStatus, importCutoutLibrary) {
   onStatus('Getting the cutout tool ready…');
   let removeBackground;
   try {
-    const module = await importCutoutLibrary(BACKGROUND_REMOVAL_URL);
+    const module = await loadCutoutModule(importCutoutLibrary);
     removeBackground = module.default || module.removeBackground;
     if (typeof removeBackground !== 'function') throw new Error('The cutout tool did not load correctly.');
   } catch (error) {
@@ -255,7 +303,7 @@ export async function makePhotoSticker(photo, options = {}) {
     user,
     mode = 'whole',
     onStatus = () => {},
-    importCutoutLibrary = url => import(url),
+    importCutoutLibrary = defaultImportCutoutLibrary,
     postSticker = importSticker,
   } = options;
   if (!user || !['Charlotte', 'Luke'].includes(user)) throw new Error('Sign in first, then make a sticker.');

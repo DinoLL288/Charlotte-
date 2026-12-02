@@ -12,6 +12,7 @@ import {
   shouldFallbackToWholePhoto,
   sizeStepForAttempt,
   stickerNameFor,
+  warmCutoutTool,
 } from '../assets/js/photo-stickers.js';
 
 test('downscaleSize keeps the aspect ratio and never upscales', () => {
@@ -84,6 +85,53 @@ test('the cutout library loads from the jsDelivr ESM build', () => {
   // The plain dist file has bare imports (onnxruntime-web) that a browser
   // cannot resolve without an import map; the +esm build rewrites them.
   assert.equal(BACKGROUND_REMOVAL_URL, 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm');
+});
+
+test('warmCutoutTool imports the library once and preloads the model', async () => {
+  const preloadCalls = [];
+  const module = {
+    preload: async config => { preloadCalls.push(config); },
+    removeBackground: async () => new Blob([]),
+  };
+  let imports = 0;
+  const importer = async url => {
+    imports += 1;
+    assert.equal(url, BACKGROUND_REMOVAL_URL);
+    return module;
+  };
+  const first = warmCutoutTool(importer);
+  const second = warmCutoutTool(importer);
+  assert.equal(first, second, 'a second warm-up must reuse the first import');
+  assert.equal(await first, module);
+  assert.equal(imports, 1, 'the library must be imported once, not once per warm-up');
+  assert.deepEqual(preloadCalls, [{ model: 'isnet_quint8' }], 'the model must be preloaded once');
+});
+
+test('warmCutoutTool still resolves when the library has no preload (older cached copy)', async () => {
+  const module = { removeBackground: async () => new Blob([]) };
+  const importer = async () => module;
+  assert.equal(await warmCutoutTool(importer), module);
+});
+
+test('a failed warm-up is forgotten so the next warm-up retries fresh', async () => {
+  let attempts = 0;
+  const failing = async () => {
+    attempts += 1;
+    throw new Error('network down');
+  };
+  await assert.rejects(warmCutoutTool(failing), /network down/);
+  assert.equal(attempts, 1);
+  const module = { preload: async () => {} };
+  const working = async () => module;
+  assert.equal(await warmCutoutTool(working), module);
+  // And a different importer always starts its own warm-up.
+  let otherImports = 0;
+  const other = async () => {
+    otherImports += 1;
+    return module;
+  };
+  await warmCutoutTool(other);
+  assert.equal(otherImports, 1);
 });
 
 test('askStickerStyle uses the choice dialog when it exists', async () => {
