@@ -377,6 +377,15 @@
         "author": "Charlotte",
         "date": "02/12/2026, 08:21:45",
         "id": "3be615a5-963d-4028-bfad-96390a3e390e"
+      },
+      {
+        "title": "Luke's job shift",
+        "startTime": "14:00",
+        "endTime": "21:00",
+        "time": "Break 5:00 PM - 5:30 PM",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "3b4bccaa-36f4-43ff-9825-b2b3951b6ef5"
       }
     ]
   }
