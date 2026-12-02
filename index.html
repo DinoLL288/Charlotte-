@@ -219,6 +219,12 @@
   .calm-section-title { margin: 0 0 10px; font-family: var(--font-display); font-size: 1.05rem; color: #8a6d2b; letter-spacing: .08em; text-transform: uppercase; }
   .calm-row { display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 8px; border-radius: 16px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); text-decoration: none; color: #123a58; transition: background .15s, transform .15s; }
   .calm-row:hover { background: rgba(255,255,255,.92); transform: translateX(2px); }
+  .calm-row.is-pinned { background: linear-gradient(120deg, #fff7df, #eaf4fb); border-color: #e9d9b4; }
+  /* The pin toggle sits inside the row, after the arrow: a tap pins the
+     row to the top instead of following the link. Subtle until pinned. */
+  .pin-btn { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 1rem; line-height: 1; opacity: .45; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pin-btn:hover, .pin-btn:focus-visible { opacity: 1; background: rgba(255,255,255,.85); outline: none; }
+  .pin-btn[aria-pressed="true"] { opacity: 1; }
   .calm-row.next-up { background: linear-gradient(120deg, #fff7df, #eaf4fb); border-color: #e9d9b4; }
   .calm-row.next-up:hover { background: linear-gradient(120deg, #fff3cf, #dceefb); }
   .next-up-eyebrow { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; margin-bottom: 2px; }
@@ -446,6 +452,10 @@
       </aside>
       </div>
       <div class="calm-wrap">
+      <div class="calm-section pinned-section" id="pinnedSection" hidden>
+        <h2 class="calm-section-title">📌 Pinned</h2>
+        <div id="pinnedRows"></div>
+      </div>
       <div class="calm-section">
         <h2 class="calm-section-title">Us</h2>
         <a class="calm-row" href="love.html"><span class="calm-icon">🤍</span><span class="calm-body"><span class="calm-title">Our love</span><span class="calm-sub">The heart &amp; our little memory</span></span><span class="calm-arrow">→</span></a>
@@ -458,7 +468,7 @@
       </div>
       <div class="calm-section">
         <h2 class="calm-section-title">Plans &amp; dates</h2>
-        <a class="calm-row next-up is-loading" data-next-up="card" href="calendar.html"><span class="calm-icon">⏳</span><span class="calm-body"><span class="next-up-eyebrow">Next up together</span><span class="calm-title">Counting down…</span><span class="calm-sub">Loading our next date</span></span><span class="calm-arrow">→</span></a>
+        <a class="calm-row next-up is-loading" data-next-up="card" data-pin-id="next-up" href="calendar.html"><span class="calm-icon">⏳</span><span class="calm-body"><span class="next-up-eyebrow">Next up together</span><span class="calm-title">Counting down…</span><span class="calm-sub">Loading our next date</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="calendar.html"><span class="calm-icon">📅</span><span class="calm-body"><span class="calm-title">Calendar</span><span class="calm-sub">Dates, plans and countdowns</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="question-night.html"><span class="calm-icon">💬</span><span class="calm-body"><span class="calm-title">Question night</span><span class="calm-sub">A shared room that opens when we’re both ready</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="tiktok.html"><span class="calm-icon">🎵</span><span class="calm-body"><span class="calm-title">TikTok plans</span><span class="calm-sub">Videos we want to dance to</span></span><span class="calm-arrow">→</span></a>
@@ -741,6 +751,7 @@
 <script type="module" src="assets/js/plant.js?v=1"></script>
 <script type="module" src="assets/js/calendar-hub.js?v=2"></script>
 <script type="module" src="assets/js/would-you-rather.js?v=2"></script>
+<script type="module" src="assets/js/hub-pins.js?v=1"></script>
 <script defer src="assets/js/stickers-overlay.js?v=2"></script>
 </body>
 </html>
