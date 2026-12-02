@@ -148,6 +148,8 @@ test('markPhotosWithoutUrlsGone drops only the photos with no url', () => {
   assert.equal(photos[3].gone, true, 'a photo with no url field at all is gone');
   assert.equal(markPhotosWithoutUrlsGone(photos), 0, 'a second sweep marks nothing new');
 });
+
+test('resolveGooglePhotoUrls marks a deleted photo gone so its tile stops loading forever', async () => {
   const photos = makePhotos(4);
   const byMediaId = new Map(photos.map(photo => [photo.mediaItemId, [photo]]));
   // batchGet answers in the order asked: one good photo, one deleted
