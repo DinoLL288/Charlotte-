@@ -4,7 +4,7 @@ import {
   clearGooglePhotosToken,
 } from './google-photos-token.js';
 import { askStickerStyle, makePhotoSticker, warmCutoutTool } from './photo-stickers.js?v=3';
-import { fetchLibraryLists, splitVisibleFirst, resolveGooglePhotoUrls } from './gallery-load.js?v=3';
+import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls } from './gallery-load.js?v=4';
 
 const form = document.getElementById('uploadForm');
 const input = document.getElementById('photoInput');
@@ -314,8 +314,12 @@ async function loadGooglePhotoUrls(allowPrompt = false) {
   render();
   if (rest.length) {
     await resolveWave(rest);
-    render();
   }
+  // Both passes finished without an error, so a photo with still no
+  // URL is one the site cannot display — drop it from the grid
+  // instead of leaving its tile spinning forever.
+  markPhotosWithoutUrlsGone(photos);
+  render();
   return uniquePhotos.length;
 }
 

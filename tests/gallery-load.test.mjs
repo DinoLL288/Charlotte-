@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchLibraryLists, splitVisibleFirst, resolveGooglePhotoUrls, VISIBLE_FIRST_COUNT } from '../assets/js/gallery-load.js';
+import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls, VISIBLE_FIRST_COUNT } from '../assets/js/gallery-load.js';
 
 function fakeResponse(body, { ok = true, status = 200 } = {}) {
   return { ok, status, json: async () => body };
@@ -132,6 +132,21 @@ test('resolveGooglePhotoUrls throws the API message on other failures', async ()
   const byMediaId = new Map(photos.map(photo => [photo.mediaItemId, [photo]]));
   const { fetchStub } = batchGetStub({ ok: false, status: 500, errorMessage: 'Google is having a moment' });
   await assert.rejects(resolveGooglePhotoUrls(fetchStub, 'token-1', photos, byMediaId), /Google is having a moment/);
+});
+
+test('markPhotosWithoutUrlsGone drops only the photos with no url', () => {
+  const photos = [
+    { mediaItemId: 'a', url: 'https://example.invalid/a' },
+    { mediaItemId: 'b', url: '' },
+    { mediaItemId: 'c', url: '', gone: true },
+    { mediaItemId: 'd' },
+  ];
+  assert.equal(markPhotosWithoutUrlsGone(photos), 2);
+  assert.equal(photos[0].gone, undefined, 'a photo with a url stays');
+  assert.equal(photos[1].gone, true, 'a photo with no url is gone');
+  assert.equal(photos[2].gone, true, 'an already-gone photo stays gone');
+  assert.equal(photos[3].gone, true, 'a photo with no url field at all is gone');
+  assert.equal(markPhotosWithoutUrlsGone(photos), 0, 'a second sweep marks nothing new');
 });
 
 test('resolveGooglePhotoUrls marks a deleted photo gone so its tile stops loading forever', async () => {

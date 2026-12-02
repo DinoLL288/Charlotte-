@@ -39,6 +39,24 @@ export function splitVisibleFirst(uniquePhotos, count = VISIBLE_FIRST_COUNT) {
   return { first: uniquePhotos.slice(0, count), rest: uniquePhotos.slice(count) };
 }
 
+// After the resolve passes have finished without an error, Google has
+// answered for every photo it was asked about, and the B2 photos
+// arrived with their URLs from the server. A photo with still no URL
+// is one the site cannot display — a Google photo deleted there (which
+// does not always come back as a NOT_FOUND entry), or a B2 entry with
+// no file behind it. Mark every such photo gone so the grid drops it
+// instead of leaving its tile spinning forever. Returns how many were
+// marked. Only call it after a successful resolve: while the passes
+// are still running, or when they failed, an empty URL just means
+// "not loaded yet".
+export function markPhotosWithoutUrlsGone(photos) {
+  let marked = 0;
+  for (const photo of photos) {
+    if (!photo.url && !photo.gone) { photo.gone = true; marked += 1; }
+  }
+  return marked;
+}
+
 // Resolve Google Photos URLs for the given photos via
 // mediaItems:batchGet (50 at a time), setting each copy's url/fullUrl
 // from the media item's baseUrl. Throws an Error carrying a `status`
