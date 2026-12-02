@@ -1,14 +1,19 @@
 {
   "name": "",
   "plantedAt": "2026-12-01",
-  "totalWaters": 1,
+  "totalWaters": 2,
   "lastWatered": {
-    "Luke": "2026-12-01"
+    "Luke": "2026-12-01",
+    "Charlotte": "2026-12-02"
   },
   "log": [
     {
       "by": "Luke",
       "at": "2026-12-01T00:00:54.303Z"
+    },
+    {
+      "by": "Charlotte",
+      "at": "2026-12-02T00:18:26.681Z"
     }
   ]
 }
