@@ -220,9 +220,13 @@
   .calm-row { display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 8px; border-radius: 16px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); text-decoration: none; color: #123a58; transition: background .15s, transform .15s; }
   .calm-row:hover { background: rgba(255,255,255,.92); transform: translateX(2px); }
   .calm-row.is-pinned { background: linear-gradient(120deg, #fff7df, #eaf4fb); border-color: #e9d9b4; }
-  /* The pin toggle sits inside the row, after the arrow: a tap pins the
-     row to the top instead of following the link. Subtle until pinned. */
-  .pin-btn { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 1rem; line-height: 1; opacity: .45; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  /* Pinning: each row is wrapped so its pin button sits beside the
+     link, not inside it — a button inside a link still follows the
+     link when tapped. The wrapper carries the row's spacing. */
+  .calm-row-wrap { position: relative; margin-bottom: 8px; }
+  .calm-row-wrap > .calm-row { margin-bottom: 0; }
+  .calm-row.has-pin { padding-right: 52px; }
+  .pin-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; display: grid; place-items: center; border: none; border-radius: 50%; background: transparent; padding: 0; font-size: 1rem; line-height: 1; opacity: .45; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .pin-btn:hover, .pin-btn:focus-visible { opacity: 1; background: rgba(255,255,255,.85); outline: none; }
   .pin-btn[aria-pressed="true"] { opacity: 1; }
   .calm-row.next-up { background: linear-gradient(120deg, #fff7df, #eaf4fb); border-color: #e9d9b4; }

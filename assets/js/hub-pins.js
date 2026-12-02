@@ -6,6 +6,13 @@
 // arranges their own hub, so pinning on your phone never rearranges
 // the hub on the other person's phone. Pure helpers are exported so
 // tests can check the pin maths without a DOM.
+//
+// The pin button is NOT inside the row's link: each row is wrapped in
+// a div and the button sits beside the link in that wrapper. A button
+// inside a link still follows the link when tapped (the click bubbles
+// to the anchor), so the wrapper is what makes a pin tap stay on the
+// hub. It also keeps the button safe when a row rewrites its own
+// content — the Next up card replaces its innerHTML on every update.
 
 // The localStorage key holding the pinned row keys, in pin order.
 export const PIN_STORAGE_KEY = 'charlotte-pinned-rows';
@@ -70,20 +77,32 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       return (title ? title.textContent : row.getAttribute('href') || 'this row').trim();
     }
 
-    // Where each row lives when it is not pinned, so unpinning puts
-    // it back in its original spot, in the original order, no matter
-    // how many rows were pinned or unpinned in between.
+    // Wrap each row so its pin button sits beside the link, not
+    // inside it, and remember where each wrapper lives when it is
+    // not pinned — unpinning puts it back in its original spot, in
+    // the original order, no matter how many rows were pinned or
+    // unpinned in between.
     const home = new Map();
-    rows.forEach((row, index) => {
-      home.set(row, { parent: row.parentNode, index });
+    const wrappers = new Map();
+    rows.forEach(row => {
+      const key = rowKey(row);
+      if (!key) return;
+      const holder = document.createElement('div');
+      holder.className = 'calm-row-wrap';
+      holder.dataset.pinKey = key;
+      row.parentNode.insertBefore(holder, row);
+      holder.appendChild(row);
+      row.classList.add('has-pin');
+      wrappers.set(key, holder);
+      home.set(holder, { parent: holder.parentNode, index: Array.from(holder.parentNode.children).indexOf(holder) });
     });
-    function restoreRow(row) {
-      const place = home.get(row);
+    function restoreRow(holder) {
+      const place = home.get(holder);
       if (!place) return;
-      const siblings = Array.from(place.parent.querySelectorAll('.calm-row'));
+      const siblings = Array.from(place.parent.querySelectorAll('.calm-row-wrap'));
       const after = siblings.find(other => (home.get(other)?.index ?? 0) > place.index);
-      if (after) place.parent.insertBefore(row, after);
-      else place.parent.appendChild(row);
+      if (after) place.parent.insertBefore(holder, after);
+      else place.parent.appendChild(holder);
     }
 
     let pins = prunePins(readPins(localStorage), rows.map(rowKey));
@@ -93,8 +112,8 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       pinnedSection.hidden = pins.length === 0;
     }
 
-    function setPinned(row, pinned) {
-      const button = row.querySelector('.pin-btn');
+    function setPinned(row, holder, pinned) {
+      const button = holder.querySelector('.pin-btn');
       row.classList.toggle('is-pinned', pinned);
       if (button) {
         button.setAttribute('aria-pressed', String(pinned));
@@ -103,46 +122,35 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       }
     }
 
-    function moveRow(row, pinned) {
-      setPinned(row, pinned);
-      if (pinned) pinnedRows.appendChild(row);
-      else restoreRow(row);
+    function moveRow(key, pinned) {
+      const holder = wrappers.get(key);
+      const row = holder && holder.querySelector('.calm-row');
+      if (!holder || !row) return;
+      setPinned(row, holder, pinned);
+      if (pinned) pinnedRows.appendChild(holder);
+      else restoreRow(holder);
       refreshSection();
     }
 
     rows.forEach(row => {
       const key = rowKey(row);
-      if (!key) return;
-      const button = document.createElement('span');
+      const holder = wrappers.get(key);
+      if (!key || !holder) return;
+      const button = document.createElement('button');
+      button.type = 'button';
       button.className = 'pin-btn';
-      button.setAttribute('role', 'button');
-      button.tabIndex = 0;
       button.textContent = '📌';
-      button.addEventListener('click', event => {
-        // The button sits inside the row's link: stop the tap here or
-        // it would follow the link instead of pinning.
-        event.preventDefault();
-        event.stopPropagation();
+      button.addEventListener('click', () => {
         pins = togglePin(pins, key);
         savePins(localStorage, pins);
-        moveRow(row, pins.includes(key));
+        moveRow(key, pins.includes(key));
       });
-      button.addEventListener('keydown', event => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        event.stopPropagation();
-        pins = togglePin(pins, key);
-        savePins(localStorage, pins);
-        moveRow(row, pins.includes(key));
-      });
-      row.appendChild(button);
+      holder.appendChild(button);
+      setPinned(row, holder, pins.includes(key));
     });
     // Apply the saved pins in pin order, so the pinned section lists
     // them the way they were pinned, not in page order.
-    pins.forEach(key => {
-      const row = rows.find(candidate => rowKey(candidate) === key);
-      if (row) moveRow(row, true);
-    });
+    pins.forEach(key => moveRow(key, true));
     refreshSection();
   })();
 }

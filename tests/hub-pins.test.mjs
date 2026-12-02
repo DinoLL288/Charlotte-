@@ -63,6 +63,15 @@ test('the hub has a Pinned section at the top of the sections, hidden when empty
 test('the pin toggle has a subtle style and a highlighted pinned row', () => {
   assert.ok(html.includes('.pin-btn'), 'hub has no pin button style');
   assert.ok(html.includes('.calm-row.is-pinned'), 'hub has no pinned row style');
+  assert.ok(html.includes('.calm-row-wrap'), 'hub has no row wrapper style for the pin button');
+  assert.ok(html.includes('.calm-row.has-pin'), 'hub has no pinned-row padding for the pin button');
+});
+
+test('the pin button sits beside the row link, never inside it', () => {
+  const js = fs.readFileSync(path.join(root, 'assets/js/hub-pins.js'), 'utf8');
+  assert.ok(js.includes("document.createElement('button')"), 'pin button is not a real button element');
+  assert.ok(js.includes('calm-row-wrap'), 'rows are not wrapped so the button sits beside the link');
+  assert.ok(!js.includes("row.appendChild(button)"), 'pin button is appended inside the row link');
 });
 
 test('the Next up card carries its own pin id so it never collides with the Calendar row', () => {
