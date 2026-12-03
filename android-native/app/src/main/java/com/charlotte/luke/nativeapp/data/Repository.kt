@@ -331,3 +331,25 @@ fun calendarRepeatBody(frequency: String, until: String, interval: Int? = null):
         put("until", until)
         if (interval != null) put("interval", interval)
     }
+
+/**
+ * A logged WhatsApp call (calendar.html "Log a WhatsApp call"): a normal
+ * calendar add whose event carries kind "whatsapp-call". The site cannot
+ * read WhatsApp call history automatically — calls are logged by hand
+ * after they happen.
+ */
+fun calendarCallBody(
+    type: String,
+    startTime: String,
+    durationMinutes: Int?,
+    author: String,
+): JsonObject = buildJsonObject {
+    put("title", "WhatsApp $type call")
+    put("kind", "whatsapp-call")
+    put("callType", type)
+    if (durationMinutes != null) put("durationMinutes", durationMinutes)
+    put("initiatedBy", author)
+    put("startTime", startTime.trim())
+    put("time", "")
+    put("author", author)
+}

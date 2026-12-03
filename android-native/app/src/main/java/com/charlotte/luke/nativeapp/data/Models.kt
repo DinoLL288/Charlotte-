@@ -36,6 +36,9 @@ data class CalendarEvent(
     @SerialName("for") val forPerson: String? = null,
     val quietDay: Boolean = false,
     val kind: String? = null,
+    val callType: String? = null,
+    val durationMinutes: Int? = null,
+    val initiatedBy: String? = null,
     val repeatId: String? = null,
     val specialDate: Boolean = false,
 )

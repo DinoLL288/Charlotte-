@@ -1,13 +1,12 @@
 package com.charlotte.luke.nativeapp
 
-import com.charlotte.luke.nativeapp.data.GalleryPhoto
-import com.charlotte.luke.nativeapp.data.MoodEntry
-import com.charlotte.luke.nativeapp.data.ResolvedPhoto
+import com.charlotte.luke.nativeapp.data.calendarCallBody
 import com.charlotte.luke.nativeapp.logic.DateIdea
 import com.charlotte.luke.nativeapp.logic.NowPlayingState
 import com.charlotte.luke.nativeapp.logic.describeWhen
 import com.charlotte.luke.nativeapp.logic.filterIdeas
 import com.charlotte.luke.nativeapp.logic.isDuplicateIdea
+import com.charlotte.luke.nativeapp.logic.monthGrid
 import com.charlotte.luke.nativeapp.logic.parseYouTubeId
 import com.charlotte.luke.nativeapp.logic.pickIndex
 import com.charlotte.luke.nativeapp.logic.pickOnThisDay
@@ -18,6 +17,7 @@ import com.charlotte.luke.nativeapp.logic.splitLabel
 import com.charlotte.luke.nativeapp.logic.syncPosition
 import com.charlotte.luke.nativeapp.logic.watchPollDelayMs
 import java.time.LocalDate
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -225,5 +225,41 @@ class BatchATest {
         assertEquals("none", picked.kind)
         assertTrue(picked.moods.isEmpty())
         assertEquals(null, picked.photo)
+    }
+
+    // --- Calendar month grid + WhatsApp calls (calendar.html) ---
+
+    @Test
+    fun monthGridStartsSundayBeforeTheFirst() {
+        // December 2026 starts on a Tuesday, so the grid opens with
+        // Sunday 29 and Monday 30 November, then 1 December.
+        val december = monthGrid(2026, 12)
+        assertEquals(5, december.size)
+        assertEquals(LocalDate.of(2026, 11, 29), december[0][0].date)
+        assertEquals(false, december[0][0].inMonth)
+        assertEquals(LocalDate.of(2026, 12, 1), december[0][2].date)
+        assertEquals(true, december[0][2].inMonth)
+        assertEquals(LocalDate.of(2027, 1, 2), december[4][6].date)
+        assertEquals(false, december[4][6].inMonth)
+        // February 2026 starts on a Sunday with 28 days: exactly 4 rows.
+        val february = monthGrid(2026, 2)
+        assertEquals(4, february.size)
+        assertEquals(LocalDate.of(2026, 2, 1), february[0][0].date)
+        assertEquals(LocalDate.of(2026, 2, 28), february[3][6].date)
+    }
+
+    @Test
+    fun whatsappCallBodyMatchesWebsiteShape() {
+        val body = calendarCallBody("video", "18:30", 45, "Luke")
+        assertEquals("WhatsApp video call", body["title"]?.jsonPrimitive?.content)
+        assertEquals("whatsapp-call", body["kind"]?.jsonPrimitive?.content)
+        assertEquals("video", body["callType"]?.jsonPrimitive?.content)
+        assertEquals(45, body["durationMinutes"]?.jsonPrimitive?.int)
+        assertEquals("Luke", body["initiatedBy"]?.jsonPrimitive?.content)
+        assertEquals("18:30", body["startTime"]?.jsonPrimitive?.content)
+        assertEquals("Luke", body["author"]?.jsonPrimitive?.content)
+        // Duration is optional, like the website's empty field.
+        val noDuration = calendarCallBody("voice", "", null, "Charlotte")
+        assertEquals(null, noDuration["durationMinutes"])
     }
 }
