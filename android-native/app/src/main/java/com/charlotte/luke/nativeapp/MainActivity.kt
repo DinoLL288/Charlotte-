@@ -37,6 +37,7 @@ import com.charlotte.luke.nativeapp.ui.MilestonesScreen
 import com.charlotte.luke.nativeapp.ui.MoodScreen
 import com.charlotte.luke.nativeapp.ui.PlantScreen
 import com.charlotte.luke.nativeapp.ui.ProfileScreen
+import com.charlotte.luke.nativeapp.ui.SecretsScreen
 import com.charlotte.luke.nativeapp.ui.StoryScreen
 import com.charlotte.luke.nativeapp.ui.TimelineScreen
 import com.charlotte.luke.nativeapp.ui.WatchScreen
@@ -135,6 +136,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             // Full screens reached from hub panels (not bottom tabs).
             composable("advent") { AdventScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
             composable("wyr") { WouldYouRatherScreen(repository, user) }
+            composable("secrets") { SecretsScreen(repository, user) }
             composable("spinner") { DateSpinnerScreen() }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }

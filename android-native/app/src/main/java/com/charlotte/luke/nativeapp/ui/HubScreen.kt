@@ -388,6 +388,13 @@ fun HubScreen(
                             icon = "🤔",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("secrets") }) {
+                        SiteRowCard(
+                            title = "Secrets & the Grand Journey",
+                            subtitle = "Hidden whispers, a riddle, starlight — and five key words",
+                            icon = "🗝️",
+                        )
+                    }
                 }
             }
             // Batch B: the site's Us / Memories / Mood & wins rows
