@@ -838,6 +838,35 @@ class CharlotteRepository(
         res.state
     }
 
+    // --- Batch E: TikTok plans (tiktok.html + functions/api/tiktok.js) ---
+    // Save posts {action: "save", plan} — the server fills in the id,
+    // looks up a title from TikTok when none is given, and syncs a
+    // dated plan to the calendar. Delete posts {action: "delete", id}
+    // and removes the calendar entry too.
+
+    suspend fun tiktokPlans(): Result<List<TikTokPlan>> = runCatching {
+        val res = api.tiktokPlans()
+        if (res.error != null && res.plans.isEmpty()) throw IllegalStateException(res.error)
+        res.plans
+    }
+
+    suspend fun saveTikTokPlan(plan: TikTokPlan): Result<TikTokPlansResponse> = runCatching {
+        val res = api.tiktokAction(buildJsonObject {
+            put("action", "save")
+            put("plan", siteJson.encodeToJsonElement(TikTokPlan.serializer(), plan))
+        })
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not save that plan.")
+        res
+    }
+
+    suspend fun deleteTikTokPlan(id: String): Result<TikTokPlansResponse> = runCatching {
+        val res = api.tiktokAction(buildJsonObject {
+            put("action", "delete"); put("id", id)
+        })
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not delete that plan.")
+        res
+    }
+
     // --- Batch C: open-when letters (functions/api/open-when.js) ---
 
     suspend fun openWhenLetters(): Result<List<OpenWhenLetterApi>> = runCatching {

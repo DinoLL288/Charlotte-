@@ -554,6 +554,37 @@ data class KissPermissionResponse(
     val error: String? = null,
 )
 
+// --- Batch E: TikTok plans (tiktok.html + functions/api/tiktok.js) ---
+// GET /api/tiktok returns {plans: [...]}. A plan: {id, url, title,
+// date, time, note, author, createdAt, updatedAt}. POST {action:
+// "save", plan} adds/updates (picking a date syncs it to the calendar
+// server-side); POST {action: "delete", id} removes it and its
+// calendar entry. Both answer {ok, plans, plan?, calendarSynced,
+// calendarWarning}.
+
+@Serializable
+data class TikTokPlan(
+    val id: String = "",
+    val url: String = "",
+    val title: String = "",
+    val date: String = "",
+    val time: String = "",
+    val note: String = "",
+    val author: String = "",
+    val createdAt: String = "",
+    val updatedAt: String = "",
+)
+
+@Serializable
+data class TikTokPlansResponse(
+    val ok: Boolean = false,
+    val plans: List<TikTokPlan> = emptyList(),
+    val plan: TikTokPlan? = null,
+    val calendarSynced: Boolean = true,
+    val calendarWarning: String = "",
+    val error: String? = null,
+)
+
 // --- Batch C: would-you-rather (functions/api/would-you-rather.js) ---
 // GET returns {days: {dateKey: {Luke: "a"|"b", Charlotte: ...}}, sha}.
 // POST {action: "pick", user, choice} returns the same state.

@@ -217,6 +217,14 @@ interface CharlotteApi {
     @POST("api/kiss-permission")
     suspend fun kissPermissionAction(@Body body: kotlinx.serialization.json.JsonObject): KissPermissionResponse
 
+    // --- Batch E: TikTok plans (functions/api/tiktok.js) ---
+
+    @GET("api/tiktok")
+    suspend fun tiktokPlans(): TikTokPlansResponse
+
+    @POST("api/tiktok")
+    suspend fun tiktokAction(@Body body: kotlinx.serialization.json.JsonObject): TikTokPlansResponse
+
     @GET("api/question-room")
     suspend fun bathroom(
         @Query("view") view: String = "bathroom",

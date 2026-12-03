@@ -535,6 +535,13 @@ fun HubScreen(
                             icon = "✨",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("videos") }) {
+                        SiteRowCard(
+                            title = "Videos & TikTok plans",
+                            subtitle = "Our YouTube shelf and the dances we want to learn",
+                            icon = "🎬",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }

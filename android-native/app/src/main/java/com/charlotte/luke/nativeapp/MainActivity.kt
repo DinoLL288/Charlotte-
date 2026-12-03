@@ -33,6 +33,7 @@ import com.charlotte.luke.nativeapp.ui.CalendarScreen
 import com.charlotte.luke.nativeapp.ui.DateSpinnerScreen
 import com.charlotte.luke.nativeapp.ui.DiscoveriesScreen
 import com.charlotte.luke.nativeapp.ui.GalleryScreen
+import com.charlotte.luke.nativeapp.ui.VideosScreen
 import com.charlotte.luke.nativeapp.ui.HubScreen
 import com.charlotte.luke.nativeapp.ui.JournalScreen
 import com.charlotte.luke.nativeapp.ui.LoginScreen
@@ -174,6 +175,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("love") { LoveScreen(repository, user) }
             composable("love-store") { LoveStoreScreen(repository, user) }
             composable("discoveries") { DiscoveriesScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
+            composable("videos") { VideosScreen(repository, user) }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
             composable("wishlist") { WishlistScreen(repository, user) }
