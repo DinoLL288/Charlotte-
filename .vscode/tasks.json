@@ -1,0 +1,57 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Android: Build release APK",
+      "type": "npm",
+      "script": "android:build",
+      "detail": "Build android-native/app/build/outputs/apk/release/app-release.apk (signed)",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always",
+        "clear": true
+      }
+    },
+    {
+      "label": "Android: Build debug APK",
+      "type": "npm",
+      "script": "android:build:debug",
+      "detail": "Build a quick unsigned debug APK for local testing",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always",
+        "clear": true
+      }
+    },
+    {
+      "label": "Android: Install debug on device",
+      "type": "npm",
+      "script": "android:install",
+      "detail": "Build and install the debug APK on a connected phone/emulator",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always",
+        "clear": true
+      }
+    },
+    {
+      "label": "Android: Run unit tests",
+      "type": "npm",
+      "script": "android:test",
+      "detail": "Run the native app's Kotlin unit tests",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always",
+        "clear": true
+      }
+    }
+  ]
+}

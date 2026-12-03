@@ -4,6 +4,21 @@ A little site for Charlotte. Now split into a hub with multiple sections.
 
 **Live Site:** [https://charlotte-3ts.pages.dev](https://charlotte-3ts.pages.dev)
 
+## Build the Android app from VS Code
+
+Open this repository as the workspace folder in VS Code, then press
+`Ctrl+Shift+B` (or `Ctrl+Shift+P` → **Tasks: Run Task**) and choose
+**Android: Build release APK**. The task finds the Android SDK and JDK 17
+automatically, signs the APK with the configured keystore, and prints the APK
+path when it finishes. The same build can be run from the terminal with
+`npm run android:build`.
+
+Other tasks: **Android: Build debug APK** (`npm run android:build:debug`, a
+quick unsigned APK for local testing), **Android: Install debug on device**
+(`npm run android:install`, needs a phone/emulator connected with USB
+debugging), and **Android: Run unit tests** (`npm run android:test`). See
+`android-native/README.md` for Android Studio steps and release details.
+
 ## Structure
 - `index.html` - Hub page to navigate between sections
 - `app-shell.html` - Persistent site frame for animated page transitions and shared music

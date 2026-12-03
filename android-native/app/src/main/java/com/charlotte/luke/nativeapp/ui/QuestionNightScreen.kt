@@ -39,6 +39,7 @@ import com.charlotte.luke.nativeapp.data.QuestionNightMeta
 import com.charlotte.luke.nativeapp.data.QuestionNightQuestion
 import com.charlotte.luke.nativeapp.data.QuestionRoomSocket
 import com.charlotte.luke.nativeapp.data.SessionStore
+import com.charlotte.luke.nativeapp.data.siteJson
 import com.charlotte.luke.nativeapp.logic.formatEntryDateTime
 import com.charlotte.luke.nativeapp.logic.formatLongDate
 import com.charlotte.luke.nativeapp.logic.perthDateKey
@@ -48,6 +49,8 @@ import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 
 /**
  * Question night (question-night.html + question-room-worker).
@@ -92,10 +95,7 @@ fun QuestionNightScreen(repository: CharlotteRepository, user: String) {
                     val session = it.questionSessions[sessionDate]
                     sessionQuestionIds = session?.get("questionIds")?.let { ids ->
                         runCatching {
-                            kotlinx.serialization.json.Json.decodeFromJsonElement(
-                                kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.builtins.serializer<String>()),
-                                ids,
-                            )
+                            siteJson.decodeFromJsonElement(ListSerializer(String.serializer()), ids)
                         }.getOrDefault(emptyList())
                     } ?: emptyList()
                     responses = it.questionResponses[sessionDate] ?: emptyMap()

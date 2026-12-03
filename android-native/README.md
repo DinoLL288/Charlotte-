@@ -34,6 +34,14 @@ stays live automatically.
 
 ## Build it (Android Studio, on any computer)
 
+From the repo root in VS Code, press `Ctrl+Shift+B` (default build task:
+**Android: Build release APK**) or run `npm run android:build`. The task finds
+the Android SDK and JDK 17 automatically, signs the APK, and prints the APK
+path. Other VS Code tasks/terminal commands: **Android: Build debug APK** /
+`npm run android:build:debug` (unsigned, for local testing), **Android: Install
+debug on device** / `npm run android:install`, and **Android: Run unit tests** /
+`npm run android:test`.
+
 1. Open this `android-native/` folder in Android Studio (not the repo root).
 2. Let Gradle finish syncing (first time downloads the Android Gradle
    plugin, Kotlin and the libraries — a few minutes).

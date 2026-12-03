@@ -6,7 +6,11 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
-    "gallery:migrate": "node scripts/migrate-gallery-to-b2.mjs"
+    "gallery:migrate": "node scripts/migrate-gallery-to-b2.mjs",
+    "android:build": "node scripts/android.mjs assembleRelease",
+    "android:build:debug": "node scripts/android.mjs assembleDebug",
+    "android:install": "node scripts/android.mjs installDebug",
+    "android:test": "node scripts/android.mjs testDebugUnitTest"
   },
   "repository": {
     "type": "git",
