@@ -409,6 +409,13 @@ fun HubScreen(
                             icon = "🔐",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("messages") }) {
+                        SiteRowCard(
+                            title = "Notes",
+                            subtitle = "Our messages — write a note for each other",
+                            icon = "✉️",
+                        )
+                    }
                 }
             }
             // Batch B: the site's Us / Memories / Mood & wins rows

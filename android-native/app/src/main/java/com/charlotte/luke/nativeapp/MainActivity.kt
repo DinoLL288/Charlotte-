@@ -33,6 +33,7 @@ import com.charlotte.luke.nativeapp.ui.GalleryScreen
 import com.charlotte.luke.nativeapp.ui.HubScreen
 import com.charlotte.luke.nativeapp.ui.JournalScreen
 import com.charlotte.luke.nativeapp.ui.LoginScreen
+import com.charlotte.luke.nativeapp.ui.MessagesScreen
 import com.charlotte.luke.nativeapp.ui.MilestonesScreen
 import com.charlotte.luke.nativeapp.ui.MoodScreen
 import com.charlotte.luke.nativeapp.ui.OpenWhenScreen
@@ -141,6 +142,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("secrets") { SecretsScreen(repository, user) }
             composable("open-when") { OpenWhenScreen(repository, user) }
             composable("vault") { VaultScreen(repository) }
+            composable("messages") { MessagesScreen(repository, user) }
             composable("spinner") { DateSpinnerScreen() }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
