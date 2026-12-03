@@ -2,13 +2,16 @@
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,17 +33,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.charlotte.luke.nativeapp.data.CalendarEvent
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
+import com.charlotte.luke.nativeapp.data.MoodEntry
 import com.charlotte.luke.nativeapp.data.PlantResponse
+import com.charlotte.luke.nativeapp.data.ResolvedPhoto
 import com.charlotte.luke.nativeapp.data.TrackersResponse
 import com.charlotte.luke.nativeapp.logic.describeCountdown
 import com.charlotte.luke.nativeapp.logic.findNextUp
+import com.charlotte.luke.nativeapp.logic.formatPhotoDayDate
 import com.charlotte.luke.nativeapp.logic.perthNow
 import com.charlotte.luke.nativeapp.logic.perthToday
+import com.charlotte.luke.nativeapp.logic.photoDayCaption
+import com.charlotte.luke.nativeapp.logic.photoOfTheDayDate
+import com.charlotte.luke.nativeapp.logic.pickOnThisDay
+import com.charlotte.luke.nativeapp.logic.pickPhotoOfTheDay
 import com.charlotte.luke.nativeapp.logic.plantStage
 import com.charlotte.luke.nativeapp.logic.watersToNextStage
 import com.charlotte.luke.nativeapp.logic.weekDays
@@ -64,6 +76,8 @@ fun HubScreen(
     var events by remember { mutableStateOf<Map<String, List<CalendarEvent>>>(emptyMap()) }
     var plant by remember { mutableStateOf<PlantResponse?>(null) }
     var trackers by remember { mutableStateOf<TrackersResponse?>(null) }
+    var photos by remember { mutableStateOf<List<ResolvedPhoto>>(emptyList()) }
+    var moodData by remember { mutableStateOf<Map<String, Map<String, List<MoodEntry>>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var now by remember { mutableStateOf(perthNow()) }
@@ -76,9 +90,13 @@ fun HubScreen(
             val cal = repository.calendar()
             val pl = repository.plant()
             val tr = repository.trackers()
+            val gal = repository.resolveGalleryPhotos()
+            val mo = repository.moodEntries(user)
             cal.onSuccess { events = it.events }
             pl.onSuccess { plant = it }
             tr.onSuccess { trackers = it }
+            gal.onSuccess { photos = it }
+            mo.onSuccess { moodData = it }
             if (cal.isFailure) error = "Could not load the calendar."
             loading = false
         }
@@ -239,6 +257,97 @@ fun HubScreen(
                     }
                 }
             }
+            // Photo of the day (index.html #photoDayCard +
+            // assets/js/photo-of-the-day.js): the same deterministic pick
+            // from the same date, tapping through to the gallery.
+            val todayKey = com.charlotte.luke.nativeapp.logic.perthDateKey(perthToday())
+            val photoOfDay = pickPhotoOfTheDay(photos, todayKey)
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SiteSectionTitle("Photo of the day")
+                    SiteCard {
+                        if (photoOfDay == null) {
+                            SiteCardInner {
+                                Text("📷", fontSize = 40.sp)
+                                Text("No photos yet — add one in the gallery", color = SiteMuted)
+                            }
+                        } else {
+                            Column(Modifier.clickable { onNavigate("gallery") }) {
+                                AsyncImage(
+                                    model = photoOfDay.thumbUrl,
+                                    contentDescription = photoDayCaption(photoOfDay),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(4f / 3f)
+                                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)),
+                                )
+                                SiteCardInner {
+                                    Text(photoDayCaption(photoOfDay), fontWeight = FontWeight.Bold, color = SiteNavyHeading)
+                                    Text(formatPhotoDayDate(photoOfTheDayDate(photoOfDay)), color = SiteMuted, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // On this day (assets/js/on-this-day.js): moods and photos
+            // from this date in past years, or the most recent memory.
+            val onThisDay = pickOnThisDay(moodData, photos, perthToday())
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SiteSectionTitle("On this day")
+                    SiteCard {
+                        SiteCardInner {
+                            if (onThisDay.kind == "none") {
+                                Text("Nothing from past years yet — as we log moods and add photos, they'll show up here.", color = SiteMuted)
+                            } else {
+                                val heading = if (onThisDay.kind == "same-day") {
+                                    onThisDay.heading.replaceFirstChar { it.uppercaseChar() }
+                                } else {
+                                    "A look back"
+                                }
+                                Text(heading, fontWeight = FontWeight.Bold, color = SiteNavyHeading, fontSize = 16.sp)
+                                onThisDay.moods.forEach { mood ->
+                                    val whenSuffix = if (onThisDay.kind == "same-day") "" else " · from ${mood.whenText}"
+                                    val note = if (mood.note.isNotBlank()) " — “${mood.note}”" else ""
+                                    Text(
+                                        "${mood.person} felt ${mood.emoji} ${mood.label}$note$whenSuffix",
+                                        color = SiteNavyHeading,
+                                    )
+                                }
+                                onThisDay.photo?.let { memoryPhoto ->
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(top = 6.dp).clickable { onNavigate("gallery") },
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        AsyncImage(
+                                            model = memoryPhoto.url,
+                                            contentDescription = memoryPhoto.name.ifBlank { "A photo from our gallery" },
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)),
+                                        )
+                                        Column {
+                                            Text(memoryPhoto.name.ifBlank { "A photo from our gallery" }, color = SiteNavyHeading)
+                                            val meta = buildString {
+                                                if (onThisDay.kind != "same-day") append("from ${memoryPhoto.whenText}")
+                                                if (memoryPhoto.uploadedBy.isNotBlank()) {
+                                                    if (isNotEmpty()) append(" · ")
+                                                    append(memoryPhoto.uploadedBy)
+                                                }
+                                            }
+                                            if (meta.isNotEmpty()) Text(meta, color = SiteMuted, fontSize = 13.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Date spinner + Watch together: hub rows like the website's
             // calm rows (index.html), tapping through to full screens.
             item {

@@ -1,16 +1,23 @@
 package com.charlotte.luke.nativeapp
 
+import com.charlotte.luke.nativeapp.data.GalleryPhoto
+import com.charlotte.luke.nativeapp.data.MoodEntry
+import com.charlotte.luke.nativeapp.data.ResolvedPhoto
 import com.charlotte.luke.nativeapp.logic.DateIdea
 import com.charlotte.luke.nativeapp.logic.NowPlayingState
+import com.charlotte.luke.nativeapp.logic.describeWhen
 import com.charlotte.luke.nativeapp.logic.filterIdeas
 import com.charlotte.luke.nativeapp.logic.isDuplicateIdea
 import com.charlotte.luke.nativeapp.logic.parseYouTubeId
 import com.charlotte.luke.nativeapp.logic.pickIndex
+import com.charlotte.luke.nativeapp.logic.pickOnThisDay
+import com.charlotte.luke.nativeapp.logic.pickPhotoOfTheDay
 import com.charlotte.luke.nativeapp.logic.segmentForRotation
 import com.charlotte.luke.nativeapp.logic.spinTargetRotation
 import com.charlotte.luke.nativeapp.logic.splitLabel
 import com.charlotte.luke.nativeapp.logic.syncPosition
 import com.charlotte.luke.nativeapp.logic.watchPollDelayMs
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -128,5 +135,95 @@ class BatchATest {
         assertEquals(5000L, watchPollDelayMs(isPlaying = true, hasVideo = true))
         assertEquals(15000L, watchPollDelayMs(isPlaying = false, hasVideo = true))
         assertEquals(30000L, watchPollDelayMs(isPlaying = false, hasVideo = false))
+    }
+
+    // --- Photo of the day (assets/js/photo-of-the-day.js) ---
+
+    private fun resolved(id: String, uploadedAt: String) = ResolvedPhoto(
+        GalleryPhoto(id = id, uploadedAt = uploadedAt),
+        thumbUrl = "https://example.invalid/$id.jpg",
+        fullUrl = "https://example.invalid/$id-full.jpg",
+    )
+
+    @Test
+    fun photoOfTheDayIsDeterministicAndShared() {
+        val photos = (1..5).map { resolved("p$it", "2026-11-0$it") }
+        // Same date on both devices picks the same photo; it is one of the list.
+        val first = pickPhotoOfTheDay(photos, "2026-12-03")
+        val second = pickPhotoOfTheDay(photos, "2026-12-03")
+        assertEquals(first?.photo?.id, second?.photo?.id)
+        assertTrue(photos.any { it.photo.id == first?.photo?.id })
+        // Different dates spread across the list (not always the first).
+        val picks = (1..10).map { pickPhotoOfTheDay(photos, "2026-12-${"%02d".format(it)}")?.photo?.id }.toSet()
+        assertTrue(picks.size > 1)
+    }
+
+    @Test
+    fun photoOfTheDaySkipsImagelessAndDedupes() {
+        val photos = listOf(
+            resolved("a", "2026-11-01"),
+            resolved("a", "2026-11-01"), // same id twice (two albums)
+            ResolvedPhoto(GalleryPhoto(id = "b", uploadedAt = "2026-11-02"), thumbUrl = "", fullUrl = ""),
+        )
+        assertEquals("a", pickPhotoOfTheDay(photos, "2026-12-03")?.photo?.id)
+        assertEquals(null, pickPhotoOfTheDay(emptyList(), "2026-12-03"))
+    }
+
+    // --- On this day (assets/js/on-this-day.js) ---
+
+    @Test
+    fun describeWhenLabels() {
+        val today = LocalDate.of(2026, 12, 3)
+        assertEquals("today", describeWhen(LocalDate.of(2026, 12, 3), today))
+        assertEquals("a year ago today", describeWhen(LocalDate.of(2025, 12, 3), today))
+        assertEquals("2 years ago today", describeWhen(LocalDate.of(2024, 12, 3), today))
+        assertEquals("yesterday", describeWhen(LocalDate.of(2026, 12, 2), today))
+        assertEquals("3 days ago", describeWhen(LocalDate.of(2026, 11, 30), today))
+        assertEquals("last week", describeWhen(LocalDate.of(2026, 11, 25), today))
+        assertEquals("last month", describeWhen(LocalDate.of(2026, 10, 20), today))
+        assertEquals("last year", describeWhen(LocalDate.of(2025, 11, 1), today))
+    }
+
+    @Test
+    fun onThisDayPrefersSameDateLastYear() {
+        val today = LocalDate.of(2026, 12, 3)
+        val moods = mapOf(
+            "Luke" to mapOf(
+                "2025-12-03" to listOf(MoodEntry(mood = "😊", intensity = 4, note = "Beach day")),
+                "2026-12-01" to listOf(MoodEntry(mood = "🌙", intensity = 2)),
+            ),
+            "Charlotte" to mapOf(
+                "2025-12-03" to listOf(MoodEntry(mood = "🥰", intensity = 5)),
+            ),
+        )
+        val picked = pickOnThisDay(moods, emptyList(), today)
+        assertEquals("same-day", picked.kind)
+        assertEquals("a year ago today", picked.heading)
+        assertEquals(2, picked.moods.size)
+        assertEquals("😊", picked.moods.first { it.person == "Luke" }.emoji)
+        assertEquals("Happy", picked.moods.first { it.person == "Luke" }.label)
+    }
+
+    @Test
+    fun onThisDayFallsBackToMostRecent() {
+        val today = LocalDate.of(2026, 12, 3)
+        val moods = mapOf(
+            "Luke" to mapOf("2026-12-01" to listOf(MoodEntry(mood = "🌙", intensity = 2))),
+        )
+        val photos = listOf(resolved("p1", "2026-11-28T10:00:00.000Z"))
+        val picked = pickOnThisDay(moods, photos, today)
+        assertEquals("recent", picked.kind)
+        assertEquals("A look back", picked.heading)
+        assertEquals("🌙", picked.moods.first().emoji)
+        assertEquals("2 days ago", picked.moods.first().whenText)
+        assertEquals("https://example.invalid/p1.jpg", picked.photo?.url)
+    }
+
+    @Test
+    fun onThisDayEmptyWhenNothingExists() {
+        val picked = pickOnThisDay(emptyMap(), emptyList(), LocalDate.of(2026, 12, 3))
+        assertEquals("none", picked.kind)
+        assertTrue(picked.moods.isEmpty())
+        assertEquals(null, picked.photo)
     }
 }
