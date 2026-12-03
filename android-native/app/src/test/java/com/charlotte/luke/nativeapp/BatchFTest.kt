@@ -6,6 +6,7 @@ import com.charlotte.luke.nativeapp.data.liveMessageType
 import com.charlotte.luke.nativeapp.data.parseBathroomMessage
 import com.charlotte.luke.nativeapp.data.parseRoomState
 import com.charlotte.luke.nativeapp.data.siteJson
+import com.charlotte.luke.nativeapp.logic.popSoundRate
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -67,5 +68,24 @@ class BatchFTest {
         assertEquals(listOf("Luke", "Charlotte"), online)
         assertEquals(mapOf("Luke" to true, "Charlotte" to false), ready)
         assertEquals(false, open)
+    }
+
+    // ---- Bubble Pop tones (bubble-pop.html popSound) ----
+
+    @Test
+    fun popSoundRateMatchesTheSitesPitchLadder() {
+        // The site plays 400 + combo*30 Hz; the bundled sample is 400 Hz.
+        assertEquals(1.0f, popSoundRate(0), 0.001f)
+        assertEquals(1.075f, popSoundRate(1), 0.001f)
+        assertEquals(1.375f, popSoundRate(5), 0.001f)
+        assertEquals(1.75f, popSoundRate(10), 0.001f)
+    }
+
+    @Test
+    fun popSoundRateCapsAtTheSoundPoolLimit() {
+        // SoundPool rates run 0.5–2.0; a long combo tops out at 800 Hz.
+        assertEquals(2.0f, popSoundRate(14), 0.001f)
+        assertEquals(2.0f, popSoundRate(100), 0.001f)
+        assertEquals(1.0f, popSoundRate(-3), 0.001f)
     }
 }

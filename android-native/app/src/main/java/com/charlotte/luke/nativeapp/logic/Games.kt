@@ -20,6 +20,15 @@ fun bubblePopGain(combo: Int, frenzySecondsLeft: Int): Int {
     return multiplier * (1 + combo / 5)
 }
 
+// Playback rate for the one bundled 400 Hz pop sample: the site plays
+// a fresh triangle tone at 400 + combo*30 Hz per pop, so the rate
+// scales the sample to that pitch (combo is the streak after the pop,
+// like popSound(combo) in bubble-pop.html). SoundPool rates run
+// 0.5–2.0, so very long combos top out at 800 Hz instead of climbing
+// forever, and a negative combo just plays the base note.
+fun popSoundRate(combo: Int): Float =
+    ((400 + combo.coerceAtLeast(0) * 30) / 400f).coerceIn(0.5f, 2.0f)
+
 // ---- Color Tap (color-tap.html) ----
 // A colour word appears in a different colour. Tap the button matching
 // the WORD — not the colour it is written in. 30 seconds, as many as

@@ -20,7 +20,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -35,12 +37,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
+import com.charlotte.luke.nativeapp.data.PopSoundPlayer
 import com.charlotte.luke.nativeapp.logic.BUBBLE_POP_EMOJIS
 import com.charlotte.luke.nativeapp.logic.BUBBLE_POP_EXTRA_TIME_COST
 import com.charlotte.luke.nativeapp.logic.BUBBLE_POP_EXTRA_TIME_SECONDS
@@ -74,11 +78,16 @@ private data class PopBubble(
  * top or you tap empty space. At the end, one love token is earned
  * per bubble popped, awarded through /api/question-room like the
  * site. Power-ups spend tokens: Frenzy (5 tokens, 2× for 10s) and
- * +10s (3 tokens). The site plays little pop tones; the native game
- * is silent.
+ * +10s (3 tokens). Every pop plays the site's little triangle tone,
+ * pitched up with the combo (400 + combo*30 Hz); power-ups play the
+ * site's two-note jingle and time running out plays its two-note
+ * ending — all through a SoundPool, with a mute toggle up top.
  */
 @Composable
 fun BubblePopScreen(repository: CharlotteRepository, user: String) {
+    val context = LocalContext.current
+    val sounds = remember { PopSoundPlayer(context) }
+    var soundOn by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     var score by remember { mutableStateOf(0) }
     var combo by remember { mutableStateOf(0) }
@@ -97,9 +106,14 @@ fun BubblePopScreen(repository: CharlotteRepository, user: String) {
         repository.playfulTokens(user).onSuccess { tokens = it }
     }
 
+    DisposableEffect(Unit) {
+        onDispose { sounds.release() }
+    }
+
     fun endGame() {
         running = false
         earned = popped
+        if (soundOn) sounds.end()
         if (popped > 0) {
             scope.launch {
                 repository.awardTokens(user, popped).onSuccess { tokens = it }
@@ -145,6 +159,7 @@ fun BubblePopScreen(repository: CharlotteRepository, user: String) {
                 .onSuccess {
                     tokens = it
                     apply()
+                    if (soundOn) sounds.power()
                     message = label
                 }
                 .onFailure { message = it.message ?: "Could not spend" }
@@ -166,6 +181,9 @@ fun BubblePopScreen(repository: CharlotteRepository, user: String) {
                 Pill("Popped: $popped")
             }
             if (frenzy > 0) Text("Frenzy! 2× points for ${frenzy}s", color = SiteNavyHeading, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { soundOn = !soundOn }) {
+                Text(if (soundOn) "🔊 Sound on" else "🔇 Sound off", color = SiteBlue)
+            }
             if (message != null) Text(message!!, color = SiteNavyHeading, fontWeight = FontWeight.Bold)
         }
         item {
@@ -246,6 +264,7 @@ fun BubblePopScreen(repository: CharlotteRepository, user: String) {
                                     score += bubblePopGain(combo, frenzy)
                                     combo += 1
                                     popped += 1
+                                    if (soundOn) sounds.pop(combo)
                                     bubbles[hit] = b.copy(popping = true, popT = 0f)
                                 } else {
                                     combo = 0
