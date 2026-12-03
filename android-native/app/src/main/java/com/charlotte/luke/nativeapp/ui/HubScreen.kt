@@ -402,6 +402,13 @@ fun HubScreen(
                             icon = "💌",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("vault") }) {
+                        SiteRowCard(
+                            title = "Our little safe",
+                            subtitle = "Shared logins, locked with a passphrase only we know",
+                            icon = "🔐",
+                        )
+                    }
                 }
             }
             // Batch B: the site's Us / Memories / Mood & wins rows
