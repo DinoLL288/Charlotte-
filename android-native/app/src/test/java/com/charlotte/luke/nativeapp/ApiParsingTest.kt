@@ -3,9 +3,12 @@ package com.charlotte.luke.nativeapp
 import com.charlotte.luke.nativeapp.data.CalendarResponse
 import com.charlotte.luke.nativeapp.data.CustomMoodsResponse
 import com.charlotte.luke.nativeapp.data.PlantResponse
+import com.charlotte.luke.nativeapp.data.calendarEventBody
+import com.charlotte.luke.nativeapp.data.calendarRepeatBody
 import com.charlotte.luke.nativeapp.data.normalizeMoodData
 import com.charlotte.luke.nativeapp.data.siteJson
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -95,5 +98,58 @@ class ApiParsingTest {
         assertEquals("🌙", entry?.mood)
         assertEquals(3, entry?.intensity)
         assertEquals("", entry?.note)
+    }
+
+    @Test
+    fun moodDataHandlesStringAndSingleObjectEntries() {
+        // Old format: a bare emoji string as an entry, next to a normal one.
+        val mixed = siteJson.parseToJsonElement(
+            """{"moods":{"Luke":{"2026-12-03":["😊",{"mood":"🥰","intensity":5,"note":"x","time":"t","id":"d1"}]}}}"""
+        ).jsonObject
+        val entries = normalizeMoodData(mixed)["Luke"]?.get("2026-12-03").orEmpty()
+        assertEquals(2, entries.size)
+        assertEquals("😊", entries[0].mood)
+        assertEquals("🥰", entries[1].mood)
+        assertEquals(5, entries[1].intensity)
+
+        // Old format: a single object for a date instead of an array.
+        val single = siteJson.parseToJsonElement(
+            """{"moods":{"Charlotte":{"2026-12-02":{"mood":"🌙","intensity":2,"note":"","time":"","id":"x"}}}}"""
+        ).jsonObject
+        assertEquals("🌙", normalizeMoodData(single)["Charlotte"]?.get("2026-12-02")?.first()?.mood)
+    }
+
+    @Test
+    fun galleryUploaderFallsBackLikeWebsite() {
+        // gallery.js: photo.uploadedBy || photo.uploader || 'One of us'.
+        val photo = siteJson.decodeFromString<com.charlotte.luke.nativeapp.data.GalleryPhoto>(
+            """{"id":"1","provider":"b2","url":"https://example.invalid/x.jpg"}"""
+        )
+        assertEquals("One of us", photo.uploadedByName)
+        val named = siteJson.decodeFromString<com.charlotte.luke.nativeapp.data.GalleryPhoto>(
+            """{"id":"2","provider":"b2","uploader":"Charlotte","url":"https://example.invalid/y.jpg"}"""
+        )
+        assertEquals("Charlotte", named.uploadedByName)
+    }
+
+    @Test
+    fun calendarAddBodyMatchesWebsiteShape() {
+        val body = calendarEventBody("Date night", "18:00", "20:00", "Cinema", "both", "Luke")
+        assertEquals("Date night", body["title"]?.jsonPrimitive?.content)
+        assertEquals("18:00", body["startTime"]?.jsonPrimitive?.content)
+        assertEquals("20:00", body["endTime"]?.jsonPrimitive?.content)
+        assertEquals("Cinema", body["time"]?.jsonPrimitive?.content)
+        assertEquals("both", body["for"]?.jsonPrimitive?.content)
+        assertEquals("Luke", body["author"]?.jsonPrimitive?.content)
+
+        val repeat = calendarRepeatBody("every-n-days", "2026-12-31", 3)
+        assertEquals("every-n-days", repeat["frequency"]?.jsonPrimitive?.content)
+        assertEquals("2026-12-31", repeat["until"]?.jsonPrimitive?.content)
+        assertEquals(3, repeat["interval"]?.jsonPrimitive?.int)
+        val withRepeat = calendarEventBody("Walk", "", "", "", "both", "Luke", repeat)
+        assertEquals(
+            "every-n-days",
+            withRepeat["repeat"]?.jsonObject?.get("frequency")?.jsonPrimitive?.content,
+        )
     }
 }

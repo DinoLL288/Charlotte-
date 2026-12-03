@@ -3,6 +3,7 @@ package com.charlotte.luke.nativeapp
 import com.charlotte.luke.nativeapp.data.CalendarEvent
 import com.charlotte.luke.nativeapp.logic.PERTH
 import com.charlotte.luke.nativeapp.logic.countdownText
+import com.charlotte.luke.nativeapp.logic.describeCountdown
 import com.charlotte.luke.nativeapp.logic.findNextUp
 import com.charlotte.luke.nativeapp.logic.isCountdownEvent
 import com.charlotte.luke.nativeapp.logic.isWeekEvent
@@ -66,6 +67,50 @@ class CountdownWeekTest {
         val at = ZonedDateTime.of(2026, 12, 5, 13, 30, 0, 0, PERTH)
         assertEquals("2d 4h 30m", countdownText(at, now))
         assertEquals("0m", countdownText(now.minusHours(1), now))
+    }
+
+    @Test
+    fun describeCountdownTodayCases() {
+        // Today, timed, 45 minutes away — the old code showed "0m" here.
+        val in45 = findNextUp(
+            mapOf("2026-12-03" to listOf(event("Lunch", startTime = "09:45"))),
+            now = now,
+        )!!
+        assertEquals("in 45 minutes", describeCountdown(in45, now).headline)
+        assertEquals("Lunch · Thu 3 Dec, 9:45 AM", describeCountdown(in45, now).detail)
+
+        // Today, timed, hours away.
+        val evening = findNextUp(
+            mapOf("2026-12-03" to listOf(event("Date night", startTime = "18:00"))),
+            now = now,
+        )!!
+        val words = describeCountdown(evening, now)
+        assertEquals("today at 6:00 PM", words.headline)
+        assertEquals("Date night · Thu 3 Dec, 6:00 PM · in 9h", words.detail)
+
+        // Today, all-day: the old code showed "0m" for this too.
+        val allDay = findNextUp(
+            mapOf("2026-12-03" to listOf(event("Day out"))),
+            now = now,
+        )!!
+        assertEquals("Today!", describeCountdown(allDay, now).headline)
+        assertEquals("Day out · Thu 3 Dec", describeCountdown(allDay, now).detail)
+    }
+
+    @Test
+    fun describeCountdownTomorrowAndLater() {
+        val tomorrow = findNextUp(
+            mapOf("2026-12-04" to listOf(event("Day out"))),
+            now = now,
+        )!!
+        assertEquals("Tomorrow", describeCountdown(tomorrow, now).headline)
+        assertEquals("Day out · Fri 4 Dec", describeCountdown(tomorrow, now).detail)
+
+        val later = findNextUp(
+            mapOf("2026-12-06" to listOf(event("Trip"))),
+            now = now,
+        )!!
+        assertEquals("in 3 days", describeCountdown(later, now).headline)
     }
 
     @Test

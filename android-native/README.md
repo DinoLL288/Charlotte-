@@ -9,14 +9,20 @@ and gallery are always up to date — the app never bundles site content.
 
 - **Login** — signs in exactly like the website (`POST /api/auth/login`),
   keeps the `gallery_session` cookie in EncryptedSharedPreferences.
-- **Hub** — Next-up countdown, This week, plant status, latest moods
+- **Hub** — hero photo from the website, Next-up countdown (ticks every
+  30s, same words as the site: "Today!", "tomorrow at 6:00 PM",
+  "in 3 days"), This week, plant status, latest moods
   (live from `/api/calendar`, `/api/plant`, `/api/trackers`).
-- **Calendar** — event list grouped by day, read-only in v1.
+- **Calendar** — event list grouped by day; tap "+ Add event" to add one
+  (title, date, times, who it is for, repeat, details) or tap an event
+  to edit or delete it — same fields and endpoint as the website.
 - **Mood** — the 13 built-in moods plus custom moods; log a mood with
   intensity and note, delete one, add/remove custom moods.
 - **Plant** — live stage, Water button (once a day each), rename.
 - **Gallery** — photo grid (B2 thumbnails + Google Photos resolved live),
-  tap for the full-size photo. Uploads are not in v1 — use the website.
+  tap for the full-size photo; each tile and the detail view show who
+  added the photo ("by … · album · date", "One of us" when unknown).
+  Uploads are not in v1 — use the website.
 
 ## What is not native yet
 
