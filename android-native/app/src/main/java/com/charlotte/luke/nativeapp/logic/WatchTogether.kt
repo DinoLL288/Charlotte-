@@ -40,6 +40,19 @@ fun watchThumbnailUrl(videoId: String): String = "https://i.ytimg.com/vi/$videoI
 
 fun watchUrl(videoId: String): String = "https://www.youtube.com/watch?v=$videoId"
 
+/**
+ * A watch URL that starts at [positionSeconds] (`t=Ns`), so opening
+ * a video we are already part-way through lands near the shared
+ * spot instead of at 0:00. The YouTube app honours the `t` parameter
+ * on a watch URL. No `t` is added at 0 or below — that is just
+ * [watchUrl].
+ */
+fun watchUrlAt(videoId: String, positionSeconds: Double): String {
+    val seconds = positionSeconds.toLong().coerceAtLeast(0L)
+    return if (seconds <= 0L) watchUrl(videoId)
+    else "https://www.youtube.com/watch?v=$videoId&t=${seconds}s"
+}
+
 const val WATCH_POLL_ACTIVE_MS = 5000L
 const val WATCH_POLL_PAUSED_MS = 15000L
 const val WATCH_POLL_IDLE_MS = 30000L

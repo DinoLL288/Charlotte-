@@ -345,8 +345,11 @@ fun GalleryScreen(repository: CharlotteRepository) {
  * Picks a photo from the phone, saves it to our shared Google Photos
  * account and registers it in the gallery, with album checkboxes.
  * Video upload is not here: the website uploads videos to YouTube
- * through a Google sign-in popup, which has no native equivalent —
- * videos are uploaded from the website.
+ * through a Google sign-in popup, and the native route is blocked
+ * until the site asks for the YouTube scopes when the shared Google
+ * account is connected and Luke re-connects it once in the browser
+ * (see VideosScreen) — videos are uploaded from the website until
+ * then.
  */
 @Composable
 private fun UploadCard(

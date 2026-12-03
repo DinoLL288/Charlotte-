@@ -59,8 +59,24 @@ import kotlinx.coroutines.launch
  * two tabs. "Our videos" is the shared YouTube shelf — unlisted videos
  * we uploaded together, newest first; tapping one opens it in the
  * YouTube app (no WebView, same as the gallery and Watch together).
- * Uploading a video still happens on the website: it needs a Google
- * sign-in popup, which has no native equivalent. "TikTok plans" are
+ * Uploading a video still happens on the website (Batch F3
+ * investigated it properly): the site has no upload endpoint of its
+ * own — the browser gets a per-upload Google token through a
+ * sign-in popup (assets/js/gallery-videos.js) and uploads straight
+ * to Google, and /api/youtube-videos only verifies the finished
+ * upload and saves it to our shelf. The token the app can mint from
+ * /api/google-auth carries only the Google Photos scopes, so Google
+ * would refuse a YouTube upload with it; and an Android sign-in
+ * would fail too, because the server exchanges codes with a
+ * hardcoded redirect_uri of 'postmessage' while Android codes need
+ * an empty one. What would unblock it: a small site change asking
+ * for the youtube.upload + youtube.readonly scopes when the shared
+ * Google account is connected (functions/api/google-auth.js +
+ * assets/js/gallery.js), and Luke re-connecting that account once in
+ * the browser so the stored connection gains those scopes — then the
+ * app could mint a YouTube token the same way it already mints a
+ * Photos token and do the same resumable upload. Until then, no
+ * half-working upload is shipped here. "TikTok plans" are
  * the TikTok links we want to dance to — save one with an optional
  * date and time, and the site adds it to the calendar automatically;
  * tapping a link opens it in the TikTok app.

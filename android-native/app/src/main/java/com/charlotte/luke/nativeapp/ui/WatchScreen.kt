@@ -46,10 +46,13 @@ import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.WatchNowPlaying
 import com.charlotte.luke.nativeapp.data.WatchQueueResponse
 import com.charlotte.luke.nativeapp.data.WatchVideo
+import com.charlotte.luke.nativeapp.logic.NowPlayingState
 import com.charlotte.luke.nativeapp.logic.parseYouTubeId
+import com.charlotte.luke.nativeapp.logic.syncPosition
 import com.charlotte.luke.nativeapp.logic.watchPollDelayMs
 import com.charlotte.luke.nativeapp.logic.watchThumbnailUrl
 import com.charlotte.luke.nativeapp.logic.watchUrl
+import com.charlotte.luke.nativeapp.logic.watchUrlAt
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
@@ -59,10 +62,24 @@ import kotlinx.coroutines.launch
 /**
  * Watch together (watch.html + assets/js/watch-together.js).
  * The shared queue and now-playing state come live from
- * /api/watch-together. The website embeds the YouTube player; the
- * native app has no WebView, so playback opens in the YouTube app —
- * tapping Play still broadcasts the shared "playing" state first, so
- * the other side sees what started, like the website does.
+ * /api/watch-together. The website embeds the YouTube player with
+ * the IFrame API (no key needed); the native app has no WebView, so
+ * playback opens in the YouTube app — tapping Play still broadcasts
+ * the shared "playing" state first, so the other side sees what
+ * started, like the website does, and opening a video we are already
+ * part-way through starts it at the shared position (watchUrlAt).
+ *
+ * Embedded playback inside the app was investigated in Batch F3 and
+ * cannot be built: Google's official YouTube Android Player API was
+ * discontinued (May 2023, docs and JAR removed), and Google's only
+ * supported replacement is the IFrame API inside a WebView, which
+ * this app never uses. No YouTube API key exists in the repo or the
+ * site config — the only YouTube credential is a Google OAuth *web*
+ * client ID (served by /api/youtube-config, for browser sign-in when
+ * uploading), which is not a playback key and cannot substitute for
+ * one. The remaining compliant routes are the YouTube app (used
+ * here) and the IFrame WebView (forbidden here), so there is nothing
+ * to build until Google ships a new native player.
  */
 @Composable
 fun WatchScreen(repository: CharlotteRepository, user: String) {
@@ -75,9 +92,23 @@ fun WatchScreen(repository: CharlotteRepository, user: String) {
     var confirmRemove by remember { mutableStateOf<WatchVideo?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun openYouTube(videoId: String) {
-        val intent = Intent(Intent.ACTION_VIEW, watchUrl(videoId).toUri())
+    // Open in the YouTube app, starting at the shared position when
+    // we know it (joining the other side mid-video lands near their
+    // spot instead of at 0:00 — the closest the app gets to the
+    // website's embedded seek).
+    fun openYouTube(videoId: String, atSeconds: Double? = null) {
+        val url = if (atSeconds != null) watchUrlAt(videoId, atSeconds) else watchUrl(videoId)
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri())
         context.startActivity(intent)
+    }
+
+    // Where the shared now-playing state says playback should be.
+    fun sharedPosition(): Double? {
+        val current = nowPlaying?.takeIf { it.videoId.isNotBlank() } ?: return null
+        return syncPosition(
+            NowPlayingState(current.videoId, current.state, current.position, current.updatedAt),
+            System.currentTimeMillis(),
+        )
     }
 
     fun apply(response: WatchQueueResponse) {
@@ -137,7 +168,7 @@ fun WatchScreen(repository: CharlotteRepository, user: String) {
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { openYouTube(current.videoId) },
+                                onClick = { openYouTube(current.videoId, sharedPosition()) },
                                 shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
                             ) { Text("▶️ Open in YouTube") }
