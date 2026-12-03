@@ -89,15 +89,16 @@ data class CustomMoodsResponse(
 @Serializable
 data class TrackersResponse(
     val updatedAt: String? = null,
-    val mood: Map<String, TrackersMood> = emptyMap(),
+    val mood: Map<String, TrackersMood?> = emptyMap(),
     val bathroom: Map<String, JsonElement> = emptyMap(),
     val error: String? = null,
 )
 
 @Serializable
 data class TrackersMood(
-    val mood: String = "",
+    val emoji: String = "",
     val label: String = "",
+    val intensity: Int? = null,
     val date: String = "",
     val time: String? = null,
 )

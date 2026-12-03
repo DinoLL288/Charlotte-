@@ -76,6 +76,17 @@ class ApiParsingTest {
     }
 
     @Test
+    fun trackersMoodUsesEmojiField() {
+        // /api/trackers returns {mood: {Luke: {emoji, label, intensity, date, time} | null}}.
+        val trackers = siteJson.decodeFromString<com.charlotte.luke.nativeapp.data.TrackersResponse>(
+            """{"updatedAt":"2026-12-03T00:00:00.000Z","mood":{"Luke":{"emoji":"😊","label":"Happy","intensity":3,"date":"2026-12-03","time":"2026-12-03T01:00:00.000Z"},"Charlotte":null},"bathroom":{}}"""
+        )
+        assertEquals("😊", trackers.mood["Luke"]?.emoji)
+        assertEquals("Happy", trackers.mood["Luke"]?.label)
+        assertEquals(null, trackers.mood["Charlotte"])
+    }
+
+    @Test
     fun moodEntryDefaultsSurviveMissingFields() {
         val shape = siteJson.parseToJsonElement(
             """{"moods":{"Luke":{"2026-12-03":[{"mood":"🌙"}]}}}"""

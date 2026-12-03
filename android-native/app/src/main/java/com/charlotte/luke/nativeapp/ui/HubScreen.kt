@@ -137,8 +137,8 @@ fun HubScreen(repository: CharlotteRepository, user: String, onSignOut: () -> Un
                         Column(Modifier.padding(16.dp)) {
                             Text("Latest moods", style = MaterialTheme.typography.titleMedium)
                             for ((person, mood) in t.mood) {
-                                if (mood.mood.isNotBlank()) {
-                                    Text("$person: ${mood.mood} ${mood.label}")
+                                if (mood != null && mood.emoji.isNotBlank()) {
+                                    Text("$person: ${mood.emoji} ${mood.label}")
                                 }
                             }
                         }
