@@ -2,6 +2,7 @@ package com.charlotte.luke.nativeapp.data
 
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import retrofit2.Retrofit
@@ -115,5 +116,3 @@ fun createGooglePhotosApi(accessToken: String): GooglePhotosApi {
         .build()
         .create(GooglePhotosApi::class.java)
 }
-
-private fun String.toMediaType() = okhttp3.MediaType.get(this)

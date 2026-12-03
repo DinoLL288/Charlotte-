@@ -1,4 +1,4 @@
-package com.charlotte.luke.nativeapp.ui
+﻿package com.charlotte.luke.nativeapp.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,10 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -31,7 +32,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.charlotte.luke.nativeapp.data.CalendarEvent
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.calendarEventBody
@@ -39,6 +44,10 @@ import com.charlotte.luke.nativeapp.data.calendarRepeatBody
 import com.charlotte.luke.nativeapp.logic.formatEventTime
 import com.charlotte.luke.nativeapp.logic.perthDateKey
 import com.charlotte.luke.nativeapp.logic.perthToday
+import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
+import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
+import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
+import com.charlotte.luke.nativeapp.ui.theme.SiteSectionGold
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -46,32 +55,6 @@ import kotlinx.coroutines.launch
 
 private val dayFormat = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ENGLISH)
 
-private val REPEAT_OPTIONS = listOf(
-    "none" to "No repeat",
-    "daily" to "Daily",
-    "weekly" to "Weekly",
-    "weekdays" to "Weekdays (Mon–Fri)",
-    "monthly" to "Monthly",
-    "every-n-days" to "Every few days…",
-)
-
-/** One event being added or edited, with its day and position in that day. */
-private data class EditingEvent(
-    val dateKey: String,
-    val index: Int, // position in that day's list (-1 when adding)
-    val event: CalendarEvent?,
-) {
-    val isNew: Boolean get() = event == null
-}
-
-/**
- * Calendar: upcoming days grouped by date, live from /api/calendar.
- * Tap "Add event" to add one, tap an event to edit or delete it — the
- * same fields the website's calendar form offers (title, date, start/end
- * time, who it is for, repeat, details), posted to the same
- * POST /api/calendar endpoint. Yearly special dates and quiet days are
- * not editable here, just like on the website.
- */
 @Composable
 fun CalendarScreen(repository: CharlotteRepository, user: String) {
     var events by remember { mutableStateOf<Map<String, List<CalendarEvent>>>(emptyMap()) }
@@ -94,22 +77,34 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
 
     LaunchedEffect(Unit) { load() }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Calendar", style = MaterialTheme.typography.headlineSmall)
-            Button(onClick = {
-                editing = EditingEvent(perthDateKey(perthToday()), -1, null)
-            }) { Text("+ Add event") }
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    Text("Calendar", fontFamily = FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
+                    Text("Dates, plans and countdowns", color = SiteMuted)
+                }
+                Button(
+                    onClick = { editing = EditingEvent(perthDateKey(perthToday()), -1, null) },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
+                ) { Text("+ Add event") }
+            }
+            if (status != null) Text(status!!, color = SiteMuted)
         }
-        if (status != null) Text(status!!)
         if (loading) {
-            CircularProgressIndicator()
+            item { CircularProgressIndicator(color = SiteBlue) }
         } else if (error != null) {
-            Text(error!!, color = MaterialTheme.colorScheme.error)
-            Button(onClick = ::load) { Text("Try again") }
+            item {
+                Text(error!!, color = Color(0xFFA1443A))
+                Button(onClick = ::load, shape = RoundedCornerShape(999.dp), colors = ButtonDefaults.buttonColors(containerColor = SiteBlue)) { Text("Try again") }
+            }
         } else {
             val today = perthToday()
             val days = events.keys
@@ -117,39 +112,45 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
                 .filter { !it.isBefore(today.minusDays(1)) }
                 .sorted()
                 .take(60)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(days) { day ->
-                    val list = events[day.toString()] ?: emptyList()
-                    if (list.isEmpty()) return@items
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(day.format(dayFormat), style = MaterialTheme.typography.titleMedium)
-                            // The day's stored order, like the website's
-                            // calendar grid.
-                            for ((index, ev) in list.withIndex()) {
-                                val who = when (ev.forPerson) {
-                                    "Luke", "Charlotte" -> " · ${ev.forPerson} only"
-                                    else -> ""
+            items(days) { day ->
+                val list = events[day.toString()] ?: emptyList()
+                if (list.isEmpty()) return@items
+                SiteCard {
+                    SiteCardInner {
+                        Text(day.format(dayFormat), fontWeight = FontWeight.Bold, color = SiteNavyHeading, fontSize = 16.sp)
+                        Spacer(Modifier.height(4.dp))
+                        // Displayed by start time, but the index passed to the
+                        // server is the position in the stored list.
+                        for ((index, ev) in list.withIndex().sortedBy { it.value.startTime }) {
+                            val who = when (ev.forPerson) {
+                                "Luke", "Charlotte" -> " · ${ev.forPerson} only"
+                                else -> ""
+                            }
+                            val editable = ev.id != null && !ev.specialDate && !ev.quietDay
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                    .then(
+                                        if (editable) Modifier.clickable {
+                                            editing = EditingEvent(day.toString(), index, ev)
+                                        } else Modifier,
+                                    ),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(ev.title.ifBlank { "Something" }, color = SiteNavyHeading, fontWeight = FontWeight.Medium)
+                                    val meta = buildString {
+                                        append(formatEventTime(ev, day))
+                                        append(who)
+                                        if (ev.quietDay) append(" · Quiet day 🤍")
+                                    }
+                                    Text(meta, color = SiteMuted, fontSize = 13.sp)
                                 }
-                                val editable = ev.id != null && !ev.specialDate && !ev.quietDay
-                                Text(
-                                    text = "• ${ev.title} — ${formatEventTime(ev, day)}$who",
-                                    modifier = if (editable) {
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                editing = EditingEvent(day.toString(), index, ev)
-                                            }
-                                    } else {
-                                        Modifier.fillMaxWidth()
-                                    },
-                                )
-                                if (ev.quietDay) Text("  Quiet day 🤫")
                             }
                         }
                     }
                 }
             }
+            item { Spacer(Modifier.height(20.dp)) }
         }
     }
 
@@ -185,7 +186,7 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text("Delete this event?") },
-            text = { Text("“${edit.event?.title ?: "this event"}” will be removed from the calendar.") },
+            text = { Text("\u201c${edit.event?.title ?: "this event"}\u201d will be removed from the calendar.") },
             confirmButton = {
                 TextButton(onClick = {
                     val target = edit
@@ -207,6 +208,24 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
         )
     }
 }
+
+/** One event being added or edited, with its day and position in that day. */
+private data class EditingEvent(
+    val dateKey: String,
+    val index: Int, // position in that day's stored list (-1 when adding)
+    val event: CalendarEvent?,
+) {
+    val isNew: Boolean get() = event == null
+}
+
+private val REPEAT_OPTIONS = listOf(
+    "none" to "No repeat",
+    "daily" to "Daily",
+    "weekly" to "Weekly",
+    "weekdays" to "Weekdays (Mon–Fri)",
+    "monthly" to "Monthly",
+    "every-n-days" to "Every few days…",
+)
 
 /** The website's calendar add/edit form (calendar.html eventModal). */
 @Composable

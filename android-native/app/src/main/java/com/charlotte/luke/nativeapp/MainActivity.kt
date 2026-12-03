@@ -1,12 +1,12 @@
-package com.charlotte.luke.nativeapp
+﻿package com.charlotte.luke.nativeapp
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +15,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -29,6 +32,9 @@ import com.charlotte.luke.nativeapp.ui.LoginScreen
 import com.charlotte.luke.nativeapp.ui.MoodScreen
 import com.charlotte.luke.nativeapp.ui.PlantScreen
 import com.charlotte.luke.nativeapp.ui.theme.CharlotteLukeTheme
+import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
+import com.charlotte.luke.nativeapp.ui.theme.SiteCream
+import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,11 +50,11 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Tab(val route: String, val label: String, val icon: String) {
-    Hub("hub", "Hub", "💛"),
+    Hub("hub", "Hub", "🏠"),
     Calendar("calendar", "Calendar", "📅"),
     Mood("mood", "Mood", "😊"),
-    Plant("plant", "Plant", "🪴"),
-    Gallery("gallery", "Gallery", "🖼️"),
+    Plant("plant", "Plant", "🌱"),
+    Gallery("gallery", "Gallery", "📷"),
 }
 
 @Composable
@@ -66,13 +72,15 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
 
     val user = signedInUser ?: return
     Scaffold(
+        containerColor = SiteCream,
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = Color.White.copy(alpha = 0.96f)) {
                 val backStackEntry by navController.currentBackStackEntryAsState()
                 val current = backStackEntry?.destination?.route?.substringBefore("/")
                 for (tab in Tab.entries) {
+                    val selected = current == tab.route
                     NavigationBarItem(
-                        selected = current == tab.route,
+                        selected = selected,
                         onClick = {
                             navController.navigate(tab.route) {
                                 popUpTo(navController.graph.startDestinationId) { saveState = true }
@@ -80,8 +88,15 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
                                 restoreState = true
                             }
                         },
-                        icon = { Text(tab.icon) },
-                        label = { Text(tab.label) },
+                        icon = { Text(tab.icon, fontSize = 20.sp) },
+                        label = { Text(tab.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 11.sp) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = SiteBlue,
+                            selectedTextColor = SiteBlue,
+                            indicatorColor = Color(0xFFEAF4FB),
+                            unselectedIconColor = SiteNavyHeading,
+                            unselectedTextColor = Color(0xFF5C7C93),
+                        ),
                     )
                 }
             }
