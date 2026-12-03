@@ -51,6 +51,11 @@ interface CharlotteApi {
     @POST("api/calendar")
     suspend fun calendarAction(@Body body: kotlinx.serialization.json.JsonObject): CalendarActionResponse
 
+    // Batch F2: the private .ics feed link (functions/api/calendar-sync.js).
+    // POST {action: "get"|"rotate"} answers {ok, url, webcalUrl}.
+    @POST("api/calendar-sync")
+    suspend fun calendarSyncAction(@Body body: kotlinx.serialization.json.JsonObject): CalendarFeedLinkResponse
+
     @GET("api/plant")
     suspend fun plant(): PlantResponse
 

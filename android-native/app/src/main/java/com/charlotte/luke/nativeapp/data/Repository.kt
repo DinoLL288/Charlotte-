@@ -128,6 +128,21 @@ class CharlotteRepository(
         return updateCalendarEvent(date, index, id, newDate, moveCalendarEventBody(event, author))
     }
 
+    /**
+     * Batch F2: fetch (or rotate) the private .ics feed link
+     * (functions/api/calendar-sync.js). Rotating kills the old link.
+     */
+    suspend fun calendarFeedLink(rotate: Boolean = false): Result<CalendarFeedLinkResponse> =
+        runCatching {
+            val res = api.calendarSyncAction(buildJsonObject {
+                put("action", if (rotate) "rotate" else "get")
+            })
+            if (!res.ok || res.url.isNullOrBlank()) {
+                throw IllegalStateException(res.error ?: "Could not get the calendar link.")
+            }
+            res
+        }
+
     suspend fun deleteCalendarEvent(date: String, index: Int, id: String?): Result<CalendarResponse> {
         return calendarWrite(buildJsonObject {
             put("action", "delete")

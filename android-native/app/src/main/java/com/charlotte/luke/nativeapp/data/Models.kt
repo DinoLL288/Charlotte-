@@ -60,6 +60,15 @@ data class CalendarActionResponse(
     val error: String? = null,
 )
 
+/** Answer to POST /api/calendar-sync (functions/api/calendar-sync.js). */
+@Serializable
+data class CalendarFeedLinkResponse(
+    val ok: Boolean = false,
+    val url: String? = null,
+    val webcalUrl: String? = null,
+    val error: String? = null,
+)
+
 @Serializable
 data class PlantLogEntry(
     val by: String = "",
