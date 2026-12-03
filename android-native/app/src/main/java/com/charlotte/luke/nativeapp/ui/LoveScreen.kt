@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -45,8 +44,6 @@ import com.charlotte.luke.nativeapp.logic.LOVE_HEART_PHRASES
 import com.charlotte.luke.nativeapp.logic.nextLovePhrase
 import com.charlotte.luke.nativeapp.logic.perthToday
 import com.charlotte.luke.nativeapp.logic.shuffleReelPhotos
-import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
-import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
