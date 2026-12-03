@@ -549,6 +549,13 @@ fun HubScreen(
                             icon = "🩷",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("achievements") }) {
+                        SiteRowCard(
+                            title = "Achievements",
+                            subtitle = "Badges and milestones",
+                            icon = "🏆",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }
