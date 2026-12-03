@@ -47,6 +47,7 @@ import com.charlotte.luke.nativeapp.ui.PlantScreen
 import com.charlotte.luke.nativeapp.ui.ProfileScreen
 import com.charlotte.luke.nativeapp.ui.QuestionNightScreen
 import com.charlotte.luke.nativeapp.ui.SecretsScreen
+import com.charlotte.luke.nativeapp.ui.StickersScreen
 import com.charlotte.luke.nativeapp.ui.StoryScreen
 import com.charlotte.luke.nativeapp.ui.TimelineScreen
 import com.charlotte.luke.nativeapp.ui.VaultScreen
@@ -176,6 +177,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("love-store") { LoveStoreScreen(repository, user) }
             composable("discoveries") { DiscoveriesScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
             composable("videos") { VideosScreen(repository, user) }
+            composable("stickers") { StickersScreen(repository, user) }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
             composable("wishlist") { WishlistScreen(repository, user) }

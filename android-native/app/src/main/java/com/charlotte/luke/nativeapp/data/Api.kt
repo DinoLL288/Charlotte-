@@ -225,6 +225,21 @@ interface CharlotteApi {
     @POST("api/tiktok")
     suspend fun tiktokAction(@Body body: kotlinx.serialization.json.JsonObject): TikTokPlansResponse
 
+    // --- Batch E: stickers (question-room-worker ?view=stickers) ---
+
+    @GET("api/question-room")
+    suspend fun stickerState(
+        @Query("view") view: String = "stickers",
+        @Query("user") user: String,
+    ): StickerStateResponse
+
+    // --- Batch E: photo stickers (functions/api/sticker-photo.js) ---
+    // Same-origin proxy that reads a gallery photo server-side (the
+    // photo hosts send no CORS headers) and returns the image bytes.
+
+    @POST("api/sticker-photo")
+    suspend fun stickerPhoto(@Body body: Map<String, String>): retrofit2.Response<okhttp3.ResponseBody>
+
     @GET("api/question-room")
     suspend fun bathroom(
         @Query("view") view: String = "bathroom",

@@ -585,6 +585,46 @@ data class TikTokPlansResponse(
     val error: String? = null,
 )
 
+// --- Batch E: stickers (stickers.html + question-room-worker) ---
+// GET /api/question-room?view=stickers&user=... returns {owned: [ids],
+// stickers: [{id, name, dataUrl, addedBy, addedAt}], placements:
+// [{id, user, stickerId, kind, page, size, x, y, at}]}. Actions:
+// sticker-place {placement}, sticker-move {placementId, x, y, size?},
+// sticker-remove {placementId}, sticker-delete {stickerId},
+// sticker-unlock {stickerId}, sticker-import {name, dataUrl} (data
+// URL ≤ 350,000 chars, library holds 80). Placements are stored in
+// the site canvas's pixel space; the app scales them to its canvas.
+
+@Serializable
+data class ImportedSticker(
+    val id: String = "",
+    val name: String = "",
+    val dataUrl: String = "",
+    val addedBy: String = "",
+    val addedAt: String = "",
+)
+
+@Serializable
+data class StickerPlacement(
+    val id: String = "",
+    val user: String = "",
+    val stickerId: String = "",
+    val kind: String = "emoji",
+    val page: String = "stickers",
+    val size: Double = 1.0,
+    val x: Double = 0.0,
+    val y: Double = 0.0,
+    val at: String = "",
+)
+
+@Serializable
+data class StickerStateResponse(
+    val owned: List<String> = emptyList(),
+    val stickers: List<ImportedSticker> = emptyList(),
+    val placements: List<StickerPlacement> = emptyList(),
+    val error: String? = null,
+)
+
 // --- Batch C: would-you-rather (functions/api/would-you-rather.js) ---
 // GET returns {days: {dateKey: {Luke: "a"|"b", Charlotte: ...}}, sha}.
 // POST {action: "pick", user, choice} returns the same state.

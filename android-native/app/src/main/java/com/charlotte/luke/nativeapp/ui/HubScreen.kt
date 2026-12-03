@@ -542,6 +542,13 @@ fun HubScreen(
                             icon = "🎬",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("stickers") }) {
+                        SiteRowCard(
+                            title = "Stickers",
+                            subtitle = "Our collection — earn them, import them, place them anywhere",
+                            icon = "🩷",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }

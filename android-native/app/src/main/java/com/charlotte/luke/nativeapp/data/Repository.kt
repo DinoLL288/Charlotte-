@@ -1,8 +1,17 @@
 package com.charlotte.luke.nativeapp.data
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import com.charlotte.luke.nativeapp.logic.LoveStoreItem
+import com.charlotte.luke.nativeapp.logic.STICKER_SIZE_STEPS
 import com.charlotte.luke.nativeapp.logic.lovePromiseAssignee
 import com.charlotte.luke.nativeapp.logic.lovePromiseCalendarTitle
+import com.charlotte.luke.nativeapp.logic.stickerDataUrlFits
+import com.charlotte.luke.nativeapp.logic.stickerDownscaleSize
+import com.charlotte.luke.nativeapp.logic.stickerNameFor
+import com.charlotte.luke.nativeapp.logic.stickerSizeStepForAttempt
+import java.io.ByteArrayOutputStream
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -865,6 +874,129 @@ class CharlotteRepository(
         })
         if (!res.ok) throw IllegalStateException(res.error ?: "Could not delete that plan.")
         res
+    }
+
+    // --- Batch E: stickers (stickers.html + question-room-worker) ---
+    // The shared sticker store: owned emoji stickers, imported images
+    // and canvas placements. Placements live in the site canvas's
+    // pixel space (reference 900 x 600 on the website); the screen
+    // scales them to its own canvas.
+
+    suspend fun stickerState(user: String): Result<StickerStateResponse> = runCatching {
+        api.stickerState(user = user)
+    }
+
+    suspend fun placeSticker(user: String, kind: String, stickerId: String, x: Double, y: Double): Result<String> = runCatching {
+        val res = api.questionRoomPost(buildJsonObject {
+            put("action", "sticker-place")
+            put("user", user)
+            put("placement", buildJsonObject {
+                put("stickerId", stickerId)
+                put("kind", if (kind == "image") "image" else "emoji")
+                put("page", "stickers")
+                put("x", x)
+                put("y", y)
+            })
+        })
+        if (res["ok"]?.jsonPrimitive?.content != "true") {
+            throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not place that sticker.")
+        }
+        res["placementId"]?.jsonPrimitive?.content ?: ""
+    }
+
+    suspend fun moveSticker(user: String, placementId: String, x: Double, y: Double, size: Double? = null): Result<Unit> = runCatching {
+        api.questionRoomPost(buildJsonObject {
+            put("action", "sticker-move")
+            put("user", user)
+            put("placementId", placementId)
+            put("x", x)
+            put("y", y)
+            if (size != null) put("size", size)
+        })
+    }
+
+    suspend fun removeStickerPlacement(user: String, placementId: String): Result<Unit> = runCatching {
+        api.questionRoomPost(buildJsonObject {
+            put("action", "sticker-remove"); put("user", user); put("placementId", placementId)
+        })
+    }
+
+    suspend fun deleteImportedSticker(user: String, stickerId: String): Result<Unit> = runCatching {
+        api.questionRoomPost(buildJsonObject {
+            put("action", "sticker-delete"); put("user", user); put("stickerId", stickerId)
+        })
+    }
+
+    suspend fun unlockSticker(user: String, stickerId: String): Result<Unit> = runCatching {
+        api.questionRoomPost(buildJsonObject {
+            put("action", "sticker-unlock"); put("user", user); put("stickerId", stickerId)
+        })
+    }
+
+    suspend fun importSticker(user: String, name: String, dataUrl: String): Result<ImportedSticker> = runCatching {
+        val res = api.questionRoomPost(buildJsonObject {
+            put("action", "sticker-import"); put("user", user); put("name", name); put("dataUrl", dataUrl)
+        })
+        if (res["ok"]?.jsonPrimitive?.content != "true") {
+            throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not save that sticker.")
+        }
+        val stickerEl = res["sticker"] ?: throw IllegalStateException("Could not save that sticker.")
+        siteJson.decodeFromJsonElement(ImportedSticker.serializer(), stickerEl)
+    }
+
+    /**
+     * Make a whole-photo sticker from image bytes, exactly the way
+     * photo-stickers.js does it for 'whole' mode: downscale the
+     * longest side through 512 → 384 → 256 → 192, encode as WebP,
+     * and import the first size whose data URL fits the server's
+     * 350,000-character limit (a 413 from the server drops to the
+     * next smaller size). Background cut-out is NOT here: it needs
+     * the ~40 MB in-browser @imgly/background-removal model, which
+     * has no native equivalent in this round — cut-outs stay on the
+     * website.
+     */
+    suspend fun makeStickerFromImageBytes(user: String, name: String, bytes: ByteArray): Result<ImportedSticker> = runCatching {
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: throw IllegalStateException("That photo could not be read for a sticker.")
+        var lastError: Exception? = null
+        for (attempt in STICKER_SIZE_STEPS.indices) {
+            val maxSide = stickerSizeStepForAttempt(attempt) ?: break
+            val (width, height) = stickerDownscaleSize(bitmap.width, bitmap.height, maxSide)
+            val scaled = Bitmap.createScaledBitmap(bitmap, width, height, true)
+            val out = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.WEBP, 85, out)
+            if (scaled != bitmap) scaled.recycle()
+            val dataUrl = "data:image/webp;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            if (!stickerDataUrlFits(dataUrl) && attempt < STICKER_SIZE_STEPS.size - 1) continue
+            val imported = importSticker(user, name, dataUrl)
+            if (imported.isSuccess) {
+                bitmap.recycle()
+                return@runCatching imported.getOrThrow()
+            }
+            lastError = imported.exceptionOrNull() as? Exception
+                ?: IllegalStateException("Could not save that sticker.")
+            if (!lastError.message.orEmpty().contains("too large", ignoreCase = true)) break
+        }
+        bitmap.recycle()
+        throw lastError ?: IllegalStateException("That sticker is too large to save.")
+    }
+
+    /** Make a whole-photo sticker from a gallery photo, reading its
+     * bytes through the same-origin /api/sticker-photo proxy (the
+     * photo hosts send no CORS headers, so a direct download cannot
+     * be decoded the way the browser needs — the proxy reads the
+     * bytes server-side, where CORS does not apply). */
+    suspend fun makePhotoSticker(user: String, photo: GalleryPhoto): Result<ImportedSticker> = runCatching {
+        val url = photo.fullUrl.ifBlank { photo.url }
+        if (url.isBlank()) throw IllegalStateException("That photo has no image to turn into a sticker yet.")
+        val response = api.stickerPhoto(mapOf("url" to url))
+        if (!response.isSuccessful) {
+            val detail = runCatching { response.errorBody()?.string() }.getOrNull()
+            throw IllegalStateException(detail?.takeIf { it.isNotBlank() } ?: "The photo proxy could not read that photo (HTTP ${response.code()}).")
+        }
+        val bytes = response.body()?.bytes()
+            ?: throw IllegalStateException("The photo proxy returned no image.")
+        makeStickerFromImageBytes(user, stickerNameFor(photo), bytes).getOrThrow()
     }
 
     // --- Batch C: open-when letters (functions/api/open-when.js) ---
