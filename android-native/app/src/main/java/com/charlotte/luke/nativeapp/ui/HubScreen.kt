@@ -402,6 +402,13 @@ fun HubScreen(
                             icon = "🎉",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("timeline") }) {
+                        SiteRowCard(
+                            title = "Timeline",
+                            subtitle = "Our hand-written moments, newest first",
+                            icon = "🕰️",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }
