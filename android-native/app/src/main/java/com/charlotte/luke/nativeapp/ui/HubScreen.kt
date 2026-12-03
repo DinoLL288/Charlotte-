@@ -416,6 +416,13 @@ fun HubScreen(
                             icon = "✉️",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("apart") }) {
+                        SiteRowCard(
+                            title = "Quiet days",
+                            subtitle = "Some days need a little room",
+                            icon = "☾",
+                        )
+                    }
                 }
             }
             // Batch B: the site's Us / Memories / Mood & wins rows

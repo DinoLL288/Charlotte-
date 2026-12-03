@@ -26,6 +26,7 @@ import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.data.createCharlotteApi
 import com.charlotte.luke.nativeapp.ui.AdventScreen
+import com.charlotte.luke.nativeapp.ui.ApartScreen
 import com.charlotte.luke.nativeapp.ui.BucketListScreen
 import com.charlotte.luke.nativeapp.ui.CalendarScreen
 import com.charlotte.luke.nativeapp.ui.DateSpinnerScreen
@@ -143,6 +144,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("open-when") { OpenWhenScreen(repository, user) }
             composable("vault") { VaultScreen(repository) }
             composable("messages") { MessagesScreen(repository, user) }
+            composable("apart") { ApartScreen(repository, user) }
             composable("spinner") { DateSpinnerScreen() }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
