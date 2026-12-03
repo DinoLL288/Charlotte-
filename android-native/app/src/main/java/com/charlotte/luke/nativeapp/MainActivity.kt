@@ -35,6 +35,7 @@ import com.charlotte.luke.nativeapp.ui.LoginScreen
 import com.charlotte.luke.nativeapp.ui.MilestonesScreen
 import com.charlotte.luke.nativeapp.ui.MoodScreen
 import com.charlotte.luke.nativeapp.ui.PlantScreen
+import com.charlotte.luke.nativeapp.ui.ProfileScreen
 import com.charlotte.luke.nativeapp.ui.StoryScreen
 import com.charlotte.luke.nativeapp.ui.TimelineScreen
 import com.charlotte.luke.nativeapp.ui.WatchScreen
@@ -138,6 +139,15 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("milestones") { MilestonesScreen(repository, user) }
             composable("timeline") { TimelineScreen(repository, user) }
             composable("story") { StoryScreen(repository, user) }
+            composable("profile") {
+                ProfileScreen(
+                    repository, user,
+                    onSignOut = {
+                        repository.signOut()
+                        signedInUser = null
+                    },
+                )
+            }
         }
     }
 }

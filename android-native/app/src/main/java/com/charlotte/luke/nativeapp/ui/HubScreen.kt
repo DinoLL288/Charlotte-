@@ -416,6 +416,13 @@ fun HubScreen(
                             icon = "💛",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("profile") }) {
+                        SiteRowCard(
+                            title = "Profile & settings",
+                            subtitle = "Picture, theme, reminders, shared accounts",
+                            icon = "⚙️",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }
