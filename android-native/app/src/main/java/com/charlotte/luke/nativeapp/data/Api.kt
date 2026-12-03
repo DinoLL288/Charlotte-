@@ -10,8 +10,12 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.Multipart
+import retrofit2.http.POST
 import retrofit2.http.Part
+import retrofit2.http.Query
 
 const val SITE_BASE_URL = "https://charlotte-3ts.pages.dev/"
 const val ORIGIN_HEADER = "https://charlotte-3ts.pages.dev"
