@@ -84,25 +84,6 @@ fun QuestionNightScreen(repository: CharlotteRepository, user: String) {
     var connectKey by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
-    val socket = remember {
-        QuestionRoomSocket(
-            sessionStore = SessionStore(context),
-            onState = { onlineList, readyMap, open ->
-                online = onlineList
-                ready = readyMap
-                roomOpen = open
-            },
-            onRefresh = {
-                scope.launch {
-                    repository.questionNightMeta(user).onSuccess { meta = it }
-                    repository.questionNightHistory().onSuccess { history = it }
-                    if (roomOpen) loadQuestions()
-                }
-            },
-            onStatus = { connectionStatus = it },
-        )
-    }
-
     fun loadQuestions() {
         scope.launch {
             repository.questionNightQuestions(sessionDate)
@@ -121,6 +102,25 @@ fun QuestionNightScreen(repository: CharlotteRepository, user: String) {
                 }
                 .onFailure { status = it.message ?: "Our questions are still locked" }
         }
+    }
+
+    val socket = remember {
+        QuestionRoomSocket(
+            sessionStore = SessionStore(context),
+            onState = { onlineList, readyMap, open ->
+                online = onlineList
+                ready = readyMap
+                roomOpen = open
+            },
+            onRefresh = {
+                scope.launch {
+                    repository.questionNightMeta(user).onSuccess { meta = it }
+                    repository.questionNightHistory().onSuccess { history = it }
+                    if (roomOpen) loadQuestions()
+                }
+            },
+            onStatus = { connectionStatus = it },
+        )
     }
 
     fun loadAll() {

@@ -296,7 +296,7 @@ fun VaultScreen(repository: CharlotteRepository) {
         val pass = openPassphrase
         if (pass.isBlank()) { status = "Our safe locked itself. Unlock it again to save changes."; return }
         busy = true
-        persist(list) { error ->
+        persist(list, pass) { error ->
             if (error == null) {
                 entries = list
                 bumpIdle()

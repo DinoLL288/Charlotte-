@@ -1,7 +1,6 @@
 package com.charlotte.luke.nativeapp.logic
 
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 // Would you rather — port of assets/js/would-you-rather.js (pure helpers).
 // One shared question a day, same for both: the day's index is the day
