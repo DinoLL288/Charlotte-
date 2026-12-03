@@ -42,8 +42,9 @@ fun isCountdownEvent(ev: CalendarEvent): Boolean {
     return true
 }
 
-private fun parseDateKey(key: String): LocalDate? = runCatching { LocalDate.parse(key) }.getOrNull()
-
+// parseDateKey lives in Dates.kt (same package) — the identical
+// private copy that used to sit here conflicted with it and broke
+// the build, so it was removed.
 private fun applyStartTime(day: LocalDate, startTime: String): ZonedDateTime? {
     val match = Regex("""^(\d{1,2}):(\d{2})""").find(startTime) ?: return null
     val hour = match.groupValues[1].toInt()

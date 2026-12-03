@@ -29,12 +29,8 @@ data class StoryEntry(
 
 data class StoryMonth(val key: String, val label: String, val entries: List<StoryEntry>)
 
-val MOOD_LABELS = mapOf(
-    "🥰" to "Loved", "😊" to "Happy", "💛" to "Calm", "🌙" to "Tired",
-    "🤔" to "Unsure", "😤" to "Stressed", "😔" to "Low", "😢" to "Sad",
-    "😰" to "Anxious", "😠" to "Angry", "😞" to "Depressed", "😶" to "Numb",
-    "😭" to "Overwhelmed",
-)
+// MOOD_LABELS lives in OnThisDay.kt (same package) — the duplicate copy
+// that used to sit here conflicted with it and broke the build.
 
 // The story shows moments we shared — not calls, quiet days, work
 // shifts, test events, chores or admin (story.js SKIP_TITLE_PATTERNS).
