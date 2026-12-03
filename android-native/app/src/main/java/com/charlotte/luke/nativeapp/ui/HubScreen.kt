@@ -409,6 +409,13 @@ fun HubScreen(
                             icon = "🕰️",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("story") }) {
+                        SiteRowCard(
+                            title = "Our story",
+                            subtitle = "Moments, plans, moods and photos — our story so far",
+                            icon = "💛",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }

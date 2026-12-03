@@ -35,6 +35,7 @@ import com.charlotte.luke.nativeapp.ui.LoginScreen
 import com.charlotte.luke.nativeapp.ui.MilestonesScreen
 import com.charlotte.luke.nativeapp.ui.MoodScreen
 import com.charlotte.luke.nativeapp.ui.PlantScreen
+import com.charlotte.luke.nativeapp.ui.StoryScreen
 import com.charlotte.luke.nativeapp.ui.TimelineScreen
 import com.charlotte.luke.nativeapp.ui.WatchScreen
 import com.charlotte.luke.nativeapp.ui.WishlistScreen
@@ -136,6 +137,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("bucket") { BucketListScreen(repository, user) }
             composable("milestones") { MilestonesScreen(repository, user) }
             composable("timeline") { TimelineScreen(repository, user) }
+            composable("story") { StoryScreen(repository, user) }
         }
     }
 }
