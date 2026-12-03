@@ -33,6 +33,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,13 +44,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.CustomMood
+import com.charlotte.luke.nativeapp.data.MOOD_ROOM_SESSION_DATE
 import com.charlotte.luke.nativeapp.data.MoodEntry
+import com.charlotte.luke.nativeapp.data.QuestionRoomSocket
+import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.logic.monthGrid
 import com.charlotte.luke.nativeapp.logic.moodStats
 import com.charlotte.luke.nativeapp.logic.moodTrend
@@ -63,6 +68,7 @@ import com.charlotte.luke.nativeapp.ui.theme.SiteWash
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 val BUILT_IN_MOODS = listOf(
@@ -74,6 +80,7 @@ val BUILT_IN_MOODS = listOf(
 
 @Composable
 fun MoodScreen(repository: CharlotteRepository, user: String) {
+    val context = LocalContext.current
     val other = if (user == "Luke") "Charlotte" else "Luke"
     var viewing by remember { mutableStateOf(user) }
     var date by remember { mutableStateOf(perthToday()) }
@@ -87,6 +94,8 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
     var status by remember { mutableStateOf<String?>(null) }
     var newEmoji by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
+    var liveStatus by remember { mutableStateOf("Connecting to live moods…") }
+    var connectKey by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val dateKey = perthDateKey(date)
 
@@ -99,6 +108,48 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
         }
     }
 
+    // A live update from the other person's phone: reload both
+    // people's entries (moodEntries answers with the whole household)
+    // and the custom moods, without flashing the loading spinner or
+    // touching the half-filled log form below.
+    fun refreshLive() {
+        scope.launch {
+            repository.moodEntries(user).onSuccess { entries = it }
+            repository.customMoods().onSuccess { customs = it }
+        }
+    }
+
+    // Live sync (mood.html): the site opens a socket to room
+    // 2000-01-07, pings every 20s, and reloads on {type: "refresh"} —
+    // the worker broadcasts that to every socket when a mood is saved
+    // or deleted, so the other person's mood shows up on its own.
+    // The room's presence state is ignored; only question night uses it.
+    val socket = remember {
+        QuestionRoomSocket(
+            sessionStore = SessionStore(context),
+            onState = { _, _, _ -> },
+            onRefresh = { refreshLive() },
+            onStatus = { value -> scope.launch { liveStatus = value } },
+        )
+    }
+    LaunchedEffect(connectKey) {
+        socket.close()
+        socket.connect(user, MOOD_ROOM_SESSION_DATE)
+        while (true) {
+            delay(20_000)
+            socket.sendPing()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { socket.close() }
+    }
+    LaunchedEffect(liveStatus) {
+        if (liveStatus.contains("Reconnecting")) {
+            delay(3_000)
+            connectKey += 1
+        }
+    }
+
     LaunchedEffect(viewing, date) { load() }
 
     LazyColumn(
@@ -108,6 +159,7 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
         item {
             Text("Mood tracker", fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
             Text("How are we feeling today?", color = SiteMuted)
+            Text(liveStatus, color = SiteMuted, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = viewing == user, onClick = { viewing = user }, label = { Text(user) }, colors = chipColors())

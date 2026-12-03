@@ -20,12 +20,31 @@ import okhttp3.WebSocketListener
  * The questions only open when both are online and ready — that state
  * cannot be polled, so the native app keeps the same socket open.
  * No WebView anywhere: this is OkHttp's WebSocket.
+ *
+ * The same socket is the live channel for the mood tracker and the
+ * bathroom tracker, exactly like the site (mood.html and
+ * bathroom.js each open their own socket):
+ * - Mood joins room [MOOD_ROOM_SESSION_DATE] ("2000-01-07") and
+ *   reloads on {type: "refresh"}. The worker sends that refresh to
+ *   every connected socket whenever a mood is saved or deleted
+ *   (question-room-worker/index.js broadcastRefresh), so the other
+ *   person's new mood arrives without a manual refresh.
+ * - Bathroom joins room [BATHROOM_ROOM_SESSION_DATE] ("2000-01-01")
+ *   and reloads on {type: "bathroom", status, stats, event}. The
+ *   worker sends that to every connected socket whenever a check-in
+ *   or history entry is saved (broadcastBathroom). Adding or removing
+ *   a custom mood does not broadcast, on the site or here — customs
+ *   are reloaded with the next refresh instead.
+ * The "state" messages these dummy rooms get are ignored by the mood
+ * and bathroom screens (pass a no-op onState); only question night
+ * uses presence.
  */
 class QuestionRoomSocket(
     private val sessionStore: SessionStore,
     private val onState: (online: List<String>, ready: Map<String, Boolean>, open: Boolean) -> Unit,
     private val onRefresh: () -> Unit,
     private val onStatus: (String) -> Unit,
+    private val onBathroom: (JsonObject) -> Unit = {},
 ) {
     private val client = OkHttpClient()
     private var socket: WebSocket? = null
@@ -54,7 +73,7 @@ class QuestionRoomSocket(
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val json = runCatching { siteJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
-                when (json["type"]?.jsonPrimitive?.content) {
+                when (liveMessageType(json)) {
                     "state" -> {
                         val online = json["online"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
                         val ready = json["ready"]?.jsonObject?.mapValues { it.value.jsonPrimitive.contentOrNull == "true" || it.value.jsonPrimitive.booleanOrNull == true } ?: emptyMap()
@@ -62,6 +81,7 @@ class QuestionRoomSocket(
                         onState(online, ready, open)
                     }
                     "refresh" -> onRefresh()
+                    "bathroom" -> onBathroom(json)
                     else -> Unit
                 }
             }
@@ -93,6 +113,33 @@ class QuestionRoomSocket(
         socket?.close(1000, "leaving")
         socket = null
     }
+}
+
+// The dummy room dates the site uses for its always-on sockets
+// (mood.html and bathroom.js). The worker broadcasts refresh /
+// bathroom messages to every socket regardless of room, so these
+// dates only label the connection, like on the site.
+const val MOOD_ROOM_SESSION_DATE = "2000-01-07"
+const val BATHROOM_ROOM_SESSION_DATE = "2000-01-01"
+
+/** The "type" of a live-room message, or null when it has none. */
+fun liveMessageType(json: JsonObject): String? =
+    json["type"]?.jsonPrimitive?.contentOrNull
+
+/**
+ * The event ids carried by a {type: "bathroom"} message: the worker
+ * sends one event object for a single check-in, or an array of them
+ * for a history session added with both times (broadcastBathroom).
+ * Empty when the message carries no event.
+ */
+fun parseBathroomMessage(json: JsonObject): List<String> {
+    val event = json["event"] ?: return emptyList()
+    val elements = when (event) {
+        is kotlinx.serialization.json.JsonArray -> event
+        is JsonObject -> listOf(event)
+        else -> return emptyList()
+    }
+    return elements.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.takeIf { id -> id.isNotBlank() } }
 }
 
 // Parse the room "state" message shape without a socket, for tests.
