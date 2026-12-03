@@ -2,9 +2,12 @@ package com.charlotte.luke.nativeapp.data
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.util.Base64
+import com.charlotte.luke.nativeapp.logic.CutoutEncode
 import com.charlotte.luke.nativeapp.logic.LoveStoreItem
 import com.charlotte.luke.nativeapp.logic.STICKER_SIZE_STEPS
+import com.charlotte.luke.nativeapp.logic.cutoutEncodeFor
 import com.charlotte.luke.nativeapp.logic.lovePromiseAssignee
 import com.charlotte.luke.nativeapp.logic.lovePromiseCalendarTitle
 import com.charlotte.luke.nativeapp.logic.stickerDataUrlFits
@@ -989,10 +992,8 @@ class CharlotteRepository(
      * longest side through 512 → 384 → 256 → 192, encode as WebP,
      * and import the first size whose data URL fits the server's
      * 350,000-character limit (a 413 from the server drops to the
-     * next smaller size). Background cut-out is NOT here: it needs
-     * the ~40 MB in-browser @imgly/background-removal model, which
-     * has no native equivalent in this round — cut-outs stay on the
-     * website.
+     * next smaller size). For the background cut-out version of this
+     * flow, see [makePhotoStickerCutout].
      */
     suspend fun makeStickerFromImageBytes(user: String, name: String, bytes: ByteArray): Result<ImportedSticker> = runCatching {
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
@@ -1020,12 +1021,14 @@ class CharlotteRepository(
         throw lastError ?: IllegalStateException("That sticker is too large to save.")
     }
 
-    /** Make a whole-photo sticker from a gallery photo, reading its
-     * bytes through the same-origin /api/sticker-photo proxy (the
-     * photo hosts send no CORS headers, so a direct download cannot
-     * be decoded the way the browser needs — the proxy reads the
-     * bytes server-side, where CORS does not apply). */
-    suspend fun makePhotoSticker(user: String, photo: GalleryPhoto): Result<ImportedSticker> = runCatching {
+    /**
+     * Read a gallery photo's bytes through the same-origin
+     * /api/sticker-photo proxy (the photo hosts send no CORS headers,
+     * so a direct download cannot be decoded the way the browser
+     * needs — the proxy reads the bytes server-side, where CORS does
+     * not apply).
+     */
+    private suspend fun fetchGalleryPhotoBytes(photo: GalleryPhoto): ByteArray {
         val url = photo.fullUrl.ifBlank { photo.url }
         if (url.isBlank()) throw IllegalStateException("That photo has no image to turn into a sticker yet.")
         val response = api.stickerPhoto(mapOf("url" to url))
@@ -1033,9 +1036,77 @@ class CharlotteRepository(
             val detail = runCatching { response.errorBody()?.string() }.getOrNull()
             throw IllegalStateException(detail?.takeIf { it.isNotBlank() } ?: "The photo proxy could not read that photo (HTTP ${response.code()}).")
         }
-        val bytes = response.body()?.bytes()
+        return response.body()?.bytes()
             ?: throw IllegalStateException("The photo proxy returned no image.")
+    }
+
+    /** Make a whole-photo sticker from a gallery photo. */
+    suspend fun makePhotoSticker(user: String, photo: GalleryPhoto): Result<ImportedSticker> = runCatching {
+        val bytes = fetchGalleryPhotoBytes(photo)
         makeStickerFromImageBytes(user, stickerNameFor(photo), bytes).getOrThrow()
+    }
+
+    /**
+     * Make a background cut-out sticker from a gallery photo, the way
+     * photo-stickers.js does it for 'cutout' mode: the photo is cut
+     * out on-device with ML Kit Subject Segmentation (see
+     * logic/Cutout.kt), then encoded preserving transparency and
+     * imported through the same size ladder as the whole-photo flow.
+     * Throws when the cut-out itself fails — the caller falls back to
+     * the whole photo, exactly like the website does.
+     */
+    suspend fun makePhotoStickerCutout(user: String, photo: GalleryPhoto): Result<ImportedSticker> = runCatching {
+        val bytes = fetchGalleryPhotoBytes(photo)
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: throw IllegalStateException("That photo could not be read for a sticker.")
+        try {
+            val cutout = SubjectCutout.cutout(bitmap).getOrThrow()
+            try {
+                importTransparentSticker(user, stickerNameFor(photo), cutout).getOrThrow()
+            } finally {
+                cutout.recycle()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /**
+     * Import a transparent bitmap as a sticker, walking the same
+     * 512 → 384 → 256 → 192 size ladder as the whole-photo flow.
+     * Encoded losslessly (WebP lossless on API 30+, PNG below) so
+     * the alpha channel the cut-out made survives — lossy WebP would
+     * smear it. The first size whose data URL fits the server's
+     * 350,000-character limit wins; a "too large" from the server
+     * drops to the next smaller size.
+     */
+    private suspend fun importTransparentSticker(
+        user: String,
+        name: String,
+        bitmap: Bitmap,
+    ): Result<ImportedSticker> = runCatching {
+        val encode = cutoutEncodeFor(Build.VERSION.SDK_INT)
+        val format = when (encode) {
+            CutoutEncode.WEBP_LOSSLESS -> Bitmap.CompressFormat.WEBP_LOSSLESS
+            CutoutEncode.PNG -> Bitmap.CompressFormat.PNG
+        }
+        var lastError: Exception? = null
+        for (attempt in STICKER_SIZE_STEPS.indices) {
+            val maxSide = stickerSizeStepForAttempt(attempt) ?: break
+            val (width, height) = stickerDownscaleSize(bitmap.width, bitmap.height, maxSide)
+            val scaled = Bitmap.createScaledBitmap(bitmap, width, height, true)
+            val out = ByteArrayOutputStream()
+            scaled.compress(format, 100, out)
+            if (scaled != bitmap) scaled.recycle()
+            val dataUrl = encode.dataUrlPrefix + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            if (!stickerDataUrlFits(dataUrl) && attempt < STICKER_SIZE_STEPS.size - 1) continue
+            val imported = importSticker(user, name, dataUrl)
+            if (imported.isSuccess) return@runCatching imported.getOrThrow()
+            lastError = imported.exceptionOrNull() as? Exception
+                ?: IllegalStateException("Could not save that sticker.")
+            if (!lastError.message.orEmpty().contains("too large", ignoreCase = true)) break
+        }
+        throw lastError ?: IllegalStateException("That sticker is too large to save.")
     }
 
     // --- Batch E: rules & boundaries (rules.html + functions/api/rules.js) ---

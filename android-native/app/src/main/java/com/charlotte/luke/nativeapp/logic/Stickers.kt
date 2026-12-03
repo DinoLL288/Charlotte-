@@ -11,9 +11,11 @@ import com.charlotte.luke.nativeapp.data.GalleryPhoto
 // turned into a sticker and imported into that same store.
 // The site offers whole photo or background cut-out; the cut-out runs
 // through a ~40 MB in-browser background-removal model
-// (@imgly/background-removal, loaded on demand from jsDelivr) with no
-// native equivalent, so the app builds whole-photo stickers only —
-// the cut-out stays on the website.
+// (@imgly/background-removal, loaded on demand from jsDelivr). The
+// app's cut-out runs on-device instead, through ML Kit Subject
+// Segmentation — see logic/Cutout.kt for the comparison and the
+// trade-offs — and falls back to the whole photo when it fails,
+// exactly like the site.
 
 data class StickerDef(
     val id: String,

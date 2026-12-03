@@ -94,6 +94,13 @@ dependencies {
     // Images: Coil, with its own disk cache (kept small for a 4 GB phone).
     implementation("io.coil-kt:coil-compose:2.7.0")
 
+    // Sticker background cut-out (Batch F3): ML Kit Subject
+    // Segmentation. Unbundled — the model lives in Google Play
+    // services and downloads on first use (~200 KB added to the app,
+    // no model bundled), still beta (16.0.0-beta1). See
+    // logic/Cutout.kt for why this model and not the website's ISNet.
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+
     // The gallery sign-in token lives in EncryptedSharedPreferences.
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 

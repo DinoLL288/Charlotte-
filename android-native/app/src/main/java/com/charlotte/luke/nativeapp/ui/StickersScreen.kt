@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,12 +57,14 @@ import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.ImportedSticker
 import com.charlotte.luke.nativeapp.data.ResolvedPhoto
 import com.charlotte.luke.nativeapp.data.StickerPlacement
+import com.charlotte.luke.nativeapp.data.SubjectCutout
 import com.charlotte.luke.nativeapp.logic.STICKER_DEFS
 import com.charlotte.luke.nativeapp.logic.findStickerDef
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 import com.charlotte.luke.nativeapp.ui.theme.SiteSectionGold
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -87,11 +90,12 @@ private fun decodeDataUrlBitmap(dataUrl: String): androidx.compose.ui.graphics.I
  * to place it, drag a placed sticker to move it, tap one to resize or
  * remove it. Placements auto-save and sync between us.
  *
- * Making a sticker from a gallery photo builds a whole-photo sticker
- * (downscaled to fit the server's 350,000-character limit, like the
- * site). The background cut-out stays on the website: it runs through
- * a ~40 MB in-browser background-removal model with no native
- * equivalent in this round.
+ * Making a sticker from a gallery photo offers the same choice as the
+ * site — the whole photo, or the background cut out. The cut-out runs
+ * on-device through ML Kit Subject Segmentation (see
+ * logic/Cutout.kt): the first cut-out downloads Google's model via
+ * Play services, so it can take a moment, and a failed cut-out falls
+ * back to the whole photo, exactly like the website.
  */
 @Composable
 fun StickersScreen(repository: CharlotteRepository, user: String) {
@@ -104,6 +108,8 @@ fun StickersScreen(repository: CharlotteRepository, user: String) {
     var status by remember { mutableStateOf<String?>(null) }
     var selectedPlacement by remember { mutableStateOf<String?>(null) }
     var makingPhoto by remember { mutableStateOf(false) }
+    // The gallery photo waiting on the whole-vs-cut-out choice.
+    var stickerChoicePhoto by remember { mutableStateOf<ResolvedPhoto?>(null) }
     // Drag offsets in site-canvas coords, keyed by placement id.
     val dragOffsets = remember { mutableStateMapOf<String, Pair<Double, Double>>() }
     val scope = rememberCoroutineScope()
@@ -430,7 +436,7 @@ fun StickersScreen(repository: CharlotteRepository, user: String) {
                 SiteCardInner {
                     Text("Make a sticker from a gallery photo", fontWeight = FontWeight.Bold, color = SiteNavyHeading, fontSize = 18.sp)
                     Text(
-                        "Tap a photo to turn the whole photo into a sticker. Background cut-out stays on the website — it needs a ~40 MB in-browser model with no native equivalent yet.",
+                        "Tap a photo and choose: the whole photo, or the background cut out on this phone. The first cut-out downloads Google's cut-out model, so it can take a moment — after that it is quick. If a cut-out does not work, the whole photo is saved instead.",
                         color = SiteMuted,
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
@@ -448,17 +454,11 @@ fun StickersScreen(repository: CharlotteRepository, user: String) {
                                     .pointerInput(photo.fullUrl) {
                                         detectTapGestures {
                                             if (makingPhoto) return@detectTapGestures
-                                            makingPhoto = true
-                                            status = "Getting your photo ready…"
-                                            scope.launch {
-                                                repository.makePhotoSticker(user, photo.photo)
-                                                    .onSuccess { sticker ->
-                                                        imported = imported + sticker
-                                                        status = "Saved “${sticker.name}” to your collection!"
-                                                    }
-                                                    .onFailure { status = it.message }
-                                                makingPhoto = false
-                                            }
+                                            // Warm the cut-out model while the
+                                            // user is still choosing, like the
+                                            // website does — fire and forget.
+                                            scope.launch(Dispatchers.Default) { SubjectCutout.warmUp() }
+                                            stickerChoicePhoto = photo
                                         }
                                     },
                             )
@@ -485,5 +485,61 @@ fun StickersScreen(repository: CharlotteRepository, user: String) {
         }
         status?.let { item { Text(it, color = SiteSectionGold, fontWeight = FontWeight.Bold) } }
         item { Spacer(Modifier.height(20.dp)) }
+    }
+
+    // Whole photo vs background cut-out, like the website's
+    // askStickerStyle choice. A failed cut-out falls back to the
+    // whole photo instead of failing the sticker outright.
+    stickerChoicePhoto?.let { photo ->
+        AlertDialog(
+            onDismissRequest = { stickerChoicePhoto = null },
+            title = { Text("Make a sticker") },
+            text = { Text("How should this sticker look?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val target = photo
+                    stickerChoicePhoto = null
+                    makingPhoto = true
+                    status = "Cutting out the background…"
+                    scope.launch {
+                        repository.makePhotoStickerCutout(user, target.photo)
+                            .onSuccess { sticker ->
+                                imported = imported + sticker
+                                status = "Saved “${sticker.name}” — background cut out!"
+                            }
+                            .onFailure {
+                                status = "The cut-out did not work, so saving the whole photo instead…"
+                                repository.makePhotoSticker(user, target.photo)
+                                    .onSuccess { sticker ->
+                                        imported = imported + sticker
+                                        status = "Saved “${sticker.name}” to your collection!"
+                                    }
+                                    .onFailure { error -> status = error.message }
+                            }
+                        makingPhoto = false
+                    }
+                }) { Text("✂️ Cut out background") }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        val target = photo
+                        stickerChoicePhoto = null
+                        makingPhoto = true
+                        status = "Getting your photo ready…"
+                        scope.launch {
+                            repository.makePhotoSticker(user, target.photo)
+                                .onSuccess { sticker ->
+                                    imported = imported + sticker
+                                    status = "Saved “${sticker.name}” to your collection!"
+                                }
+                                .onFailure { error -> status = error.message }
+                            makingPhoto = false
+                        }
+                    }) { Text("Whole photo") }
+                    TextButton(onClick = { stickerChoicePhoto = null }) { Text("Not now", color = SiteMuted) }
+                }
+            },
+        )
     }
 }
