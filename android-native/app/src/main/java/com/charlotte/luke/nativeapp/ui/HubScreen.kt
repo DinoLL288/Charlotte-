@@ -381,6 +381,13 @@ fun HubScreen(
                             icon = "📖",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("wishlist") }) {
+                        SiteRowCard(
+                            title = "Wishlist",
+                            subtitle = "Things we want, or want to buy each other",
+                            icon = "🎁",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }
