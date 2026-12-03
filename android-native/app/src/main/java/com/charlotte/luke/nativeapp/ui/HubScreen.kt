@@ -423,6 +423,13 @@ fun HubScreen(
                             icon = "☾",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("bathroom") }) {
+                        SiteRowCard(
+                            title = "Bathroom tracker",
+                            subtitle = "One tap when we step away, one tap when we’re back",
+                            icon = "🚻",
+                        )
+                    }
                 }
             }
             // Batch B: the site's Us / Memories / Mood & wins rows
