@@ -521,6 +521,13 @@ fun HubScreen(
                             icon = "🤍",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("love-store") }) {
+                        SiteRowCard(
+                            title = "Love store",
+                            subtitle = "Spend love tokens on little promises",
+                            icon = "💖",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }

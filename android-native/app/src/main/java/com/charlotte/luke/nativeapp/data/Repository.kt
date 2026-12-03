@@ -1,5 +1,8 @@
 package com.charlotte.luke.nativeapp.data
 
+import com.charlotte.luke.nativeapp.logic.LoveStoreItem
+import com.charlotte.luke.nativeapp.logic.lovePromiseAssignee
+import com.charlotte.luke.nativeapp.logic.lovePromiseCalendarTitle
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -758,6 +761,76 @@ class CharlotteRepository(
                 put("action", "playful-find"); put("user", user); put("emoji", emoji); put("rare", true)
             })
         }
+    }
+
+    // --- Batch E: love store (love-store.html) ---
+    // Buy posts {action: "love-buy", user, item, cost, dueDate, dueTime,
+    // note} to /api/question-room; the worker deducts tokens, creates
+    // the promise (assignee is the other person) and returns {ok, task,
+    // state}. The site then adds a calendar event for it, exactly like
+    // calendar.html's add (title "Love promise: <item> (for <other>)").
+    // Complete posts {action: "love-complete", user, id}.
+
+    suspend fun loveTasks(): Result<List<LoveTask>> = runCatching {
+        api.loveTasks().tasks
+    }
+
+    suspend fun buyLovePromise(
+        user: String,
+        item: LoveStoreItem,
+        dueDate: String,
+        dueTime: String,
+        note: String,
+    ): Result<Int> {
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "love-buy")
+                put("user", user)
+                put("item", item.title)
+                put("cost", item.cost)
+                put("dueDate", dueDate)
+                put("dueTime", dueTime)
+                put("note", note)
+            })
+            if (res["ok"]?.jsonPrimitive?.content != "true") {
+                throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not buy that.")
+            }
+            val other = lovePromiseAssignee(user)
+            runCatching {
+                addCalendarEvent(
+                    dueDate,
+                    buildJsonObject {
+                        put("title", lovePromiseCalendarTitle(item.title, other))
+                        put("startTime", dueTime)
+                        put("author", user)
+                    },
+                )
+            }
+            val state = res["state"]?.jsonObject
+            state?.get("tokens")?.jsonObject?.get(user)?.jsonPrimitive?.content?.toIntOrNull()
+                ?: throw IllegalStateException("Bought, but the new balance did not come back.")
+        }
+    }
+
+    suspend fun completeLovePromise(user: String, id: String): Result<Unit> = runCatching {
+        val res = api.questionRoomPost(buildJsonObject {
+            put("action", "love-complete"); put("user", user); put("id", id)
+        })
+        if (res["ok"]?.jsonPrimitive?.content != "true") {
+            throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not mark that done.")
+        }
+    }
+
+    suspend fun kissState(user: String): Result<KissState?> = runCatching {
+        api.kissPermission(user).state
+    }
+
+    suspend fun setKissWelcome(welcome: Boolean): Result<KissState?> = runCatching {
+        val res = api.kissPermissionAction(buildJsonObject {
+            put("user", "Charlotte"); put("welcome", welcome)
+        })
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not update this setting.")
+        res.state
     }
 
     // --- Batch C: open-when letters (functions/api/open-when.js) ---

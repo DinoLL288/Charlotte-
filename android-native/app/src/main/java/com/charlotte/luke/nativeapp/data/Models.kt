@@ -493,6 +493,54 @@ data class DiscoveriesResponse(
     val error: String? = null,
 )
 
+// --- Batch E: love store (love-store.html + question-room-worker) ---
+// GET /api/question-room?view=love-tasks returns {tasks: [...]}.
+// A task: {id, item, buyer, assignee, dueDate, dueTime, note, status,
+// createdAt, completedAt}. Buy posts {action: "love-buy", user, item,
+// cost, dueDate, dueTime, note} and returns {ok, task, state}; complete
+// posts {action: "love-complete", user, id} and returns {ok, task}.
+
+@Serializable
+data class LoveTask(
+    val id: String = "",
+    val item: String = "",
+    val buyer: String = "",
+    val assignee: String = "",
+    val dueDate: String = "",
+    val dueTime: String = "",
+    val note: String = "",
+    val status: String = "pending",
+    val createdAt: String = "",
+    val completedAt: String? = null,
+) {
+    val isDone: Boolean get() = status == "done"
+}
+
+@Serializable
+data class LoveTasksResponse(
+    val tasks: List<LoveTask> = emptyList(),
+    val error: String? = null,
+)
+
+// Kiss welcome setting (functions/api/kiss-permission.js): GET
+// /api/kiss-permission?user=... returns {state: {welcome, updatedAt,
+// updatedBy}}; POST {user: "Charlotte", welcome} (Charlotte only)
+// returns {ok, state}.
+
+@Serializable
+data class KissState(
+    val welcome: Boolean = false,
+    val updatedAt: String? = null,
+    val updatedBy: String = "Charlotte",
+)
+
+@Serializable
+data class KissPermissionResponse(
+    val state: KissState? = null,
+    val ok: Boolean = false,
+    val error: String? = null,
+)
+
 // --- Batch C: would-you-rather (functions/api/would-you-rather.js) ---
 // GET returns {days: {dateKey: {Luke: "a"|"b", Charlotte: ...}}, sha}.
 // POST {action: "pick", user, choice} returns the same state.

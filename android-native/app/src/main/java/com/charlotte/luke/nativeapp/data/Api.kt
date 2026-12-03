@@ -204,6 +204,19 @@ interface CharlotteApi {
         @Query("user") user: String,
     ): DiscoveriesResponse
 
+    // --- Batch E: love store (love-store.html) ---
+
+    @GET("api/question-room")
+    suspend fun loveTasks(
+        @Query("view") view: String = "love-tasks",
+    ): LoveTasksResponse
+
+    @GET("api/kiss-permission")
+    suspend fun kissPermission(@Query("user") user: String): KissPermissionResponse
+
+    @POST("api/kiss-permission")
+    suspend fun kissPermissionAction(@Body body: kotlinx.serialization.json.JsonObject): KissPermissionResponse
+
     @GET("api/question-room")
     suspend fun bathroom(
         @Query("view") view: String = "bathroom",
