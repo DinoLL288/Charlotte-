@@ -556,6 +556,13 @@ fun HubScreen(
                             icon = "🏆",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("stats") }) {
+                        SiteRowCard(
+                            title = "Our stats",
+                            subtitle = "Numbers, milestones and activity",
+                            icon = "📊",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }

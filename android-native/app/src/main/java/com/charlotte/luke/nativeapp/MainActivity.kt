@@ -48,6 +48,7 @@ import com.charlotte.luke.nativeapp.ui.ProfileScreen
 import com.charlotte.luke.nativeapp.ui.QuestionNightScreen
 import com.charlotte.luke.nativeapp.ui.SecretsScreen
 import com.charlotte.luke.nativeapp.ui.AchievementsScreen
+import com.charlotte.luke.nativeapp.ui.StatsScreen
 import com.charlotte.luke.nativeapp.ui.StickersScreen
 import com.charlotte.luke.nativeapp.ui.StoryScreen
 import com.charlotte.luke.nativeapp.ui.TimelineScreen
@@ -180,6 +181,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("videos") { VideosScreen(repository, user) }
             composable("stickers") { StickersScreen(repository, user) }
             composable("achievements") { AchievementsScreen(repository, user) }
+            composable("stats") { StatsScreen(repository, user) }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
             composable("wishlist") { WishlistScreen(repository, user) }
