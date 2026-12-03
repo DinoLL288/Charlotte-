@@ -88,6 +88,26 @@ function cleanText(value, max) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
+// A moment photo is a reference to a photo already in the gallery, not a
+// stored URL: Google Photos baseUrls and signed B2 URLs both expire, so the
+// client resolves the reference to a fresh URL on every page load. Returns
+// { ref } on success, { error } when the reference is malformed, or null
+// when no reference was given.
+function cleanPhotoRef(value) {
+  if (value == null) return null;
+  if (typeof value !== 'object') return { error: 'That photo could not be found in our gallery.' };
+  const id = typeof value.id === 'string' ? value.id.trim() : '';
+  const provider = typeof value.provider === 'string' ? value.provider.trim() : '';
+  if (!/^[a-f0-9-]{36}$/.test(id)) return { error: 'That photo could not be found in our gallery.' };
+  if (provider !== 'b2' && provider !== 'google-photos') return { error: 'That photo could not be found in our gallery.' };
+  if (provider === 'google-photos') {
+    const mediaItemId = typeof value.mediaItemId === 'string' ? value.mediaItemId.trim() : '';
+    if (!/^[A-Za-z0-9_-]{1,200}$/.test(mediaItemId)) return { error: 'That photo could not be found in our gallery.' };
+    return { ref: { id, provider, mediaItemId } };
+  }
+  return { ref: { id, provider } };
+}
+
 export async function onRequestPost(context) {
   try {
     const body = await context.request.json();
@@ -146,8 +166,16 @@ export async function onRequestPost(context) {
     if (photo && !/^(https:\/\/|\/)/.test(photo)) {
       photo = '';
     }
+    const photoRefResult = cleanPhotoRef(input.photoRef);
+    if (photoRefResult && photoRefResult.error) {
+      return new Response(JSON.stringify({ error: photoRefResult.error }), {
+        status: 400,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    const photoRef = photoRefResult ? photoRefResult.ref : null;
 
-    if (!title && !text && !photo) {
+    if (!title && !text && !photo && !photoRef) {
       return new Response(JSON.stringify({ error: 'Add a photo, a title, or a few words' }), {
         status: 400,
         headers: { 'content-type': 'application/json' }
@@ -167,6 +195,7 @@ export async function onRequestPost(context) {
       title,
       body: text,
       photo,
+      photoRef,
       author,
       createdAt: new Date().toISOString()
     };

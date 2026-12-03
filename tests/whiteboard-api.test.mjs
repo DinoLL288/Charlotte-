@@ -13,8 +13,9 @@ import {
   MAX_STROKES
 } from '../functions/api/whiteboard.js';
 
-// The whiteboard API talks to GitHub; here fetch is stubbed so the
-// handler can be exercised end to end.
+// The whiteboard API lives in D1 (with a GitHub fallback for
+// previews); here fetch is stubbed so the handler can be exercised
+// end to end.
 function b64(text) {
   return Buffer.from(text, 'utf8').toString('base64');
 }

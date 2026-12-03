@@ -27,7 +27,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="assets/css/site-bundle.css" data-site-polish="true" data-site-theme="true">
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=2" data-site-polish="true" data-site-theme="true">
   <link rel="preload" href="assets/images/holding-hands.avif" as="image" type="image/avif" media="(min-width: 701px)" fetchpriority="high">
   <link rel="preload" href="assets/images/holding-hands-mobile.webp" as="image" type="image/webp" media="(max-width: 700px)" fetchpriority="high">
   <link rel="preconnect" href="https://ui-avatars.com" crossorigin>
@@ -219,6 +219,16 @@
   .calm-section-title { margin: 0 0 10px; font-family: var(--font-display); font-size: 1.05rem; color: #8a6d2b; letter-spacing: .08em; text-transform: uppercase; }
   .calm-row { display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 8px; border-radius: 16px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); text-decoration: none; color: #123a58; transition: background .15s, transform .15s; }
   .calm-row:hover { background: rgba(255,255,255,.92); transform: translateX(2px); }
+  .calm-row.is-pinned { background: linear-gradient(120deg, #fff7df, #eaf4fb); border-color: #e9d9b4; }
+  /* Pinning: each row is wrapped so its pin button sits beside the
+     link, not inside it — a button inside a link still follows the
+     link when tapped. The wrapper carries the row's spacing. */
+  .calm-row-wrap { position: relative; margin-bottom: 8px; }
+  .calm-row-wrap > .calm-row { margin-bottom: 0; }
+  .calm-row.has-pin { padding-right: 52px; }
+  .pin-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; display: grid; place-items: center; border: none; border-radius: 50%; background: transparent; padding: 0; font-size: 1rem; line-height: 1; opacity: .45; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pin-btn:hover, .pin-btn:focus-visible { opacity: 1; background: rgba(255,255,255,.85); outline: none; }
+  .pin-btn[aria-pressed="true"] { opacity: 1; }
   .calm-row.next-up { background: linear-gradient(120deg, #fff7df, #eaf4fb); border-color: #e9d9b4; }
   .calm-row.next-up:hover { background: linear-gradient(120deg, #fff3cf, #dceefb); }
   .next-up-eyebrow { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; margin-bottom: 2px; }
@@ -229,6 +239,67 @@
   .calm-sub { color: #5c7c93; font-size: .82rem; line-height: 1.4; display: block; margin-top: 2px; }
   .calm-arrow { color: #8a6d2b; opacity: .5; font-size: 1.1rem; }
   @media (max-width: 480px) { .calm-row { padding: 14px 14px; } .calm-title { font-size: .95rem; } .calm-sub { font-size: .78rem; } }
+
+  /* ---------- Plant side panel ---------- */
+  .calm-layout { display: grid; gap: 24px; }
+  /* On phones the sections come first — the side panels sit below them,
+     so the hub's links are right there instead of a screen of panels. */
+  .calm-wrap { order: 1; }
+  .hub-side { display: grid; gap: 24px; align-content: start; order: 2; }
+  .plant-side, .week-side { padding: 20px; border-radius: 18px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 8px 24px rgba(29,90,128,.1); }
+  .plant-side-eyebrow { margin: 0 0 8px; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; }
+  .plant-side-emoji { font-size: 3rem; line-height: 1; margin-bottom: 6px; }
+  .plant-side-name { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: #123a58; }
+  .plant-side-stage { margin: 2px 0 10px; font-weight: 700; color: #123a58; }
+  .plant-side-progress-track { height: 8px; border-radius: 999px; background: #dbe8ef; overflow: hidden; }
+  .plant-side-progress-track span { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #7fb069, #2a78a8); transition: width .4s ease; }
+  .plant-side-progress-label { margin: 6px 0 0; color: #5c7c93; font-size: .82rem; }
+  .plant-side-watered { margin: 12px 0; color: #4a7291; font-size: .9rem; line-height: 1.5; }
+  .plant-side-water { width: 100%; padding: 12px 16px; border: 0; border-radius: 999px; background: #2a78a8; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  .plant-side-water:hover:not(:disabled) { background: #1f6390; }
+  .plant-side-water:disabled { opacity: .6; cursor: default; }
+  .plant-side-stats { margin: 12px 0 0; color: #5c7c93; font-size: .82rem; }
+  .plant-side-link { display: inline-block; margin-top: 10px; color: #2a78a8; font-weight: 700; font-size: .9rem; text-decoration: none; }
+  /* ---------- This week side panel ---------- */
+  .week-day { margin-top: 14px; }
+  .week-day:first-child { margin-top: 12px; }
+  .week-day-title { margin: 0 0 2px; font-weight: 700; font-size: .85rem; color: #123a58; }
+  .week-event { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: .9rem; line-height: 1.4; }
+  .week-event-title { color: #123a58; }
+  .week-event-time { flex: none; color: #5c7c93; font-size: .82rem; white-space: nowrap; }
+  .week-empty { margin: 12px 0 0; color: #4a7291; font-size: .9rem; line-height: 1.5; }
+  @media (min-width: 860px) {
+    .calm-home { width: min(1020px, calc(100% - 32px)); }
+    .calm-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+    .calm-wrap { grid-column: 1; grid-row: 1; min-width: 0; }
+    .hub-side { grid-column: 2; grid-row: 1; position: sticky; top: 20px; }
+  }
+
+  /* ---------- Would you rather side panel (desktop only, left) ---------- */
+  /* Hidden on phones entirely — it never stacks above or below the
+     sections there. On wide desktops it sits in a left rail, so the
+     hub's links stay in the middle and the plant stays on the right. */
+  .wyr-side { display: none; padding: 20px; border-radius: 18px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 8px 24px rgba(29,90,128,.1); }
+  .wyr-side-eyebrow { margin: 0 0 8px; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; }
+  .wyr-side-title { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: #123a58; }
+  .wyr-side-date { margin: 2px 0 12px; color: #7a97a9; font-size: .85rem; font-weight: 600; }
+  .wyr-side-options { display: grid; gap: 8px; }
+  .wyr-side .wyr-option { display: block; width: 100%; padding: 12px 14px; border: 2px solid #fff; border-radius: 16px; color: #174866; background: linear-gradient(135deg, #e8f6fb, #fffefa); text-align: left; font: inherit; box-shadow: 0 6px 16px rgba(23,72,102,.1); cursor: pointer; }
+  .wyr-side .wyr-option:hover:not(:disabled) { transform: translateY(-2px); }
+  .wyr-side .wyr-option:disabled { cursor: default; opacity: .55; }
+  .wyr-side .wyr-option.picked { border-color: #d9a521; background: linear-gradient(135deg, #fff0c5, #fffefa); opacity: 1; }
+  .wyr-side .wyr-option.revealed-match { border-color: #2e9e5b; background: linear-gradient(135deg, #dff5e6, #fffefa); opacity: 1; }
+  .wyr-side .wyr-option-text { font: 700 .95rem/1.4 var(--font-body); }
+  .wyr-side-or { margin: 0; color: #8a6d2b; font: 700 .8rem var(--font-body); letter-spacing: .2em; text-align: center; }
+  .wyr-side-status { margin: 12px 0 0; color: #73591f; font-weight: 700; font-size: .88rem; line-height: 1.5; }
+  .wyr-side-link { display: inline-block; margin-top: 10px; color: #2a78a8; font-weight: 700; font-size: .9rem; text-decoration: none; }
+  @media (min-width: 1200px) {
+    .calm-home { width: min(1260px, calc(100% - 32px)); }
+    .calm-layout { grid-template-columns: 280px minmax(0, 1fr) 300px; }
+    .wyr-side { grid-column: 1; grid-row: 1; display: block; position: sticky; top: 20px; }
+    .calm-wrap { grid-column: 2; }
+    .hub-side { grid-column: 3; }
+  }
 
   /* ---------- Loading shimmer for data that arrives after the page ---------- */
   @keyframes hub-shimmer { 0% { opacity: .45; } 50% { opacity: 1; } 100% { opacity: .45; } }
@@ -283,7 +354,6 @@
 </head>
 
 <body>
-  <button id="darkModeToggle" style="position:fixed;bottom:18px;left:18px;z-index:20;width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.3);background:rgba(20,35,55,.6);color:#ecd7a0;font-size:1.1rem;cursor:pointer;box-shadow:0 7px 20px #347eac40;display:grid;place-items:center;backdrop-filter:blur(8px);" aria-label="Toggle dark mode">🌙</button>
   <header id="hero-calm" class="hub-hero">
     <div class="hub-hero-photo" aria-hidden="true"></div>
     <div class="hub-hero-inner">
@@ -353,19 +423,56 @@
         </div>
       </a>
     </section>
-    <div class="calm-wrap">
+    <div class="calm-layout">
+      <aside class="wyr-side" aria-label="Would you rather">
+        <p class="wyr-side-eyebrow">🤔 Would you rather</p>
+        <h2 class="wyr-side-title" id="wyrQuestion">Would you rather…</h2>
+        <p class="wyr-side-date" id="wyrDate"></p>
+        <div class="wyr-side-options">
+          <button class="wyr-option" id="wyrOptionA" type="button"><span class="wyr-option-text"></span></button>
+          <p class="wyr-side-or">— OR —</p>
+          <button class="wyr-option" id="wyrOptionB" type="button"><span class="wyr-option-text"></span></button>
+        </div>
+        <p class="wyr-side-status" id="wyrStatus">Loading today's question…</p>
+        <a class="wyr-side-link" href="would-you-rather.html">See today's question →</a>
+      </aside>
+      <div class="hub-side">
+      <aside class="plant-side" aria-label="Our plant">
+        <p class="plant-side-eyebrow">Our plant</p>
+        <div class="plant-side-emoji" id="plantEmoji" aria-hidden="true">🌱</div>
+        <p class="plant-side-name" id="plantName">Our little plant</p>
+        <p class="plant-side-stage" id="plantStage">A tiny seed</p>
+        <div class="plant-side-progress-track"><span id="plantProgress"></span></div>
+        <p class="plant-side-progress-label" id="plantProgressLabel">Loading our plant…</p>
+        <p class="plant-side-watered" id="wateredLine">Loading our plant…</p>
+        <button class="plant-side-water" id="waterBtn" type="button">💧 Water the plant</button>
+        <p class="plant-side-stats" id="plantStats"></p>
+        <a class="plant-side-link" href="plant.html">See our plant →</a>
+      </aside>
+      <aside class="week-side" aria-label="This week ahead">
+        <p class="plant-side-eyebrow">This week</p>
+        <div id="weekList"><p class="week-empty">Loading this week…</p></div>
+        <a class="plant-side-link" href="calendar.html">See the calendar →</a>
+      </aside>
+      </div>
+      <div class="calm-wrap">
+      <div class="calm-section pinned-section" id="pinnedSection" hidden>
+        <h2 class="calm-section-title">📌 Pinned</h2>
+        <div id="pinnedRows"></div>
+      </div>
       <div class="calm-section">
         <h2 class="calm-section-title">Us</h2>
         <a class="calm-row" href="love.html"><span class="calm-icon">🤍</span><span class="calm-body"><span class="calm-title">Our love</span><span class="calm-sub">The heart &amp; our little memory</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="messages.html"><span class="calm-icon">✉️</span><span class="calm-body"><span class="calm-title">Notes</span><span class="calm-sub">Messages we leave for each other</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="open-when.html"><span class="calm-icon">💌</span><span class="calm-body"><span class="calm-title">Open when…</span><span class="calm-sub">Letters for the moments I&rsquo;m not there</span></span><span class="calm-arrow">→</span></a>
+        <a class="calm-row" href="advent.html"><span class="calm-icon">🎄</span><span class="calm-body"><span class="calm-title">Advent calendar</span><span class="calm-sub">One little surprise a day until Christmas</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="timeline.html"><span class="calm-icon">🌅</span><span class="calm-body"><span class="calm-title">Our timeline</span><span class="calm-sub">The story so far, in pictures</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="our-life.html"><span class="calm-icon">🧩</span><span class="calm-body"><span class="calm-title">Things we make together</span><span class="calm-sub">Recipes, recommendations, awards and projects</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="wishlist.html"><span class="calm-icon">🎁</span><span class="calm-body"><span class="calm-title">Wishlist</span><span class="calm-sub">Things we want, or want to buy each other</span></span><span class="calm-arrow">→</span></a>
       </div>
       <div class="calm-section">
         <h2 class="calm-section-title">Plans &amp; dates</h2>
-        <a class="calm-row next-up is-loading" data-next-up="card" href="calendar.html"><span class="calm-icon">⏳</span><span class="calm-body"><span class="next-up-eyebrow">Next up together</span><span class="calm-title">Counting down…</span><span class="calm-sub">Loading our next date</span></span><span class="calm-arrow">→</span></a>
+        <a class="calm-row next-up is-loading" data-next-up="card" data-pin-id="next-up" href="calendar.html"><span class="calm-icon">⏳</span><span class="calm-body"><span class="next-up-eyebrow">Next up together</span><span class="calm-title">Counting down…</span><span class="calm-sub">Loading our next date</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="calendar.html"><span class="calm-icon">📅</span><span class="calm-body"><span class="calm-title">Calendar</span><span class="calm-sub">Dates, plans and countdowns</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="question-night.html"><span class="calm-icon">💬</span><span class="calm-body"><span class="calm-title">Question night</span><span class="calm-sub">A shared room that opens when we’re both ready</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="tiktok.html"><span class="calm-icon">🎵</span><span class="calm-body"><span class="calm-title">TikTok plans</span><span class="calm-sub">Videos we want to dance to</span></span><span class="calm-arrow">→</span></a>
@@ -407,6 +514,7 @@
         <a class="calm-row" href="play.html"><span class="calm-icon">🎲</span><span class="calm-body"><span class="calm-title">Play &amp; ask</span><span class="calm-sub">A question ritual and little games</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="love-store.html"><span class="calm-icon">💖</span><span class="calm-body"><span class="calm-title">Love store</span><span class="calm-sub">Spend love tokens on little promises</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="games.html"><span class="calm-icon">🎮</span><span class="calm-body"><span class="calm-title">Games</span><span class="calm-sub">All fifteen games in one place</span></span><span class="calm-arrow">→</span></a>
+        <a class="calm-row" href="would-you-rather.html"><span class="calm-icon">🤔</span><span class="calm-body"><span class="calm-title">Would you rather</span><span class="calm-sub">One silly question a day — pick, then see if you matched</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="whiteboard.html"><span class="calm-icon">📝</span><span class="calm-body"><span class="calm-title">Whiteboard</span><span class="calm-sub">A shared board to draw on together — squared paper for maths</span></span><span class="calm-arrow">→</span></a>
       </div>
       <div class="calm-section">
@@ -415,6 +523,7 @@
         <a class="calm-row" href="rules.html"><span class="calm-icon">🕊️</span><span class="calm-body"><span class="calm-title">Rules &amp; boundaries</span><span class="calm-sub">What we agree on and what we need</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="bathroom.html"><span class="calm-icon">🚻</span><span class="calm-body"><span class="calm-title">Bathroom check-ins</span><span class="calm-sub">A little update when one of us steps away</span></span><span class="calm-arrow">→</span></a>
       </div>
+    </div>
     </div>
   </main>
 
@@ -427,6 +536,7 @@
           <a href="love.html">Our love</a>
           <a href="messages.html">Notes</a>
           <a href="open-when.html">Open when…</a>
+          <a href="plant.html">Our plant</a>
           <a href="timeline.html">Timeline</a>
           <a href="story.html">Our story</a>
           <a href="our-life.html">Things we make</a>
@@ -632,41 +742,8 @@
   <script type="module" src="assets/js/next-up.js?v=5"></script>
   <script src="assets/js/photo-of-the-day.js?v=1"></script>
   <script type="module" src="assets/js/on-this-day.js?v=1"></script>
-  <script src="assets/js/avatar.js"></script>
+  <script src="assets/js/avatar.js?v=2"></script>
   <script src="assets/js/emoji-rain.js"></script>
-  <script>
-    // Dark mode toggle for hub page
-    (function() {
-      const btn = document.getElementById('darkModeToggle');
-      if (!btn) return;
-      const user = localStorage.getItem('charlotte-user');
-      // Load preference
-      try {
-        const prefs = JSON.parse(localStorage.getItem('charlotte-preferences-' + user) || '{}');
-        if (prefs.darkMode) { document.documentElement.dataset.darkMode = 'true'; btn.textContent = '☀️'; }
-      } catch (e) {}
-      fetch('/api/question-room?view=preferences&user=' + encodeURIComponent(user), { cache: 'no-store' })
-        .then(r => r.json()).then(p => {
-          if (p.darkMode) { document.documentElement.dataset.darkMode = 'true'; btn.textContent = '☀️'; }
-          else { document.documentElement.dataset.darkMode = 'false'; btn.textContent = '🌙'; }
-        }).catch(() => {});
-      btn.addEventListener('click', () => {
-        const isDark = document.documentElement.dataset.darkMode === 'true';
-        const newMode = !isDark;
-        document.documentElement.dataset.darkMode = String(newMode);
-        btn.textContent = newMode ? '☀️' : '🌙';
-        if (user) {
-          fetch('/api/question-room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'dark-mode', user, darkMode: newMode }) }).catch(() => {});
-          try {
-            const key = 'charlotte-preferences-' + user;
-            const prefs = JSON.parse(localStorage.getItem(key) || '{}');
-            prefs.darkMode = newMode;
-            localStorage.setItem(key, JSON.stringify(prefs));
-          } catch (e) {}
-        }
-      });
-    })();
-  </script>
   <script>
     // Pause hero animation when tab is hidden to save GPU on mobile/old devices
     document.addEventListener('visibilitychange', function () {
@@ -674,6 +751,11 @@
     });
   </script>
 <script type="module" src="assets/js/back-to-top.js?v=1"></script>
-<script defer src="assets/js/stickers-overlay.js"></script>
+<script type="module" src="assets/js/journey.js?v=1"></script>
+<script type="module" src="assets/js/plant.js?v=1"></script>
+<script type="module" src="assets/js/calendar-hub.js?v=2"></script>
+<script type="module" src="assets/js/would-you-rather.js?v=2"></script>
+<script type="module" src="assets/js/hub-pins.js?v=3"></script>
+<script defer src="assets/js/stickers-overlay.js?v=2"></script>
 </body>
 </html>

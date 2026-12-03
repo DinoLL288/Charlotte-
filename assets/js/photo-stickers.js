@@ -1,9 +1,18 @@
-// Turn a gallery photo into a placeable sticker. Everything runs in the
-// browser: the photo is downscaled on a canvas, an optional background
-// cutout runs through the @imgly/background-removal library (loaded on
-// demand from jsDelivr, never on page load), and the finished image is
-// imported through the question-room sticker-import action — the same
-// store the 🎨 palette reads. No new server API, no API keys.
+// Turn a gallery photo into a placeable sticker. The photo is
+// downscaled on a canvas, an optional background cutout runs through
+// the @imgly/background-removal library (loaded on demand from
+// jsDelivr, never on page load), and the finished image is imported
+// through the question-room sticker-import action — the same store the
+// 🎨 palette reads. No API keys.
+//
+// Reading the photo is the hard part: a canvas read needs a CORS-clean
+// image, and neither photo host sends CORS headers on GET (B2's CORS
+// rule allows only PUT; Google Photos download URLs do not serve
+// CORS-clean bytes either). So the photo is read three ways, in order:
+// a direct fetch, an <img> load, and finally the same-origin proxy
+// /api/sticker-photo, which fetches the bytes server-side where CORS
+// does not apply. The proxy only serves the photo hosts this site
+// already uses, so it cannot fetch arbitrary URLs.
 //
 // The sticker-import server limit is a 350,000-character data URL, so the
 // image is encoded small (longest side 512px first) and shrunk further
@@ -66,6 +75,31 @@ export function shouldFallbackToWholePhoto(error) {
   return !error || error.name !== 'AbortError';
 }
 
+// Ask how the sticker should look. dialog.js only gained choice() with
+// photo stickers, so a stale cached copy has confirm() but no choice() —
+// and a stale cache must never leave the button dead. Fall back to a
+// confirm for the whole photo, and to the whole photo outright when no
+// dialog loaded at all. Resolves with 'whole', 'cutout', or null
+// (cancelled).
+export async function askStickerStyle(dialog) {
+  if (dialog && typeof dialog.choice === 'function') {
+    return await dialog.choice('How should this sticker look?', {
+      title: 'Make a sticker',
+      eyebrow: 'From this photo',
+      choices: [
+        { value: 'whole', label: 'Whole photo' },
+        { value: 'cutout', label: 'Cut out background' },
+      ],
+      cancelText: 'Not now',
+    });
+  }
+  if (dialog && typeof dialog.confirm === 'function') {
+    const sure = await dialog.confirm('Make the whole photo into a sticker?', { title: 'Make a sticker', confirmText: 'Make it', cancelText: 'Not now' });
+    return sure ? 'whole' : null;
+  }
+  return 'whole';
+}
+
 function drawToCanvas(source, width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -93,24 +127,124 @@ function loadImageElement(url) {
   });
 }
 
-// Read the photo as a bitmap we can draw. Fetch first: Google Photos and
-// B2 photo URLs allow cross-origin reads, and a fetched blob keeps the
-// canvas clean for export. An <img> load is the fallback.
-async function loadPhotoBitmap(photo) {
+// Fetch a photo through the same-origin proxy
+// (functions/api/sticker-photo.js). The proxy fetches the bytes
+// server-side, where CORS does not apply, and returns them with an
+// image content-type. Throws when the proxy refuses or the download
+// fails; the caller decides what the failure means for the user.
+export async function fetchPhotoViaProxy(url, fetchImpl = globalThis.fetch) {
+  const response = await fetchImpl('/api/sticker-photo', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || `The photo proxy could not read that photo (HTTP ${response.status}).`);
+  }
+  return await response.blob();
+}
+
+// Read the photo as a bitmap we can draw. Direct fetch first, then an
+// <img> load, then the same-origin proxy as the last resort: the photo
+// hosts send no CORS headers on GET, so the first two fail for every
+// gallery photo while the proxy reads the bytes server-side.
+// When the proxy fails too, its own error message is the real reason
+// (not signed in, host not served, download failed) — surface it so the
+// user sees why, instead of a generic "could not be read". The generic
+// message is only the fallback when the proxy error carries no message.
+// When the proxy succeeds but the bytes will not decode, the error
+// names the download's size and type instead, so the failing stage
+// (download vs decode) is visible to the user.
+// fetchImpl and fetchViaProxy are injectable so tests can stub the
+// network; production uses the global fetch and the real proxy.
+export async function loadPhotoBitmap(photo, { fetchImpl = globalThis.fetch, fetchViaProxy = fetchPhotoViaProxy } = {}) {
   const url = photo?.fullUrl || photo?.url;
   if (!url) throw new Error('That photo has no image to turn into a sticker yet.');
   try {
-    const response = await fetch(url, { mode: 'cors' });
+    const response = await fetchImpl(url, { mode: 'cors' });
     if (!response.ok) throw new Error(`Photo download failed (HTTP ${response.status}).`);
     const blob = await response.blob();
     return await createImageBitmap(blob);
-  } catch (fetchError) {
+  } catch {
     try {
       return await createImageBitmap(await loadImageElement(url));
     } catch {
-      throw new Error('That photo could not be read for a sticker. Try a photo saved from this device instead.');
+      let blob;
+      try {
+        blob = await fetchViaProxy(url);
+      } catch (proxyError) {
+        const message = typeof proxyError?.message === 'string' && proxyError.message.trim()
+          ? proxyError.message
+          : '';
+        throw new Error(message || 'That photo could not be read for a sticker. Try a photo saved from this device instead.');
+      }
+      // The download and the decode are separate steps with separate
+      // errors on purpose: if the proxy returns bytes the bitmap
+      // decoder rejects, the message says what came back (size and
+      // type) so the failure stage is visible instead of hiding behind
+      // the generic "could not be read" message.
+      try {
+        return await createImageBitmap(blob);
+      } catch (decodeError) {
+        const size = blob?.size ?? 'unknown';
+        const type = blob?.type || 'unknown type';
+        const detail = typeof decodeError?.message === 'string' && decodeError.message.trim()
+          ? ` (${decodeError.message.trim()})`
+          : '';
+        throw new Error(`That photo downloaded (${size} bytes, ${type}) but could not be turned into a sticker image${detail}.`);
+      }
     }
   }
+}
+
+// One shared default importer: warmCutoutTool and the cutout itself
+// must pass the *same function* or the warmed module is never reused.
+const defaultImportCutoutLibrary = url => import(url);
+
+// The cutout tool, warmed in the background while the user is still
+// choosing whole vs cut-out, so the ~40 MB model download overlaps the
+// decision instead of starting after it. The library caches the model
+// in the browser afterwards, so the next cutout skips the download
+// entirely. Warming never throws and never breaks sticker making: a
+// failed warm-up is forgotten and the real cutout loads the tool fresh.
+let warmedCutout = null; // { importer, promise } | null
+
+export function warmCutoutTool(importCutoutLibrary = defaultImportCutoutLibrary) {
+  if (!warmedCutout || warmedCutout.importer !== importCutoutLibrary) {
+    const promise = (async () => {
+      const module = await importCutoutLibrary(BACKGROUND_REMOVAL_URL);
+      // preload() downloads the model now; removeBackground() would
+      // download it on first use instead. An older cached copy of the
+      // library may not export preload — then the import alone still
+      // saves the library download later.
+      if (typeof module.preload === 'function') {
+        await module.preload({ model: 'isnet_quint8' });
+      }
+      return module;
+    })();
+    warmedCutout = { importer: importCutoutLibrary, promise };
+    promise.catch(() => {
+      if (warmedCutout && warmedCutout.promise === promise) warmedCutout = null;
+    });
+  }
+  return warmedCutout.promise;
+}
+
+// The warmed module when the warm-up got there first with the same
+// importer; otherwise a fresh import. A failed warm-up falls through
+// to the fresh import instead of failing the cutout.
+async function loadCutoutModule(importCutoutLibrary) {
+  if (warmedCutout && warmedCutout.importer === importCutoutLibrary) {
+    try {
+      const module = await warmedCutout.promise;
+      if (module) return module;
+    } catch {
+      // Warm-up failed; load the tool fresh below.
+    }
+  }
+  return importCutoutLibrary(BACKGROUND_REMOVAL_URL);
 }
 
 // Remove the background from a bitmap with the on-demand cutout library.
@@ -121,7 +255,7 @@ async function cutoutBitmap(bitmap, onStatus, importCutoutLibrary) {
   onStatus('Getting the cutout tool ready…');
   let removeBackground;
   try {
-    const module = await importCutoutLibrary(BACKGROUND_REMOVAL_URL);
+    const module = await loadCutoutModule(importCutoutLibrary);
     removeBackground = module.default || module.removeBackground;
     if (typeof removeBackground !== 'function') throw new Error('The cutout tool did not load correctly.');
   } catch (error) {
@@ -169,7 +303,7 @@ export async function makePhotoSticker(photo, options = {}) {
     user,
     mode = 'whole',
     onStatus = () => {},
-    importCutoutLibrary = url => import(url),
+    importCutoutLibrary = defaultImportCutoutLibrary,
     postSticker = importSticker,
   } = options;
   if (!user || !['Charlotte', 'Luke'].includes(user)) throw new Error('Sign in first, then make a sticker.');

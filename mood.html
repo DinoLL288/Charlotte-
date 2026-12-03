@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Charlotte">
   <script>if(!localStorage.getItem('charlotte-user'))location.href='login.html';</script>
-  <link rel="stylesheet" href="assets/css/site-bundle.css" data-site-polish="true" data-site-theme="true">
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=2" data-site-polish="true" data-site-theme="true">
   <style>
     body{margin:0;min-height:100vh;font-family:var(--font-body);background:linear-gradient(160deg,#edf8ff,#badff5 100%);color:#123a58}.hero{padding:78px 20px 48px;text-align:center;color:#fff;background:linear-gradient(160deg,#0d2c44,#2a78a8)}.hero h1{margin:8px 0;font-size:clamp(2.2rem,8vw,3.5rem)}.hero p{margin:0 auto;max-width:48ch;opacity:.9}.shell{width:min(980px,calc(100% - 32px));margin:-28px auto 70px}.panel{padding:18px;border-radius:20px;background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.95);box-shadow:0 10px 30px rgba(29,90,128,.12);margin-bottom:14px}.panel h2,.panel h3{font-family:var(--font-display);margin:0 0 12px}.top-bar{position:absolute}.button{padding:10px 16px;border-radius:999px;background:#123a58;color:#fff;text-decoration:none;font-weight:700;font-size:.9rem;border:0;cursor:pointer}.button.secondary{background:#edf4f8;color:#123a58}.mood-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}.mood-btn{min-height:68px;border:1px solid #d5e3ec;border-radius:16px;background:#fff;font-size:1.55rem;cursor:pointer;display:grid;place-items:center;gap:2px;transition:.15s}.mood-btn small{font-size:.68rem;color:#6a8292}.mood-btn:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(52,127,163,.12)}.mood-btn.selected{background:#fff4d8;border-color:#c9a24a;box-shadow:0 0 0 2px #c9a24a55}.intensity{display:flex;align-items:center;gap:10px;margin:14px 0}.intensity input{flex:1}.note{width:100%;min-height:72px;resize:vertical;border:1px solid #d5e3ec;border-radius:12px;padding:11px;font:inherit;box-sizing:border-box}.status{min-height:1.4em;margin:8px 0 0;color:#73591f;font-weight:700}.custom-form{margin-top:16px;border-top:1px solid #d5e3ec;padding-top:14px}.custom-form h3{margin:0 0 4px}.custom-form p{margin:0 0 10px;font-size:.85rem;color:#5c7c93}.custom-row{display:flex;gap:8px;flex-wrap:wrap}.custom-row input{border:1px solid #d5e3ec;border-radius:12px;padding:10px 12px;font:inherit;box-sizing:border-box}#customEmoji{width:64px;text-align:center;font-size:1.3rem;padding:8px 6px}#customName{flex:1;min-width:160px}.own-customs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.own-customs .own-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #d5e3ec;border-radius:999px;background:#eff5f8;padding:5px 6px 5px 10px;font-size:.8rem}.own-customs .own-chip button{border:0;background:transparent;cursor:pointer;color:#754936;font-weight:700;padding:0 4px}.calendar-top{display:flex;justify-content:space-between;align-items:center}.calendar-nav{display:flex;gap:6px}.calendar-nav .button{padding:8px 12px}.days-header,.mood-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.days-header{text-align:center;font-size:.68rem;font-weight:800;color:#7b91a0;text-transform:uppercase;margin-bottom:5px}.mood-day{min-height:78px;border-radius:12px;background:#eff5f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;border:1px solid transparent}.mood-day.empty{background:transparent;cursor:default}.mood-day.today{border-color:#c9a24a}.day-number{font-size:.7rem;color:#7891a1}.day-mood{font-size:1.25rem}.day-by{font-size:.62rem;color:#7891a1;text-align:center}.day-mood-text{font-size:.68rem}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{border-radius:14px;background:#edf6fb;padding:12px;text-align:center}.stat strong{display:block;font-size:1.25rem;color:#123a58}.stat span{font-size:.72rem;color:#6a8292}.trend{display:grid;gap:7px}.trend-row{display:grid;grid-template-columns:90px 1fr 28px;align-items:center;gap:8px;font-size:.78rem}.trend-bar{height:8px;border-radius:999px;background:#dfedf5;overflow:hidden}.trend-bar i{display:block;height:100%;border-radius:999px;background:#73add2}.partner-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.partner-card{border-radius:14px;background:#eff7fb;padding:12px}.partner-card strong{display:block;margin-bottom:5px}.partner-card span{font-size:.85rem;color:#5c7c93}.two-col{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}@media(max-width:720px){.mood-grid{grid-template-columns:repeat(4,1fr)}.stats{grid-template-columns:repeat(2,1fr)}.two-col,.partner-grid{grid-template-columns:1fr}.mood-day{min-height:62px}.shell{width:calc(100% - 20px)}}
   </style>
@@ -54,7 +54,7 @@
 
     <section class="panel"><h3>30-day trend</h3><div class="trend" id="trend"></div></section>
   </main>
-  <script defer src="assets/js/dialog.js"></script><script src="assets/js/avatar.js"></script>
+  <script defer src="assets/js/dialog.js?v=2"></script><script src="assets/js/avatar.js?v=2"></script>
   <script>
   (function(){
     const user=localStorage.getItem('charlotte-user')||'Unknown';
@@ -117,11 +117,11 @@
       const message='Remove "'+m.name+'" for both of you? Moods already logged with it stay in the calendar.';
       // The site's own dialog, not the browser's confirm popup: the
       // native popup is swallowed in some browsers and web views, so
-      // tapping ✕ silently did nothing. Fall back to confirm only if
-      // the dialog script has not loaded.
+      // tapping ✕ silently did nothing. If the dialog script has not
+      // loaded, do nothing rather than ever showing a browser popup.
       const confirmed=window.siteDialog&&typeof window.siteDialog.confirm==='function'
         ? await window.siteDialog.confirm(message,{title:'Remove this emotion?',confirmText:'Remove it',cancelText:'Keep it',danger:true})
-        : confirm(message);
+        : false;
       if(!confirmed)return;
       const status=document.getElementById('customMoodStatus');
       try{
@@ -166,7 +166,7 @@
       const arr=myEntries(selectedDate);
       if(!arr.length){box.innerHTML='<span style="color:#6a8292;font-size:.85rem">No moods logged for this day yet.</span>';return;}
       box.innerHTML=arr.map(e=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#eff5f8;"><span style="font-size:1.3rem">${e.mood}</span><span style="font-size:.8rem;color:#5c7c93">${emojiLabels[e.mood]||''} · intensity ${e.intensity}${e.note?' · '+escapeHtml(e.note):''}</span><button type="button" data-del="${e.id}" style="margin-left:auto;border:0;background:transparent;cursor:pointer;color:#754936;font-weight:700;">✕</button></div>`).join('');
-      box.querySelectorAll('[data-del]').forEach(btn=>btn.addEventListener('click',async()=>{if(!confirm('Delete this mood entry?'))return;try{const r=await fetch('/api/question-room',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'mood-delete',user,date:selectedDate,id:btn.dataset.del})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not delete');entries=normalizeEntries(j.entries||j.moods||entries,user);renderEntries();render();}catch(e){status.textContent=e.message;}}));
+      box.querySelectorAll('[data-del]').forEach(btn=>btn.addEventListener('click',async()=>{if(!(window.siteDialog&&typeof window.siteDialog.confirm==='function')||!await window.siteDialog.confirm('Delete this mood entry?',{title:'Delete this mood?',confirmText:'Delete it',cancelText:'Keep it',danger:true}))return;try{const r=await fetch('/api/question-room',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'mood-delete',user,date:selectedDate,id:btn.dataset.del})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not delete');entries=normalizeEntries(j.entries||j.moods||entries,user);renderEntries();render();}catch(e){status.textContent=e.message;}}));
     }
     function escapeHtml(t){const d=document.createElement('div');d.textContent=t;return d.innerHTML;}
     function renderStats(){const mine=personEntries(user);const start=new Date(today);start.setDate(start.getDate()-29);const recent=Object.entries(mine).filter(([date])=>new Date(date+'T12:00:00')>=start).sort(([a],[b])=>a.localeCompare(b));let streak=0;for(let i=0;i<400;i++){const date=new Date(today);date.setDate(today.getDate()-i);if(mine[key(date)]&&mine[key(date)].length)streak++;else if(i===0)continue;else break;}const counts={};recent.forEach(([,arr])=>(arr||[]).forEach(v=>counts[v.mood]=(counts[v.mood]||0)+1));const top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];const allEntries=recent.flatMap(([,a])=>a||[]);const average=allEntries.length? (allEntries.reduce((sum,v)=>sum+(v.intensity||0),0)/allEntries.length).toFixed(1):'—';document.getElementById('stats').innerHTML=`<div class="stat"><strong>${recent.length}</strong><span>logged this month</span></div><div class="stat"><strong>${streak}</strong><span>day streak</span></div><div class="stat"><strong>${top?top[0]:'—'}</strong><span>most common</span></div><div class="stat"><strong>${average}</strong><span>avg. intensity</span></div>`;}
@@ -199,6 +199,6 @@
       }
     }
   </script>
-<script defer src="assets/js/stickers-overlay.js"></script>
+<script defer src="assets/js/stickers-overlay.js?v=2"></script>
 </body>
 </html>

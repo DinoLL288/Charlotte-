@@ -170,9 +170,21 @@ export function buildStoryEntries(input) {
   var now = data.now || new Date();
   var entries = [];
 
+  // Moments store a gallery photo reference (photoRef), not a URL, so
+  // resolve it against the gallery photos handed in with the moments.
+  var photosById = {};
+  (data.photos || []).forEach(function (photo) {
+    if (photo && photo.id) photosById[photo.id] = photo;
+  });
+
   (data.moments || []).forEach(function (moment) {
     var date = parseDateKey(moment.date);
     if (!date || !String(moment.title || '').trim()) return;
+    var photoUrl = String(moment.photo || '').trim();
+    if (!photoUrl && moment.photoRef && moment.photoRef.id) {
+      var galleryPhoto = photosById[moment.photoRef.id];
+      if (galleryPhoto) photoUrl = galleryPhoto.fullUrl || galleryPhoto.url || '';
+    }
     entries.push({
       id: 'moment-' + String(moment.id || moment.title),
       kind: 'moment',
@@ -181,7 +193,7 @@ export function buildStoryEntries(input) {
       time: null,
       title: String(moment.title).trim(),
       body: String(moment.body || '').trim(),
-      photo: String(moment.photo || '').trim() || null,
+      photo: photoUrl || null,
       emoji: '🌅',
       author: moment.author || '',
       comingUp: false
@@ -374,14 +386,28 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
           });
         });
         var gallery = results[4] || {};
-        var entries = buildStoryEntries({
-          moments: timeline.moments || [],
-          calendarEvents: calendar.events || {},
-          moodsByPerson: moodsByPerson,
-          photos: gallery.photos || [],
-          now: new Date()
-        });
-        render(entries, list, status, count);
+        var photos = gallery.photos || [];
+        function buildAndRender() {
+          var entries = buildStoryEntries({
+            moments: timeline.moments || [],
+            calendarEvents: calendar.events || {},
+            moodsByPerson: moodsByPerson,
+            photos: photos,
+            now: new Date()
+          });
+          render(entries, list, status, count);
+        }
+        // Show the story straight away: B2 photos already carry URLs.
+        // Google Photos URLs expire, so resolve them fresh via the shared
+        // server connection in the background and fill them in when they
+        // land, the same way the gallery does — instead of holding the
+        // whole page on "Loading our story…" behind the Google round-trip.
+        buildAndRender();
+        if (window.GooglePhotos && typeof window.GooglePhotos.resolvePhotoUrls === 'function') {
+          window.GooglePhotos.resolvePhotoUrls(photos).then(function (resolved) {
+            if (resolved) buildAndRender();
+          }).catch(function () {});
+        }
       }).catch(function () {
         if (status) status.textContent = 'Our story could not load just now — try again in a moment.';
       });

@@ -185,25 +185,17 @@
         "editedBy": "Luke",
         "editedAt": "2026-11-27T10:53:58.879Z",
         "for": "Luke"
-      }
-    ],
-    "2026-12-03": [
-      {
-        "title": "TikTok: TikTok dance",
-        "startTime": "15:15",
-        "time": "https://www.tiktok.com/@akiromiii/video/7659448791912942856?q=fendi%20dance&t=1794521208334",
-        "author": "Luke",
-        "date": "2026-11-20T05:20:18.758Z",
-        "source": "tiktok",
-        "sourceId": "50a2e47e-8421-49a7-b199-30f63229eb12"
       },
       {
-        "title": "Charlotte kisses Luke",
+        "title": "TikTok: TikTok dance",
         "author": "Luke",
         "id": "0e6b0dad-fe2a-4b2c-ae4c-337512af08d1",
-        "startTime": "",
+        "startTime": "15:15",
         "endTime": "",
-        "time": ""
+        "time": "https://www.tiktok.com/@akiromiii/video/7659448791912942856?q=fendi%20dance&t=1794521208334",
+        "for": "both",
+        "editedBy": "Luke",
+        "editedAt": "2026-12-01T00:41:14.040Z"
       }
     ],
     "2026-11-26": [
@@ -215,6 +207,20 @@
         "author": "Luke",
         "date": "22/11/2026, 21:47:03",
         "id": "981daa61-4e31-45ef-85e3-4188bb01a225"
+      },
+      {
+        "title": "TikTok: TikTok dance",
+        "startTime": "15:15",
+        "time": "https://www.tiktok.com/@akiromiii/video/7659448791912942856?q=fendi%20dance&t=1794521208334",
+        "author": "Luke",
+        "date": "2026-11-20T05:20:18.758Z",
+        "source": "tiktok",
+        "sourceId": "50a2e47e-8421-49a7-b199-30f63229eb12",
+        "id": "b63c8ffe-f1d2-48be-8d06-5f124d4c6800",
+        "endTime": "",
+        "for": "both",
+        "editedBy": "Luke",
+        "editedAt": "2026-12-01T00:40:50.060Z"
       }
     ],
     "2026-11-29": [
@@ -299,6 +305,16 @@
         "time": ""
       }
     ],
+    "2026-12-03": [
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "6251648c-455c-4ca8-a8ca-8c6a26d7115b",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
     "2026-12-07": [
       {
         "title": "Charlotte kisses Luke",
@@ -359,6 +375,28 @@
         "endTime": "",
         "editedBy": "Luke",
         "editedAt": "2026-11-27T08:50:41.030Z"
+      }
+    ],
+    "2026-12-12": [
+      {
+        "title": "Luke's job shift",
+        "startTime": "14:00",
+        "endTime": "21:00",
+        "time": "Break 5:00 PM - 5:30 PM",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "3b4bccaa-36f4-43ff-9825-b2b3951b6ef5"
+      }
+    ],
+    "2026-12-13": [
+      {
+        "title": "Luke's job shift",
+        "startTime": "16:00",
+        "endTime": "20:30",
+        "time": "",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "d3e20840-2185-40d0-bb82-29433895fdaf"
       }
     ]
   }

@@ -30,16 +30,16 @@ A little site for Charlotte. Now split into a hub with multiple sections.
 The site is deliberately low-stimulation, because busy screens are tiring. The ideas to keep when adding things:
 
 - **One focal point per screen.** One soft background, one accent colour, very little decoration. Cards are flat; a card inside a card becomes a quiet inset instead of a second card.
-- **Chunk, don't stack.** The hub groups its rooms into four small cards (Memories, Plans, Play, Looking after us). Optional tools (like calendar sync) sit in a folded section (`details.fold`) instead of above the main content.
+- **Chunk, don't stack.** The hub groups its rooms into seven sections (Us, Plans & dates, Memories, Mood & wins, Hidden fun, Play, Care & quiet). Optional tools (like calendar sync) sit in a folded section (`details.fold`) instead of above the main content.
 - **Readable by default.** Dark ink on light surfaces, 16px+ text, 44px tap targets, no white text on pale backgrounds.
 - **Floating buttons stay out of the way.** The online indicator shows briefly and then rests as a small dot (tap it to read it again). The reaction and music buttons are small and neutral, and slide away while scrolling.
-- **Nothing moves on its own.** Every animation runs once, when a page opens, when something new appears, or when you touch something. There are no looping animations anywhere (`document.getAnimations()` finds none).
+- **Nothing moves on its own.** Most animation runs once, when a page opens, when something new appears, or when you touch something. A few small ambient effects loop quietly while they are visible: the floating surprise emojis, the loading shimmer on the hub, and the win pulse in Four in a Row.
 
 Everything is driven by tokens at the top of `assets/css/theme.css` (colours, radii, shadows, type, easing), so the whole look can be re-tuned from one place. The accent follows the colour chosen in Settings.
 
 Motion lives in `assets/css/motion.css` and `motion.js`: page arrival, newly added items, scroll reveals (`class="reveal"`), press feedback, dialogs, month changes on the calendar, and the pointer glow on hub rows (`class="glow"`). It switches off completely when the device has "reduce motion" on, or when **Reduce animations and movement** is ticked in Settings.
 
-The "together for" timer shows days, hours and minutes and updates once a minute so nothing ticks while reading. To bring the ticking seconds back, set `SHOW_SECONDS = true` at the top of `assets/js/together.js`.
+The "together for" timer shows days, hours, minutes and seconds and updates every second. To go back to minutes only, set `SHOW_SECONDS = false` at the top of `assets/js/together.js`.
 
 ### Live question room and shared music
 

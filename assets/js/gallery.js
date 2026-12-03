@@ -3,7 +3,8 @@ import {
   readGooglePhotosToken,
   clearGooglePhotosToken,
 } from './google-photos-token.js';
-import { makePhotoSticker } from './photo-stickers.js';
+import { askStickerStyle, makePhotoSticker, warmCutoutTool } from './photo-stickers.js?v=3';
+import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls } from './gallery-load.js?v=4';
 
 const form = document.getElementById('uploadForm');
 const input = document.getElementById('photoInput');
@@ -272,7 +273,7 @@ function resetGoogleConnection(label = 'Connect our shared Google Photos') {
   googleTokenExpiresAt = 0;
   googleGrantedScopes = '';
   clearGooglePhotosToken(localStorage);
-  photos.forEach(photo => { if (photo.provider === 'google-photos') { photo.url = ''; photo.fullUrl = ''; } });
+  photos.forEach(photo => { if (photo.provider === 'google-photos') { photo.url = ''; photo.fullUrl = ''; photo.gone = false; } });
   if (googleConnectButton) googleConnectButton.textContent = label;
 }
 async function loadGooglePhotoUrls(allowPrompt = false) {
@@ -291,28 +292,33 @@ async function loadGooglePhotoUrls(allowPrompt = false) {
       resetGoogleConnection('Connect our shared Google Photos');
       return 0;
     }
+
   }
   const token = await getGoogleAccessToken(allowPrompt ? 'consent' : '');
   const byMediaId = new Map();
   googlePhotos.forEach(photo => { if (!byMediaId.has(photo.mediaItemId)) byMediaId.set(photo.mediaItemId, []); byMediaId.get(photo.mediaItemId).push(photo); });
-  for (let start = 0; start < uniquePhotos.length; start += 50) {
-    const batch = uniquePhotos.slice(start, start + 50);
-    const query = new URLSearchParams();
-    batch.forEach(photo => query.append('mediaItemIds', photo.mediaItemId));
-    const response = await fetch(`https://photoslibrary.googleapis.com/v1/mediaItems:batchGet?${query}`, { headers: { authorization: `Bearer ${token}` } });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      if (response.status === 401) resetGoogleConnection('Reconnect our shared Google Photos');
-      throw new Error(result.error?.message || 'Google Photos could not load our saved photos. Connect the shared account again.');
-    }
-    for (const entry of result.mediaItemResults || []) {
-      const media = entry.mediaItem;
-      const photo = batch.find(item => item.mediaItemId === media?.id);
-      if (!photo || !media?.baseUrl) continue;
-      byMediaId.get(media.id)?.forEach(copy => { copy.url = `${media.baseUrl}=w400-h400`; copy.fullUrl = `${media.baseUrl}=d`; });
+  async function resolveWave(wave) {
+    try {
+      await resolveGooglePhotoUrls(fetch, token, wave, byMediaId);
+    } catch (error) {
+      if (error.status === 401) resetGoogleConnection('Reconnect our shared Google Photos');
+      throw new Error(error.message || 'Google Photos could not load our saved photos. Connect the shared account again.');
     }
   }
+  // The photos you can see get their images first; the rest resolve
+  // in the background and fill in after, so the top of the grid never
+  // waits on photos you have not scrolled to yet.
+  const { first, rest } = splitVisibleFirst(uniquePhotos);
+  await resolveWave(first);
   if (googleConnectButton) googleConnectButton.textContent = 'Google Photos connected ✓';
+  render();
+  if (rest.length) {
+    await resolveWave(rest);
+  }
+  // Both passes finished without an error, so a photo with still no
+  // URL is one the site cannot display — drop it from the grid
+  // instead of leaving its tile spinning forever.
+  markPhotosWithoutUrlsGone(photos);
   render();
   return uniquePhotos.length;
 }
@@ -358,7 +364,7 @@ function render() {
   folderView.replaceChildren();
   const query = search.value.trim().toLowerCase();
   if (viewMode === 'albums') { renderAlbums(query); return; }
-  const photoItems = photos.filter(photo => viewMode !== 'videos' && matchesSearch(photo, query) && (activeAlbum === 'all' || photo.album === activeAlbum)).map(photo => ({ ...photo, type: 'photo' }));
+  const photoItems = photos.filter(photo => !photo.gone && viewMode !== 'videos' && matchesSearch(photo, query) && (activeAlbum === 'all' || photo.album === activeAlbum)).map(photo => ({ ...photo, type: 'photo' }));
   const videoItems = videos.filter(video => viewMode !== 'photos' && matchesSearch(video, query) && (activeAlbum === 'all' || (video.albums || ['General']).includes(activeAlbum))).map(video => ({ ...video, type: 'video' }));
   visibleItems = [...photoItems, ...videoItems].sort((a, b) => (itemDate(b)?.getTime() || 0) - (itemDate(a)?.getTime() || 0));
   visiblePhotos = visibleItems;
@@ -384,7 +390,7 @@ function render() {
 }
 
 function renderAlbums(query) {
-  const media = [...photos.map(photo => ({ ...photo, type: 'photo' })), ...videos.map(video => ({ ...video, type: 'video' }))];
+  const media = [...photos.filter(photo => !photo.gone).map(photo => ({ ...photo, type: 'photo' })), ...videos.map(video => ({ ...video, type: 'video' }))];
   const albums = folders.filter(name => name !== 'Old Photos').map(name => ({
     name,
     items: media.filter(item => (item.albums || (item.album ? [item.album] : ['General'])).includes(name) && matchesSearch(item, query))
@@ -412,6 +418,15 @@ function makeTile(photo) {
   if (isVideo) tile.dataset.title = photo.title || 'Our video';
   const img = document.createElement('img'); img.src = isVideo ? `https://i.ytimg.com/vi/${encodeURIComponent(photo.videoId)}/hqdefault.jpg` : (photo.url || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"%3E%3Crect width="400" height="300" fill="%23e8f4f9"/%3E%3Ctext x="200" y="150" text-anchor="middle" font-size="52"%3E%F0%9F%93%B7%3C/text%3E%3C/svg%3E'); img.alt = isVideo ? `Video: ${photo.title || 'Our video'}` : `Photo from ${albumName(photo.album)}`; img.loading = 'lazy'; img.decoding = 'async'; if (isVideo) { img.width = 480; img.height = 360; } else if (Number(photo.width) > 0 && Number(photo.height) > 0) { img.width = photo.width; img.height = photo.height; }
   tile.appendChild(img);
+  // A Google photo whose image has not resolved yet shows a loading
+  // spinner instead of a blank tile, so you can see it is on its way.
+  if (!isVideo && !photo.url) {
+    tile.classList.add('tile-loading');
+    const spinner = document.createElement('span');
+    spinner.className = 'tile-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    tile.appendChild(spinner);
+  }
   if (isVideo) { const play = document.createElement('span'); play.className = 'video-play'; play.innerHTML = '<span aria-hidden="true">▶</span>'; tile.appendChild(play); }
   const copy = document.createElement('button'); copy.type = 'button'; copy.textContent = '+'; copy.title = `Add this ${isVideo ? 'video' : 'photo'} to another album`; copy.setAttribute('aria-label', 'Add to another album');
   copy.addEventListener('click', async event => {
@@ -457,15 +472,15 @@ async function makeStickerFromPhoto(photo, button) {
     document.getElementById('googlePhotosConnect')?.focus();
     return;
   }
-  const choice = await siteDialog.choice('How should this sticker look?', {
-    title: 'Make a sticker',
-    eyebrow: 'From this photo',
-    choices: [
-      { value: 'whole', label: 'Whole photo' },
-      { value: 'cutout', label: 'Cut out background' },
-    ],
-    cancelText: 'Not now',
-  });
+  // Start the cutout tool downloading now, while the choice dialog is
+  // still open — the wait overlaps deciding instead of starting after.
+  // If the choice ends up being the whole photo, the download just
+  // caches the tool for the next cut-out.
+  warmCutoutTool();
+  // Ask how the sticker should look. askStickerStyle falls back to a
+  // confirm (then to the whole photo) when the loaded dialog.js is a
+  // stale copy without choice(), so the button can never go dead.
+  const choice = await askStickerStyle(window.siteDialog);
   if (!choice) return;
   const original = button.textContent;
   button.disabled = true;
@@ -484,53 +499,52 @@ async function makeStickerFromPhoto(photo, button) {
     // sync broadcasts, but refresh it directly too so the new sticker
     // shows without waiting.
     if (typeof window.__refreshStickers === 'function') window.__refreshStickers();
-    await siteDialog.alert(message, { title: 'Sticker added' });
+    await window.siteDialog?.alert?.(message, { title: 'Sticker added' });
   } catch (error) {
     const message = error?.message || 'Could not make that sticker.';
     status.textContent = message;
-    await siteDialog.alert(message, { title: 'Sticker' });
+    await window.siteDialog?.alert?.(message, { title: 'Sticker' });
   } finally {
     button.disabled = false;
     button.textContent = original;
   }
 }
 
+// The storage line under the grid; its shared-connection note depends
+// on googleServerConnected, which is only known once the Google URLs
+// resolve, so it is refreshed again after that finishes.
+function updateStorageUsage() {
+  const googleCount = photos.filter(photo => photo.provider === 'google-photos').length;
+  const olderCount = photos.filter(photo => photo.provider !== 'google-photos').length;
+  const sharedNote = googleServerConnected ? ' Our Google Photos connection is shared across our devices, so one sign-in covers both of us.' : '';
+  document.getElementById('storageUsage').textContent = `Our gallery has ${googleCount} photos saved in Google Photos and ${olderCount} older memories from previous storage.${sharedNote} Google Photos manages the account’s storage allowance.`;
+}
+
 async function loadLibrary() {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
-  const response = await fetch('/api/gallery', { cache: 'no-store', credentials: 'same-origin' });
-  const result = await response.json();
+  const { galleryResponse: response, galleryResult: result, videoResponse, videoResult } = await fetchLibraryLists(fetch);
   if (response.status === 401) { if (window.__charlottePreviewBypass) throw new Error('Our photos are not available on this preview — the preview has no login configured.'); localStorage.removeItem('charlotte-user'); location.href = 'login.html'; return; }
   if (!response.ok) throw new Error(result.error || 'Could not load our photos.');
-  let videoResponse = null;
-  let videoResult = {};
-  try {
-    videoResponse = await fetch('/api/youtube-videos', { cache: 'no-store', credentials: 'same-origin' });
-    videoResult = await videoResponse.json().catch(() => ({}));
-  } catch (error) { videoResult.error = error.message || 'Our video shelf could not load.'; }
   folders = [...new Set([...(result.folders || []), ...((videoResult.videos || []).flatMap(video => video.albums || ['General'])), 'General'])];
   photos = result.photos || [];
   videos = videoResponse?.ok ? (videoResult.videos || []).map(video => ({ ...video, albums: video.albums?.length ? video.albums : ['General'] })) : [];
   if (!videoResponse?.ok) document.getElementById('videoUploadStatus').textContent = videoResult.error || 'Our video shelf could not load.';
   signedAt = Date.now();
   photos.sort((a, b) => (photoDate(b)?.getTime() || 0) - (photoDate(a)?.getTime() || 0));
-  try { await loadGooglePhotoUrls(false); } catch (error) { status.textContent = error.message; }
+  // Show the library now. The B2 photos are already here, and the
+  // Google Photos URLs resolve in the background: Google tiles render
+  // as placeholders first and fill in when their URLs land
+  // (loadGooglePhotoUrls re-renders itself), instead of the whole grid
+  // waiting behind the Google sign-in chain.
   renderAlbumFilters(); render();
   renderUploadFolders();
-  const googleCount = photos.filter(photo => photo.provider === 'google-photos').length;
-  const olderCount = photos.filter(photo => photo.provider !== 'google-photos').length;
-  const sharedNote = googleServerConnected ? ' Our Google Photos connection is shared across our devices, so one sign-in covers both of us.' : '';
-  document.getElementById('storageUsage').textContent = `Our gallery has ${googleCount} photos saved in Google Photos and ${olderCount} older memories from previous storage.${sharedNote} Google Photos manages the account’s storage allowance.`;
+  updateStorageUsage();
+  loadGooglePhotoUrls(false).then(updateStorageUsage).catch(error => { status.textContent = error.message; });
   })();
   try { await refreshPromise; } finally { refreshPromise = null; }
 }
 
-function formatBytes(value) {
-  if (value < 1024) return `${value} bytes`;
-  const units = ['KB', 'MB', 'GB']; let size = value / 1024; let index = 0;
-  while (size >= 1024 && index < units.length - 1) { size /= 1024; index++; }
-  return `${size.toFixed(size < 10 ? 1 : 0)} ${units[index]}`;
-}
 async function makeThumbnail(file) {
   if (typeof createImageBitmap !== 'function') return null;
   let bitmap;
@@ -568,6 +582,8 @@ googleConnectButton?.addEventListener('click', async event => {
     if (server.serverConfigured) {
       await connectGooglePhotosServer();
       updateGoogleButtons();
+
+
       button.textContent = 'Google Photos connected ✓';
       let loaded = 0;
       try { loaded = await loadGooglePhotoUrls(false); }
@@ -647,6 +663,7 @@ form.addEventListener('submit', async event => {
     } catch {
       setGoogleStatus('Connect our shared Google Photos account first, then save the photo.', 'error');
       throw new Error('Connect our shared Google Photos account first, then save the photo.');
+
     }
     const uploadToken = await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();

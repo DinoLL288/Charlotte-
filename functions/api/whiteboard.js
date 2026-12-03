@@ -1,12 +1,16 @@
 // Shared whiteboard — one board Luke and Charlotte both draw on.
-// Strokes are stored in data/whiteboard.json on GitHub, the same way
-// the journal and wishlist are stored (see functions/api/journal.js).
+// Strokes live in Cloudflare D1 (table `whiteboard`, binding
+// WHITEBOARD_DB) — one row for the whole board, version-checked so
+// two people saving at once cannot overwrite each other. When the
+// binding is absent (previews), the board falls back to the GitHub
+// file data/whiteboard.json, which no longer exists in the repo, so
+// a preview board simply starts empty.
 //
 // A stroke is { id, author, color, size, eraser, points, createdAt }.
 // Points are normalised 0–1 so the same drawing renders the same on
 // any screen size. Size is a fraction of the board width, for the
 // same reason. Only the last MAX_STROKES strokes are kept so the
-// file stays small. Clients poll GET every couple of seconds.
+// board stays small. Clients poll GET every couple of seconds.
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -63,7 +67,7 @@ const MIN_SIZE = 0.002;
 const MAX_SIZE = 0.03;
 
 // Clamp one normalised coordinate into 0–1, rounded so the stored
-// file stays short. Non-numbers become 0.
+// data stays short. Non-numbers become 0.
 export function normalizeCoordinate(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
@@ -270,9 +274,9 @@ async function getStoreD1(context) {
     }
   }
   if (!row) {
-    // First use: carry tonight's drawing over from the GitHub file
-    // so the move does not wipe the board. If GitHub has nothing
-    // (or is not configured), the board simply starts empty.
+    // First use: try the legacy GitHub file. It was removed from the
+    // repo after the D1 move, so this finds nothing now — if GitHub
+    // has nothing (or is not configured), the board starts empty.
     const seeded = await getStoreGitHub(context).catch(() => ({
       strokes: [], clearedAt: null, clearedBy: '', sha: null
     }));
@@ -281,7 +285,7 @@ async function getStoreD1(context) {
       await db.prepare(
         'INSERT INTO whiteboard (id, strokes, cleared_at, cleared_by, version) VALUES (1, ?, ?, ?, 0)'
       ).bind(JSON.stringify(strokes), seeded.clearedAt, seeded.clearedBy || '').run();
-    } catch (e) {
+    } catch {
       // Another request seeded the board a moment before us.
     }
     row = await db.prepare(D1_SELECT).first();
@@ -290,7 +294,7 @@ async function getStoreD1(context) {
   return parseD1Row(row);
 }
 
-async function saveStoreD1(context, store, message) {
+async function saveStoreD1(context, store) {
   const db = context.env.WHITEBOARD_DB;
   const res = await db.prepare(
     'UPDATE whiteboard SET strokes = ?, cleared_at = ?, cleared_by = ?, version = version + 1 WHERE id = 1 AND version = ?'
@@ -317,7 +321,7 @@ async function getStore(context) {
 // underneath us.
 async function saveStore(context, store, message) {
   if (hasD1(context)) {
-    const version = await saveStoreD1(context, store, message);
+    const version = await saveStoreD1(context, store);
     return { sha: null, version };
   }
   const sha = await saveStoreGitHub(context, store, message);
@@ -437,7 +441,6 @@ export async function onRequestPost(context) {
         throw e;
       }
     }
-    return jsonResponse({ error: 'The board kept changing while saving — please try again' }, 500);
   } catch (e) {
     return jsonResponse({ error: e.message || 'Internal server error' }, 500);
   }

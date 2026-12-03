@@ -2,9 +2,9 @@
   Live counter for our anniversary.
   26 October 2026, 5:46 pm (local time).
 
-  It shows days, hours and minutes and only updates when a minute passes, so
-  nothing ticks while you are trying to focus. It counts up once when the page
-  opens. To bring the ticking seconds back, set SHOW_SECONDS to true.
+  It shows days, hours, minutes and seconds and updates every second.
+  It counts up once when the page opens. To go back to minutes only,
+  set SHOW_SECONDS to false.
 */
 (function () {
   var SHOW_SECONDS = true;

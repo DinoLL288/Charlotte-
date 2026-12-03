@@ -117,7 +117,7 @@ test('widgets page has a hide toggle for the install command', () => {
   assert.match(page, /charlotte-hide-install-command/, 'choice is remembered across visits');
   assert.match(page, /var\(--couple-panel,var\(--surface\)\)/, 'toggle follows the site theme');
   assert.match(page, /html\[data-quiet-days="on"\] \.install-toggle/, 'toggle follows quiet mode');
-  assert.match(page, /:root\[data-dark-mode="true"\] \.install-toggle/, 'toggle follows dark mode');
+  assert.doesNotMatch(page, /dark-mode|darkMode/, 'no dark-mode rule left on the widgets page');
 });
 
 test('ubersicht one-command install script is safe and complete', () => {

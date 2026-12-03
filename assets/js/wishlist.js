@@ -175,7 +175,7 @@ async function onListClick(ev) {
     const id = remove.getAttribute('data-remove');
     const item = items.find(v => v && v.id === id);
     if (!item) return;
-    if (!window.confirm(`Remove "${item.name}" from the wishlist?`)) return;
+    if (!await window.siteDialog.confirm(`Remove "${item.name}" from the wishlist?`, { title: 'Remove from the wishlist?', confirmText: 'Remove it', cancelText: 'Keep it', danger: true })) return;
     try {
       const json = await api('remove', { id });
       items = json.items || items;

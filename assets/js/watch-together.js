@@ -312,7 +312,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
         return;
       }
       if (removeBtn) {
-        if (!window.confirm('Remove this video from the queue?')) return;
+        if (!await window.siteDialog.confirm('Remove this video from the queue?', { title: 'Remove from the queue?', confirmText: 'Remove it', cancelText: 'Keep it', danger: true })) return;
         try {
           const json = await api('POST', { action: 'remove', id: removeBtn.dataset.remove });
           queue = json.queue || queue;
