@@ -180,6 +180,72 @@ class CharlotteRepository(
 
     suspend fun trackers(): Result<TrackersResponse> = runCatching { api.trackers() }
 
+    // --- Watch together (functions/api/watch-together.js) ---
+
+    suspend fun watchQueue(): Result<WatchQueueResponse> = runCatching { api.watchQueue() }
+
+    suspend fun addWatchVideo(videoId: String): Result<WatchQueueResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            api.watchAction(buildJsonObject {
+                put("action", "add")
+                put("videoId", videoId)
+                put("addedBy", user)
+            })
+        }
+    }
+
+    suspend fun setWatchWatched(id: String, watched: Boolean): Result<WatchQueueResponse> {
+        return runCatching {
+            api.watchAction(buildJsonObject {
+                put("action", "watch")
+                put("id", id)
+                put("watched", watched)
+            })
+        }
+    }
+
+    suspend fun removeWatchVideo(id: String): Result<WatchQueueResponse> {
+        return runCatching {
+            api.watchAction(buildJsonObject {
+                put("action", "remove")
+                put("id", id)
+            })
+        }
+    }
+
+    /**
+     * Broadcast "I pressed play/pause" to the shared now-playing state,
+     * exactly like watch.html does. The native app has no embedded
+     * player (no WebView), so playback itself opens in the YouTube app.
+     */
+    suspend fun playWatchVideo(videoId: String, state: String, position: Double = 0.0): Result<WatchQueueResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            api.watchAction(buildJsonObject {
+                put("action", "play")
+                put("videoId", videoId)
+                put("state", state)
+                put("position", position)
+                put("updatedBy", user)
+            })
+        }
+    }
+
+    suspend fun stopWatch(): Result<WatchQueueResponse> {
+        return runCatching {
+            api.watchAction(buildJsonObject { put("action", "stop") })
+        }
+    }
+
+    // --- YouTube video shelf (functions/api/youtube-videos.js) ---
+
+    suspend fun youtubeVideos(): Result<List<YoutubeVideo>> =
+        runCatching { api.youtubeVideos().videos }
+
+    /** Raw gallery list (photos + folders) without resolving Google URLs. */
+    suspend fun galleryMeta(): Result<GalleryResponse> = runCatching { api.gallery() }
+
     /**
      * Gallery photos with usable image URLs.
      * B2 photos already carry short-lived signed URLs. Google Photos photos

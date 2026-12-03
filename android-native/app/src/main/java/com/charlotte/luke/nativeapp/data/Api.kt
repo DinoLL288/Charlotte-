@@ -73,6 +73,18 @@ interface CharlotteApi {
     @GET("api/gallery")
     suspend fun gallery(): GalleryResponse
 
+    @POST("api/gallery")
+    suspend fun galleryAction(@Body body: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject
+
+    @GET("api/watch-together")
+    suspend fun watchQueue(): WatchQueueResponse
+
+    @POST("api/watch-together")
+    suspend fun watchAction(@Body body: kotlinx.serialization.json.JsonObject): WatchQueueResponse
+
+    @GET("api/youtube-videos")
+    suspend fun youtubeVideos(): YoutubeVideosResponse
+
     @POST("api/google-auth")
     suspend fun googleToken(@Body body: Map<String, String>): GoogleTokenResponse
 

@@ -32,6 +32,7 @@ import com.charlotte.luke.nativeapp.ui.HubScreen
 import com.charlotte.luke.nativeapp.ui.LoginScreen
 import com.charlotte.luke.nativeapp.ui.MoodScreen
 import com.charlotte.luke.nativeapp.ui.PlantScreen
+import com.charlotte.luke.nativeapp.ui.WatchScreen
 import com.charlotte.luke.nativeapp.ui.theme.CharlotteLukeTheme
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteCream
@@ -124,6 +125,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable(Tab.Gallery.route) { GalleryScreen(repository) }
             // Full screens reached from hub panels (not bottom tabs).
             composable("spinner") { DateSpinnerScreen() }
+            composable("watch") { WatchScreen(repository, user) }
         }
     }
 }

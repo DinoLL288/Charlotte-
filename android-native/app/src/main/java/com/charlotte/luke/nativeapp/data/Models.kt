@@ -170,6 +170,61 @@ data class GoogleMediaItemResult(
     val status: GoogleStatus? = null,
 )
 
+// --- Watch together (functions/api/watch-together.js) ---
+
+@Serializable
+data class WatchVideo(
+    val id: String = "",
+    val videoId: String = "",
+    val title: String = "",
+    val addedBy: String = "",
+    val addedAt: String = "",
+    val watched: Boolean = false,
+)
+
+@Serializable
+data class WatchNowPlaying(
+    val videoId: String = "",
+    val state: String = "",
+    val position: Double = 0.0,
+    val updatedAt: String = "",
+    val updatedBy: String = "",
+)
+
+@Serializable
+data class WatchQueueResponse(
+    val ok: Boolean = false,
+    val queue: List<WatchVideo> = emptyList(),
+    val nowPlaying: WatchNowPlaying? = null,
+    val duplicate: Boolean = false,
+    val error: String? = null,
+)
+
+// --- YouTube video shelf (functions/api/youtube-videos.js) ---
+
+@Serializable
+data class YoutubeVideo(
+    val videoId: String = "",
+    val title: String = "",
+    val description: String = "",
+    val uploader: String = "",
+    val uploadedAt: String = "",
+    val privacy: String = "",
+    val albums: List<String> = emptyList(),
+    val album: String = "",
+) {
+    /** The worker stores `albums`; older entries carry a single `album`. */
+    val albumList: List<String>
+        get() = albums.ifEmpty { if (album.isNotBlank()) listOf(album) else listOf("General") }
+}
+
+@Serializable
+data class YoutubeVideosResponse(
+    val ok: Boolean = false,
+    val videos: List<YoutubeVideo> = emptyList(),
+    val error: String? = null,
+)
+
 @Serializable
 data class GoogleStatus(
     val code: Int = 0,

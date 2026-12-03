@@ -251,6 +251,13 @@ fun HubScreen(
                             icon = "🎡",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("watch") }) {
+                        SiteRowCard(
+                            title = "Watch together",
+                            subtitle = "YouTube videos we queue up and watch together",
+                            icon = "🎬",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }
