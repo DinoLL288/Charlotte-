@@ -110,6 +110,7 @@ data class GalleryPhoto(
     val name: String = "",
     val album: String = "",
     val uploadedBy: String = "",
+    val uploader: String = "",
     val uploadedAt: String = "",
     val caption: String = "",
     val width: Int? = null,
@@ -119,7 +120,12 @@ data class GalleryPhoto(
     val mediaItemId: String = "",
     val url: String = "",
     val fullUrl: String = "",
-)
+) {
+    // The website shows who added a photo as
+    // `photo.uploadedBy || photo.uploader || 'One of us'` (gallery.js).
+    val uploadedByName: String
+        get() = uploadedBy.ifBlank { uploader }.ifBlank { "One of us" }
+}
 
 @Serializable
 data class GalleryResponse(
@@ -160,46 +166,70 @@ data class GoogleStatus(
     val message: String = "",
 )
 
-/** The mood endpoints answer in two shapes; normalise both to person -> date -> entries. */
+/** The mood endpoints answer in several shapes; normalise them all to person -> date -> entries.
+ * Real shapes (question-room-worker/index.js + mood.html):
+ * - GET ?view=mood returns {moods: {Luke: {date: [entry]}, Charlotte: {...}}}
+ * - POST returns {ok, entries: {Luke: {...}, Charlotte: {...}}, moods: {date: [...]}}
+ * - Old data may hold a single object (not an array) for a date, or a bare
+ *   emoji string as an entry (mood.html's normalizeEntry handles both).
+ * The old version of this function dropped every entry: for a
+ * {user: {date: [...]}} map it treated the day map as a single day's list,
+ * so the app showed "No moods logged" and no emoji ever appeared. */
 fun normalizeMoodData(raw: JsonObject): Map<String, Map<String, List<MoodEntry>>> {
     val out = mutableMapOf<String, MutableMap<String, MutableList<MoodEntry>>>()
+
+    fun add(person: String, date: String, entries: List<MoodEntry>) {
+        if (entries.isNotEmpty()) {
+            out.getOrPut(person) { mutableMapOf() }
+                .getOrPut(date) { mutableListOf() }.addAll(entries)
+        }
+    }
+
+    // One day's value: an array of entries, a single entry object, or a
+    // bare emoji string (old format).
+    fun parseDayValue(el: JsonElement): List<MoodEntry> = when (el) {
+        is JsonArray -> el.mapNotNull { parseMoodEntry(it) }
+        is JsonObject -> listOfNotNull(parseMoodEntry(el))
+        is kotlinx.serialization.json.JsonPrimitive -> listOfNotNull(parseMoodEntry(el))
+        else -> emptyList()
+    }
+
     val root = raw["entries"]?.jsonObject ?: raw["moods"]?.jsonObject ?: raw
+    val dateKeyPattern = Regex("""^\d{4}-\d{2}-\d{2}$""")
     for ((key, value) in root) {
         if (value !is JsonObject) continue
-        // Either {user: {date: [entries]}} or {date: [entries]} for one user.
-        val first = value.entries.firstOrNull()?.value
-        if (first is JsonObject) {
-            for ((date, listEl) in value) {
-                val entries = parseMoodList(listEl)
-                if (entries.isNotEmpty()) {
-                    out.getOrPut(key) { mutableMapOf() }
-                        .getOrPut(date) { mutableListOf() }.addAll(entries)
-                }
-            }
-        } else if (first is kotlinx.serialization.json.JsonArray) {
-            // {date: [entries]} — single-user shape; person unknown, keyed under "".
-            val entries = parseMoodList(value)
-            if (entries.isNotEmpty()) {
-                out.getOrPut("") { mutableMapOf() }
-                    .getOrPut(key) { mutableListOf() }.addAll(entries)
+        if (dateKeyPattern.matches(key)) {
+            // Single-user shape: {date: dayValue} — person unknown.
+            add("", key, parseDayValue(value))
+        } else {
+            // Per-user shape: {person: {date: dayValue}}.
+            for ((date, dayEl) in value) {
+                add(key, date, parseDayValue(dayEl))
             }
         }
     }
     return out
 }
 
-private fun parseMoodList(el: JsonElement): List<MoodEntry> {
-    if (el !is kotlinx.serialization.json.JsonArray) return emptyList()
-    return el.mapNotNull { item ->
-        runCatching {
-            val obj = item.jsonObject
+private fun parseMoodEntry(item: JsonElement): MoodEntry? {
+    return when (item) {
+        // Old format: the entry is just the emoji string.
+        is kotlinx.serialization.json.JsonPrimitive -> {
+            val emoji = item.content
+            if (emoji.isBlank()) null else MoodEntry(mood = emoji)
+        }
+        is JsonObject -> runCatching {
+            val mood = item["mood"]?.jsonPrimitive?.content?.ifBlank { null }
+                ?: item["emoji"]?.jsonPrimitive?.content
+                ?: ""
             MoodEntry(
-                mood = obj["mood"]?.jsonPrimitive?.content ?: "",
-                intensity = obj["intensity"]?.jsonPrimitive?.content?.toIntOrNull() ?: 3,
-                note = obj["note"]?.jsonPrimitive?.content ?: "",
-                time = obj["time"]?.jsonPrimitive?.content ?: "",
-                id = obj["id"]?.jsonPrimitive?.content ?: "",
+                mood = mood,
+                intensity = item["intensity"]?.jsonPrimitive?.content?.toIntOrNull() ?: 3,
+                note = item["note"]?.jsonPrimitive?.content ?: "",
+                time = item["time"]?.jsonPrimitive?.content ?: "",
+                id = item["id"]?.jsonPrimitive?.content ?: "",
             )
-        }.getOrNull()
-    }.filter { it.mood.isNotEmpty() }
+        }.getOrNull()?.takeIf { it.mood.isNotEmpty() }
+        else -> null
+    }
 }

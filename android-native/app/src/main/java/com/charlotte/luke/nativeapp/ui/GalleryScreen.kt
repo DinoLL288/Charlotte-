@@ -28,6 +28,9 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.ResolvedPhoto
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 /**
@@ -74,14 +77,21 @@ fun GalleryScreen(repository: CharlotteRepository) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(photos, key = { it.photo.id }) { resolved ->
-                    AsyncImage(
-                        model = resolved.thumbUrl,
-                        contentDescription = resolved.photo.caption.ifBlank { resolved.photo.name },
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .aspectRatio(1f)
-                            .clickable { selected = resolved },
-                    )
+                    Column {
+                        AsyncImage(
+                            model = resolved.thumbUrl,
+                            contentDescription = resolved.photo.caption.ifBlank { resolved.photo.name },
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .aspectRatio(1f)
+                                .clickable { selected = resolved },
+                        )
+                        Text(
+                            "by ${resolved.photo.uploadedByName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                 }
             }
         }
@@ -97,13 +107,27 @@ fun GalleryScreen(repository: CharlotteRepository) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (resolved.photo.caption.isNotBlank()) Text(resolved.photo.caption)
-                if (resolved.photo.uploadedBy.isNotBlank()) {
-                    Text("by ${resolved.photo.uploadedBy}", style = MaterialTheme.typography.bodySmall)
+                // Same line as the website lightbox: "by · album · date".
+                val byLine = buildString {
+                    append("by ${resolved.photo.uploadedByName}")
+                    if (resolved.photo.album.isNotBlank()) append(" · ${resolved.photo.album}")
+                    uploadedDate(resolved.photo.uploadedAt)?.let { append(" · $it") }
                 }
+                Text(byLine, style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { selected = null }, modifier = Modifier.fillMaxWidth()) {
                     Text("Close")
                 }
             }
         }
     }
+}
+
+private val uploadedDateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+
+/** "5 Dec 2026" from an ISO timestamp, like the website lightbox date. */
+private fun uploadedDate(uploadedAt: String): String? {
+    if (uploadedAt.isBlank()) return null
+    return runCatching {
+        LocalDate.parse(uploadedAt.take(10)).format(uploadedDateFormat)
+    }.getOrNull() ?: uploadedAt.take(10).ifBlank { null }
 }
