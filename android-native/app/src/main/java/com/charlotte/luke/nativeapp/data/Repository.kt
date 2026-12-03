@@ -999,6 +999,40 @@ class CharlotteRepository(
         makeStickerFromImageBytes(user, stickerNameFor(photo), bytes).getOrThrow()
     }
 
+    // --- Batch E: rules & boundaries (rules.html + functions/api/rules.js) ---
+    // Two shared lists — rules (things we both agree to do) and
+    // boundaries (things we need to feel safe and respected). Add
+    // posts {action: "add", section, item: {text}, currentUser, sha};
+    // delete posts {action: "delete", section, id, currentUser, sha}.
+
+    suspend fun rules(): Result<RulesResponse> = runCatching {
+        api.rules()
+    }
+
+    suspend fun addRule(user: String, section: String, text: String, sha: String?): Result<RulesResponse> = runCatching {
+        val res = api.rulesAction(buildJsonObject {
+            put("action", "add")
+            put("section", section)
+            put("item", buildJsonObject { put("text", text) })
+            put("currentUser", user)
+            if (sha != null) put("sha", sha)
+        })
+        if (!res.ok) throw IllegalStateException(res.error ?: "Failed to save.")
+        res
+    }
+
+    suspend fun deleteRule(user: String, section: String, id: String, sha: String?): Result<RulesResponse> = runCatching {
+        val res = api.rulesAction(buildJsonObject {
+            put("action", "delete")
+            put("section", section)
+            put("id", id)
+            put("currentUser", user)
+            if (sha != null) put("sha", sha)
+        })
+        if (!res.ok) throw IllegalStateException(res.error ?: "Failed to delete.")
+        res
+    }
+
     // --- Batch C: open-when letters (functions/api/open-when.js) ---
 
     suspend fun openWhenLetters(): Result<List<OpenWhenLetterApi>> = runCatching {

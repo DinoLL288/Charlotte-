@@ -240,6 +240,14 @@ interface CharlotteApi {
     @POST("api/sticker-photo")
     suspend fun stickerPhoto(@Body body: Map<String, String>): retrofit2.Response<okhttp3.ResponseBody>
 
+    // --- Batch E: rules & boundaries (functions/api/rules.js) ---
+
+    @GET("api/rules")
+    suspend fun rules(): RulesResponse
+
+    @POST("api/rules")
+    suspend fun rulesAction(@Body body: kotlinx.serialization.json.JsonObject): RulesResponse
+
     @GET("api/question-room")
     suspend fun bathroom(
         @Query("view") view: String = "bathroom",

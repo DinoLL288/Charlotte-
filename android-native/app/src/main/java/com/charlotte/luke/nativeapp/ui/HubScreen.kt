@@ -563,6 +563,34 @@ fun HubScreen(
                             icon = "📊",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("rules") }) {
+                        SiteRowCard(
+                            title = "Rules & boundaries",
+                            subtitle = "What we agree on and what we need",
+                            icon = "🕊️",
+                        )
+                    }
+                    Box(Modifier.clickable { onNavigate("about") }) {
+                        SiteRowCard(
+                            title = "About this site",
+                            subtitle = "What this little site is, and how it uses Google data",
+                            icon = "ℹ️",
+                        )
+                    }
+                    Box(Modifier.clickable { onNavigate("privacy") }) {
+                        SiteRowCard(
+                            title = "Privacy Policy",
+                            subtitle = "How our information is handled",
+                            icon = "🔒",
+                        )
+                    }
+                    Box(Modifier.clickable { onNavigate("terms") }) {
+                        SiteRowCard(
+                            title = "Terms of Service",
+                            subtitle = "A few kind ground rules",
+                            icon = "💙",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }

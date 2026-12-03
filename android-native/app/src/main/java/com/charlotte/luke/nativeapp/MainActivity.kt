@@ -35,6 +35,7 @@ import com.charlotte.luke.nativeapp.ui.DiscoveriesScreen
 import com.charlotte.luke.nativeapp.ui.GalleryScreen
 import com.charlotte.luke.nativeapp.ui.VideosScreen
 import com.charlotte.luke.nativeapp.ui.HubScreen
+import com.charlotte.luke.nativeapp.ui.InfoScreen
 import com.charlotte.luke.nativeapp.ui.JournalScreen
 import com.charlotte.luke.nativeapp.ui.LoginScreen
 import com.charlotte.luke.nativeapp.ui.LoveScreen
@@ -182,6 +183,10 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("stickers") { StickersScreen(repository, user) }
             composable("achievements") { AchievementsScreen(repository, user) }
             composable("stats") { StatsScreen(repository, user) }
+            composable("about") { InfoScreen(repository, user, "about", onNavigate = { route -> navController.navigate(route) }) }
+            composable("rules") { InfoScreen(repository, user, "rules") }
+            composable("privacy") { InfoScreen(repository, user, "privacy", onNavigate = { route -> navController.navigate(route) }) }
+            composable("terms") { InfoScreen(repository, user, "terms", onNavigate = { route -> navController.navigate(route) }) }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
             composable("wishlist") { WishlistScreen(repository, user) }

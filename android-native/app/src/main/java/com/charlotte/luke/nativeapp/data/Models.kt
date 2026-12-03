@@ -625,6 +625,35 @@ data class StickerStateResponse(
     val error: String? = null,
 )
 
+// --- Batch E: rules & boundaries (rules.html + functions/api/rules.js) ---
+// GET /api/rules returns {rules, boundaries, sha}. POST {action:
+// "add", section, item: {text}, currentUser, sha} or {action:
+// "delete", section, id, currentUser, sha} returns {ok, sha, rules,
+// boundaries}. Only the writer (or an item with no saved author) can
+// be deleted — the server enforces it.
+
+@Serializable
+data class RuleItem(
+    val id: String = "",
+    val text: String = "",
+    val author: String = "",
+    val date: String = "",
+) {
+    fun canDelete(currentUser: String): Boolean {
+        if (author.isBlank() || author == "Unknown") return true
+        return author == currentUser
+    }
+}
+
+@Serializable
+data class RulesResponse(
+    val rules: List<RuleItem> = emptyList(),
+    val boundaries: List<RuleItem> = emptyList(),
+    val sha: String? = null,
+    val ok: Boolean = false,
+    val error: String? = null,
+)
+
 // --- Batch C: would-you-rather (functions/api/would-you-rather.js) ---
 // GET returns {days: {dateKey: {Luke: "a"|"b", Charlotte: ...}}, sha}.
 // POST {action: "pick", user, choice} returns the same state.
