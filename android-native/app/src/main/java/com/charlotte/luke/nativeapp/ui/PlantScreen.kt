@@ -2,6 +2,7 @@
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.PlantResponse
+import com.charlotte.luke.nativeapp.logic.formatWaterLogTime
 import com.charlotte.luke.nativeapp.logic.perthDateKey
 import com.charlotte.luke.nativeapp.logic.perthToday
 import com.charlotte.luke.nativeapp.logic.plantStage
@@ -90,7 +92,7 @@ fun PlantScreen(repository: CharlotteRepository, user: String) {
                             Text(stage.label, fontWeight = FontWeight.Bold, color = SiteNavyHeading, fontSize = 18.sp)
                             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(999.dp)), color = Color(0xFF7FB069), trackColor = Color(0xFFDBE8EF))
                             Text(toNext?.let { " more water to the next stage" } ?: "Fully grown — tall and sunny! 🌻", color = SiteMuted)
-                            Text(" waters so far · Planted ", color = SiteMuted, fontSize = 13.sp)
+                            Text("${p.totalWaters} waters so far · Planted ${p.plantedAt}", color = SiteMuted, fontSize = 13.sp)
                         }
                     }
                 }
@@ -99,7 +101,7 @@ fun PlantScreen(repository: CharlotteRepository, user: String) {
                     SiteCard {
                         SiteCardInner {
                             Text(if (wateredToday) "Watered today ✓" else "Ready for water", fontWeight = FontWeight.Bold, color = SiteNavyHeading)
-                            if (wateredToday) Text(" watered today — , your turn!", color = SiteMuted)
+                            if (wateredToday) Text("$user watered today — ${if (user == "Luke") "Charlotte" else "Luke"}, your turn!", color = SiteMuted)
                             Button(
                                 onClick = {
                                     busy = true
@@ -114,6 +116,35 @@ fun PlantScreen(repository: CharlotteRepository, user: String) {
                                 colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
                             ) { Text(if (wateredToday) "Watered today ✓" else if (busy) "Watering…" else "💧 Water the plant") }
                             if (status != null) Text(status!!, color = SiteMuted)
+                        }
+                    }
+                }
+                item {
+                    SiteSectionTitle("Water log")
+                    SiteCard {
+                        SiteCardInner {
+                            // The website's plant page does not show the
+                            // log, but /api/plant returns it (functions/api/plant.js,
+                            // up to 200 entries, newest last) — who watered
+                            // and when, newest first.
+                            val log = p.log.asReversed()
+                            if (log.isEmpty()) {
+                                Text("No waterings yet — be the first!", color = SiteMuted)
+                            } else {
+                                Text("${p.totalWaters} waterings so far", color = SiteMuted, fontSize = 13.sp)
+                                log.take(30).forEach { entry ->
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("💧 ${entry.by.ifBlank { "Someone" }}", color = SiteNavyHeading, fontWeight = FontWeight.Medium)
+                                        Text(formatWaterLogTime(entry.at), color = SiteMuted, fontSize = 13.sp)
+                                    }
+                                }
+                                if (log.size > 30) {
+                                    Text("…and ${log.size - 30} more", color = SiteMuted, fontSize = 13.sp)
+                                }
+                            }
                         }
                     }
                 }

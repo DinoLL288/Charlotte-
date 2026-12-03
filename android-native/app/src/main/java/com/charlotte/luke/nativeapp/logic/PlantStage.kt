@@ -19,3 +19,13 @@ fun watersToNextStage(totalWaters: Int): Int? {
     val next = listOf(1, 3, 6, 10, 15, 25).firstOrNull { it > totalWaters } ?: return null
     return next - totalWaters
 }
+
+private val waterLogFormat =
+    java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", java.util.Locale.ENGLISH)
+
+/** "3 Dec 2026, 2:15 PM" (Perth) from a log entry's ISO timestamp. */
+fun formatWaterLogTime(at: String): String {
+    return runCatching {
+        java.time.Instant.parse(at).atZone(PERTH).format(waterLogFormat)
+    }.getOrNull() ?: at
+}

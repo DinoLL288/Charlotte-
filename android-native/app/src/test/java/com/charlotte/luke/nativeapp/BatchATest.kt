@@ -359,4 +359,17 @@ class BatchATest {
         )
         assertEquals(listOf("General", "Trips", "Old Photos"), response.folders)
     }
+
+    // --- Plant water log (functions/api/plant.js) ---
+
+    @Test
+    fun waterLogTimeFormatsInPerth() {
+        // 2026-12-03T06:15:00Z is 14:15 in Perth (UTC+8).
+        assertEquals(
+            "3 Dec 2026, 2:15 PM",
+            com.charlotte.luke.nativeapp.logic.formatWaterLogTime("2026-12-03T06:15:00.000Z"),
+        )
+        // An unparseable stamp passes through unchanged.
+        assertEquals("soon", com.charlotte.luke.nativeapp.logic.formatWaterLogTime("soon"))
+    }
 }
