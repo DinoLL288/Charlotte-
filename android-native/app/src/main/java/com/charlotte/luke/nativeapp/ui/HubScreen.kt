@@ -395,6 +395,13 @@ fun HubScreen(
                             icon = "🪣",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("milestones") }) {
+                        SiteRowCard(
+                            title = "Milestones",
+                            subtitle = "Our big numbers, counted live",
+                            icon = "🎉",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }
