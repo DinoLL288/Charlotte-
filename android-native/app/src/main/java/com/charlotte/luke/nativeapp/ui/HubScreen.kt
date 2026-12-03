@@ -528,6 +528,13 @@ fun HubScreen(
                             icon = "💖",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("discoveries") }) {
+                        SiteRowCard(
+                            title = "Discoveries",
+                            subtitle = "Every little thing we find adds tokens",
+                            icon = "✨",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }

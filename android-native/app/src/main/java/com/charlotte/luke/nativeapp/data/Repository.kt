@@ -669,6 +669,11 @@ class CharlotteRepository(
         api.playfulState().tokens[user] ?: 0
     }
 
+    /** The whole playful state: both token balances plus every find. */
+    suspend fun playfulState(): Result<PlayfulStateResponse> = runCatching {
+        api.playfulState()
+    }
+
     suspend fun awardTokens(user: String, amount: Int): Result<Int> {
         return runCatching {
             val res = api.questionRoomPost(buildJsonObject {

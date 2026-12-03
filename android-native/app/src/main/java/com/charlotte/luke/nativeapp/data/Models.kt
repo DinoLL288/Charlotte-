@@ -471,9 +471,22 @@ data class YoutubeConfigResponse(
 // POST {action: "playful-award", user, amount} (1–50) adds tokens.
 
 @Serializable
+data class PlayfulFind(
+    val user: String = "",
+    val emoji: String = "",
+    val rare: Boolean = false,
+    val at: String = "",
+)
+
+@Serializable
 data class PlayfulStateResponse(
+    // The worker stores finds as objects {user, emoji, rare, at}
+    // (question-room-worker 'playful-find'); an earlier model declared
+    // List<String>, which fails to decode as soon as anyone has found
+    // anything, so the whole playful-state call — including the token
+    // balance — broke. Finds are objects, like discoveries.html reads.
     val tokens: Map<String, Int> = emptyMap(),
-    val finds: List<String> = emptyList(),
+    val finds: List<PlayfulFind> = emptyList(),
     val error: String? = null,
 )
 
