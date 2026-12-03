@@ -46,6 +46,16 @@ data class CalendarResponse(
     val sha: String? = null,
 )
 
+/** Answer to a calendar add/update/delete POST (functions/api/calendar.js). */
+@Serializable
+data class CalendarActionResponse(
+    val ok: Boolean = false,
+    val sha: String? = null,
+    val id: String? = null,
+    val count: Int? = null,
+    val error: String? = null,
+)
+
 @Serializable
 data class PlantLogEntry(
     val by: String = "",

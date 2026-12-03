@@ -42,6 +42,9 @@ interface CharlotteApi {
     @GET("api/calendar")
     suspend fun calendar(): CalendarResponse
 
+    @POST("api/calendar")
+    suspend fun calendarAction(@Body body: kotlinx.serialization.json.JsonObject): CalendarActionResponse
+
     @GET("api/plant")
     suspend fun plant(): PlantResponse
 

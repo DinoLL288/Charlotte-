@@ -53,6 +53,50 @@ class CharlotteRepository(
 
     suspend fun calendar(): Result<CalendarResponse> = runCatching { api.calendar() }
 
+    /**
+     * Add / edit / delete a calendar event, exactly like calendar.html does.
+     * The server answers {ok, sha, id} without the events, so a successful
+     * write refetches the calendar. Add body is {date, event}; update is
+     * {action: "update", date, index, id, newDate, event}; delete is
+     * {action: "delete", date, index, id}. A repeat is expanded server-side
+     * into one instance per occurrence sharing a repeatId.
+     */
+    suspend fun addCalendarEvent(date: String, event: JsonObject): Result<CalendarResponse> {
+        return calendarWrite(buildJsonObject { put("date", date); put("event", event) })
+    }
+
+    suspend fun updateCalendarEvent(
+        date: String,
+        index: Int,
+        id: String?,
+        newDate: String,
+        event: JsonObject,
+    ): Result<CalendarResponse> {
+        return calendarWrite(buildJsonObject {
+            put("action", "update")
+            put("date", date)
+            put("index", index)
+            if (id != null) put("id", id)
+            put("newDate", newDate)
+            put("event", event)
+        })
+    }
+
+    suspend fun deleteCalendarEvent(date: String, index: Int, id: String?): Result<CalendarResponse> {
+        return calendarWrite(buildJsonObject {
+            put("action", "delete")
+            put("date", date)
+            put("index", index)
+            if (id != null) put("id", id)
+        })
+    }
+
+    private suspend fun calendarWrite(body: JsonObject): Result<CalendarResponse> = runCatching {
+        val res = api.calendarAction(body)
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not save that event.")
+        api.calendar()
+    }
+
     suspend fun plant(): Result<PlantResponse> = runCatching { api.plant() }
 
     suspend fun waterPlant(): Result<PlantResponse> {
@@ -188,3 +232,36 @@ data class ResolvedPhoto(
     val thumbUrl: String,
     val fullUrl: String,
 )
+
+/**
+ * The event object the website sends in a calendar add/update
+ * (calendar.html save handler): title, start/end times as "HH:MM",
+ * details in `time`, who it is for, author, and an optional repeat spec
+ * ({frequency, until, interval}) that the server expands. Kept as a pure
+ * function so tests can check the exact shape.
+ */
+fun calendarEventBody(
+    title: String,
+    startTime: String,
+    endTime: String,
+    details: String,
+    forPerson: String,
+    author: String,
+    repeat: JsonObject? = null,
+): JsonObject = buildJsonObject {
+    put("title", title.trim())
+    put("startTime", startTime.trim())
+    put("endTime", endTime.trim())
+    put("time", details.trim())
+    put("for", forPerson)
+    put("author", author)
+    if (repeat != null) put("repeat", repeat)
+}
+
+/** Repeat spec for a calendar add: frequency + until date, interval for every-n-days. */
+fun calendarRepeatBody(frequency: String, until: String, interval: Int? = null): JsonObject =
+    buildJsonObject {
+        put("frequency", frequency)
+        put("until", until)
+        if (interval != null) put("interval", interval)
+    }

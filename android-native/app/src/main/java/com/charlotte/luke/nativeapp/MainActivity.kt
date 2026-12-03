@@ -98,7 +98,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
                     signedInUser = null
                 })
             }
-            composable(Tab.Calendar.route) { CalendarScreen(repository) }
+            composable(Tab.Calendar.route) { CalendarScreen(repository, user) }
             composable(Tab.Mood.route) { MoodScreen(repository, user) }
             composable(Tab.Plant.route) { PlantScreen(repository, user) }
             composable(Tab.Gallery.route) { GalleryScreen(repository) }
