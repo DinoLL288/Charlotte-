@@ -1,8 +1,14 @@
 package com.charlotte.luke.nativeapp.data
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * One place for every call the app makes to the live site.
@@ -245,6 +251,94 @@ class CharlotteRepository(
 
     /** Raw gallery list (photos + folders) without resolving Google URLs. */
     suspend fun galleryMeta(): Result<GalleryResponse> = runCatching { api.gallery() }
+
+    /**
+     * Upload a photo the way the website does (gallery.js upload form):
+     * raw upload to Google Photos with the server-minted token, create
+     * the media item, then register it in our gallery index. The token
+     * comes from /api/google-auth and carries photoslibrary.appendonly,
+     * so no Google sign-in popup is needed on the phone.
+     */
+    suspend fun uploadPhotoToGooglePhotos(
+        bytes: ByteArray,
+        contentType: String,
+        fileName: String,
+        albums: List<String>,
+    ): Result<Unit> = runCatching {
+        val token = api.googleToken(mapOf("action" to "token"))
+        if (token.accessToken.isBlank()) {
+            throw IllegalStateException("Connect our shared Google Photos account first.")
+        }
+        val http = okhttp3.OkHttpClient()
+        val uploadToken = run {
+            val request = okhttp3.Request.Builder()
+                .url("https://photoslibrary.googleapis.com/v1/uploads")
+                .header("Authorization", "Bearer ${token.accessToken}")
+                .header("Content-Type", "application/octet-stream")
+                .header("X-Goog-Upload-Content-Type", contentType)
+                .header("X-Goog-Upload-Protocol", "raw")
+                .header("X-Goog-Upload-File-Name", fileName)
+                .post(bytes.toRequestBody("application/octet-stream".toMediaType()))
+                .build()
+            val response = http.newCall(request).execute()
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IllegalStateException(
+                    if (response.code == 401) "Our Google Photos connection expired. Connect our shared Google Photos again, then save the photo."
+                    else "Google Photos rejected our upload (HTTP ${response.code}).",
+                )
+            }
+            body.trim().ifBlank { throw IllegalStateException("Google Photos did not return an upload token.") }
+        }
+        val mediaItemId = run {
+            val payload = buildJsonObject {
+                put("newMediaItems", buildJsonArray {
+                    add(buildJsonObject {
+                        put("simpleMediaItem", buildJsonObject {
+                            put("uploadToken", uploadToken)
+                            put("fileName", fileName)
+                        })
+                    })
+                })
+            }
+            val request = okhttp3.Request.Builder()
+                .url("https://photoslibrary.googleapis.com/v1/mediaItems:batchCreate")
+                .header("Authorization", "Bearer ${token.accessToken}")
+                .header("Content-Type", "application/json")
+                .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            val response = http.newCall(request).execute()
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IllegalStateException("Google Photos received the upload but could not add it to our library.")
+            }
+            val json = siteJson.parseToJsonElement(body).jsonObject
+            val item = json["newMediaItemResults"]?.jsonArray?.firstOrNull()?.jsonObject
+                ?.get("mediaItem")?.jsonObject
+            val id = item?.get("id")?.jsonPrimitive?.content
+            if (id.isNullOrBlank()) {
+                val message = json["newMediaItemResults"]?.jsonArray?.firstOrNull()?.jsonObject
+                    ?.get("status")?.jsonObject?.get("message")?.jsonPrimitive?.content
+                throw IllegalStateException(message ?: "Google Photos received the upload but could not add it to our library.")
+            }
+            id
+        }
+        val registered = api.galleryAction(buildJsonObject {
+            put("action", "register-google-photo")
+            put("mediaItemId", mediaItemId)
+            put("name", fileName)
+            put("contentType", contentType)
+            put("size", bytes.size)
+            put("albums", buildJsonArray { albums.forEach { add(it) } })
+        })
+        val ok = registered["ok"]?.jsonPrimitive?.booleanOrNull ?: false
+        if (!ok) {
+            throw IllegalStateException(
+                registered["error"]?.jsonPrimitive?.content
+                    ?: "Google Photos saved the image, but our gallery could not index it.",
+            )
+        }
+    }
 
     /**
      * Gallery photos with usable image URLs.

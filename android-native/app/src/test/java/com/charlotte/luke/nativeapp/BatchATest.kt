@@ -321,4 +321,42 @@ class BatchATest {
         assertEquals(3, trend[0].count)
         assertEquals(3, trend.size)
     }
+
+    // --- Gallery videos + albums (functions/api/youtube-videos.js) ---
+
+    @Test
+    fun youtubeVideoAlbumsFallBackToSingleAlbum() {
+        val withAlbums = siteJson.decodeFromString<com.charlotte.luke.nativeapp.data.YoutubeVideo>(
+            """{"videoId":"dQw4w9WgXcQ","title":"Our video","uploader":"Luke","uploadedAt":"2026-12-01T00:00:00.000Z","albums":["Trips","General"]}""",
+        )
+        assertEquals(listOf("Trips", "General"), withAlbums.albumList)
+        // Older entries carry a single `album` field.
+        val single = siteJson.decodeFromString<com.charlotte.luke.nativeapp.data.YoutubeVideo>(
+            """{"videoId":"dQw4w9WgXcQ","title":"Our video","album":"General"}""",
+        )
+        assertEquals(listOf("General"), single.albumList)
+        val bare = siteJson.decodeFromString<com.charlotte.luke.nativeapp.data.YoutubeVideo>(
+            """{"videoId":"dQw4w9WgXcQ","title":"Our video"}""",
+        )
+        assertEquals(listOf("General"), bare.albumList)
+    }
+
+    @Test
+    fun youtubeVideosResponseParses() {
+        val response = siteJson.decodeFromString<com.charlotte.luke.nativeapp.data.YoutubeVideosResponse>(
+            """{"ok":true,"videos":[{"videoId":"dQw4w9WgXcQ","title":"Beach day","uploader":"Charlotte","uploadedAt":"2026-11-28T00:00:00.000Z","privacy":"unlisted","albums":["General"]}]}""",
+        )
+        assertTrue(response.ok)
+        assertEquals(1, response.videos.size)
+        assertEquals("Beach day", response.videos[0].title)
+        assertEquals("Charlotte", response.videos[0].uploader)
+    }
+
+    @Test
+    fun galleryResponseCarriesFolders() {
+        val response = siteJson.decodeFromString<com.charlotte.luke.nativeapp.data.GalleryResponse>(
+            """{"photos":[],"folders":["General","Trips","Old Photos"],"googlePhotosCount":0}""",
+        )
+        assertEquals(listOf("General", "Trips", "Old Photos"), response.folders)
+    }
 }
