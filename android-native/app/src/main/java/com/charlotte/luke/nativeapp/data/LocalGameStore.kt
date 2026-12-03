@@ -1,9 +1,31 @@
 package com.charlotte.luke.nativeapp.data
 
 import android.content.Context
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
+
+@Serializable
+data class OurWordSavedState(
+    val date: String = "",
+    val guesses: List<String> = emptyList(),
+    val status: String = "playing", // playing | won | lost
+)
+
+@Serializable
+data class OurWordSavedStreak(
+    val current: Int = 0,
+    val best: Int = 0,
+    val lastWonDate: String? = null,
+)
+
+@Serializable
+data class SavedBallSticker(
+    val id: String = "",
+    val x: Float = 0.5f,
+    val y: Float = 0.35f,
+)
 
 /**
  * Device-local game state, mirroring the website's localStorage keys.
@@ -67,11 +89,100 @@ class LocalGameStore(context: Context) {
         prefs.edit().putBoolean(WYR_AWARD_PREFIX + dateKey, true).apply()
     }
 
+    // --- Batch D: games (mirrors the site's localStorage keys) ---
+
+    // Four in a Row disc colours (four-in-a-row.js COLOURS_KEY).
+    fun loadFourColours(): Map<String, String> {
+        val raw = prefs.getString(FOUR_COLOURS_KEY, null) ?: return emptyMap()
+        return runCatching {
+            siteJson.decodeFromString(MapSerializer(String.serializer(), String.serializer()), raw)
+        }.getOrDefault(emptyMap())
+    }
+
+    fun saveFourColours(colours: Map<String, String>) {
+        prefs.edit().putString(
+            FOUR_COLOURS_KEY,
+            siteJson.encodeToString(MapSerializer(String.serializer(), String.serializer()), colours),
+        ).apply()
+    }
+
+    // Four in a Row win tally (four-in-a-row.js WINS_KEY).
+    fun loadFourWins(): Map<String, Int> {
+        val raw = prefs.getString(FOUR_WINS_KEY, null) ?: return emptyMap()
+        return runCatching {
+            siteJson.decodeFromString(MapSerializer(String.serializer(), Int.serializer()), raw)
+        }.getOrDefault(emptyMap())
+    }
+
+    fun saveFourWins(wins: Map<String, Int>) {
+        prefs.edit().putString(
+            FOUR_WINS_KEY,
+            siteJson.encodeToString(MapSerializer(String.serializer(), Int.serializer()), wins),
+        ).apply()
+    }
+
+    // Color Tap best score on this device (color-tap.html 'color-tap-best').
+    fun loadColorTapBest(): Int = prefs.getInt(COLOR_TAP_BEST_KEY, 0)
+
+    fun saveColorTapBest(best: Int) {
+        prefs.edit().putInt(COLOR_TAP_BEST_KEY, best).apply()
+    }
+
+    // Our Word daily state + streak (our-word.js STATE_KEY / STREAK_KEY).
+    fun loadOurWordState(dateKey: String): OurWordSavedState? {
+        val raw = prefs.getString(OUR_WORD_STATE_KEY, null) ?: return null
+        return runCatching { siteJson.decodeFromString(OurWordSavedState.serializer(), raw) }
+            .getOrNull()?.takeIf { it.date == dateKey }
+    }
+
+    fun saveOurWordState(state: OurWordSavedState) {
+        prefs.edit().putString(
+            OUR_WORD_STATE_KEY,
+            siteJson.encodeToString(OurWordSavedState.serializer(), state),
+        ).apply()
+    }
+
+    fun loadOurWordStreak(): OurWordSavedStreak {
+        val raw = prefs.getString(OUR_WORD_STREAK_KEY, null) ?: return OurWordSavedStreak()
+        return runCatching { siteJson.decodeFromString(OurWordSavedStreak.serializer(), raw) }
+            .getOrDefault(OurWordSavedStreak())
+    }
+
+    fun saveOurWordStreak(streak: OurWordSavedStreak) {
+        prefs.edit().putString(
+            OUR_WORD_STREAK_KEY,
+            siteJson.encodeToString(OurWordSavedStreak.serializer(), streak),
+        ).apply()
+    }
+
+    // Ball course, per user (ball-course.js 'charlotte-ball-course-<user>').
+    // Stored as fractions of the board (0–1), not pixels, so the course
+    // survives any screen width.
+    fun loadBallCourse(user: String): List<SavedBallSticker> {
+        val raw = prefs.getString(ballCourseKey(user), null) ?: return emptyList()
+        return runCatching {
+            siteJson.decodeFromString(ListSerializer(SavedBallSticker.serializer()), raw)
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveBallCourse(user: String, stickers: List<SavedBallSticker>) {
+        prefs.edit().putString(
+            ballCourseKey(user),
+            siteJson.encodeToString(ListSerializer(SavedBallSticker.serializer()), stickers),
+        ).apply()
+    }
+
     companion object {
         const val ADVENT_KEY = "advent-2026-opened"
         const val SECRETS_KEY = "charlotte-secrets-v1"
         const val JOURNEY_KEY = "charlotte-journey-v1"
         const val WYR_AWARD_PREFIX = "would-you-rather-awarded-"
         fun openWhenKey(user: String) = "open-when-opened:$user"
+        const val FOUR_COLOURS_KEY = "four-in-a-row-colours"
+        const val FOUR_WINS_KEY = "four-in-a-row-wins"
+        const val COLOR_TAP_BEST_KEY = "color-tap-best"
+        const val OUR_WORD_STATE_KEY = "our-word-state"
+        const val OUR_WORD_STREAK_KEY = "our-word-streak"
+        fun ballCourseKey(user: String) = "charlotte-ball-course-$user"
     }
 }

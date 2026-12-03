@@ -4,6 +4,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -675,6 +676,64 @@ class CharlotteRepository(
             if (tokens == null) throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not award tokens.")
             tokens
         }
+    }
+
+    // --- Batch D: playful token spending (bubble-pop.html power-ups) ---
+    // POST {action: "playful-spend", user, amount} — returns ok + state
+    // like playful-award; the worker rejects it when the balance is short.
+
+    suspend fun spendTokens(user: String, amount: Int): Result<Int> {
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "playful-spend"); put("user", user); put("amount", amount)
+            })
+            if (res["ok"]?.jsonPrimitive?.content != "true") {
+                throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not spend tokens.")
+            }
+            val state = res["state"]?.jsonObject
+            val tokens = state?.get("tokens")?.jsonObject?.get(user)?.jsonPrimitive?.content?.toIntOrNull()
+            if (tokens == null) throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not spend tokens.")
+            tokens
+        }
+    }
+
+    // --- Batch D: shared whiteboard (functions/api/whiteboard.js) ---
+    // GET polls the whole board; POST add/undo/clear returns the new
+    // board. The server retries version clashes itself (up to 5 times),
+    // so one call per stroke is enough — the site saves strokes one at
+    // a time, in draw order, for the same reason.
+
+    suspend fun whiteboard(): Result<WhiteboardResponse> = runCatching {
+        val res = api.whiteboard()
+        if (res.error != null) throw IllegalStateException(res.error)
+        res
+    }
+
+    private fun whiteboardResult(json: JsonObject): WhiteboardResponse {
+        val decoded = siteJson.decodeFromJsonElement(WhiteboardResponse.serializer(), json)
+        if (decoded.error != null) throw IllegalStateException(decoded.error)
+        return decoded
+    }
+
+    suspend fun addWhiteboardStroke(user: String, stroke: WhiteboardStroke): Result<WhiteboardResponse> = runCatching {
+        val body = buildJsonObject {
+            put("action", "add")
+            put("user", user)
+            put("stroke", siteJson.encodeToJsonElement(WhiteboardStroke.serializer(), stroke))
+        }
+        whiteboardResult(api.whiteboardAction(body))
+    }
+
+    suspend fun undoWhiteboardStroke(user: String): Result<WhiteboardResponse> = runCatching {
+        whiteboardResult(api.whiteboardAction(buildJsonObject {
+            put("action", "undo"); put("user", user)
+        }))
+    }
+
+    suspend fun clearWhiteboard(user: String): Result<WhiteboardResponse> = runCatching {
+        whiteboardResult(api.whiteboardAction(buildJsonObject {
+            put("action", "clear"); put("user", user)
+        }))
     }
 
     // --- Batch C: secrets + journey discoveries (question-room-worker) ---
