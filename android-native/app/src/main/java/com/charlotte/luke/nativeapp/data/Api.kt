@@ -155,6 +155,76 @@ interface CharlotteApi {
 
     @POST("api/auth/logout")
     suspend fun logout(): retrofit2.Response<kotlinx.serialization.json.JsonObject>
+
+    // --- Batch C: would-you-rather, open-when, notes, apart, vault ---
+
+    @GET("api/would-you-rather")
+    suspend fun wouldYouRather(): WouldYouRatherResponse
+
+    @POST("api/would-you-rather")
+    suspend fun wouldYouRatherAction(@Body body: kotlinx.serialization.json.JsonObject): WouldYouRatherResponse
+
+    @GET("api/open-when")
+    suspend fun openWhen(): OpenWhenResponse
+
+    @POST("api/open-when")
+    suspend fun openWhenAction(@Body body: kotlinx.serialization.json.JsonObject): OpenWhenResponse
+
+    @GET("api/notes")
+    suspend fun notes(): NotesResponse
+
+    @POST("api/notes")
+    suspend fun notesAction(@Body body: kotlinx.serialization.json.JsonObject): NoteActionResponse
+
+    @GET("api/apart")
+    suspend fun apart(): ApartResponse
+
+    @POST("api/apart")
+    suspend fun apartAction(@Body body: kotlinx.serialization.json.JsonObject): ApartResponse
+
+    @GET("api/vault")
+    suspend fun vault(): VaultResponse
+
+    @POST("api/vault")
+    suspend fun vaultAction(@Body body: kotlinx.serialization.json.JsonObject): VaultResponse
+
+    // --- Batch C: question-room views (question-room-worker/index.js) ---
+
+    @GET("api/question-room")
+    suspend fun playfulState(
+        @Query("view") view: String = "playful-state",
+    ): PlayfulStateResponse
+
+    @POST("api/question-room")
+    suspend fun questionRoomPost(@Body body: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject
+
+    @GET("api/question-room")
+    suspend fun discoveries(
+        @Query("view") view: String = "discoveries",
+        @Query("user") user: String,
+    ): DiscoveriesResponse
+
+    @GET("api/question-room")
+    suspend fun bathroom(
+        @Query("view") view: String = "bathroom",
+    ): BathroomResponse
+
+    @GET("api/question-room")
+    suspend fun questionNightMeta(
+        @Query("view") view: String = "meta",
+        @Query("user") user: String,
+    ): QuestionNightMeta
+
+    @GET("api/question-room")
+    suspend fun questionNightHistory(
+        @Query("view") view: String = "history",
+    ): QuestionNightHistoryResponse
+
+    @GET("api/question-room")
+    suspend fun questionNightQuestions(
+        @Query("view") view: String = "questions",
+        @Query("sessionDate") sessionDate: String,
+    ): QuestionNightQuestionsResponse
 }
 
 interface GooglePhotosApi {

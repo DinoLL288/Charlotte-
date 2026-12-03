@@ -369,6 +369,20 @@ fun HubScreen(
                     }
                 }
             }
+            // Batch C: games & secrets (advent.html, would-you-rather.html,
+            // secrets.html) — each opens a full native screen.
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SiteSectionTitle("Games & secrets")
+                    Box(Modifier.clickable { onNavigate("advent") }) {
+                        SiteRowCard(
+                            title = "Advent calendar",
+                            subtitle = "One little surprise a day until Christmas",
+                            icon = "🎄",
+                        )
+                    }
+                }
+            }
             // Batch B: the site's Us / Memories / Mood & wins rows
             // (index.html calm sections) — each opens a full native screen.
             item {

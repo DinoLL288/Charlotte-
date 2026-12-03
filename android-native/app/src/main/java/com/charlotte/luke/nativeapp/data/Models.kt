@@ -462,3 +462,253 @@ data class YoutubeConfigResponse(
     val clientId: String = "",
     val error: String? = null,
 )
+
+// --- Batch C: advent + would-you-rather (question-room playful state) ---
+// Advent doors are local data (logic/Advent.kt, generated from
+// assets/js/advent.js); only the token balance lives on the server:
+// GET /api/question-room?view=playful-state returns {tokens: {...}} and
+// POST {action: "playful-award", user, amount} (1–50) adds tokens.
+
+@Serializable
+data class PlayfulStateResponse(
+    val tokens: Map<String, Int> = emptyMap(),
+    val finds: List<String> = emptyList(),
+    val error: String? = null,
+)
+
+@Serializable
+data class PlayfulAwardResponse(
+    val ok: Boolean = false,
+    val state: PlayfulStateResponse? = null,
+    val error: String? = null,
+)
+
+// Discoveries (secrets + journey): GET /api/question-room?view=discoveries
+// returns {found: [ids]} for one user; POST {action: "discover", user, id}
+// mirrors a find best-effort.
+@Serializable
+data class DiscoveriesResponse(
+    val found: List<String> = emptyList(),
+    val error: String? = null,
+)
+
+// --- Batch C: would-you-rather (functions/api/would-you-rather.js) ---
+// GET returns {days: {dateKey: {Luke: "a"|"b", Charlotte: ...}}, sha}.
+// POST {action: "pick", user, choice} returns the same state.
+
+@Serializable
+data class WouldYouRatherResponse(
+    val days: Map<String, Map<String, String>> = emptyMap(),
+    val sha: String? = null,
+    val ok: Boolean = false,
+    val error: String? = null,
+)
+
+// --- Batch C: open-when letters (functions/api/open-when.js) ---
+// GET returns {letters: [...], sha}; POST {action: "edit", user: "Luke",
+// id, body} rewrites one letter (Luke only). The page falls back to the
+// built-in letters (logic/OpenWhenData.kt) when the API is unavailable.
+
+@Serializable
+data class OpenWhenLetterApi(
+    val id: String = "",
+    val emoji: String = "",
+    val title: String = "",
+    val body: List<String> = emptyList(),
+    val written: String = "",
+)
+
+@Serializable
+data class OpenWhenResponse(
+    val letters: List<OpenWhenLetterApi> = emptyList(),
+    val sha: String? = null,
+    val ok: Boolean = false,
+    val error: String? = null,
+)
+
+// --- Batch C: messages / notes (functions/api/notes.js, messages.html) ---
+// Notes: {id, title, body, date, author, editedAt?, locked?, lockedBy?,
+// lockedAt?}. Add posts {note, sha}; delete {action: "delete", id, note,
+// currentUser, sha}; edit {action: "edit", id, note: {title, body},
+// currentUser, sha}; lock/unlock {action: "lock"|"unlock", id,
+// currentUser, sha}. Only the writer can delete a note — unless the
+// other person protects it.
+
+@Serializable
+data class Note(
+    val id: String = "",
+    val title: String = "",
+    val body: String = "",
+    val date: String = "",
+    val author: String = "",
+    val editedAt: String? = null,
+    val locked: Boolean = false,
+    val lockedBy: String? = null,
+    val lockedAt: String? = null,
+) {
+    fun canDelete(currentUser: String): Boolean {
+        if (locked) return false
+        return author.isBlank() || author == "Unknown" || author == currentUser
+    }
+
+    fun canEdit(currentUser: String): Boolean =
+        id.isNotBlank() && (author.isBlank() || author == "Unknown" || author == currentUser)
+
+    fun canLock(currentUser: String): Boolean =
+        id.isNotBlank() && !locked &&
+            (author.isBlank() || author == "Unknown" || author != currentUser)
+
+    fun canUnlock(currentUser: String): Boolean =
+        id.isNotBlank() && locked && lockedBy == currentUser
+}
+
+@Serializable
+data class NotesResponse(
+    val notes: List<Note> = emptyList(),
+    val sha: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class NoteActionResponse(
+    val ok: Boolean = false,
+    val sha: String? = null,
+    val note: Note? = null,
+    val error: String? = null,
+)
+
+// --- Batch C: quiet days / apart (functions/api/apart.js, apart.html) ---
+// Entries: {id, from, until, note, author, createdAt}. Add posts
+// {entry: {from, until, note, author}, sha}; delete posts
+// {action: "delete", id, currentUser, sha} and only the author may delete.
+
+@Serializable
+data class ApartEntry(
+    val id: String = "",
+    val from: String = "",
+    val until: String = "",
+    val note: String = "",
+    val author: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class ApartResponse(
+    val ok: Boolean = false,
+    val entries: List<ApartEntry> = emptyList(),
+    val sha: String? = null,
+    val entry: ApartEntry? = null,
+    val error: String? = null,
+)
+
+// --- Batch C: bathroom tracker (question-room-worker getBathroomData) ---
+// GET /api/question-room?view=bathroom returns {status, events, stats}.
+// POST {action: "bathroom", user, active} flips one person's check-in;
+// POST {action: "bathroom-history-session", user, startAt, returnAt}
+// adds a past break. The worker answers the flip with the updated
+// bathroom state and/or the new event; the app refetches after a write,
+// like it does for the calendar.
+
+@Serializable
+data class BathroomStatus(
+    val active: Boolean = false,
+    val startedAt: String? = null,
+    val returnedAt: String? = null,
+)
+
+@Serializable
+data class BathroomEventModel(
+    val id: String = "",
+    val user: String = "",
+    val action: String = "",
+    val at: String = "",
+    val addedLater: Boolean = false,
+)
+
+@Serializable
+data class BathroomStats(
+    val allTime: Map<String, Int> = emptyMap(),
+    val daily: Map<String, Map<String, Int>> = emptyMap(),
+    val baselineLimited: Boolean = false,
+)
+
+@Serializable
+data class BathroomResponse(
+    val status: Map<String, BathroomStatus> = emptyMap(),
+    val events: List<BathroomEventModel> = emptyList(),
+    val stats: BathroomStats = BathroomStats(),
+    val error: String? = null,
+)
+
+// --- Batch C: vault (functions/api/vault.js, assets/js/vault.js) ---
+// GET returns {ok, vault: <opaque AES-GCM blob>|null}. The blob is
+// encrypted on-device (logic/VaultCrypto.kt); the server only ever sees
+// {version, kdf, iterations, salt, iv, ciphertext} as base64url.
+
+@Serializable
+data class VaultResponse(
+    val ok: Boolean = false,
+    val vault: JsonObject? = null,
+    val error: String? = null,
+)
+
+// --- Batch C: question night (question-night.html, question-room-worker) ---
+// Bank: GET /api/question-room?view=meta&user=… returns counts, my saved
+// questions and session ids. History: ?view=history returns every past
+// night's questions + answers. A night's questions: ?view=questions&
+// sessionDate=… (423 unless both are online and ready — that state comes
+// over the room WebSocket). Actions: add, delete, draw, answer.
+
+@Serializable
+data class QuestionBankItem(
+    val id: String = "",
+    val body: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class QuestionSessionMeta(
+    val questionIds: List<String> = emptyList(),
+)
+
+@Serializable
+data class QuestionNightMeta(
+    val questionCounts: Map<String, Int> = emptyMap(),
+    val questionItems: List<QuestionBankItem> = emptyList(),
+    val questionSessions: Map<String, QuestionSessionMeta> = emptyMap(),
+    val error: String? = null,
+)
+
+@Serializable
+data class QuestionNightQuestion(
+    val id: String = "",
+    val body: String = "",
+    val author: String = "",
+)
+
+@Serializable
+data class QuestionAnswer(
+    val text: String = "",
+    val answeredAt: String? = null,
+)
+
+@Serializable
+data class QuestionNightQuestionsResponse(
+    val questions: List<QuestionNightQuestion> = emptyList(),
+    val questionSessions: Map<String, JsonObject> = emptyMap(),
+    val questionResponses: Map<String, Map<String, Map<String, QuestionAnswer>>> = emptyMap(),
+    val error: String? = null,
+)
+
+@Serializable
+data class QuestionHistorySession(
+    val questionIds: List<String> = emptyList(),
+    val questions: Map<String, QuestionNightQuestion> = emptyMap(),
+)
+
+@Serializable
+data class QuestionNightHistoryResponse(
+    val questionSessions: Map<String, QuestionHistorySession> = emptyMap(),
+    val questionResponses: Map<String, Map<String, Map<String, QuestionAnswer>>> = emptyMap(),
+    val error: String? = null,
+)

@@ -638,6 +638,302 @@ class CharlotteRepository(
         runCatching { api.logout() }
     }
 
+    // --- Batch C: would-you-rather (functions/api/would-you-rather.js) ---
+    // GET returns the shared {days} state; pick posts {action: "pick",
+    // user, choice} and returns the new state. A match earns 2 tokens
+    // each via the question-room playful-award (see awardTokens).
+
+    suspend fun wouldYouRather(today: String): Result<Map<String, Map<String, String>>> = runCatching {
+        val res = api.wouldYouRather()
+        if (res.error != null && res.days.isEmpty()) throw IllegalStateException(res.error)
+        com.charlotte.luke.nativeapp.logic.normalizeWyrState(res.days, today)
+    }
+
+    suspend fun pickWouldYouRather(user: String, choice: String, today: String): Result<Map<String, Map<String, String>>> {
+        return runCatching {
+            val res = api.wouldYouRatherAction(buildJsonObject {
+                put("action", "pick"); put("user", user); put("choice", choice)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            com.charlotte.luke.nativeapp.logic.normalizeWyrState(res.days, today)
+        }
+    }
+
+    // --- Batch C: playful tokens (question-room-worker playful-award) ---
+
+    suspend fun playfulTokens(user: String): Result<Int> = runCatching {
+        api.playfulState().tokens[user] ?: 0
+    }
+
+    suspend fun awardTokens(user: String, amount: Int): Result<Int> {
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "playful-award"); put("user", user); put("amount", amount)
+            })
+            val state = res["state"]?.jsonObject
+            val tokens = state?.get("tokens")?.jsonObject?.get(user)?.jsonPrimitive?.content?.toIntOrNull()
+            if (tokens == null) throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not award tokens.")
+            tokens
+        }
+    }
+
+    // --- Batch C: secrets + journey discoveries (question-room-worker) ---
+    // Best-effort mirrors of the local progress, so finds stay shared
+    // between both phones when online (secrets.js reportDiscovery).
+
+    suspend fun discoveries(user: String): Result<List<String>> = runCatching {
+        api.discoveries(user = user).found
+    }
+
+    suspend fun reportDiscovery(user: String, id: String) {
+        runCatching {
+            api.questionRoomPost(buildJsonObject {
+                put("action", "discover"); put("user", user); put("id", id)
+            })
+        }
+    }
+
+    suspend fun reportRareFind(user: String, emoji: String) {
+        runCatching {
+            api.questionRoomPost(buildJsonObject {
+                put("action", "playful-find"); put("user", user); put("emoji", emoji); put("rare", true)
+            })
+        }
+    }
+
+    // --- Batch C: open-when letters (functions/api/open-when.js) ---
+
+    suspend fun openWhenLetters(): Result<List<OpenWhenLetterApi>> = runCatching {
+        val res = api.openWhen()
+        if (res.error != null && res.letters.isEmpty()) throw IllegalStateException(res.error)
+        res.letters
+    }
+
+    suspend fun editOpenWhenLetter(id: String, body: List<String>): Result<List<OpenWhenLetterApi>> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.openWhenAction(buildJsonObject {
+                put("action", "edit")
+                put("user", user)
+                put("id", id)
+                put("body", buildJsonArray { body.forEach { add(it) } })
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.letters
+        }
+    }
+
+    // --- Batch C: messages / notes (functions/api/notes.js) ---
+
+    suspend fun notes(): Result<NotesResponse> = runCatching { api.notes() }
+
+    suspend fun addNote(title: String, body: String, author: String, sha: String?): Result<NotesResponse> {
+        return runCatching {
+            val res = api.notesAction(buildJsonObject {
+                put("note", buildJsonObject {
+                    put("id", "${System.currentTimeMillis()}-${(0..999999).random()}")
+                    put("title", title)
+                    put("body", body)
+                    put("date", java.time.Instant.now().toString())
+                    put("author", author)
+                })
+                if (sha != null) put("sha", sha)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            api.notes()
+        }
+    }
+
+    suspend fun editNote(id: String, title: String, body: String, sha: String?): Result<NotesResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.notesAction(buildJsonObject {
+                put("action", "edit")
+                put("id", id)
+                put("note", buildJsonObject { put("title", title); put("body", body) })
+                put("currentUser", user)
+                if (sha != null) put("sha", sha)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            api.notes()
+        }
+    }
+
+    suspend fun deleteNote(note: Note, sha: String?): Result<NotesResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.notesAction(buildJsonObject {
+                put("action", "delete")
+                put("id", note.id)
+                put("note", siteJson.encodeToJsonElement(Note.serializer(), note))
+                put("currentUser", user)
+                if (sha != null) put("sha", sha)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            api.notes()
+        }
+    }
+
+    suspend fun setNoteLock(note: Note, lock: Boolean, sha: String?): Result<NotesResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.notesAction(buildJsonObject {
+                put("action", if (lock) "lock" else "unlock")
+                put("id", note.id)
+                put("currentUser", user)
+                if (sha != null) put("sha", sha)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            api.notes()
+        }
+    }
+
+    // --- Batch C: quiet days / apart (functions/api/apart.js) ---
+
+    suspend fun apart(): Result<ApartResponse> = runCatching { api.apart() }
+
+    suspend fun addApart(from: String, until: String, note: String, sha: String?): Result<ApartResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.apartAction(buildJsonObject {
+                put("entry", buildJsonObject {
+                    put("from", from); put("until", until); put("note", note); put("author", user)
+                })
+                if (sha != null) put("sha", sha)
+            })
+            if (!res.ok && res.error != null) throw IllegalStateException(res.error)
+            res
+        }
+    }
+
+    suspend fun deleteApart(id: String, sha: String?): Result<ApartResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.apartAction(buildJsonObject {
+                put("action", "delete"); put("id", id); put("currentUser", user)
+                if (sha != null) put("sha", sha)
+            })
+            if (!res.ok && res.error != null) throw IllegalStateException(res.error)
+            res
+        }
+    }
+
+    // --- Batch C: bathroom tracker (question-room-worker) ---
+    // The worker answers a flip with the updated state and/or the new
+    // event; like the calendar, the app refetches after a write so what
+    // it shows is always the server's record.
+
+    suspend fun bathroom(): Result<BathroomResponse> = runCatching { api.bathroom() }
+
+    suspend fun saveBathroomCheckIn(active: Boolean): Result<BathroomResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "bathroom"); put("user", user); put("active", active)
+            })
+            if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
+            api.bathroom()
+        }
+    }
+
+    suspend fun addBathroomHistorySession(startAt: String, returnAt: String?): Result<BathroomResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "bathroom-history-session")
+                put("user", user)
+                put("startAt", startAt)
+                put("returnAt", returnAt ?: "")
+            })
+            if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
+            api.bathroom()
+        }
+    }
+
+    // --- Batch C: vault (functions/api/vault.js) ---
+    // The blob is opaque; the repository just carries it. Encryption
+    // happens in the screen via logic/VaultCrypto.kt.
+
+    suspend fun vaultBlob(): Result<JsonObject?> = runCatching {
+        val res = api.vault()
+        if (res.error != null) throw IllegalStateException(res.error)
+        res.vault
+    }
+
+    suspend fun saveVaultBlob(blob: JsonObject): Result<Unit> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.vaultAction(buildJsonObject {
+                put("action", "save"); put("vault", blob); put("updatedBy", user)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+        }
+    }
+
+    suspend fun eraseVault(): Result<Unit> = runCatching {
+        val res = api.vaultAction(buildJsonObject { put("action", "erase") })
+        if (res.error != null) throw IllegalStateException(res.error)
+    }
+
+    // --- Batch C: question night (question-night.html) ---
+
+    suspend fun questionNightMeta(user: String): Result<QuestionNightMeta> = runCatching {
+        val res = api.questionNightMeta(user = user)
+        if (res.error != null && res.questionItems.isEmpty()) throw IllegalStateException(res.error)
+        res
+    }
+
+    suspend fun questionNightHistory(): Result<QuestionNightHistoryResponse> = runCatching {
+        api.questionNightHistory()
+    }
+
+    suspend fun questionNightQuestions(sessionDate: String): Result<QuestionNightQuestionsResponse> = runCatching {
+        api.questionNightQuestions(sessionDate = sessionDate)
+    }
+
+    suspend fun addQuestionNightQuestion(body: String): Result<Unit> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "add"); put("question", body); put("author", user)
+            })
+            if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
+        }
+    }
+
+    suspend fun deleteQuestionNightQuestion(id: String): Result<Unit> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "delete"); put("id", id); put("author", user)
+            })
+            if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
+        }
+    }
+
+    suspend fun drawQuestionNight(sessionDate: String): Result<Unit> {
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "draw"); put("sessionDate", sessionDate)
+            })
+            if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
+        }
+    }
+
+    suspend fun answerQuestionNight(sessionDate: String, questionId: String, response: String): Result<Unit> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "answer")
+                put("sessionDate", sessionDate)
+                put("questionId", questionId)
+                put("author", user)
+                put("response", response)
+            })
+            if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
+        }
+    }
+
     private fun requireUser(): String? = sessionStore.user?.takeIf { it.isNotBlank() }
 }
 

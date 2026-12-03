@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.data.createCharlotteApi
+import com.charlotte.luke.nativeapp.ui.AdventScreen
 import com.charlotte.luke.nativeapp.ui.BucketListScreen
 import com.charlotte.luke.nativeapp.ui.CalendarScreen
 import com.charlotte.luke.nativeapp.ui.DateSpinnerScreen
@@ -131,6 +132,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable(Tab.Plant.route) { PlantScreen(repository, user) }
             composable(Tab.Gallery.route) { GalleryScreen(repository) }
             // Full screens reached from hub panels (not bottom tabs).
+            composable("advent") { AdventScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
             composable("spinner") { DateSpinnerScreen() }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
