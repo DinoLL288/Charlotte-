@@ -26,6 +26,7 @@ import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.data.createCharlotteApi
 import com.charlotte.luke.nativeapp.ui.CalendarScreen
+import com.charlotte.luke.nativeapp.ui.DateSpinnerScreen
 import com.charlotte.luke.nativeapp.ui.GalleryScreen
 import com.charlotte.luke.nativeapp.ui.HubScreen
 import com.charlotte.luke.nativeapp.ui.LoginScreen
@@ -108,15 +109,21 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             modifier = Modifier.padding(padding),
         ) {
             composable(Tab.Hub.route) {
-                HubScreen(repository, user, onSignOut = {
-                    repository.signOut()
-                    signedInUser = null
-                })
+                HubScreen(
+                    repository, user,
+                    onSignOut = {
+                        repository.signOut()
+                        signedInUser = null
+                    },
+                    onNavigate = { route -> navController.navigate(route) },
+                )
             }
             composable(Tab.Calendar.route) { CalendarScreen(repository, user) }
             composable(Tab.Mood.route) { MoodScreen(repository, user) }
             composable(Tab.Plant.route) { PlantScreen(repository, user) }
             composable(Tab.Gallery.route) { GalleryScreen(repository) }
+            // Full screens reached from hub panels (not bottom tabs).
+            composable("spinner") { DateSpinnerScreen() }
         }
     }
 }

@@ -1,5 +1,6 @@
 ﻿package com.charlotte.luke.nativeapp.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,7 +55,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun HubScreen(repository: CharlotteRepository, user: String, onSignOut: () -> Unit) {
+fun HubScreen(
+    repository: CharlotteRepository,
+    user: String,
+    onSignOut: () -> Unit,
+    onNavigate: (String) -> Unit = {},
+) {
     var events by remember { mutableStateOf<Map<String, List<CalendarEvent>>>(emptyMap()) }
     var plant by remember { mutableStateOf<PlantResponse?>(null) }
     var trackers by remember { mutableStateOf<TrackersResponse?>(null) }
@@ -198,10 +204,10 @@ fun HubScreen(repository: CharlotteRepository, user: String, onSignOut: () -> Un
                                     trackColor = Color(0xFFDBE8EF),
                                 )
                                 Text(
-                                    toNext?.let { " more water to the next stage" } ?: "Fully grown — tall and sunny!",
+                                    toNext?.let { "$it more water to the next stage" } ?: "Fully grown — tall and sunny!",
                                     color = SiteMuted, fontSize = 13.sp
                                 )
-                                Text(" waters so far", color = SiteMuted, fontSize = 13.sp)
+                                Text("${p.totalWaters} waters so far", color = SiteMuted, fontSize = 13.sp)
                             }
                         }
                     }
@@ -230,6 +236,20 @@ fun HubScreen(repository: CharlotteRepository, user: String, onSignOut: () -> Un
                                 }
                             }
                         }
+                    }
+                }
+            }
+            // Date spinner + Watch together: hub rows like the website's
+            // calm rows (index.html), tapping through to full screens.
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SiteSectionTitle("Plans & dates")
+                    Box(Modifier.clickable { onNavigate("spinner") }) {
+                        SiteRowCard(
+                            title = "Date spinner",
+                            subtitle = "Can't decide what to do? Spin the wheel",
+                            icon = "🎡",
+                        )
                     }
                 }
             }
