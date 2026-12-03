@@ -119,3 +119,42 @@ fun countdownText(at: ZonedDateTime, now: ZonedDateTime = perthNow()): String {
         add("${minutes}m")
     }.joinToString(" ")
 }
+
+data class CountdownWords(val headline: String, val detail: String)
+
+private val countdownDayFormat = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.ENGLISH)
+private val countdownClockFormat = java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH)
+
+// Port of describeCountdown in assets/js/next-up.js — human words for how
+// far away `target` is. Headline is the big countdown, detail names the
+// plan and when it is ("Date night · Sat 5 Dec, 6:00 PM").
+fun describeCountdown(target: NextUp, now: ZonedDateTime = perthNow()): CountdownWords {
+    val diffMs = java.time.Duration.between(now, target.at).toMillis()
+    val whenText = target.at.format(countdownDayFormat) +
+        if (target.startTime.isNotBlank()) ", ${target.at.format(countdownClockFormat)}" else ""
+    val detail = "${target.title} · $whenText"
+    val today = now.toLocalDate()
+    val targetDay = target.at.toLocalDate()
+    val dayDiff = java.time.temporal.ChronoUnit.DAYS.between(today, targetDay)
+    if (dayDiff <= 0) {
+        if (target.startTime.isNotBlank() && diffMs > 0) {
+            val mins = diffMs / 60000
+            if (mins < 60) {
+                return CountdownWords(
+                    headline = "in $mins ${if (mins == 1L) "minute" else "minutes"}",
+                    detail = detail,
+                )
+            }
+            val hours = mins / 60
+            val rem = mins % 60
+            val inText = "in ${hours}h" + if (rem > 0) " ${rem}m" else ""
+            return CountdownWords(
+                headline = "today at ${target.at.format(countdownClockFormat)}",
+                detail = "$detail · $inText",
+            )
+        }
+        return CountdownWords(headline = "Today!", detail = detail)
+    }
+    if (dayDiff == 1L) return CountdownWords(headline = "Tomorrow", detail = detail)
+    return CountdownWords(headline = "in $dayDiff days", detail = detail)
+}
