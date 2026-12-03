@@ -395,6 +395,13 @@ fun HubScreen(
                             icon = "🗝️",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("open-when") }) {
+                        SiteRowCard(
+                            title = "Open when…",
+                            subtitle = "Sealed letters for the moments we can't be right there",
+                            icon = "💌",
+                        )
+                    }
                 }
             }
             // Batch B: the site's Us / Memories / Mood & wins rows
