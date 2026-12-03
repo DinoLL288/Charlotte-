@@ -388,6 +388,13 @@ fun HubScreen(
                             icon = "🎁",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("bucket") }) {
+                        SiteRowCard(
+                            title = "Bucket list",
+                            subtitle = "Things we want to do together",
+                            icon = "🪣",
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }

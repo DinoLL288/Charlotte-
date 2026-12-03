@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.data.createCharlotteApi
+import com.charlotte.luke.nativeapp.ui.BucketListScreen
 import com.charlotte.luke.nativeapp.ui.CalendarScreen
 import com.charlotte.luke.nativeapp.ui.DateSpinnerScreen
 import com.charlotte.luke.nativeapp.ui.GalleryScreen
@@ -130,6 +131,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
             composable("wishlist") { WishlistScreen(repository, user) }
+            composable("bucket") { BucketListScreen(repository, user) }
         }
     }
 }
