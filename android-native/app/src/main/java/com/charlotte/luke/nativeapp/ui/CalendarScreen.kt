@@ -523,3 +523,187 @@ private fun WhatsAppCallCard(
         }
     }
 }
+
+/** One event being added or edited, with its day and position in that day. */
+private data class EditingEvent(
+    val dateKey: String,
+    val index: Int, // position in that day's stored list (-1 when adding)
+    val event: CalendarEvent?,
+) {
+    val isNew: Boolean get() = event == null
+}
+
+private val REPEAT_OPTIONS = listOf(
+    "none" to "No repeat",
+    "daily" to "Daily",
+    "weekly" to "Weekly",
+    "weekdays" to "Weekdays (Mon–Fri)",
+    "monthly" to "Monthly",
+    "every-n-days" to "Every few days…",
+)
+
+/** The website's calendar add/edit form (calendar.html eventModal). */
+@Composable
+private fun EventFormDialog(
+    editing: EditingEvent,
+    user: String,
+    onDismiss: () -> Unit,
+    onDelete: () -> Unit,
+    onSave: (String, kotlinx.serialization.json.JsonObject) -> Unit,
+) {
+    val ev = editing.event
+    var title by remember { mutableStateOf(ev?.title ?: "") }
+    var date by remember { mutableStateOf(editing.dateKey) }
+    var start by remember { mutableStateOf(ev?.startTime ?: "") }
+    var end by remember { mutableStateOf(ev?.endTime ?: "") }
+    var forPerson by remember { mutableStateOf(ev?.forPerson ?: "both") }
+    var repeat by remember { mutableStateOf("none") }
+    var interval by remember { mutableStateOf("2") }
+    var until by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf(ev?.time ?: "") }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    fun save() {
+        if (title.isBlank()) {
+            formError = "Give it a title first."
+            return
+        }
+        val dateKey = runCatching { LocalDate.parse(date.trim()).toString() }.getOrNull()
+        if (dateKey == null) {
+            formError = "Date needs to look like 2026-12-25."
+            return
+        }
+        var repeatBody: kotlinx.serialization.json.JsonObject? = null
+        // A repeat only applies when adding a new event; the server
+        // expands it into one instance per occurrence.
+        if (editing.isNew && repeat != "none") {
+            if (until.isBlank()) {
+                formError = "Choose an \"until\" date for the repeat."
+                return
+            }
+            val untilKey = runCatching { LocalDate.parse(until.trim()).toString() }.getOrNull()
+            if (untilKey == null) {
+                formError = "\"Until\" needs to look like 2026-12-25."
+                return
+            }
+            if (untilKey < dateKey) {
+                formError = "The \"until\" date is before the event date."
+                return
+            }
+            var intervalValue: Int? = null
+            if (repeat == "every-n-days") {
+                intervalValue = interval.toIntOrNull()
+                if (intervalValue == null || intervalValue < 2 || intervalValue > 30) {
+                    formError = "Repeat every 2 to 30 days — pick a whole number in that range."
+                    return
+                }
+            }
+            repeatBody = calendarRepeatBody(repeat, untilKey, intervalValue)
+        }
+        val forValue = if (forPerson == "Luke" || forPerson == "Charlotte") forPerson else "both"
+        onSave(
+            dateKey,
+            calendarEventBody(title, start, end, details, forValue, user, repeatBody),
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (editing.isNew) "Add event" else "Edit event") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = date,
+                    onValueChange = { date = it },
+                    label = { Text("Date (YYYY-MM-DD)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = start,
+                        onValueChange = { start = it },
+                        label = { Text("Start (HH:MM)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = end,
+                        onValueChange = { end = it },
+                        label = { Text("End (HH:MM)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Text("For")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((value, label) in listOf("both" to "Both of us", "Luke" to "Just Luke", "Charlotte" to "Just Charlotte")) {
+                        OutlinedButton(
+                            onClick = { forPerson = value },
+                            enabled = forPerson != value,
+                        ) { Text(label) }
+                    }
+                }
+                if (editing.isNew) {
+                    Text("Repeat")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((value, label) in REPEAT_OPTIONS) {
+                            OutlinedButton(
+                                onClick = { repeat = value },
+                                enabled = repeat != value,
+                            ) { Text(label) }
+                        }
+                    }
+                    if (repeat == "every-n-days") {
+                        OutlinedTextField(
+                            value = interval,
+                            onValueChange = { interval = it },
+                            label = { Text("Repeat every (days, 2–30)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (repeat != "none") {
+                        OutlinedTextField(
+                            value = until,
+                            onValueChange = { until = it },
+                            label = { Text("Repeat until (YYYY-MM-DD)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = details,
+                    onValueChange = { details = it },
+                    label = { Text("Details (optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (formError != null) {
+                    Text(formError!!, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = ::save) { Text("Save") }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!editing.isNew) {
+                    TextButton(onClick = onDelete) { Text("Delete") }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
