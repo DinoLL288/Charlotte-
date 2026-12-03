@@ -1,6 +1,9 @@
 ﻿package com.charlotte.luke.nativeapp.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +22,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -35,13 +39,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.CustomMood
 import com.charlotte.luke.nativeapp.data.MoodEntry
+import com.charlotte.luke.nativeapp.logic.monthGrid
+import com.charlotte.luke.nativeapp.logic.moodStats
+import com.charlotte.luke.nativeapp.logic.moodTrend
 import com.charlotte.luke.nativeapp.logic.perthDateKey
 import com.charlotte.luke.nativeapp.logic.perthToday
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
@@ -49,6 +58,9 @@ import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 import com.charlotte.luke.nativeapp.ui.theme.SiteSectionGold
 import com.charlotte.luke.nativeapp.ui.theme.SiteWash
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 val BUILT_IN_MOODS = listOf(
@@ -63,6 +75,7 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
     val other = if (user == "Luke") "Charlotte" else "Luke"
     var viewing by remember { mutableStateOf(user) }
     var date by remember { mutableStateOf(perthToday()) }
+    var calMonth by remember { mutableStateOf(perthToday().withDayOfMonth(1)) }
     var entries by remember { mutableStateOf<Map<String, Map<String, List<MoodEntry>>>>(emptyMap()) }
     var customs by remember { mutableStateOf<List<CustomMood>>(emptyList()) }
     var selected by remember { mutableStateOf<String?>(null) }
@@ -110,7 +123,12 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
             item { CircularProgressIndicator(color = SiteBlue) }
         } else {
             val todays = entries[viewing]?.get(dateKey).orEmpty()
-            item { SiteSectionTitle("Today's entries") }
+            item {
+                SiteSectionTitle(
+                    if (date == perthToday()) "Today's entries"
+                    else "Entries for ${date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))}",
+                )
+            }
             if (todays.isEmpty()) {
                 item { SiteCard { SiteCardInner { Text("No moods logged this day.", color = SiteMuted) } } }
             } else {
@@ -118,7 +136,10 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
                     SiteCard {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("  intensity ", fontSize = 18.sp, color = SiteNavyHeading)
+                                Text(
+                                    "${entry.mood} ${moodLabel(entry.mood, customs)} · intensity ${entry.intensity}",
+                                    fontSize = 18.sp, color = SiteNavyHeading,
+                                )
                                 if (entry.note.isNotBlank()) Text(entry.note, color = SiteMuted, fontSize = 13.sp)
                             }
                             if (viewing == user && entry.id.isNotBlank()) {
@@ -154,18 +175,18 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
                                         containerColor = if (isSelected) SiteWash else Color.White,
                                     ),
                                     border = androidx.compose.foundation.BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) SiteBlue else Color(0xFFD8E3EA)),
-                                ) { Text("\n", fontSize = 12.sp, lineHeight = 14.sp, color = SiteNavyHeading) }
+                                ) { Text("$emoji\n$label", fontSize = 12.sp, lineHeight = 14.sp, color = SiteNavyHeading) }
                             }
                             items(customs) { custom ->
                                 val isSelected = selected == custom.emoji
                                 OutlinedButton(onClick = { selected = custom.emoji }, shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(containerColor = if (isSelected) SiteWash else Color.White)) {
-                                    Text("\n", fontSize = 12.sp, lineHeight = 14.sp, color = SiteNavyHeading)
+                                    Text("${custom.emoji}\n${custom.name}", fontSize = 12.sp, lineHeight = 14.sp, color = SiteNavyHeading)
                                 }
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text("Intensity: ", color = SiteNavyHeading, fontWeight = FontWeight.SemiBold)
+                        Text("Intensity: ${intensity.toInt()}", color = SiteNavyHeading, fontWeight = FontWeight.SemiBold)
                         Slider(value = intensity, onValueChange = { intensity = it }, valueRange = 1f..5f, steps = 3,
                             colors = SliderDefaults.colors(thumbColor = SiteBlue, activeTrackColor = SiteBlue))
                         OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth(),
@@ -212,16 +233,74 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
                         ) { Text("Add it") }
                         customs.filter { it.author == user }.forEach { custom ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(" ", color = SiteNavyHeading)
+                                Text("${custom.emoji} ${custom.name}", color = SiteNavyHeading)
                                 TextButton(onClick = { scope.launch { repository.deleteCustomMood(custom.id).onSuccess { customs = it } } }) { Text("Remove", color = Color(0xFFA1443A)) }
                             }
                         }
                     }
                 }
+            }
+        }
+
+        // Mood calendar, stats, partner check-in and 30-day trend
+        // (mood.html). These read both people's entries, whatever the
+        // viewing toggle above is set to.
+        if (!loading) {
+            val mine = entries[user].orEmpty()
+            val theirs = entries[other].orEmpty()
+            item {
+                SiteSectionTitle("Mood calendar")
+                MoodCalendarCard(
+                    entriesMine = mine,
+                    entriesTheirs = theirs,
+                    month = calMonth,
+                    onPrevMonth = { calMonth = calMonth.minusMonths(1) },
+                    onNextMonth = { calMonth = calMonth.plusMonths(1) },
+                    onOpenDay = { dayKey ->
+                        // Like mood.html's openDay: jump the log form to
+                        // that day and prefill the latest entry.
+                        date = runCatching { LocalDate.parse(dayKey) }.getOrNull() ?: date
+                        val latest = mine[dayKey]?.lastOrNull()
+                        if (latest != null) {
+                            selected = latest.mood
+                            intensity = latest.intensity.toFloat()
+                            note = latest.note
+                        } else {
+                            selected = null
+                            intensity = 3f
+                            note = ""
+                        }
+                    },
+                )
+            }
+            item {
+                SiteSectionTitle("This month")
+                MoodStatsCard(myEntries = mine)
+            }
+            item {
+                SiteSectionTitle("Partner check-in")
+                PartnerCheckCard(
+                    user = user,
+                    other = other,
+                    myToday = mine[perthDateKey(perthToday())].orEmpty(),
+                    theirEntries = theirs,
+                    labelFor = { emoji -> moodLabel(emoji, customs) },
+                )
+            }
+            item {
+                SiteSectionTitle("30-day trend")
+                MoodTrendCard(myEntries = mine, customs = customs)
                 Spacer(Modifier.height(20.dp))
             }
         }
     }
+}
+
+/** Label for a mood emoji: built-ins first, then custom moods. */
+private fun moodLabel(emoji: String, customs: List<CustomMood>): String {
+    BUILT_IN_MOODS.firstOrNull { it.first == emoji }?.let { return it.second }
+    customs.firstOrNull { it.emoji == emoji }?.let { return it.name }
+    return ""
 }
 
 @Composable
@@ -239,3 +318,194 @@ private fun moodFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = Color.White,
     unfocusedContainerColor = Color.White,
 )
+
+private val moodMonthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+
+/**
+ * The month calendar (mood.html renderCalendar): one cell per day, with
+ * my moods and my partner's moods side by side (mine first, then
+ * theirs — a '·' when only they logged). Tapping a day with moods
+ * opens it in the log form above.
+ */
+@Composable
+private fun MoodCalendarCard(
+    entriesMine: Map<String, List<MoodEntry>>,
+    entriesTheirs: Map<String, List<MoodEntry>>,
+    month: LocalDate,
+    onPrevMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onOpenDay: (String) -> Unit,
+) {
+    val todayKey = perthDateKey(perthToday())
+    val weeks = monthGrid(month.year, month.monthValue)
+    SiteCard {
+        SiteCardInner {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onPrevMonth) { Text("←", color = SiteBlue, fontSize = 18.sp) }
+                Text(
+                    month.format(moodMonthFormat),
+                    fontWeight = FontWeight.Bold,
+                    color = SiteNavyHeading,
+                    fontSize = 18.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                )
+                TextButton(onClick = onNextMonth) { Text("→", color = SiteBlue, fontSize = 18.sp) }
+            }
+            Row(Modifier.fillMaxWidth()) {
+                for (dow in listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")) {
+                    Text(
+                        dow,
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        color = SiteSectionGold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            for (week in weeks) {
+                Row(Modifier.fillMaxWidth()) {
+                    for (cell in week) {
+                        val dateKey = cell.date.toString()
+                        val mine = entriesMine[dateKey].orEmpty()
+                        val theirs = entriesTheirs[dateKey].orEmpty()
+                        val hasMoods = mine.isNotEmpty() || theirs.isNotEmpty()
+                        val mineStr = mine.joinToString("") { it.mood }
+                        val theirsStr = theirs.joinToString("") { it.mood }
+                        val moodsText = (mineStr.ifBlank { "·" }) + if (theirsStr.isNotBlank()) " $theirsStr" else ""
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(62.dp)
+                                .padding(2.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFEFF5F8))
+                                .then(
+                                    if (dateKey == todayKey) Modifier.border(1.dp, SiteSectionGold, RoundedCornerShape(12.dp))
+                                    else Modifier,
+                                )
+                                .then(if (hasMoods) Modifier.clickable { onOpenDay(dateKey) } else Modifier),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(cell.date.dayOfMonth.toString(), color = Color(0xFF7891A1), fontSize = 11.sp)
+                                if (hasMoods) {
+                                    Text(moodsText, fontSize = 16.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "This month" stats (mood.html renderStats). */
+@Composable
+private fun MoodStatsCard(myEntries: Map<String, List<MoodEntry>>) {
+    val stats = moodStats(myEntries, perthToday())
+    SiteCard {
+        SiteCardInner {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MoodStatBox("${stats.loggedDays}", "logged this month", Modifier.weight(1f))
+                    MoodStatBox("${stats.streak}", "day streak", Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MoodStatBox(stats.topMood ?: "—", "most common", Modifier.weight(1f))
+                    MoodStatBox(stats.avgIntensity, "avg. intensity", Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoodStatBox(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFEDF6FB))
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = SiteNavyHeading)
+        Text(label, color = SiteMuted, fontSize = 12.sp)
+    }
+}
+
+/** Partner check-in (mood.html renderPartner). */
+@Composable
+private fun PartnerCheckCard(
+    user: String,
+    other: String,
+    myToday: List<MoodEntry>,
+    theirEntries: Map<String, List<MoodEntry>>,
+    labelFor: (String) -> String,
+) {
+    val latest = theirEntries.entries.sortedByDescending { it.key }.firstOrNull()
+    SiteCard {
+        SiteCardInner {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEFF7FB)).padding(12.dp),
+                ) {
+                    Text("You today", fontWeight = FontWeight.Bold, color = SiteNavyHeading)
+                    val last = myToday.lastOrNull()
+                    Text(
+                        if (last != null) "${last.mood} · ${labelFor(last.mood)} · intensity ${last.intensity} (${myToday.size})"
+                        else "Not logged yet",
+                        color = SiteMuted, fontSize = 14.sp,
+                    )
+                }
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEFF7FB)).padding(12.dp),
+                ) {
+                    Text(other, fontWeight = FontWeight.Bold, color = SiteNavyHeading)
+                    val lastEntry = latest?.value?.lastOrNull()
+                    Text(
+                        if (lastEntry != null && latest != null) {
+                            "${lastEntry.mood} · ${labelFor(lastEntry.mood)} · ${latest.key} (${latest.value.size})"
+                        } else "Not logged yet",
+                        color = SiteMuted, fontSize = 14.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 30-day trend (mood.html renderTrend): top 6 moods with bars. */
+@Composable
+private fun MoodTrendCard(myEntries: Map<String, List<MoodEntry>>, customs: List<CustomMood>) {
+    val trend = moodTrend(myEntries, perthToday())
+    val max = trend.maxOfOrNull { it.count } ?: 1
+    SiteCard {
+        SiteCardInner {
+            if (trend.isEmpty()) {
+                Text("Your 30-day trend will appear after a few check-ins.", color = SiteMuted)
+            } else {
+                trend.forEach { row ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("${row.mood} ${moodLabel(row.mood, customs)}", fontSize = 13.sp, color = SiteNavyHeading, modifier = Modifier.width(90.dp))
+                        LinearProgressIndicator(
+                            progress = { row.count.toFloat() / max.toFloat() },
+                            modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(999.dp)),
+                            color = Color(0xFF73ADD2),
+                            trackColor = Color(0xFFDFEDF5),
+                        )
+                        Text("${row.count}", fontWeight = FontWeight.Bold, color = SiteNavyHeading, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -7,6 +7,8 @@ import com.charlotte.luke.nativeapp.logic.describeWhen
 import com.charlotte.luke.nativeapp.logic.filterIdeas
 import com.charlotte.luke.nativeapp.logic.isDuplicateIdea
 import com.charlotte.luke.nativeapp.logic.monthGrid
+import com.charlotte.luke.nativeapp.logic.moodStats
+import com.charlotte.luke.nativeapp.logic.moodTrend
 import com.charlotte.luke.nativeapp.logic.parseYouTubeId
 import com.charlotte.luke.nativeapp.logic.pickIndex
 import com.charlotte.luke.nativeapp.logic.pickOnThisDay
@@ -261,5 +263,62 @@ class BatchATest {
         // Duration is optional, like the website's empty field.
         val noDuration = calendarCallBody("voice", "", null, "Charlotte")
         assertEquals(null, noDuration["durationMinutes"])
+    }
+
+    // --- Mood stats + trend (mood.html renderStats / renderTrend) ---
+
+    private fun moodMap(vararg days: Pair<String, List<MoodEntry>>) = mapOf(*days)
+
+    @Test
+    fun moodStatsCountDaysStreakTopAndAverage() {
+        val today = LocalDate.of(2026, 12, 3)
+        val entries = moodMap(
+            "2026-12-03" to listOf(MoodEntry(mood = "😊", intensity = 4)),
+            "2026-12-02" to listOf(MoodEntry(mood = "😊", intensity = 2), MoodEntry(mood = "🌙", intensity = 3)),
+            "2026-12-01" to listOf(MoodEntry(mood = "🥰", intensity = 5)),
+            "2026-11-20" to listOf(MoodEntry(mood = "😊", intensity = 3)),
+            // Older than 30 days: outside the window.
+            "2026-10-01" to listOf(MoodEntry(mood = "😢", intensity = 1)),
+        )
+        val stats = moodStats(entries, today)
+        assertEquals(4, stats.loggedDays) // 4 days inside the last 30
+        assertEquals(3, stats.streak) // 1, 2, 3 Dec in a row
+        assertEquals("😊", stats.topMood)
+        assertEquals("3.4", stats.avgIntensity) // (4+2+3+5+3)/5
+    }
+
+    @Test
+    fun moodStreakSkipsTodayWhenNotLogged() {
+        val today = LocalDate.of(2026, 12, 3)
+        val entries = moodMap(
+            "2026-12-02" to listOf(MoodEntry(mood = "😊", intensity = 3)),
+            "2026-12-01" to listOf(MoodEntry(mood = "😊", intensity = 3)),
+        )
+        assertEquals(2, moodStats(entries, today).streak)
+        assertEquals(2, moodStats(entries, today).loggedDays)
+    }
+
+    @Test
+    fun moodStatsEmptyIsHonest() {
+        val stats = moodStats(emptyMap(), LocalDate.of(2026, 12, 3))
+        assertEquals(0, stats.loggedDays)
+        assertEquals(0, stats.streak)
+        assertEquals(null, stats.topMood)
+        assertEquals("—", stats.avgIntensity)
+        assertTrue(moodTrend(emptyMap(), LocalDate.of(2026, 12, 3)).isEmpty())
+    }
+
+    @Test
+    fun moodTrendRanksTopSix() {
+        val today = LocalDate.of(2026, 12, 3)
+        val entries = moodMap(
+            "2026-12-03" to listOf(MoodEntry(mood = "😊", intensity = 3), MoodEntry(mood = "😊", intensity = 4)),
+            "2026-12-02" to listOf(MoodEntry(mood = "🌙", intensity = 2)),
+            "2026-12-01" to listOf(MoodEntry(mood = "😊", intensity = 3), MoodEntry(mood = "🥰", intensity = 5)),
+        )
+        val trend = moodTrend(entries, today)
+        assertEquals("😊", trend[0].mood)
+        assertEquals(3, trend[0].count)
+        assertEquals(3, trend.size)
     }
 }
