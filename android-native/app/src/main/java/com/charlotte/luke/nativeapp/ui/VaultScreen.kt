@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
+import com.charlotte.luke.nativeapp.data.VaultAutoLock
 import com.charlotte.luke.nativeapp.data.siteJson
 import com.charlotte.luke.nativeapp.logic.VAULT_MAX_CIPHERTEXT
 import com.charlotte.luke.nativeapp.logic.VaultBlob
@@ -74,7 +75,8 @@ import kotlinx.serialization.json.put
  * stores an opaque box and nothing readable — the same blob shape the
  * website writes. Setup when there is no safe yet, unlock with the
  * shared passphrase, and it locks itself after 5 idle minutes, like
- * the site. Entries are shared logins: title, username, password,
+ * the site — and the moment the app goes to the background, which the
+ * site never needed to do. Entries are shared logins: title, username, password,
  * notes, with search, copy, reveal, edit, remove, change passphrase
  * and erase.
  */
@@ -290,6 +292,18 @@ fun VaultScreen(repository: CharlotteRepository) {
         openPassphrase = ""
         phase = VaultPhase.LOCK
         status = message
+    }
+
+    // App-wide auto-lock: leaving the app locks the safe at once, on
+    // top of the 5 idle minutes above. The site only ever had the idle
+    // timer — a tab going to the background is still the same page,
+    // but an app left open on a phone is not.
+    LaunchedEffect(Unit) {
+        VaultAutoLock.lockRequests.collect {
+            if (phase == VaultPhase.SAFE) {
+                lockNow("It locked itself when we left the app. Type our passphrase to carry on.")
+            }
+        }
     }
 
     fun saveEntries(list: List<VaultEntry>) {

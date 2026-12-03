@@ -18,12 +18,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.SessionStore
+import com.charlotte.luke.nativeapp.data.VaultAutoLock
 import com.charlotte.luke.nativeapp.data.createCharlotteApi
 import com.charlotte.luke.nativeapp.ui.AdventScreen
 import com.charlotte.luke.nativeapp.ui.ApartScreen
@@ -74,6 +78,17 @@ import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // App-wide vault auto-lock: the moment the app goes to the
+        // background, the safe locks — even though the vault screen
+        // only tracked in-screen idling before. ProcessLifecycleOwner
+        // fires on a real backgrounding, not on a screen rotation.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onStop(owner: LifecycleOwner) {
+                    VaultAutoLock.lockNow()
+                }
+            },
+        )
         val sessionStore = SessionStore(applicationContext)
         val repository = CharlotteRepository(createCharlotteApi(sessionStore), sessionStore)
         setContent {
