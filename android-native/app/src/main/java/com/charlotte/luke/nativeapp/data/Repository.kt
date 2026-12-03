@@ -106,6 +106,28 @@ class CharlotteRepository(
         })
     }
 
+    /**
+     * Drag-to-move (calendar.html drop handler): the same event object,
+     * posted as an update with newDate. The server merges over the
+     * stored event, so kind/callType/duration survive the move, and
+     * the times stay exactly as they were — only the date changes.
+     * Callers must check dragMoveAllowed(ev) first: yearly specials
+     * and quiet days are not draggable, and an event without an id
+     * cannot be moved.
+     */
+    suspend fun moveCalendarEvent(
+        date: String,
+        index: Int,
+        event: CalendarEvent,
+        newDate: String,
+        author: String,
+    ): Result<CalendarResponse> {
+        val id = event.id ?: return Result.failure(
+            IllegalStateException("That event can't be moved."),
+        )
+        return updateCalendarEvent(date, index, id, newDate, moveCalendarEventBody(event, author))
+    }
+
     suspend fun deleteCalendarEvent(date: String, index: Int, id: String?): Result<CalendarResponse> {
         return calendarWrite(buildJsonObject {
             put("action", "delete")
@@ -1276,6 +1298,26 @@ data class ResolvedPhoto(
     val thumbUrl: String,
     val fullUrl: String,
 )
+
+/** The event object a drag-move sends: same event, new date (see moveCalendarEvent). */
+fun moveCalendarEventBody(ev: CalendarEvent, author: String): kotlinx.serialization.json.JsonObject =
+    calendarEventBody(
+        title = ev.title,
+        startTime = ev.startTime,
+        endTime = ev.endTime,
+        details = ev.time,
+        forPerson = ev.forPerson ?: "both",
+        author = author,
+    )
+
+/**
+ * Whether an event can be dragged (calendar.html: only real stored
+ * events — yearly special dates and quiet days are not draggable).
+ * Events without a server id cannot be moved either: the site's drop
+ * handler bails when payload.id is empty.
+ */
+fun dragMoveAllowed(ev: CalendarEvent): Boolean =
+    ev.id != null && !ev.specialDate && !ev.quietDay
 
 /**
  * The event object the website sends in a calendar add/update

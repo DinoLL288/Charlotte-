@@ -3,6 +3,7 @@ package com.charlotte.luke.nativeapp.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,10 +45,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.charlotte.luke.nativeapp.data.CalendarEvent
@@ -53,6 +64,7 @@ import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.calendarCallBody
 import com.charlotte.luke.nativeapp.data.calendarEventBody
 import com.charlotte.luke.nativeapp.data.calendarRepeatBody
+import com.charlotte.luke.nativeapp.data.dragMoveAllowed
 import com.charlotte.luke.nativeapp.logic.formatEventTime
 import com.charlotte.luke.nativeapp.logic.monthGrid
 import com.charlotte.luke.nativeapp.logic.perthDateKey
@@ -66,6 +78,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private val dayFormat = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ENGLISH)
 private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
@@ -83,6 +96,36 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
     var selectedDay by remember { mutableStateOf(perthToday()) }
     val scope = rememberCoroutineScope()
 
+    // --- Batch F2: drag-to-move (calendar.html dragstart/drop) ---
+    // The event being dragged, where the finger is (root coordinates),
+    // and which grid day it is over. Grid cell bounds are recorded by
+    // MonthGridView so a drop can be hit-tested against them.
+    var dragged by remember { mutableStateOf<DraggedEvent?>(null) }
+    var dragPos by remember { mutableStateOf(Offset.Zero) }
+    var dragTarget by remember { mutableStateOf<LocalDate?>(null) }
+    var boxOrigin by remember { mutableStateOf(Offset.Zero) }
+    val cellBounds = remember { mutableStateMapOf<LocalDate, Rect>() }
+    // Stale bounds after a month change would hit-test the wrong days.
+    LaunchedEffect(monthCursor) { cellBounds.clear() }
+
+    fun finishDrag() {
+        val moving = dragged
+        val target = dragTarget
+        dragged = null
+        dragTarget = null
+        if (moving == null || target == null) return
+        if (target.toString() == moving.dateKey) return // dropped back home: no-op, like the site
+        scope.launch {
+            repository.moveCalendarEvent(moving.dateKey, moving.index, moving.event, target.toString(), user)
+                .onSuccess {
+                    events = it.events
+                    selectedDay = target
+                    status = "Moved “${moving.event.title}” to ${target.format(dayFormat)}."
+                }
+                .onFailure { status = it.message ?: "Could not move that event." }
+        }
+    }
+
     fun load() {
         loading = true
         scope.launch {
@@ -95,6 +138,9 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
 
     LaunchedEffect(Unit) { load() }
 
+    Box(
+        Modifier.fillMaxSize().onGloballyPositioned { boxOrigin = it.positionInRoot() },
+    ) {
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -143,6 +189,8 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
                     events = events,
                     monthCursor = monthCursor,
                     selectedDay = selectedDay,
+                    dragTargetDay = dragTarget,
+                    onCellBounds = { date, rect -> cellBounds[date] = rect },
                     onPrevMonth = { monthCursor = monthCursor.minusMonths(1) },
                     onNextMonth = { monthCursor = monthCursor.plusMonths(1) },
                     onSelectDay = { day ->
@@ -160,6 +208,16 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
                     list = selectedList,
                     onEdit = { index, ev -> editing = EditingEvent(selectedDay.toString(), index, ev) },
                     onAdd = { editing = EditingEvent(perthDateKey(selectedDay), -1, null) },
+                    onDragStart = { anchor, day, index, ev ->
+                        dragged = DraggedEvent(day.toString(), index, ev)
+                        dragPos = anchor
+                        dragTarget = null
+                    },
+                    onDragMove = { amount ->
+                        dragPos += amount
+                        dragTarget = cellBounds.entries.firstOrNull { it.value.contains(dragPos) }?.key
+                    },
+                    onDragEnd = ::finishDrag,
                 )
             }
         } else {
@@ -182,6 +240,9 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
         }
         if (!loading && error == null) {
             item {
+                CalendarSyncCard(repository = repository, events = events)
+            }
+            item {
                 WhatsAppCallCard(
                     repository = repository,
                     events = events,
@@ -194,6 +255,33 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
                 )
             }
             item { Spacer(Modifier.height(20.dp)) }
+        }
+    }
+
+        // The dragged event follows the finger (calendar.html has no
+        // floating chip — desktop drag uses the ghost image; on a phone
+        // the chip is the feedback that something is being carried).
+        dragged?.let { moving ->
+            val chipPos = dragPos - boxOrigin
+            Box(
+                Modifier
+                    .offset {
+                        IntOffset(
+                            (chipPos.x - 60).roundToInt(),
+                            (chipPos.y - 24).roundToInt(),
+                        )
+                    }
+                    .shadow(8.dp, RoundedCornerShape(999.dp))
+                    .background(SiteBlue, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    moving.event.title.ifBlank { "Something" },
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                )
+            }
         }
     }
 
@@ -272,6 +360,8 @@ private fun MonthGridView(
     events: Map<String, List<CalendarEvent>>,
     monthCursor: LocalDate,
     selectedDay: LocalDate,
+    dragTargetDay: LocalDate?,
+    onCellBounds: (LocalDate, Rect) -> Unit,
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onSelectDay: (LocalDate) -> Unit,
@@ -307,6 +397,8 @@ private fun MonthGridView(
                         val dayEvents = events[cell.date.toString()].orEmpty()
                         val isToday = cell.date == today
                         val isSelected = cell.date == selectedDay
+                        // The site's .day.drag-over: pale blue fill + blue outline.
+                        val isDropTarget = cell.date == dragTargetDay
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -315,15 +407,24 @@ private fun MonthGridView(
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(
                                     when {
+                                        isDropTarget -> SiteBlue.copy(alpha = 0.18f)
                                         isSelected -> SiteBlue
                                         isToday -> SiteWash
                                         else -> Color.Transparent
                                     },
                                 )
                                 .then(
-                                    if (isToday && !isSelected) Modifier.border(1.dp, SiteSectionGold, RoundedCornerShape(10.dp))
-                                    else Modifier,
+                                    when {
+                                        isDropTarget -> Modifier.border(2.dp, SiteBlue, RoundedCornerShape(10.dp))
+                                        isToday && !isSelected -> Modifier.border(1.dp, SiteSectionGold, RoundedCornerShape(10.dp))
+                                        else -> Modifier
+                                    },
                                 )
+                                .onGloballyPositioned { coords ->
+                                    // Only in-month days are drop targets,
+                                    // like the site's pad cells (no listener).
+                                    if (cell.inMonth) onCellBounds(cell.date, coords.boundsInRoot())
+                                }
                                 .clickable { onSelectDay(cell.date) },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -368,6 +469,9 @@ private fun DayEventsCard(
     list: List<CalendarEvent>,
     onEdit: (Int, CalendarEvent) -> Unit,
     onAdd: (() -> Unit)?,
+    onDragStart: ((Offset, LocalDate, Int, CalendarEvent) -> Unit)? = null,
+    onDragMove: ((Offset) -> Unit)? = null,
+    onDragEnd: (() -> Unit)? = null,
 ) {
     SiteCard {
         SiteCardInner {
@@ -380,37 +484,99 @@ private fun DayEventsCard(
             if (list.isEmpty()) {
                 Text("Nothing on this day.", color = SiteMuted)
             } else {
+                if (onDragStart != null && list.any { dragMoveAllowed(it) }) {
+                    Text(
+                        "Long-press an event, then drag it onto another day to move it.",
+                        color = SiteMuted,
+                        fontSize = 13.sp,
+                    )
+                }
                 // Displayed by start time, but the index passed to the
                 // server is the position in the stored list.
                 for ((index, ev) in list.withIndex().sortedBy { it.value.startTime }) {
-                    val who = when (ev.forPerson) {
-                        "Luke", "Charlotte" -> " · ${ev.forPerson} only"
-                        else -> ""
-                    }
-                    val editable = ev.id != null && !ev.specialDate && !ev.quietDay
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                            .then(
-                                if (editable) Modifier.clickable { onEdit(index, ev) } else Modifier,
-                            ),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            val title = if (ev.kind == "whatsapp-call") "📞 ${ev.title.ifBlank { "WhatsApp call" }}" else ev.title.ifBlank { "Something" }
-                            Text(title, color = SiteNavyHeading, fontWeight = FontWeight.Medium)
-                            val meta = buildString {
-                                append(formatEventTime(ev, day))
-                                append(who)
-                                if (ev.quietDay) append(" · Quiet day 🤍")
-                            }
-                            Text(meta, color = SiteMuted, fontSize = 13.sp)
-                        }
-                    }
+                    EventRow(
+                        day = day,
+                        index = index,
+                        ev = ev,
+                        onEdit = onEdit,
+                        onDragStart = onDragStart,
+                        onDragMove = onDragMove,
+                        onDragEnd = onDragEnd,
+                    )
                 }
             }
         }
     }
 }
+
+/**
+ * One event row. A tap edits (as before); a long-press picks the event
+ * up for a drag-to-move, exactly like the site's draggable event
+ * blocks. Only real stored events drag — yearly specials and quiet
+ * days never appear here as draggable rows (dragMoveAllowed), and
+ * neither do events without a server id.
+ */
+@Composable
+private fun EventRow(
+    day: LocalDate,
+    index: Int,
+    ev: CalendarEvent,
+    onEdit: (Int, CalendarEvent) -> Unit,
+    onDragStart: ((Offset, LocalDate, Int, CalendarEvent) -> Unit)?,
+    onDragMove: ((Offset) -> Unit)?,
+    onDragEnd: (() -> Unit)?,
+) {
+    var rowRect by remember { mutableStateOf(Rect.Zero) }
+    val draggable = onDragStart != null && dragMoveAllowed(ev)
+    val who = when (ev.forPerson) {
+        "Luke", "Charlotte" -> " · ${ev.forPerson} only"
+        else -> ""
+    }
+    val editable = ev.id != null && !ev.specialDate && !ev.quietDay
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .onGloballyPositioned { rowRect = it.boundsInRoot() }
+            .then(
+                if (draggable) {
+                    Modifier.pointerInput(ev.id) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { press ->
+                                onDragStart(rowRect.topLeft + press, day, index, ev)
+                            },
+                            onDrag = { _, amount -> onDragMove?.invoke(amount) },
+                            onDragEnd = { onDragEnd?.invoke() },
+                            onDragCancel = { onDragEnd?.invoke() },
+                        )
+                    }
+                } else Modifier,
+            )
+            .then(
+                if (editable) Modifier.clickable { onEdit(index, ev) } else Modifier,
+            ),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        if (draggable) {
+            Text("⋮⋮", color = SiteMuted, fontSize = 14.sp, modifier = Modifier.padding(end = 6.dp, top = 2.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            val title = if (ev.kind == "whatsapp-call") "📞 ${ev.title.ifBlank { "WhatsApp call" }}" else ev.title.ifBlank { "Something" }
+            Text(title, color = SiteNavyHeading, fontWeight = FontWeight.Medium)
+            val meta = buildString {
+                append(formatEventTime(ev, day))
+                append(who)
+                if (ev.quietDay) append(" · Quiet day 🤍")
+            }
+            Text(meta, color = SiteMuted, fontSize = 13.sp)
+        }
+    }
+}
+
+/** The event currently being dragged to another day. */
+private data class DraggedEvent(
+    val dateKey: String,
+    val index: Int, // position in the source day's stored list
+    val event: CalendarEvent,
+)
 
 /**
  * Log a WhatsApp call (calendar.html tool card). The website cannot read
