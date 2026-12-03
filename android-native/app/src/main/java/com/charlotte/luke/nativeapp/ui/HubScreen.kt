@@ -437,6 +437,20 @@ fun HubScreen(
                             icon = "❓",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("games") }) {
+                        SiteRowCard(
+                            title = "Games",
+                            subtitle = "Four in a Row, Bubble Pop, Color Tap, Ball course, Memory Match, Our Word",
+                            icon = "🎮",
+                        )
+                    }
+                    Box(Modifier.clickable { onNavigate("whiteboard") }) {
+                        SiteRowCard(
+                            title = "Whiteboard",
+                            subtitle = "A shared board to draw on together — squared paper for maths",
+                            icon = "📝",
+                        )
+                    }
                 }
             }
             // Batch B: the site's Us / Memories / Mood & wins rows

@@ -47,6 +47,14 @@ import com.charlotte.luke.nativeapp.ui.StoryScreen
 import com.charlotte.luke.nativeapp.ui.TimelineScreen
 import com.charlotte.luke.nativeapp.ui.VaultScreen
 import com.charlotte.luke.nativeapp.ui.WatchScreen
+import com.charlotte.luke.nativeapp.ui.BallCourseScreen
+import com.charlotte.luke.nativeapp.ui.BubblePopScreen
+import com.charlotte.luke.nativeapp.ui.ColorTapScreen
+import com.charlotte.luke.nativeapp.ui.FourInARowScreen
+import com.charlotte.luke.nativeapp.ui.GamesScreen
+import com.charlotte.luke.nativeapp.ui.MemoryMatchScreen
+import com.charlotte.luke.nativeapp.ui.OurWordScreen
+import com.charlotte.luke.nativeapp.ui.WhiteboardScreen
 import com.charlotte.luke.nativeapp.ui.WouldYouRatherScreen
 import com.charlotte.luke.nativeapp.ui.WishlistScreen
 import com.charlotte.luke.nativeapp.ui.theme.CharlotteLukeTheme
@@ -149,6 +157,16 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("apart") { ApartScreen(repository, user) }
             composable("bathroom") { BathroomScreen(repository, user) }
             composable("question-night") { QuestionNightScreen(repository, user) }
+            // Batch D: games + whiteboard (games.html, ball-course.html,
+            // love-wordle.html, whiteboard.html).
+            composable("games") { GamesScreen(onNavigate = { route -> navController.navigate(route) }) }
+            composable("four-in-a-row") { FourInARowScreen(repository, user) }
+            composable("bubble-pop") { BubblePopScreen(repository, user) }
+            composable("color-tap") { ColorTapScreen() }
+            composable("ball-course") { BallCourseScreen(user) }
+            composable("memory-match") { MemoryMatchScreen(repository, user) }
+            composable("our-word") { OurWordScreen(repository, user) }
+            composable("whiteboard") { WhiteboardScreen(repository, user) }
             composable("spinner") { DateSpinnerScreen() }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }

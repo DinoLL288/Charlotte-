@@ -225,6 +225,14 @@ interface CharlotteApi {
         @Query("view") view: String = "questions",
         @Query("sessionDate") sessionDate: String,
     ): QuestionNightQuestionsResponse
+
+    // --- Batch D: shared whiteboard (functions/api/whiteboard.js) ---
+
+    @GET("api/whiteboard")
+    suspend fun whiteboard(): WhiteboardResponse
+
+    @POST("api/whiteboard")
+    suspend fun whiteboardAction(@Body body: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject
 }
 
 interface GooglePhotosApi {
