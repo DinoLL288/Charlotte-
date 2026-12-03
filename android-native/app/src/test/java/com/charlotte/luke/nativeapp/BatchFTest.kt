@@ -7,6 +7,8 @@ import com.charlotte.luke.nativeapp.data.parseBathroomMessage
 import com.charlotte.luke.nativeapp.data.parseRoomState
 import com.charlotte.luke.nativeapp.data.siteJson
 import com.charlotte.luke.nativeapp.logic.popSoundRate
+import com.charlotte.luke.nativeapp.logic.whiteboardHexToHsv
+import com.charlotte.luke.nativeapp.logic.whiteboardHsvToHex
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -87,5 +89,42 @@ class BatchFTest {
         assertEquals(2.0f, popSoundRate(14), 0.001f)
         assertEquals(2.0f, popSoundRate(100), 0.001f)
         assertEquals(1.0f, popSoundRate(-3), 0.001f)
+    }
+
+    // ---- Whiteboard free-form colour picker (whiteboard.html) ----
+
+    @Test
+    fun hsvToHexKnowsThePrimaries() {
+        assertEquals("#ff0000", whiteboardHsvToHex(0f, 1f, 1f))
+        assertEquals("#00ff00", whiteboardHsvToHex(120f, 1f, 1f))
+        assertEquals("#0000ff", whiteboardHsvToHex(240f, 1f, 1f))
+        assertEquals("#000000", whiteboardHsvToHex(0f, 0f, 0f))
+        assertEquals("#ffffff", whiteboardHsvToHex(0f, 0f, 1f))
+        assertEquals("#808080", whiteboardHsvToHex(0f, 0f, 0.5f))
+    }
+
+    @Test
+    fun hexToHsvKnowsThePrimaries() {
+        val (redH, redS, redV) = whiteboardHexToHsv("#ff0000")
+        assertEquals(0f, redH, 0.001f)
+        assertEquals(1f, redS, 0.001f)
+        assertEquals(1f, redV, 0.001f)
+        val (greenH, _, _) = whiteboardHexToHsv("#00ff00")
+        assertEquals(120f, greenH, 0.001f)
+        val (blueH, _, _) = whiteboardHexToHsv("#0000ff")
+        assertEquals(240f, blueH, 0.001f)
+        val (_, greyS, greyV) = whiteboardHexToHsv("#808080")
+        assertEquals(0f, greyS, 0.001f)
+        assertEquals(128f / 255f, greyV, 0.001f)
+    }
+
+    @Test
+    fun hsvRoundTripKeepsEveryPresetColour() {
+        // Every preset swatch survives hex -> HSV -> hex exactly, so
+        // tapping a preset and sliding the picker agree on the colour.
+        for (hex in listOf("#143f5f", "#2a78a8", "#e56b9d", "#2e9e6b", "#c9a24b", "#222222")) {
+            val (h, s, v) = whiteboardHexToHsv(hex)
+            assertEquals(hex, whiteboardHsvToHex(h, s, v))
+        }
     }
 }

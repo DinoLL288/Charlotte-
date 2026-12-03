@@ -63,6 +63,7 @@ import com.charlotte.luke.nativeapp.ui.GamesScreen
 import com.charlotte.luke.nativeapp.ui.MemoryMatchScreen
 import com.charlotte.luke.nativeapp.ui.OurWordScreen
 import com.charlotte.luke.nativeapp.ui.WhiteboardScreen
+import com.charlotte.luke.nativeapp.ui.WhiteboardFullscreen
 import com.charlotte.luke.nativeapp.ui.WouldYouRatherScreen
 import com.charlotte.luke.nativeapp.ui.WishlistScreen
 import com.charlotte.luke.nativeapp.ui.theme.CharlotteLukeTheme
@@ -105,33 +106,39 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
     }
 
     val user = signedInUser ?: return
+    // The whiteboard's true fullscreen (WhiteboardScreen) hides the
+    // bottom nav and the Scaffold padding too, so the board is
+    // edge-to-edge; everything comes back when it shrinks.
+    val whiteboardFullscreen by WhiteboardFullscreen.isFullscreen
     Scaffold(
         containerColor = SiteCream,
         bottomBar = {
-            NavigationBar(containerColor = Color.White.copy(alpha = 0.96f)) {
-                val backStackEntry by navController.currentBackStackEntryAsState()
-                val current = backStackEntry?.destination?.route?.substringBefore("/")
-                for (tab in Tab.entries) {
-                    val selected = current == tab.route
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Text(tab.icon, fontSize = 20.sp) },
-                        label = { Text(tab.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 11.sp) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = SiteBlue,
-                            selectedTextColor = SiteBlue,
-                            indicatorColor = Color(0xFFEAF4FB),
-                            unselectedIconColor = SiteNavyHeading,
-                            unselectedTextColor = Color(0xFF5C7C93),
-                        ),
-                    )
+            if (!whiteboardFullscreen) {
+                NavigationBar(containerColor = Color.White.copy(alpha = 0.96f)) {
+                    val backStackEntry by navController.currentBackStackEntryAsState()
+                    val current = backStackEntry?.destination?.route?.substringBefore("/")
+                    for (tab in Tab.entries) {
+                        val selected = current == tab.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Text(tab.icon, fontSize = 20.sp) },
+                            label = { Text(tab.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 11.sp) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = SiteBlue,
+                                selectedTextColor = SiteBlue,
+                                indicatorColor = Color(0xFFEAF4FB),
+                                unselectedIconColor = SiteNavyHeading,
+                                unselectedTextColor = Color(0xFF5C7C93),
+                            ),
+                        )
+                    }
                 }
             }
         },
@@ -139,7 +146,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
         NavHost(
             navController = navController,
             startDestination = Tab.Hub.route,
-            modifier = Modifier.padding(padding),
+            modifier = if (whiteboardFullscreen) Modifier else Modifier.padding(padding),
         ) {
             composable(Tab.Hub.route) {
                 HubScreen(
