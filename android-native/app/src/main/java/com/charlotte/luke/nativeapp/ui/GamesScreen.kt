@@ -1,0 +1,83 @@
+package com.charlotte.luke.nativeapp.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
+import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
+
+/**
+ * Games (games.html + the Play section of the site). The site
+ * groups its games under Play / Games; each row opens a full
+ * native screen. Our Word lives here too — the site links it from
+ * the hub under Us, but it is a game all the same.
+ */
+@Composable
+fun GamesScreen(onNavigate: (String) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Text("Games", fontFamily = FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
+            Text("Play together, on one phone — and earn a few love tokens along the way.", color = SiteMuted)
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SiteSectionTitle("Play")
+                Box(Modifier.clickable { onNavigate("four-in-a-row") }) {
+                    SiteRowCard(
+                        title = "Four in a Row",
+                        subtitle = "Drop discs, first to four wins — pick your own disc colours",
+                        icon = "🔴",
+                    )
+                }
+                Box(Modifier.clickable { onNavigate("bubble-pop") }) {
+                    SiteRowCard(
+                        title = "Bubble Pop",
+                        subtitle = "Pop the bubbles as they rise — 60 seconds, combos pay off",
+                        icon = "🫧",
+                    )
+                }
+                Box(Modifier.clickable { onNavigate("color-tap") }) {
+                    SiteRowCard(
+                        title = "Color Tap",
+                        subtitle = "Tap the button matching the WORD, not the ink — 30 seconds",
+                        icon = "🎨",
+                    )
+                }
+                Box(Modifier.clickable { onNavigate("ball-course") }) {
+                    SiteRowCard(
+                        title = "Ball course",
+                        subtitle = "Build a course from stickers, then drop balls and watch them bounce",
+                        icon = "🎢",
+                    )
+                }
+                Box(Modifier.clickable { onNavigate("memory-match") }) {
+                    SiteRowCard(
+                        title = "Memory Match",
+                        subtitle = "Find all six pairs — a match is a token, a full board is five more",
+                        icon = "🃏",
+                    )
+                }
+                Box(Modifier.clickable { onNavigate("our-word") }) {
+                    SiteRowCard(
+                        title = "Our Word",
+                        subtitle = "One shared five-letter word a day — same word for both of you",
+                        icon = "💬",
+                    )
+                }
+            }
+        }
+    }
+}
