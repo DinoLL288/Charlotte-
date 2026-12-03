@@ -381,6 +381,13 @@ fun HubScreen(
                             icon = "🎄",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("wyr") }) {
+                        SiteRowCard(
+                            title = "Would you rather",
+                            subtitle = "One shared question a day — do you match?",
+                            icon = "🤔",
+                        )
+                    }
                 }
             }
             // Batch B: the site's Us / Memories / Mood & wins rows
