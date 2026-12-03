@@ -301,3 +301,164 @@ private fun parseMoodEntry(item: JsonElement): MoodEntry? {
         else -> null
     }
 }
+
+// --- Batch B: journal, wishlist, bucket list, timeline, story, profile ---
+// Shapes from functions/api/journal.js, wishlist.js, bucket-list.js,
+// timeline.js, profile.js, shared-accounts.js, youtube-config.js and
+// question-room-worker/index.js (preferences).
+
+@Serializable
+data class JournalEntry(
+    val id: String = "",
+    val title: String = "",
+    val body: String = "",
+    val author: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class JournalResponse(
+    val ok: Boolean = false,
+    val entries: List<JournalEntry> = emptyList(),
+    val sha: String? = null,
+    val entry: JournalEntry? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class WishlistItem(
+    val id: String = "",
+    val name: String = "",
+    val link: String = "",
+    val price: Double? = null,
+    val addedBy: String = "",
+    val addedAt: String = "",
+    val bought: Boolean = false,
+    val boughtBy: String = "",
+    val boughtAt: String = "",
+)
+
+@Serializable
+data class WishlistResponse(
+    val ok: Boolean = false,
+    val items: List<WishlistItem> = emptyList(),
+    val sha: String? = null,
+    val item: WishlistItem? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class BucketItem(
+    val id: String = "",
+    val text: String = "",
+    val addedBy: String = "",
+    val addedAt: String = "",
+    val done: Boolean = false,
+    val doneAt: String? = null,
+    val doneBy: String = "",
+)
+
+@Serializable
+data class BucketListResponse(
+    val ok: Boolean = false,
+    val items: List<BucketItem> = emptyList(),
+    val sha: String? = null,
+    val item: BucketItem? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class TimelinePhotoRef(
+    val id: String = "",
+    val provider: String = "",
+    val mediaItemId: String = "",
+)
+
+@Serializable
+data class TimelineMoment(
+    val id: String = "",
+    val date: String = "",
+    val title: String = "",
+    val body: String = "",
+    val photo: String = "",
+    val photoRef: TimelinePhotoRef? = null,
+    val author: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class TimelineResponse(
+    val moments: List<TimelineMoment> = emptyList(),
+    val sha: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class TimelineActionResponse(
+    val ok: Boolean = false,
+    val sha: String? = null,
+    val moment: TimelineMoment? = null,
+    val error: String? = null,
+)
+
+/** Profile picture lookup: GET /api/profile?user=… (functions/api/profile.js). */
+@Serializable
+data class ProfileResponse(
+    val ok: Boolean = false,
+    val url: String? = null,
+    val error: String? = null,
+)
+
+/**
+ * Couple preferences (question-room-worker/index.js getPreferences):
+ * GET /api/question-room?view=preferences&user=… returns this object
+ * directly, with the site defaults filled in. POST
+ * {action: "preferences", user, preferences} returns {ok, preferences}.
+ */
+@Serializable
+data class Preferences(
+    val theme: String = "blue",
+    val accent: String = "#347fa3",
+    val reminderLeadDays: Int = 1,
+    val reminderTime: String = "09:00",
+    val textSize: String = "normal",
+    val reducedMotion: Boolean = false,
+    val compactLayout: Boolean = false,
+    val showReactions: Boolean = true,
+    val showPresence: Boolean = true,
+    val homeLayout: String = "calm",
+    val playfulExtras: Boolean = true,
+    val birthdayReminders: Boolean = true,
+)
+
+@Serializable
+data class PreferencesResponse(
+    val ok: Boolean = false,
+    val preferences: Preferences? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class SharedAccount(
+    val id: String = "",
+    val name: String = "",
+    val platform: String = "",
+    val handle: String = "",
+    val profileUrl: String = "",
+    val visibility: String = "",
+    val note: String = "",
+    val updatedBy: String = "",
+    val updatedAt: String = "",
+)
+
+@Serializable
+data class SharedAccountsResponse(
+    val accounts: List<SharedAccount> = emptyList(),
+    val error: String? = null,
+)
+
+@Serializable
+data class YoutubeConfigResponse(
+    val clientId: String = "",
+    val error: String? = null,
+)

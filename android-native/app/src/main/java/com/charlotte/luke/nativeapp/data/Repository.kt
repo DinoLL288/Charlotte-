@@ -1,13 +1,16 @@
 package com.charlotte.luke.nativeapp.data
 
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
@@ -382,6 +385,257 @@ class CharlotteRepository(
                 }
             }
         }
+    }
+
+    // --- Batch B: journal (functions/api/journal.js) ---
+    // Entries: {id, title, body, author, createdAt}, newest first.
+    // Add is {action: "add", user, entry: {title, body}}; delete is
+    // {action: "delete", user, id} and only the author may delete.
+
+    suspend fun journal(): Result<List<JournalEntry>> = runCatching {
+        val res = api.journal()
+        if (res.error != null && res.entries.isEmpty()) throw IllegalStateException(res.error)
+        res.entries
+    }
+
+    suspend fun addJournalEntry(title: String, body: String): Result<List<JournalEntry>> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.journalAction(buildJsonObject {
+                put("action", "add")
+                put("user", user)
+                put("entry", buildJsonObject { put("title", title); put("body", body) })
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.entries
+        }
+    }
+
+    suspend fun deleteJournalEntry(id: String): Result<List<JournalEntry>> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.journalAction(buildJsonObject {
+                put("action", "delete"); put("user", user); put("id", id)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.entries
+        }
+    }
+
+    // --- Batch B: wishlist (functions/api/wishlist.js) ---
+    // Items: {id, name, link, price, addedBy, addedAt, bought, boughtBy,
+    // boughtAt}. Actions: add, bought, remove.
+
+    suspend fun wishlist(): Result<List<WishlistItem>> = runCatching {
+        val res = api.wishlist()
+        if (res.error != null && res.items.isEmpty()) throw IllegalStateException(res.error)
+        res.items
+    }
+
+    suspend fun addWishlistItem(name: String, link: String, price: String): Result<List<WishlistItem>> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.wishlistAction(buildJsonObject {
+                put("action", "add")
+                put("name", name)
+                put("link", link)
+                put("price", price)
+                put("addedBy", user)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.items
+        }
+    }
+
+    suspend fun setWishlistBought(id: String, bought: Boolean): Result<List<WishlistItem>> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.wishlistAction(buildJsonObject {
+                put("action", "bought"); put("id", id); put("bought", bought); put("boughtBy", user)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.items
+        }
+    }
+
+    suspend fun removeWishlistItem(id: String): Result<List<WishlistItem>> {
+        return runCatching {
+            val res = api.wishlistAction(buildJsonObject {
+                put("action", "remove"); put("id", id)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.items
+        }
+    }
+
+    // --- Batch B: bucket list (functions/api/bucket-list.js) ---
+    // Items: {id, text, addedBy, addedAt, done, doneAt, doneBy}.
+    // Actions: add, toggle, remove.
+
+    suspend fun bucketList(): Result<List<BucketItem>> = runCatching {
+        val res = api.bucketList()
+        if (res.error != null && res.items.isEmpty()) throw IllegalStateException(res.error)
+        res.items
+    }
+
+    suspend fun addBucketItem(text: String): Result<List<BucketItem>> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.bucketListAction(buildJsonObject {
+                put("action", "add"); put("text", text); put("addedBy", user)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.items
+        }
+    }
+
+    suspend fun toggleBucketItem(id: String, done: Boolean): Result<List<BucketItem>> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.bucketListAction(buildJsonObject {
+                put("action", "toggle"); put("id", id); put("done", done); put("doneBy", user)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.items
+        }
+    }
+
+    suspend fun removeBucketItem(id: String): Result<List<BucketItem>> {
+        return runCatching {
+            val res = api.bucketListAction(buildJsonObject {
+                put("action", "remove"); put("id", id)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.items
+        }
+    }
+
+    // --- Batch B: timeline (functions/api/timeline.js) ---
+    // Moments: {id, date, title, body, photo, photoRef, author, createdAt},
+    // sorted newest first by date then createdAt (timeline.html).
+    // Add posts {moment: {date, title, body, photo, photoRef, author}};
+    // delete posts {action: "delete", id, currentUser} and only the
+    // author (or Unknown) may delete. A photo is a gallery reference
+    // ({id, provider, mediaItemId?}), resolved to a fresh URL on load.
+
+    suspend fun timeline(): Result<TimelineResponse> = runCatching { api.timeline() }
+
+    suspend fun addTimelineMoment(
+        date: String,
+        title: String,
+        body: String,
+        photoRef: TimelinePhotoRef?,
+    ): Result<TimelineMoment> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.timelineAction(buildJsonObject {
+                put("moment", buildJsonObject {
+                    put("date", date)
+                    put("title", title)
+                    put("body", body)
+                    put("photo", "")
+                    if (photoRef != null) {
+                        put("photoRef", buildJsonObject {
+                            put("id", photoRef.id)
+                            put("provider", photoRef.provider)
+                            if (photoRef.mediaItemId.isNotBlank()) put("mediaItemId", photoRef.mediaItemId)
+                        })
+                    }
+                    put("author", user)
+                })
+            })
+            if (!res.ok || res.moment == null) throw IllegalStateException(res.error ?: "Could not add that moment.")
+            res.moment
+        }
+    }
+
+    suspend fun deleteTimelineMoment(id: String, sha: String?): Result<Unit> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val res = api.timelineAction(buildJsonObject {
+                put("action", "delete")
+                put("id", id)
+                put("currentUser", user)
+                if (sha != null) put("sha", sha)
+            })
+            if (!res.ok) throw IllegalStateException(res.error ?: "Could not delete that moment.")
+        }
+    }
+
+    // --- Batch B: profile (functions/api/profile.js, profile.html) ---
+
+    /** Avatar URL for a person, or null when they have none set. */
+    suspend fun profileAvatarUrl(user: String): Result<String?> = runCatching {
+        api.profile(user).url
+    }
+
+    /** Upload a new avatar the way profile.html does: multipart form. */
+    suspend fun uploadAvatar(
+        user: String,
+        bytes: ByteArray,
+        contentType: String,
+        fileName: String,
+    ): Result<String?> = runCatching {
+        val part = MultipartBody.Part.createFormData(
+            "avatar", fileName, bytes.toRequestBody(contentType.toMediaType())
+        )
+        val userBody = user.toRequestBody("text/plain".toMediaType())
+        val res = api.uploadAvatar(userBody, part)
+        if (res.error != null) throw IllegalStateException(res.error)
+        res.url
+    }
+
+    /** Couple preferences (question-room-worker getPreferences). */
+    suspend fun preferences(user: String): Result<Preferences> =
+        runCatching { api.preferences(user = user) }
+
+    suspend fun savePreferences(user: String, prefs: Preferences): Result<Preferences> {
+        return runCatching {
+            val res = api.preferencesAction(buildJsonObject {
+                put("action", "preferences")
+                put("user", user)
+                put("preferences", siteJson.encodeToJsonElement(Preferences.serializer(), prefs))
+            })
+            if (!res.ok || res.preferences == null) {
+                throw IllegalStateException(res.error ?: "Could not save settings.")
+            }
+            res.preferences
+        }
+    }
+
+    suspend fun sharedAccounts(): Result<List<SharedAccount>> = runCatching {
+        val res = api.sharedAccounts()
+        if (res.error != null && res.accounts.isEmpty()) throw IllegalStateException(res.error)
+        res.accounts
+    }
+
+    suspend fun saveSharedAccounts(accounts: List<SharedAccount>): Result<List<SharedAccount>> {
+        return runCatching {
+            val res = api.sharedAccountsAction(buildJsonObject {
+                put("accounts", siteJson.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(SharedAccount.serializer()), accounts))
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.accounts
+        }
+    }
+
+    suspend fun youtubeClientId(): Result<String> = runCatching {
+        val res = api.youtubeConfig()
+        if (res.error != null) throw IllegalStateException(res.error)
+        res.clientId
+    }
+
+    suspend fun saveYoutubeClientId(clientId: String): Result<String> {
+        return runCatching {
+            val res = api.youtubeConfigAction(buildJsonObject { put("clientId", clientId) })
+            if (res.error != null) throw IllegalStateException(res.error)
+            res.clientId
+        }
+    }
+
+    /** Best-effort server-side logout, like profile.html does. */
+    suspend fun logoutRemote() {
+        runCatching { api.logout() }
     }
 
     private fun requireUser(): String? = sessionStore.user?.takeIf { it.isNotBlank() }

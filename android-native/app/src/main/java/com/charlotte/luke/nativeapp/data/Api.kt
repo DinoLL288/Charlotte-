@@ -7,10 +7,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import retrofit2.http.Body
-import retrofit2.http.GET
-import retrofit2.http.POST
-import retrofit2.http.Query
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 
 const val SITE_BASE_URL = "https://charlotte-3ts.pages.dev/"
 const val ORIGIN_HEADER = "https://charlotte-3ts.pages.dev"
@@ -90,6 +91,66 @@ interface CharlotteApi {
 
     @GET("api/google-auth")
     suspend fun googleAuthStatus(): Map<String, kotlinx.serialization.json.JsonElement>
+
+    // --- Batch B: journal, wishlist, bucket list, timeline, profile ---
+
+    @GET("api/journal")
+    suspend fun journal(): JournalResponse
+
+    @POST("api/journal")
+    suspend fun journalAction(@Body body: kotlinx.serialization.json.JsonObject): JournalResponse
+
+    @GET("api/wishlist")
+    suspend fun wishlist(): WishlistResponse
+
+    @POST("api/wishlist")
+    suspend fun wishlistAction(@Body body: kotlinx.serialization.json.JsonObject): WishlistResponse
+
+    @GET("api/bucket-list")
+    suspend fun bucketList(): BucketListResponse
+
+    @POST("api/bucket-list")
+    suspend fun bucketListAction(@Body body: kotlinx.serialization.json.JsonObject): BucketListResponse
+
+    @GET("api/timeline")
+    suspend fun timeline(): TimelineResponse
+
+    @POST("api/timeline")
+    suspend fun timelineAction(@Body body: kotlinx.serialization.json.JsonObject): TimelineActionResponse
+
+    @GET("api/profile")
+    suspend fun profile(@Query("user") user: String): ProfileResponse
+
+    @Multipart
+    @POST("api/profile")
+    suspend fun uploadAvatar(
+        @Part("user") user: okhttp3.RequestBody,
+        @Part avatar: okhttp3.MultipartBody.Part,
+    ): ProfileResponse
+
+    @GET("api/question-room")
+    suspend fun preferences(
+        @Query("view") view: String = "preferences",
+        @Query("user") user: String,
+    ): Preferences
+
+    @POST("api/question-room")
+    suspend fun preferencesAction(@Body body: kotlinx.serialization.json.JsonObject): PreferencesResponse
+
+    @GET("api/shared-accounts")
+    suspend fun sharedAccounts(): SharedAccountsResponse
+
+    @POST("api/shared-accounts")
+    suspend fun sharedAccountsAction(@Body body: kotlinx.serialization.json.JsonObject): SharedAccountsResponse
+
+    @GET("api/youtube-config")
+    suspend fun youtubeConfig(): YoutubeConfigResponse
+
+    @POST("api/youtube-config")
+    suspend fun youtubeConfigAction(@Body body: kotlinx.serialization.json.JsonObject): YoutubeConfigResponse
+
+    @POST("api/auth/logout")
+    suspend fun logout(): retrofit2.Response<kotlinx.serialization.json.JsonObject>
 }
 
 interface GooglePhotosApi {
