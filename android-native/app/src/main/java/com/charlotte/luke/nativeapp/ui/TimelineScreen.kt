@@ -25,6 +25,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -71,6 +72,7 @@ import kotlinx.coroutines.launch
  * every load, because Google and signed B2 URLs expire. Only the
  * author (or Unknown) may delete a moment.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimelineScreen(repository: CharlotteRepository, user: String) {
     var moments by remember { mutableStateOf<List<TimelineMoment>>(emptyList()) }

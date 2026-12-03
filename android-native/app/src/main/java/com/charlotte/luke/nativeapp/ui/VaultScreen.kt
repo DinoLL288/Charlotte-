@@ -320,7 +320,7 @@ fun VaultScreen(repository: CharlotteRepository) {
     fun saveEntryDialog() {
         if (entryTitle.trim().isBlank()) { status = "Give it a name so we know what it’s for."; return }
         val now = Instant.now().toString()
-        val base = editing ?: VaultEntry(id = UUID.randomUUID().toString(), createdAt = now)
+        val base = editing ?: VaultEntry(id = UUID.randomUUID().toString(), title = "", createdAt = now)
         val cleaned = vaultCleanEntry(
             base.copy(
                 title = entryTitle,
