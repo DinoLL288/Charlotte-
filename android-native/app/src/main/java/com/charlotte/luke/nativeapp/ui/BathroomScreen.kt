@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,13 +31,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.charlotte.luke.nativeapp.data.BATHROOM_ROOM_SESSION_DATE
 import com.charlotte.luke.nativeapp.data.BathroomResponse
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
+import com.charlotte.luke.nativeapp.data.QuestionRoomSocket
+import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.logic.PERTH
 import com.charlotte.luke.nativeapp.logic.bathroomDayKey
 import com.charlotte.luke.nativeapp.logic.bathroomDayLabel
@@ -52,6 +57,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -63,16 +69,22 @@ import kotlinx.coroutines.launch
  * Breaks pair a start with the next return, the leaderboard counts
  * starts per day / month / year / all time, and the history groups
  * breaks by day. Past breaks can be added later with both times.
- * The website also gets live updates over a WebSocket; the native app
- * refreshes when it opens and whenever a check-in is saved, with a
- * refresh button for the rest.
+ * Live updates run over the question-room WebSocket, like the site
+ * (bathroom.js): the screen joins room 2000-01-01, pings every 25s,
+ * and reloads whenever a {type: "bathroom"} message arrives — the
+ * worker broadcasts one to every socket when either of us flips a
+ * check-in or adds a break from earlier. The manual Refresh button
+ * stays as a fallback.
  */
 @Composable
 fun BathroomScreen(repository: CharlotteRepository, user: String) {
+    val context = LocalContext.current
     val today = perthToday()
     var data by remember { mutableStateOf<BathroomResponse?>(null) }
     var loading by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
+    var liveStatus by remember { mutableStateOf("Connecting to live check-ins…") }
+    var connectKey by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var period by remember { mutableStateOf("month") }
     var avatars by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -103,6 +115,51 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
                 .onSuccess { data = it; status = null }
                 .onFailure { status = "Could not load our check-ins" }
             loading = false
+        }
+    }
+
+    // A live update from the other person's phone. The message itself
+    // carries the new status, stats and event, but refetching keeps one
+    // code path with the REST shape — the server's record is the truth,
+    // and the reload is one small GET with no loading spinner.
+    fun reloadLive() {
+        scope.launch {
+            repository.bathroom()
+                .onSuccess { data = it }
+                .onFailure { /* keep the last good check-ins; the next live event retries */ }
+        }
+    }
+
+    // Live sync (bathroom.js): the site opens a socket to room
+    // 2000-01-01, pings every 25s, and merges every {type:
+    // "bathroom"} message — the worker broadcasts one to every socket
+    // when a check-in flips or a break is added from earlier. The
+    // room's presence state and generic "refresh" messages are ignored
+    // here, like on the site.
+    val socket = remember {
+        QuestionRoomSocket(
+            sessionStore = SessionStore(context),
+            onState = { _, _, _ -> },
+            onRefresh = { },
+            onStatus = { value -> scope.launch { liveStatus = value } },
+            onBathroom = { reloadLive() },
+        )
+    }
+    LaunchedEffect(connectKey) {
+        socket.close()
+        socket.connect(user, BATHROOM_ROOM_SESSION_DATE)
+        while (true) {
+            delay(25_000)
+            socket.sendPing()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { socket.close() }
+    }
+    LaunchedEffect(liveStatus) {
+        if (liveStatus.contains("Reconnecting")) {
+            delay(2_500)
+            connectKey += 1
         }
     }
 
@@ -175,6 +232,7 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
         item {
             Text("Bathroom tracker", fontFamily = FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
             Text("One tap when we step away, one tap when we’re back.", color = SiteMuted)
+            Text(liveStatus, color = SiteMuted, fontSize = 13.sp)
             if (status != null) Text(status!!, color = SiteNavyHeading)
             TextButton(onClick = ::load) { Text("Refresh", color = SiteBlue) }
         }
