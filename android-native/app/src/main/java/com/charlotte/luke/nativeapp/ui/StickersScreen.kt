@@ -217,7 +217,9 @@ fun StickersScreen(repository: CharlotteRepository, user: String) {
                     val drag = dragOffsets[placement.id] ?: (0.0 to 0.0)
                     val px = ((placement.x + drag.first) * scaleX).roundToInt()
                     val py = ((placement.y + drag.second) * scaleY).roundToInt()
-                    val half = (20 * placement.size).roundToInt()
+                    // Centre the sticker on its (x, y): half its rendered
+                    // size, in screen px (the Box below is 48*size dp).
+                    val half = with(density) { (24 * placement.size).dp.toPx() }.roundToInt()
                     val isSelected = selectedPlacement == placement.id
                     val def = if (placement.kind == "image") null else findStickerDef(placement.stickerId)
                     val imageSticker = if (placement.kind == "image") imported.find { it.id == placement.stickerId } else null
