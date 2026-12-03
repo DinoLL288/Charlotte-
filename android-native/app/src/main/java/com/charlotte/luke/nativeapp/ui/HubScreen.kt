@@ -430,6 +430,13 @@ fun HubScreen(
                             icon = "🚻",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("question-night") }) {
+                        SiteRowCard(
+                            title = "Question night",
+                            subtitle = "Questions for each other, opened when we’re both here",
+                            icon = "❓",
+                        )
+                    }
                 }
             }
             // Batch B: the site's Us / Memories / Mood & wins rows

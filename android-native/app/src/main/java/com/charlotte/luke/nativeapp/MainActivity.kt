@@ -41,6 +41,7 @@ import com.charlotte.luke.nativeapp.ui.MoodScreen
 import com.charlotte.luke.nativeapp.ui.OpenWhenScreen
 import com.charlotte.luke.nativeapp.ui.PlantScreen
 import com.charlotte.luke.nativeapp.ui.ProfileScreen
+import com.charlotte.luke.nativeapp.ui.QuestionNightScreen
 import com.charlotte.luke.nativeapp.ui.SecretsScreen
 import com.charlotte.luke.nativeapp.ui.StoryScreen
 import com.charlotte.luke.nativeapp.ui.TimelineScreen
@@ -147,6 +148,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("messages") { MessagesScreen(repository, user) }
             composable("apart") { ApartScreen(repository, user) }
             composable("bathroom") { BathroomScreen(repository, user) }
+            composable("question-night") { QuestionNightScreen(repository, user) }
             composable("spinner") { DateSpinnerScreen() }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
