@@ -509,6 +509,20 @@ fun HubScreen(
                     }
                 }
             }
+            // Batch E: love pages, love store, discoveries, videos,
+            // stickers, achievements, stats, rules & info pages.
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SiteSectionTitle("Love & little things")
+                    Box(Modifier.clickable { onNavigate("love") }) {
+                        SiteRowCard(
+                            title = "Our love",
+                            subtitle = "The heart & our little memory",
+                            icon = "🤍",
+                        )
+                    }
+                }
+            }
             item { Spacer(Modifier.height(20.dp)) }
         }
     }

@@ -35,6 +35,7 @@ import com.charlotte.luke.nativeapp.ui.GalleryScreen
 import com.charlotte.luke.nativeapp.ui.HubScreen
 import com.charlotte.luke.nativeapp.ui.JournalScreen
 import com.charlotte.luke.nativeapp.ui.LoginScreen
+import com.charlotte.luke.nativeapp.ui.LoveScreen
 import com.charlotte.luke.nativeapp.ui.MessagesScreen
 import com.charlotte.luke.nativeapp.ui.MilestonesScreen
 import com.charlotte.luke.nativeapp.ui.MoodScreen
@@ -168,6 +169,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("our-word") { OurWordScreen(repository, user) }
             composable("whiteboard") { WhiteboardScreen(repository, user) }
             composable("spinner") { DateSpinnerScreen() }
+            composable("love") { LoveScreen(repository, user) }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
             composable("wishlist") { WishlistScreen(repository, user) }
