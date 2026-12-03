@@ -49,6 +49,22 @@ Command line instead: `cd android-native && ./gradlew assembleDebug`
 The app installs as `com.charlotte.luke.native`, so it sits alongside the
 Capacitor app (`com.charlotte.luke`) instead of replacing it.
 
+## Release build
+
+`versionCode` 2, `versionName` "1.0". The release build is minified
+(`isMinifyEnabled`, `isShrinkResources`) and signed from
+`keystore.properties` at the `android-native/` root (storeFile,
+storePassword, keyAlias, keyPassword) — that file and the keystore
+itself are git-ignored and must be backed up separately; losing the
+keystore means the app can never be updated. Build it with
+`./gradlew assembleRelease` (or Generate Signed App Bundle / APK in
+Android Studio). A release APK is signed with a different key than the
+debug APK, so it will not install over a debug build — uninstall the
+debug app first, then install the release and sign in again.
+
+The UI is styled to match the website (navy/gold, serif headings,
+`ui/SiteComponents.kt` for the shared hero, cards and section titles).
+
 ## Tests
 
 `./gradlew testDebugUnitTest` — parsing tests against the real sample
