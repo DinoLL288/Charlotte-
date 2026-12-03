@@ -1,0 +1,403 @@
+{
+  "events": {
+    "2026-11-03": [
+      {
+        "title": "Testing 1 2",
+        "startTime": "",
+        "time": "i love oyu",
+        "author": "Luke",
+        "date": "01/11/2026, 10:16:41",
+        "id": "b05399b4-b1dd-4110-8b65-f6d4046a03c1"
+      },
+      {
+        "title": "WhatsApp video call",
+        "kind": "whatsapp-call",
+        "callType": "video",
+        "durationMinutes": 610,
+        "initiatedBy": "Luke",
+        "startTime": "",
+        "time": "",
+        "author": "Luke",
+        "date": "2026-11-03T23:33:43.264Z",
+        "id": "1e553742-63d7-48cb-82fb-99fabaf88ba8",
+        "editedBy": "Charlotte",
+        "editedAt": "2026-11-07T00:28:47.078Z"
+      }
+    ],
+    "2026-11-09": [
+      {
+        "title": "TikTok: Dance🙃",
+        "startTime": "08:05",
+        "time": "https://vt.tiktok.com/ZSgckm6qs/",
+        "author": "Charlotte",
+        "date": "2026-11-02T14:30:35.163Z",
+        "source": "tiktok",
+        "sourceId": "b51fcf67-8a9b-44c1-b82e-7a1a053c9de0"
+      }
+    ],
+    "2026-11-02": [
+      {
+        "title": "WhatsApp video call",
+        "kind": "whatsapp-call",
+        "callType": "video",
+        "durationMinutes": 544,
+        "initiatedBy": "Luke",
+        "startTime": "",
+        "time": "",
+        "author": "Luke",
+        "date": "2026-11-02T23:25:55.738Z",
+        "id": "d67dcfd2-716f-4a40-ac84-1eab42f50c4e"
+      }
+    ],
+    "2026-11-04": [
+      {
+        "title": "Love promise: Morning kiss (for Charlotte)",
+        "startTime": "08:05",
+        "author": "Luke",
+        "id": "0dc9075b-af9f-4d1a-a43d-57d90a02bb28",
+        "time": "",
+        "editedBy": "Luke",
+        "editedAt": "2026-11-03T13:53:50.874Z"
+      }
+    ],
+    "2026-11-20": [
+      {
+        "title": "Check eu.org domain approval (charlotte-and-lukes-littleuniverse.eu.org)",
+        "author": "Luke",
+        "time": "",
+        "startTime": "",
+        "id": "add0da47-dcb5-4d31-b463-5ead694c6cf5"
+      },
+      {
+        "title": "test 1 2",
+        "startTime": "",
+        "time": "",
+        "author": "Luke",
+        "date": "20/11/2026, 20:56:50",
+        "id": "a38696bc-ba70-4e1f-a1b6-b806a9c03945"
+      }
+    ],
+    "2026-11-06": [
+      {
+        "title": "WhatsApp video call",
+        "kind": "whatsapp-call",
+        "callType": "video",
+        "durationMinutes": null,
+        "initiatedBy": "Luke",
+        "startTime": "",
+        "time": "",
+        "author": "Luke",
+        "date": "2026-11-07T02:40:18.549Z",
+        "id": "6ecc0f82-a0ed-4fed-b241-7df8446d9a7e"
+      }
+    ],
+    "2026-11-05": [
+      {
+        "title": "WhatsApp video call",
+        "kind": "whatsapp-call",
+        "callType": "video",
+        "durationMinutes": 720,
+        "initiatedBy": "Luke",
+        "startTime": "18:12",
+        "time": "",
+        "author": "Luke",
+        "date": "2026-11-07T02:40:48.099Z",
+        "id": "929cfbb9-be94-403d-9bc5-6c3eab85b842"
+      }
+    ],
+    "2026-11-15": [
+      {
+        "title": "Lukes Job",
+        "startTime": "17:00",
+        "time": "End 8pm",
+        "author": "Luke",
+        "date": "13/11/2026, 06:05:17",
+        "id": "5e707f83-935e-4509-83ae-5c44231af606"
+      }
+    ],
+    "2026-11-21": [
+      {
+        "title": "Luke Job (Not training)",
+        "startTime": "15:00",
+        "time": "break time at 5 30 \nend at 9pm",
+        "author": "Luke",
+        "date": "13/11/2026, 06:06:09",
+        "id": "1dbd476c-2e94-4d47-8e36-d8b6ad447aea"
+      },
+      {
+        "title": "WhatsApp video call",
+        "kind": "whatsapp-call",
+        "callType": "video",
+        "durationMinutes": 1092,
+        "initiatedBy": "Luke",
+        "startTime": "22:44",
+        "time": "",
+        "author": "Luke",
+        "date": "2026-11-22T09:39:52.557Z",
+        "id": "8cdd9534-db37-454a-903b-7c0934803078",
+        "endTime": ""
+      }
+    ],
+    "2026-11-23": [
+      {
+        "title": "Lukes Job",
+        "startTime": "17:00",
+        "time": "",
+        "author": "Luke",
+        "date": "20/11/2026, 08:43:10",
+        "id": "1901723c-1e13-4468-ab67-7dfe9df2e4e2",
+        "endTime": "20:00",
+        "editedBy": "Luke",
+        "editedAt": "2026-11-22T13:45:29.988Z"
+      },
+      {
+        "title": "Wash Hair",
+        "startTime": "21:00",
+        "endTime": "21:01",
+        "time": "",
+        "author": "Luke",
+        "date": "22/11/2026, 21:45:15",
+        "id": "70d67f6f-c19d-450a-93fd-a43a3054d7ce"
+      }
+    ],
+    "2026-11-25": [
+      {
+        "title": "Lukes Job",
+        "startTime": "16:00",
+        "time": "",
+        "author": "Luke",
+        "date": "20/11/2026, 08:43:25",
+        "id": "f14056b4-65cb-45f4-9865-75de844f150a",
+        "endTime": "20:00",
+        "editedBy": "Luke",
+        "editedAt": "2026-11-22T13:45:49.121Z"
+      }
+    ],
+    "2026-11-28": [
+      {
+        "title": "Luke Job (Not training)",
+        "startTime": "15:00",
+        "time": "",
+        "author": "Luke",
+        "date": "20/11/2026, 08:43:42",
+        "id": "e25996f5-cb3e-42fe-96e8-5ec6e174f2ef",
+        "endTime": "21:00",
+        "editedBy": "Luke",
+        "editedAt": "2026-11-27T10:53:58.879Z",
+        "for": "Luke"
+      },
+      {
+        "title": "TikTok: TikTok dance",
+        "author": "Luke",
+        "id": "0e6b0dad-fe2a-4b2c-ae4c-337512af08d1",
+        "startTime": "15:15",
+        "endTime": "",
+        "time": "https://www.tiktok.com/@akiromiii/video/7659448791912942856?q=fendi%20dance&t=1794521208334",
+        "for": "both",
+        "editedBy": "Luke",
+        "editedAt": "2026-12-01T00:41:14.040Z"
+      }
+    ],
+    "2026-11-26": [
+      {
+        "title": "Wash Hair",
+        "startTime": "21:00",
+        "endTime": "21:01",
+        "time": "",
+        "author": "Luke",
+        "date": "22/11/2026, 21:47:03",
+        "id": "981daa61-4e31-45ef-85e3-4188bb01a225"
+      },
+      {
+        "title": "TikTok: TikTok dance",
+        "startTime": "15:15",
+        "time": "https://www.tiktok.com/@akiromiii/video/7659448791912942856?q=fendi%20dance&t=1794521208334",
+        "author": "Luke",
+        "date": "2026-11-20T05:20:18.758Z",
+        "source": "tiktok",
+        "sourceId": "50a2e47e-8421-49a7-b199-30f63229eb12",
+        "id": "b63c8ffe-f1d2-48be-8d06-5f124d4c6800",
+        "endTime": "",
+        "for": "both",
+        "editedBy": "Luke",
+        "editedAt": "2026-12-01T00:40:50.060Z"
+      }
+    ],
+    "2026-11-29": [
+      {
+        "title": "Wash Hair",
+        "startTime": "21:00",
+        "endTime": "21:01",
+        "time": "",
+        "author": "Luke",
+        "date": "22/11/2026, 21:47:47",
+        "id": "39532fec-42de-4f9c-96a1-a6b279de5009",
+        "for": "Luke",
+        "editedBy": "Luke",
+        "editedAt": "2026-11-27T10:54:00.390Z"
+      }
+    ],
+    "2026-12-06": [
+      {
+        "title": "Luke's job shift",
+        "startTime": "16:00",
+        "endTime": "20:30",
+        "time": "",
+        "author": "Luke",
+        "id": "0355cd87-d8fc-41ba-a8ff-1b9b0481e4f8"
+      }
+    ],
+    "2026-12-04": [
+      {
+        "title": "Luke's job shift",
+        "startTime": "16:00",
+        "endTime": "20:00",
+        "time": "",
+        "author": "Luke",
+        "id": "9555a26b-e09c-4420-9ff8-93f21651ab54"
+      },
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "316378b8-cc9b-4cbf-92bb-be873dd8513e",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
+    "2026-12-05": [
+      {
+        "title": "Luke's job shift",
+        "startTime": "14:00",
+        "endTime": "21:00",
+        "time": "Break 6:30 PM - 7:00 PM",
+        "author": "Luke",
+        "id": "74d6bd08-fb8e-479e-9dc6-5e2af56038c2"
+      }
+    ],
+    "2026-11-30": [
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "02247ace-58fd-470d-b254-107e3757808b",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
+    "2026-12-01": [
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "ac8937c7-d569-4d94-b8c6-945ad09fa07b",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
+    "2026-12-02": [
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "ebce1160-ee91-4c86-9a2a-e672ba02b726",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
+    "2026-12-03": [
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "6251648c-455c-4ca8-a8ca-8c6a26d7115b",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
+    "2026-12-07": [
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "f55cc3c8-9983-47c2-8874-40c82be358e9",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
+    "2026-12-08": [
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "c104b1aa-df38-47b9-8d71-d7cfd78523c7",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
+    "2026-12-09": [
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "fa9c296b-45b1-46c8-9b46-e49fbb69d0f2",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
+    "2026-12-10": [
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "add682a7-9097-4b5d-9e3f-9cf773323e17",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
+    "2026-12-11": [
+      {
+        "title": "Charlotte kisses Luke",
+        "author": "Luke",
+        "id": "42ee94ce-c275-4214-975d-f5052c864377",
+        "startTime": "",
+        "endTime": "",
+        "time": ""
+      }
+    ],
+    "2026-12-18": [
+      {
+        "title": "Check eu.org domain approval (charlotte-and-lukes-littleuniverse.eu.org) - email hostmaster if not approved",
+        "author": "Luke",
+        "time": "",
+        "startTime": "",
+        "id": "073c8cc9-c396-40ab-8711-7de86e77f1f3",
+        "endTime": "",
+        "editedBy": "Luke",
+        "editedAt": "2026-11-27T08:50:41.030Z"
+      }
+    ],
+    "2026-12-12": [
+      {
+        "title": "Luke's job shift",
+        "startTime": "14:00",
+        "endTime": "21:00",
+        "time": "Break 5:00 PM - 5:30 PM",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "3b4bccaa-36f4-43ff-9825-b2b3951b6ef5"
+      }
+    ],
+    "2026-12-13": [
+      {
+        "title": "Luke's job shift",
+        "startTime": "16:00",
+        "endTime": "20:30",
+        "time": "",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "d3e20840-2185-40d0-bb82-29433895fdaf"
+      }
+    ]
+  }
+}

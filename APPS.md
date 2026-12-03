@@ -38,6 +38,15 @@ install on your own devices (no App Store). That is all Luke needs.
 
 ## Android
 
+**Native app (this branch):** the Capacitor app above loads the live site
+in a WebView, which is laggy on a low-end phone. This branch also has a
+proper native Android app in `android-native/` — Kotlin + Jetpack Compose,
+no WebView. It signs in like the website and reads the same live API, so
+the calendar, moods, plant and gallery stay up to date. Main screens in
+v1: Hub, Calendar, Mood, Plant, Gallery. See `android-native/README.md`
+for the build steps. It installs as `com.charlotte.luke.native`, alongside
+the Capacitor app instead of replacing it.
+
 **What you need:** Android Studio (free) on any computer, or the Android
 SDK + JDK 17 on the command line.
 

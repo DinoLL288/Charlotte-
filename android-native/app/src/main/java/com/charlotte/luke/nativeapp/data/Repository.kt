@@ -1,0 +1,190 @@
+package com.charlotte.luke.nativeapp.data
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * One place for every call the app makes to the live site.
+ * Nothing here is cached as site content: calendar, moods, plant and gallery
+ * are fetched fresh on open, so what the app shows is always what the
+ * website shows. (B2 photo URLs are pre-signed for 15 minutes, so they are
+ * never stored — see [resolveGalleryPhotos].)
+ */
+class CharlotteRepository(
+    private val api: CharlotteApi,
+    private val sessionStore: SessionStore,
+) {
+    val user: String? get() = sessionStore.user
+
+    /** Sign in exactly like the website does; saves the session cookie. */
+    suspend fun login(user: String, password: String): Result<String> {
+        return try {
+            val response = api.login(mapOf("user" to user, "password" to password))
+            val body = response.body()
+            if (!response.isSuccessful || body?.ok != true) {
+                return Result.failure(IllegalStateException(body?.error ?: "Wrong username or password."))
+            }
+            val setCookie = response.headers().values("Set-Cookie")
+                .firstOrNull { it.startsWith("gallery_session=") }
+                ?.substringAfter("gallery_session=")
+                ?.substringBefore(";")
+            if (setCookie.isNullOrBlank()) {
+                return Result.failure(IllegalStateException("Signed in, but no session came back. Try again."))
+            }
+            sessionStore.user = body.user.ifBlank { user }
+            sessionStore.gallerySession = setCookie
+            Result.success(sessionStore.user ?: user)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun refreshSession(): Boolean {
+        return try {
+            val session = api.session()
+            !session.user.isNullOrBlank()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun signOut() = sessionStore.clear()
+
+    suspend fun calendar(): Result<CalendarResponse> = runCatching { api.calendar() }
+
+    suspend fun plant(): Result<PlantResponse> = runCatching { api.plant() }
+
+    suspend fun waterPlant(): Result<PlantResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching { api.plantAction(mapOf("action" to "water", "user" to user)) }
+    }
+
+    suspend fun renamePlant(name: String): Result<PlantResponse> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching { api.plantAction(mapOf("action" to "rename", "user" to user, "name" to name)) }
+    }
+
+    suspend fun moodEntries(user: String): Result<Map<String, Map<String, List<MoodEntry>>>> {
+        return runCatching {
+            val json = api.moodEntries(user = user)
+            normalizeMoodData(json)
+        }
+    }
+
+    suspend fun saveMood(
+        user: String,
+        date: String,
+        mood: String,
+        intensity: Int,
+        note: String,
+    ): Result<Map<String, Map<String, List<MoodEntry>>>> {
+        return runCatching {
+            val body = buildJsonObject {
+                put("action", "mood")
+                put("user", user)
+                put("date", date)
+                put("mood", mood)
+                put("intensity", intensity)
+                put("note", note)
+            }
+            normalizeMoodData(api.moodAction(body))
+        }
+    }
+
+    suspend fun deleteMood(user: String, date: String, id: String): Result<Map<String, Map<String, List<MoodEntry>>>> {
+        return runCatching {
+            val body = buildJsonObject {
+                put("action", "mood-delete")
+                put("user", user)
+                put("date", date)
+                put("id", id)
+            }
+            normalizeMoodData(api.moodAction(body))
+        }
+    }
+
+    suspend fun customMoods(): Result<List<CustomMood>> =
+        runCatching { api.customMoods().moods }
+
+    suspend fun addCustomMood(emoji: String, name: String): Result<List<CustomMood>> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val body = buildJsonObject {
+                put("action", "add")
+                put("user", user)
+                put("mood", buildJsonObject {
+                    put("emoji", emoji)
+                    put("name", name)
+                })
+            }
+            api.customMoodAction(body).moods
+        }
+    }
+
+    suspend fun deleteCustomMood(id: String): Result<List<CustomMood>> {
+        val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        return runCatching {
+            val body = buildJsonObject {
+                put("action", "delete")
+                put("user", user)
+                put("id", id)
+            }
+            api.customMoodAction(body).moods
+        }
+    }
+
+    suspend fun trackers(): Result<TrackersResponse> = runCatching { api.trackers() }
+
+    /**
+     * Gallery photos with usable image URLs.
+     * B2 photos already carry short-lived signed URLs. Google Photos photos
+     * arrive with empty URLs: mint a token, resolve up to 50 at a time with
+     * batchGet, and drop any tile Google can no longer find.
+     */
+    suspend fun resolveGalleryPhotos(): Result<List<ResolvedPhoto>> {
+        return runCatching {
+            val gallery = api.gallery()
+            val googleIds = gallery.photos
+                .filter { it.provider == "google-photos" && it.mediaItemId.isNotBlank() }
+                .map { it.mediaItemId }
+                .distinct()
+            val baseUrls = if (googleIds.isEmpty()) {
+                emptyMap()
+            } else {
+                val token = api.googleToken(mapOf("action" to "token"))
+                if (token.accessToken.isBlank()) throw IllegalStateException("Google Photos is not connected.")
+                val photosApi = createGooglePhotosApi(token.accessToken)
+                val resolved = mutableMapOf<String, String>()
+                for (chunk in googleIds.chunked(50)) {
+                    val result = photosApi.batchGet(chunk)
+                    for (item in result.mediaItemResults) {
+                        val media = item.mediaItem ?: continue
+                        if (media.baseUrl.isNotBlank()) resolved[media.id] = media.baseUrl
+                    }
+                }
+                resolved
+            }
+            gallery.photos.mapNotNull { photo ->
+                when (photo.provider) {
+                    "google-photos" -> {
+                        val base = baseUrls[photo.mediaItemId] ?: return@mapNotNull null
+                        ResolvedPhoto(photo, thumbUrl = "$base=w400-h400", fullUrl = "$base=d")
+                    }
+                    else -> {
+                        if (photo.url.isBlank() && photo.fullUrl.isBlank()) null
+                        else ResolvedPhoto(photo, thumbUrl = photo.url.ifBlank { photo.fullUrl }, fullUrl = photo.fullUrl.ifBlank { photo.url })
+                    }
+                }
+            }
+        }
+    }
+
+    private fun requireUser(): String? = sessionStore.user?.takeIf { it.isNotBlank() }
+}
+
+data class ResolvedPhoto(
+    val photo: GalleryPhoto,
+    val thumbUrl: String,
+    val fullUrl: String,
+)
