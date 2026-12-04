@@ -1,0 +1,78 @@
+package com.charlotte.luke.nativeapp.data
+
+import android.content.Context
+import com.charlotte.luke.nativeapp.logic.QueuedOp
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+
+/**
+ * Durable offline storage for bathroom + mood only — the same
+ * plain-SharedPreferences + JSON pattern the app already uses for
+ * game state (LocalGameStore), so no new dependency for this alone.
+ * SharedPreferences writes are atomic per edit and survive app
+ * restarts and process death, which is all the outbox needs: a list
+ * of queued writes plus the last-known mood entries and bathroom
+ * state, so both screens still show something with no connection.
+ */
+class OfflineStore(context: Context) {
+    private val prefs = context.getSharedPreferences("charlotte_offline", Context.MODE_PRIVATE)
+
+    fun loadQueue(): List<QueuedOp> {
+        val raw = prefs.getString(QUEUE_KEY, null) ?: return emptyList()
+        return runCatching {
+            siteJson.decodeFromString(ListSerializer(QueuedOp.serializer()), raw)
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveQueue(ops: List<QueuedOp>) {
+        prefs.edit().putString(
+            QUEUE_KEY,
+            siteJson.encodeToString(ListSerializer(QueuedOp.serializer()), ops),
+        ).apply()
+    }
+
+    fun loadCachedMood(): Map<String, Map<String, List<MoodEntry>>>? {
+        val raw = prefs.getString(CACHED_MOOD_KEY, null) ?: return null
+        return runCatching {
+            siteJson.decodeFromString(
+                MapSerializer(
+                    String.serializer(),
+                    MapSerializer(String.serializer(), ListSerializer(MoodEntry.serializer())),
+                ),
+                raw,
+            )
+        }.getOrNull()
+    }
+
+    fun saveCachedMood(entries: Map<String, Map<String, List<MoodEntry>>>) {
+        prefs.edit().putString(
+            CACHED_MOOD_KEY,
+            siteJson.encodeToString(
+                MapSerializer(
+                    String.serializer(),
+                    MapSerializer(String.serializer(), ListSerializer(MoodEntry.serializer())),
+                ),
+                entries,
+            ),
+        ).apply()
+    }
+
+    fun loadCachedBathroom(): BathroomResponse? {
+        val raw = prefs.getString(CACHED_BATHROOM_KEY, null) ?: return null
+        return runCatching { siteJson.decodeFromString(BathroomResponse.serializer(), raw) }.getOrNull()
+    }
+
+    fun saveCachedBathroom(data: BathroomResponse) {
+        prefs.edit().putString(
+            CACHED_BATHROOM_KEY,
+            siteJson.encodeToString(BathroomResponse.serializer(), data),
+        ).apply()
+    }
+
+    companion object {
+        const val QUEUE_KEY = "offline_queue_v1"
+        const val CACHED_MOOD_KEY = "cached_mood_v1"
+        const val CACHED_BATHROOM_KEY = "cached_bathroom_v1"
+    }
+}
