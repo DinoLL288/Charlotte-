@@ -1,9 +1,9 @@
 import Foundation
 import SwiftUI
 
-// Where the app can go. Hub, Mood, Bathroom, Calendar, Plant, Gallery,
-// Whiteboard, Vault and the Games exist; the rest are shown on the hub as
-// "coming soon" and land in later batches.
+// Where the app can go. Every site area has a route now; nothing is
+// left as "coming soon" on the hub except the final batch's pieces
+// (native video upload, in-app update check, offline queue).
 enum AppRoute: Hashable {
     case hub
     case mood
@@ -22,6 +22,20 @@ enum AppRoute: Hashable {
     case ballCourse
     case dateSpinner
     case wouldYouRather
+    case journal
+    case wishlist
+    case timeline
+    case messages
+    case loveStore
+    case achievements
+    case advent
+    case photoOfTheDay
+    case milestones
+    case story
+    case bucketList
+    case onThisDay
+    case secrets
+    case watch
     case comingSoon(String)
 }
 

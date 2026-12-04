@@ -41,6 +41,11 @@ SHARED_SWIFT = [
     "CharlotteLuke/Shared/GamesData.swift",
     "CharlotteLuke/Shared/GamesApi.swift",
     "CharlotteLuke/Shared/TonePlayer.swift",
+    "CharlotteLuke/Shared/Batch4Models.swift",
+    "CharlotteLuke/Shared/Batch4Api.swift",
+    "CharlotteLuke/Shared/Batch4Logic.swift",
+    "CharlotteLuke/Shared/OpenWhenData.swift",
+    "CharlotteLuke/Shared/GalleryUpload.swift",
     "CharlotteLuke/Shared/AppState.swift",
     "CharlotteLuke/Shared/Views/SharedViews.swift",
     "CharlotteLuke/Shared/Views/LoginView.swift",
@@ -63,11 +68,25 @@ SHARED_SWIFT = [
     "CharlotteLuke/Shared/Views/DateSpinnerView.swift",
     "CharlotteLuke/Shared/Views/WouldYouRatherView.swift",
     "CharlotteLuke/Shared/Views/FidgetBallsView.swift",
+    "CharlotteLuke/Shared/Views/JournalView.swift",
+    "CharlotteLuke/Shared/Views/WishlistView.swift",
+    "CharlotteLuke/Shared/Views/BucketListView.swift",
+    "CharlotteLuke/Shared/Views/TimelineView.swift",
+    "CharlotteLuke/Shared/Views/MessagesView.swift",
+    "CharlotteLuke/Shared/Views/LoveStoreView.swift",
+    "CharlotteLuke/Shared/Views/AchievementsView.swift",
+    "CharlotteLuke/Shared/Views/AdventView.swift",
+    "CharlotteLuke/Shared/Views/PhotoOfTheDayView.swift",
+    "CharlotteLuke/Shared/Views/MilestonesView.swift",
+    "CharlotteLuke/Shared/Views/StoryView.swift",
+    "CharlotteLuke/Shared/Views/OnThisDayView.swift",
+    "CharlotteLuke/Shared/Views/SecretsView.swift",
+    "CharlotteLuke/Shared/Views/WatchView.swift",
 ]
 
 IOS_ONLY = ["CharlotteLuke/iOS/CharlotteLukeApp.swift"]
 MAC_ONLY = ["CharlotteLuke/macOS/CharlotteLukeMacApp.swift"]
-TEST_ONLY = ["CharlotteLukeTests/CharlotteLukeTests.swift", "CharlotteLukeTests/GamesTests.swift"]
+TEST_ONLY = ["CharlotteLukeTests/CharlotteLukeTests.swift", "CharlotteLukeTests/GamesTests.swift", "CharlotteLukeTests/Batch4Tests.swift"]
 ASSETS = "CharlotteLuke/Resources/Assets.xcassets"
 PLISTS = ["CharlotteLuke/iOS/Info.plist", "CharlotteLuke/macOS/Info.plist"]
 

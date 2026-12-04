@@ -1,10 +1,9 @@
 import SwiftUI
 
-// Hub — "Our little universe" (index.html). This batch: the hero, the
-// latest moods from /api/trackers, and the tiles for Mood, Bathroom,
-// Calendar, Plant, Gallery, Whiteboard and Vault. Everything else is
-// a greyed-out tile until its batch lands, so the hub already maps
-// the whole site without promising what it can't do yet.
+// Hub — "Our little universe" (index.html). The hero, the latest
+// moods from /api/trackers, and tiles for every site area. Nothing is
+// left greyed out: the final batch only adds the native video upload,
+// the in-app update check and the offline queue.
 struct HubView: View {
     @EnvironmentObject private var appState: AppState
 
@@ -69,9 +68,50 @@ struct HubView: View {
                             HubTile(emoji: "🖼️", title: "Gallery", detail: "Our photos, in albums.")
                         }
                         .buttonStyle(.plain)
-                        ComingSoonTile(emoji: "📖", title: "Journal")
-                        ComingSoonTile(emoji: "🎁", title: "Wishlist")
-                        ComingSoonTile(emoji: "📸", title: "Timeline")
+                        NavigationLink(value: AppRoute.journal) {
+                            HubTile(emoji: "📖", title: "Journal", detail: "Little entries, for future-us.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.wishlist) {
+                            HubTile(emoji: "🎁", title: "Wishlist", detail: "Things we’d love.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.timeline) {
+                            HubTile(emoji: "📸", title: "Timeline", detail: "Our moments, newest first.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.photoOfTheDay) {
+                            HubTile(emoji: "📷", title: "Photo of the day", detail: "One photo, picked by the date.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.milestones) {
+                            HubTile(emoji: "🌟", title: "Milestones", detail: "Our big numbers.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.story) {
+                            HubTile(emoji: "📚", title: "Our Story", detail: "Every chapter, built from our real moments.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.bucketList) {
+                            HubTile(emoji: "🪣", title: "Bucket list", detail: "Someday, together.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.onThisDay) {
+                            HubTile(emoji: "🕰️", title: "On this day", detail: "What we felt on this day, past years.")
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    SiteSectionTitle(text: "Words & letters")
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                        NavigationLink(value: AppRoute.messages) {
+                            HubTile(emoji: "✉️", title: "Messages", detail: "Tiny notes — and the eight Open-when letters.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.secrets) {
+                            HubTile(emoji: "🔑", title: "Secrets journey", detail: "Whispers, a riddle, starlight — and the Grand Journey.")
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     SiteSectionTitle(text: "Play")
@@ -80,7 +120,22 @@ struct HubView: View {
                             HubTile(emoji: "🎮", title: "Games", detail: "Save the heart, Our Word, Four in a Row and more — earn love tokens along the way.")
                         }
                         .buttonStyle(.plain)
-                        ComingSoonTile(emoji: "🎬", title: "Watch together")
+                        NavigationLink(value: AppRoute.watch) {
+                            HubTile(emoji: "🎬", title: "Watch together", detail: "A shared queue — press play in the YouTube app.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.loveStore) {
+                            HubTile(emoji: "💛", title: "Love store", detail: "Spend love tokens on little promises.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.achievements) {
+                            HubTile(emoji: "🏆", title: "Achievements", detail: "Every milestone we reach together.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.advent) {
+                            HubTile(emoji: "🎄", title: "Advent calendar", detail: "One little surprise a day until Christmas.")
+                        }
+                        .buttonStyle(.plain)
                         NavigationLink(value: AppRoute.whiteboard) {
                             HubTile(emoji: "🖊️", title: "Whiteboard", detail: "A shared board to draw on together.")
                         }

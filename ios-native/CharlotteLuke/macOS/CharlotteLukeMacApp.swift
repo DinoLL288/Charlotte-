@@ -74,16 +74,27 @@ private struct MacSidebar: View {
             }
             Section("Memories") {
                 Label("Gallery", systemImage: "photo").tag(AppRoute.gallery)
+                Label("Journal", systemImage: "book").tag(AppRoute.journal)
+                Label("Wishlist", systemImage: "gift").tag(AppRoute.wishlist)
+                Label("Timeline", systemImage: "photo.on.rectangle").tag(AppRoute.timeline)
+                Label("Photo of the day", systemImage: "camera").tag(AppRoute.photoOfTheDay)
+                Label("Milestones", systemImage: "flag").tag(AppRoute.milestones)
+                Label("Our Story", systemImage: "book.pages").tag(AppRoute.story)
+                Label("Bucket list", systemImage: "checkmark.circle").tag(AppRoute.bucketList)
+                Label("On this day", systemImage: "clock.arrow.circlepath").tag(AppRoute.onThisDay)
+            }
+            Section("Words & letters") {
+                Label("Messages", systemImage: "envelope").tag(AppRoute.messages)
+                Label("Secrets journey", systemImage: "key").tag(AppRoute.secrets)
             }
             Section("Play") {
                 Label("Games", systemImage: "gamecontroller").tag(AppRoute.games)
+                Label("Watch together", systemImage: "play.tv").tag(AppRoute.watch)
+                Label("Love store", systemImage: "heart").tag(AppRoute.loveStore)
+                Label("Achievements", systemImage: "trophy").tag(AppRoute.achievements)
+                Label("Advent calendar", systemImage: "gift.fill").tag(AppRoute.advent)
                 Label("Whiteboard", systemImage: "pencil.and.scribble").tag(AppRoute.whiteboard)
                 Label("Vault", systemImage: "lock").tag(AppRoute.vault)
-            }
-            Section("Coming soon") {
-                Label("Journal", systemImage: "book").tag(AppRoute.comingSoon("Journal"))
-                Label("Wishlist", systemImage: "gift").tag(AppRoute.comingSoon("Wishlist"))
-                Label("Watch together", systemImage: "play.tv").tag(AppRoute.comingSoon("Watch together"))
             }
         }
         .listStyle(.sidebar)
@@ -138,6 +149,34 @@ private struct MacDetail: View {
             DateSpinnerView()
         case .wouldYouRather:
             WouldYouRatherView(user: user)
+        case .journal:
+            JournalView(user: user)
+        case .wishlist:
+            WishlistView(user: user)
+        case .timeline:
+            TimelineView(user: user)
+        case .messages:
+            MessagesView(user: user)
+        case .loveStore:
+            LoveStoreView(user: user)
+        case .achievements:
+            AchievementsView(user: user)
+        case .advent:
+            AdventView(user: user)
+        case .photoOfTheDay:
+            PhotoOfTheDayView()
+        case .milestones:
+            MilestonesView(user: user)
+        case .story:
+            StoryView(user: user)
+        case .bucketList:
+            BucketListView(user: user)
+        case .onThisDay:
+            OnThisDayView(user: user)
+        case .secrets:
+            SecretsView(user: user)
+        case .watch:
+            WatchView(user: user)
         case .comingSoon(let title):
             VStack(spacing: 12) {
                 Text(title).font(.siteTitle2).foregroundColor(Site.navyHeading)

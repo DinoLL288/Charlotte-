@@ -10,6 +10,10 @@
 	<string>1</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>youtube</string>
+	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Copy our shared calendar events to this device so they show up in your calendar app.</string>
 	<key>NSCalendarsUsageDescription</key>

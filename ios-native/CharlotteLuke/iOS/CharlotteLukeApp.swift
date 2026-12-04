@@ -65,6 +65,48 @@ struct CharlotteLukeApp: App {
                                 case .wouldYouRather:
                                     WouldYouRatherView(user: user)
                                         .navigationTitle("Would you rather")
+                                case .journal:
+                                    JournalView(user: user)
+                                        .navigationTitle("Journal")
+                                case .wishlist:
+                                    WishlistView(user: user)
+                                        .navigationTitle("Wishlist")
+                                case .timeline:
+                                    TimelineView(user: user)
+                                        .navigationTitle("Timeline")
+                                case .messages:
+                                    MessagesView(user: user)
+                                        .navigationTitle("Messages")
+                                case .loveStore:
+                                    LoveStoreView(user: user)
+                                        .navigationTitle("Love store")
+                                case .achievements:
+                                    AchievementsView(user: user)
+                                        .navigationTitle("Achievements")
+                                case .advent:
+                                    AdventView(user: user)
+                                        .navigationTitle("Advent calendar")
+                                case .photoOfTheDay:
+                                    PhotoOfTheDayView()
+                                        .navigationTitle("Photo of the day")
+                                case .milestones:
+                                    MilestonesView(user: user)
+                                        .navigationTitle("Milestones")
+                                case .story:
+                                    StoryView(user: user)
+                                        .navigationTitle("Our Story")
+                                case .bucketList:
+                                    BucketListView(user: user)
+                                        .navigationTitle("Bucket list")
+                                case .onThisDay:
+                                    OnThisDayView(user: user)
+                                        .navigationTitle("On this day")
+                                case .secrets:
+                                    SecretsView(user: user)
+                                        .navigationTitle("Secrets journey")
+                                case .watch:
+                                    WatchView(user: user)
+                                        .navigationTitle("Watch together")
                                 case .comingSoon(let title):
                                     Text("\(title) is coming in a later update.")
                                         .foregroundColor(Site.muted)

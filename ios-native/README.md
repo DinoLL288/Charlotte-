@@ -39,12 +39,30 @@ ios-native/
                                  # (generated verbatim from the site's lists)
       GamesApi.swift             # playful tokens + Would you rather endpoints
       TonePlayer.swift           # generated game tones (AVAudioEngine)
+      Batch4Models.swift         # journal / wishlist / bucket / timeline /
+                                 # open-when / notes / love store / watch /
+                                 # discoveries
+      Batch4Api.swift            # those endpoints, same shapes as the site
+      Batch4Logic.swift          # Advent, love store, secrets + journey,
+                                 # milestones, achievements, On this day,
+                                 # photo of the day, Our Story, watch sync
+                                 # (pure, tested)
+      OpenWhenData.swift         # the eight Open-when letters, verbatim
+                                 # (Luke's own words, 29 Nov 2026)
+      GalleryUpload.swift        # photo upload: re-encode as JPEG, raw
+                                 # Google Photos upload with progress,
+                                 # register in the gallery
       AppState.swift             # who is signed in, where we are
       Views/                     # Login, Hub, Mood, Bathroom, Calendar, Plant,
                                  # Gallery, Whiteboard, Vault, custom-mood form,
                                  # Games + Save the heart, Our Word, Four in a
                                  # Row, Bubble Pop, Color Tap, Ball course,
-                                 # Date spinner, Would you rather, Fidget balls
+                                 # Date spinner, Would you rather, Fidget balls,
+                                 # Journal, Wishlist, Bucket list, Timeline,
+                                 # Messages (notes + Open-when), Love store,
+                                 # Achievements, Advent, Photo of the day,
+                                 # Milestones, Our Story, On this day, Secrets
+                                 # journey, Watch together
                                  # (+ shared pieces)
     iOS/CharlotteLukeApp.swift   # iPhone + iPad, NavigationStack
     macOS/CharlotteLukeMacApp.swift  # real Mac app: sidebar, Cmd+1/2/3
@@ -169,10 +187,77 @@ are new (the Capacitor app is `com.charlotte.luke`).
   centred heap at the bottom of the screen, max 160 settled balls.
   Native animation, no WebView.
 
+## Remaining site areas (batch 4)
+
+- Journal: entries list + write, same storage as the site
+  (GET/POST /api/journal), delete your own.
+- Wishlist: items list, add, mark bought, remove (GET/POST
+  /api/wishlist), with links and prices.
+- Timeline: moments newest first, add with a date/title/story and an
+  optional gallery photo, delete your own (GET/POST /api/timeline).
+  A moment's photo is a gallery reference, resolved to a fresh URL
+  on load like the site does.
+- Messages: notes (leave, edit, delete, protect/unprotect — the
+  server's rules mirrored so the buttons never lie) plus the eight
+  Open-when letters in Luke's own words, from GET /api/open-when
+  with the built-in copy as the website's own fallback. Luke can
+  edit a letter's wording from the letter sheet.
+- Love store: the site's ten promises at their verbatim costs,
+  bought with the shared playful-token balance (love-buy deducts,
+  then the app adds the "Love promise: … (for …)" calendar event
+  like the site does), pending promises with "Mark done", and
+  Charlotte's kiss-welcome banner (she can toggle it; Luke sees it).
+- Achievements: the site's eighteen badges, verbatim, checked
+  against the same live sources the site reads (notes, photos,
+  tokens + finds, bathroom check-ins, vault, journal, mood days),
+  with the live counts row on top.
+- Advent calendar: the site's 25 surprises in the site's shuffled
+  grid order. A door opens on its day and stays open after that;
+  opened doors are saved on this device only, like the site's
+  localStorage. Token doors award their tokens once — re-opening
+  never pays twice.
+- Photo of the day: one gallery photo per day, picked with the
+  same FNV-1a hash of the Perth date key, so both phones see the
+  same photo.
+- Milestones: days together since 26 Oct 2026, the next round-number
+  milestone, current/longest mood streaks, and totals (moods,
+  calendar events, photos, journal entries) — all computed live
+  from real stored data, never invented.
+- Our Story: a timeline built live from timeline moments, calendar
+  events, one mood marker per month, gallery photos and fixed
+  milestones — same sources and same skip rules as story.js
+  (no calls, quiet days, shifts, test events). Share copies the
+  site's share text.
+- Bucket list: items, add, check off, remove (GET/POST
+  /api/bucket-list), done and still-to-do grouped.
+- On this day: a look back at real memories from past years —
+  moods and gallery photos. Same month-day in a past year wins,
+  otherwise the most recent past memory, labelled honestly
+  ("a year ago today", "last week", …). It never invents a memory.
+- Secrets journey: the three whispers, the riddle (its lines are
+  the whispers), the five glimmers of starlight, same three stages
+  as the site — tiles in a grid instead of shimmering spots over a
+  picture. Progress is saved on this device and mirrored to the
+  server best-effort via the question-room 'discover' action.
+  The Grand Journey lives here too: all five clues in one place
+  (the site shows one gold key per page; the app has no floating
+  key), same riddles, answers, words and final message.
+- Watch together: the shared queue + now-playing state
+  (/api/watch-together), polled fast while playing, slower when
+  idle. No embedded player — Google killed the Android Player API
+  in May 2023, so like the Android app it opens the YouTube app at
+  the shared sync position (`t=` parameter, `youtube://` deep link
+  when the app is installed) and broadcasts the play press so the
+  other phone can follow along.
+- Gallery photo upload: pick from Photos (PHPicker), choose albums
+  (or make a new one), and it saves to our shared Google Photos
+  account with a real progress bar, then registers in the gallery
+  — the website's own upload flow. Photos are re-encoded as JPEG
+  on-device first (iPhone photos arrive as HEIC, which the site
+  rejects). Video upload is still on the website.
+
 ## Deliberately not in this batch
 
-Journal, wishlist, timeline, watch together, messages/Open when,
-love store, achievements, Advent, photo of the day, milestones, Our
-Story, bucket list, On this day, Secrets journey, video upload,
-update check, offline queue, full Mac polish. They come as later
-batches on this same branch, reusing the data layer here.
+Native video upload, in-app update check, offline queue for
+mood/bathroom, full Mac polish, final README/docs pass. They come
+as the final batch on this same branch.
