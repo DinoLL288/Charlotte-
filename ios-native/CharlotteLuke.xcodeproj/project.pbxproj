@@ -36,10 +36,12 @@
 				SWIFT_OPTIMIZATION_LEVEL = -Onone;
 			}; name = Debug;};
 		0A5E7792738CBBAE8FBA59ED /* ApiClient.swift */ = {isa = PBXBuildFile; fileRef = CAD1EE98E448CBC48D3F56D1 /* ApiClient.swift */;};
+		0CF07E226423C1D37671B397 /* BallCourseView.swift */ = {isa = PBXBuildFile; fileRef = F7FF2A808372FF5E05A20610 /* BallCourseView.swift */;};
 		0E36CF361CD4CB5D811C0BEC /* Build configuration list for PBXNativeTarget "CharlotteLuke" */ = {isa = XCConfigurationList; buildConfigurations = (
 				A6C5144D1EC4B2A88F43613E /* Debug */,
 				548D4E40E94B46080B907EF1 /* Release */,
 			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		0EAC200AAF89245FAA8914F1 /* GamesData.swift */ = {isa = PBXBuildFile; fileRef = 974CA09DC6766CE3C0D91CE3 /* GamesData.swift */;};
 		0F073129014B4D6C7D19BB5E /* macOS */ = {isa = PBXGroup; children = (
 				8C3A7897EC00E570191E6CA1 /* CharlotteLukeMacApp.swift */,
 				623C005A511BE099905F042F /* Info.plist */,
@@ -47,11 +49,13 @@
 		10A7FF6012F893F3A7CD22F5 /* QuestionRoomSocket.swift */ = {isa = PBXBuildFile; fileRef = 2BE7873B8C320B4F6A9F4A4C /* QuestionRoomSocket.swift */;};
 		11A8610A5B26FD9B602FECEB /* CharlotteLukeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharlotteLukeTests.swift; sourceTree = "<group>";};
 		121D3FC8B95E961BA7E7B2DA /* PhotoCutout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCutout.swift; sourceTree = "<group>";};
+		127DC8F03B0851A0EE77ABDE /* GamesLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamesLogic.swift; sourceTree = "<group>";};
 		13378060FE7E2643E7EC7985 /* CustomMoodLogic.swift */ = {isa = PBXBuildFile; fileRef = A265E5FEA24FF87D8CBB9660 /* CustomMoodLogic.swift */;};
 		146DFA293D47D3F755684E1F /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = System/Library/Frameworks/XCTest.framework; sourceTree = SDKROOT;};
 		1628B0F0BA035311FF21DBB7 /* CharlotteLukeTests.swift */ = {isa = PBXBuildFile; fileRef = 11A8610A5B26FD9B602FECEB /* CharlotteLukeTests.swift */;};
 		172A3FA932888ECE96B7D2C3 /* VaultCrypto.swift */ = {isa = PBXBuildFile; fileRef = 681800EAE875A93CA9A1421C /* VaultCrypto.swift */;};
 		17598CB1AF5FBB97B023D45A /* CalendarSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSync.swift; sourceTree = "<group>";};
+		17F8B1D68E769633A6A88430 /* GamesData.swift */ = {isa = PBXBuildFile; fileRef = 974CA09DC6766CE3C0D91CE3 /* GamesData.swift */;};
 		18428567158B2D3273DD33B9 /* Resources CharlotteLukeMac */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 				BBA2E10FF1ACE9B482EF72EC /* Assets.xcassets */,
 			); runOnlyForDeploymentPostprocessing = 0;};
@@ -70,9 +74,12 @@
 			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
 		1F931AE4FFB1E59266F5FFA7 /* VaultView.swift */ = {isa = PBXBuildFile; fileRef = 9D3699724E218891B113C1E3 /* VaultView.swift */;};
 		26F07D651BDEE6138076E0CC /* SessionStore.swift */ = {isa = PBXBuildFile; fileRef = 52F4126D503DBA7A74670E77 /* SessionStore.swift */;};
+		285A38A3125B22FFDC3256CD /* BubblePopView.swift */ = {isa = PBXBuildFile; fileRef = C1007DE889D88D36DD5E5254 /* BubblePopView.swift */;};
+		28B62917F12F67BE6567F788 /* FidgetBallsView.swift */ = {isa = PBXBuildFile; fileRef = E9279D9AAFEA96559F6B080E /* FidgetBallsView.swift */;};
 		28DD89046B5420BC30E5B1A6 /* HubView.swift */ = {isa = PBXBuildFile; fileRef = 8D708449D5F4DD28B9668951 /* HubView.swift */;};
 		293FD433A712FECF8DC461E8 /* LoginView.swift */ = {isa = PBXBuildFile; fileRef = 74276DAD46836BC94DE02FE0 /* LoginView.swift */;};
 		2A0D8305C2DDB83BF88649DC /* CharlotteLukeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CharlotteLukeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+		2B1C0303F82427D27F03DE5E /* FourInARowView.swift */ = {isa = PBXBuildFile; fileRef = C0AC32FD4592EEB17A879D0C /* FourInARowView.swift */;};
 		2BE7873B8C320B4F6A9F4A4C /* QuestionRoomSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionRoomSocket.swift; sourceTree = "<group>";};
 		2C1C32F5AB967FFB5BCF6F94 /* PlantView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlantView.swift; sourceTree = "<group>";};
 		2F3A6B1E78F896718625FF06 /* Products */ = {isa = PBXGroup; children = (
@@ -81,12 +88,14 @@
 				2A0D8305C2DDB83BF88649DC /* CharlotteLukeTests.xctest */,
 			); sourceTree = "<group>";};
 		3079126748433CDA862DD362 /* MoodView.swift */ = {isa = PBXBuildFile; fileRef = 3122F9F737ABBC8BF5BA1BB4 /* MoodView.swift */;};
+		30CED2F508527E16473D17F2 /* FidgetBallsView.swift */ = {isa = PBXBuildFile; fileRef = E9279D9AAFEA96559F6B080E /* FidgetBallsView.swift */;};
 		30F1960D1516E241F56ABE36 /* GalleryLogic.swift */ = {isa = PBXBuildFile; fileRef = B76C608983DE09DC3E3E733E /* GalleryLogic.swift */;};
 		3122F9F737ABBC8BF5BA1BB4 /* MoodView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodView.swift; sourceTree = "<group>";};
 		325B5526CDD8471464441063 /* HubView.swift */ = {isa = PBXBuildFile; fileRef = 8D708449D5F4DD28B9668951 /* HubView.swift */;};
 		33E49F8EF8680A9093E2F65F /* WhiteboardLogic.swift */ = {isa = PBXBuildFile; fileRef = CF672E71C5BA1B4C2EEC7C64 /* WhiteboardLogic.swift */;};
 		35CA6F975ADB674AAB2D1B3E /* XCTest.framework */ = {isa = PBXBuildFile; fileRef = 146DFA293D47D3F755684E1F /* XCTest.framework */;};
 		37007D057C111312D7790895 /* CustomMoodLogic.swift */ = {isa = PBXBuildFile; fileRef = A265E5FEA24FF87D8CBB9660 /* CustomMoodLogic.swift */;};
+		37A60FC5893B9C4E2AF2DB0E /* DateSpinnerView.swift */ = {isa = PBXBuildFile; fileRef = 61893D1B437A1DB206A2C517 /* DateSpinnerView.swift */;};
 		38DF21AEF4612506D6BE5CBE /* Views */ = {isa = PBXGroup; children = (
 				966792C2FADF3A8B6F76A018 /* SharedViews.swift */,
 				74276DAD46836BC94DE02FE0 /* LoginView.swift */,
@@ -99,9 +108,20 @@
 				B7A4017E5CF0F7464DE29AA3 /* WhiteboardView.swift */,
 				9D3699724E218891B113C1E3 /* VaultView.swift */,
 				C5A18F4E4961751F969184CD /* CustomMoodForm.swift */,
+				E781CC5F99413A23CC7E40BA /* GamesView.swift */,
+				C2D2F3FE2188AE7E5F3B23DE /* SaveTheHeartView.swift */,
+				82D9524AE711E0B3285B0CDB /* OurWordView.swift */,
+				C0AC32FD4592EEB17A879D0C /* FourInARowView.swift */,
+				C1007DE889D88D36DD5E5254 /* BubblePopView.swift */,
+				64964FC3242F3E988CB69ABF /* ColorTapView.swift */,
+				F7FF2A808372FF5E05A20610 /* BallCourseView.swift */,
+				61893D1B437A1DB206A2C517 /* DateSpinnerView.swift */,
+				4EED96AC4BCF7DD364910E93 /* WouldYouRatherView.swift */,
+				E9279D9AAFEA96559F6B080E /* FidgetBallsView.swift */,
 			); path = Views; sourceTree = "<group>";};
 		39DBC8F8397EEB0CC91DB527 /* PlantLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlantLogic.swift; sourceTree = "<group>";};
 		39F11AE0D93B095E79C60766 /* PlantView.swift */ = {isa = PBXBuildFile; fileRef = 2C1C32F5AB967FFB5BCF6F94 /* PlantView.swift */;};
+		3F77EE08D81B82ED7E6391BE /* WouldYouRatherView.swift */ = {isa = PBXBuildFile; fileRef = 4EED96AC4BCF7DD364910E93 /* WouldYouRatherView.swift */;};
 		43A40DFD8B57D1A599440DD4 /* PhotoCutout.swift */ = {isa = PBXBuildFile; fileRef = 121D3FC8B95E961BA7E7B2DA /* PhotoCutout.swift */;};
 		455BD6EAEAD8171EAD869130 /* SessionStore.swift */ = {isa = PBXBuildFile; fileRef = 52F4126D503DBA7A74670E77 /* SessionStore.swift */;};
 		45D9CBF90FE33EC43E46B044 /* SessionStore.swift */ = {isa = PBXBuildFile; fileRef = 52F4126D503DBA7A74670E77 /* SessionStore.swift */;};
@@ -133,9 +153,11 @@
 				185A6A0C74FB60D34DCD51FC /* CharlotteLukeMac */,
 				5968FB6033AE235A6A59FF7A /* CharlotteLukeTests */,
 			);};
+		478CB0A9E111C85782138245 /* FidgetBallsView.swift */ = {isa = PBXBuildFile; fileRef = E9279D9AAFEA96559F6B080E /* FidgetBallsView.swift */;};
 		47DF554E72AFCD56D150840C /* CharlotteLuke.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CharlotteLuke.app; sourceTree = BUILT_PRODUCTS_DIR;};
 		480E69B78211DC0FF184E456 /* SharedViews.swift */ = {isa = PBXBuildFile; fileRef = 966792C2FADF3A8B6F76A018 /* SharedViews.swift */;};
 		4856A4DEF96233D66397D83A /* Theme.swift */ = {isa = PBXBuildFile; fileRef = B96989CCC11562A3CED3F1AC /* Theme.swift */;};
+		48813C117D84C5F1A694BA8B /* DateSpinnerView.swift */ = {isa = PBXBuildFile; fileRef = 61893D1B437A1DB206A2C517 /* DateSpinnerView.swift */;};
 		4A43692AD8BCEEB8B727C85B /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -159,11 +181,13 @@
 				SWIFT_OPTIMIZATION_LEVEL = -Onone;
 			}; name = Debug;};
 		4B05766C0877F99841A35FF3 /* PlantLogic.swift */ = {isa = PBXBuildFile; fileRef = 39DBC8F8397EEB0CC91DB527 /* PlantLogic.swift */;};
+		4EED96AC4BCF7DD364910E93 /* WouldYouRatherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WouldYouRatherView.swift; sourceTree = "<group>";};
 		518DA81DB9B99529C0C0AEBE /* main */ = {isa = PBXGroup; children = (
 				B2D5844E035FF568F198FE68 /* CharlotteLuke */,
 				F62FB5C5E3A66EAADC75B317 /* CharlotteLukeTests */,
 				2F3A6B1E78F896718625FF06 /* Products */,
 			); sourceTree = "<group>";};
+		51D08110BB2175B76DBCDDCA /* GamesApi.swift */ = {isa = PBXBuildFile; fileRef = 998CD5EC287B8A5FBB4D21FE /* GamesApi.swift */;};
 		523FC3455AD705E125544D5E /* CalendarLogic.swift */ = {isa = PBXBuildFile; fileRef = 613EC82D7611CF68EF85FDA2 /* CalendarLogic.swift */;};
 		52F4126D503DBA7A74670E77 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>";};
 		534FEAD19371150ACF2367AC /* CalendarView.swift */ = {isa = PBXBuildFile; fileRef = 069E22B60CC403D5F427D843 /* CalendarView.swift */;};
@@ -202,6 +226,8 @@
 				D613F2E74D8AACFD71B2235A /* Resources */,
 			); buildRules = (); dependencies = (); name = CharlotteLukeTests; productName = CharlotteLukeTests; productReference = 2A0D8305C2DDB83BF88649DC /* CharlotteLukeTests.xctest */; productType = "com.apple.product-type.bundle.unit-test";};
 		5ADB30D64D09B72F5962AFD6 /* CustomMoodForm.swift */ = {isa = PBXBuildFile; fileRef = C5A18F4E4961751F969184CD /* CustomMoodForm.swift */;};
+		5BCCEF9471993D41125B58C5 /* SaveTheHeartView.swift */ = {isa = PBXBuildFile; fileRef = C2D2F3FE2188AE7E5F3B23DE /* SaveTheHeartView.swift */;};
+		5C69772B0E664FCD84A07145 /* GamesData.swift */ = {isa = PBXBuildFile; fileRef = 974CA09DC6766CE3C0D91CE3 /* GamesData.swift */;};
 		5F33AC3490C6FE15692A9D27 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
@@ -224,12 +250,16 @@
 				SWIFT_OPTIMIZATION_LEVEL = -O;
 			}; name = Release;};
 		613EC82D7611CF68EF85FDA2 /* CalendarLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarLogic.swift; sourceTree = "<group>";};
+		61893D1B437A1DB206A2C517 /* DateSpinnerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateSpinnerView.swift; sourceTree = "<group>";};
 		61DE36F3C605F677097A32EF /* Models.swift */ = {isa = PBXBuildFile; fileRef = B0FE43468A6337409B755978 /* Models.swift */;};
 		62045F9F9EC6E6DFB5F80AA6 /* Frameworks CharlotteLukeMac */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
 				,
 			); runOnlyForDeploymentPostprocessing = 0;};
 		623C005A511BE099905F042F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>";};
 		6414A193A02F15292BED69DB /* CharlotteLukeMacApp.swift */ = {isa = PBXBuildFile; fileRef = 8C3A7897EC00E570191E6CA1 /* CharlotteLukeMacApp.swift */;};
+		64964FC3242F3E988CB69ABF /* ColorTapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorTapView.swift; sourceTree = "<group>";};
+		654FCD33FBC0938A08D6A4F1 /* FourInARowView.swift */ = {isa = PBXBuildFile; fileRef = C0AC32FD4592EEB17A879D0C /* FourInARowView.swift */;};
+		672B7390B07427AAB3C21E2A /* TonePlayer.swift */ = {isa = PBXBuildFile; fileRef = B8A17751C0569846539C33B8 /* TonePlayer.swift */;};
 		681800EAE875A93CA9A1421C /* VaultCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultCrypto.swift; sourceTree = "<group>";};
 		6C282B16DBA43122D62C7F6B /* AppState.swift */ = {isa = PBXBuildFile; fileRef = 013D5D59011C1FFBD8E659C2 /* AppState.swift */;};
 		6C8F8B4147321D1EEE779E5E /* CustomMoodForm.swift */ = {isa = PBXBuildFile; fileRef = C5A18F4E4961751F969184CD /* CustomMoodForm.swift */;};
@@ -239,11 +269,19 @@
 		72DB2638BBD68CAE6EA1DE2A /* BathroomLogic.swift */ = {isa = PBXBuildFile; fileRef = EBDC9503C5FB7662642F60F0 /* BathroomLogic.swift */;};
 		731315F898DF4EE41C5E367B /* PhotoCutout.swift */ = {isa = PBXBuildFile; fileRef = 121D3FC8B95E961BA7E7B2DA /* PhotoCutout.swift */;};
 		74276DAD46836BC94DE02FE0 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>";};
+		743EA27343C161755D50C79B /* TonePlayer.swift */ = {isa = PBXBuildFile; fileRef = B8A17751C0569846539C33B8 /* TonePlayer.swift */;};
 		7774DA57E58A65B39D175F97 /* Theme.swift */ = {isa = PBXBuildFile; fileRef = B96989CCC11562A3CED3F1AC /* Theme.swift */;};
 		7791F016DD79B5542B9F608B /* HubView.swift */ = {isa = PBXBuildFile; fileRef = 8D708449D5F4DD28B9668951 /* HubView.swift */;};
+		78DFB92BABEC3A13C9F06BF7 /* DateSpinnerView.swift */ = {isa = PBXBuildFile; fileRef = 61893D1B437A1DB206A2C517 /* DateSpinnerView.swift */;};
 		7A517FCFA02EE1042871EC79 /* CharlotteLukeMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CharlotteLukeMac.app; sourceTree = BUILT_PRODUCTS_DIR;};
 		7DB1784FA8AAB4CA5CA860EC /* MoodLogic.swift */ = {isa = PBXBuildFile; fileRef = 5920C25E3BAB7D30F4A2401D /* MoodLogic.swift */;};
+		7EE41B8283C47BBB762F9252 /* BallCourseView.swift */ = {isa = PBXBuildFile; fileRef = F7FF2A808372FF5E05A20610 /* BallCourseView.swift */;};
+		7F8A86967413B1C197E493A1 /* BubblePopView.swift */ = {isa = PBXBuildFile; fileRef = C1007DE889D88D36DD5E5254 /* BubblePopView.swift */;};
 		810C793A75CD17EC14C1FD43 /* GalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryView.swift; sourceTree = "<group>";};
+		82D9524AE711E0B3285B0CDB /* OurWordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OurWordView.swift; sourceTree = "<group>";};
+		843D3F2341FA8B21807CE072 /* GamesView.swift */ = {isa = PBXBuildFile; fileRef = E781CC5F99413A23CC7E40BA /* GamesView.swift */;};
+		84B8704A62E9867619D33935 /* FourInARowView.swift */ = {isa = PBXBuildFile; fileRef = C0AC32FD4592EEB17A879D0C /* FourInARowView.swift */;};
+		8779227C9ABC68DDDF7CB447 /* GamesApi.swift */ = {isa = PBXBuildFile; fileRef = 998CD5EC287B8A5FBB4D21FE /* GamesApi.swift */;};
 		887A6F90336FF23D95C3914B /* Resources */ = {isa = PBXGroup; children = (
 				C635C54687E0746BFD8F7E80 /* Assets.xcassets */,
 			); path = Resources; sourceTree = "<group>";};
@@ -263,6 +301,10 @@
 				13378060FE7E2643E7EC7985 /* CustomMoodLogic.swift */,
 				DBE374926FE669800ADA807F /* CalendarSync.swift */,
 				731315F898DF4EE41C5E367B /* PhotoCutout.swift */,
+				9A0AD86C861C9FDF2D3858E9 /* GamesLogic.swift */,
+				0EAC200AAF89245FAA8914F1 /* GamesData.swift */,
+				51D08110BB2175B76DBCDDCA /* GamesApi.swift */,
+				743EA27343C161755D50C79B /* TonePlayer.swift */,
 				6C282B16DBA43122D62C7F6B /* AppState.swift */,
 				1E8FB29F4E42A034617E9E4F /* SharedViews.swift */,
 				E20B3CA6CC563C2A84217E2D /* LoginView.swift */,
@@ -275,6 +317,16 @@
 				1B6C468D7309665BF0C58E07 /* WhiteboardView.swift */,
 				E4142E4578DA54AE13417130 /* VaultView.swift */,
 				96D16C2775231B4C8A4B1FCE /* CustomMoodForm.swift */,
+				F64ED392054F7688AA4AB2F8 /* GamesView.swift */,
+				CE6E91E4714C517A13B44636 /* SaveTheHeartView.swift */,
+				D9F8F429BEDD7821A027CEA0 /* OurWordView.swift */,
+				654FCD33FBC0938A08D6A4F1 /* FourInARowView.swift */,
+				9B4696F85C3D7966FA8D93CB /* BubblePopView.swift */,
+				94EC9A4016B86D61F62B4748 /* ColorTapView.swift */,
+				7EE41B8283C47BBB762F9252 /* BallCourseView.swift */,
+				37A60FC5893B9C4E2AF2DB0E /* DateSpinnerView.swift */,
+				CA72082CA746DA1D1835FF16 /* WouldYouRatherView.swift */,
+				478CB0A9E111C85782138245 /* FidgetBallsView.swift */,
 				6414A193A02F15292BED69DB /* CharlotteLukeMacApp.swift */,
 			); runOnlyForDeploymentPostprocessing = 0;};
 		893E39F88DF4D11F22C2C4C1 /* BathroomLogic.swift */ = {isa = PBXBuildFile; fileRef = EBDC9503C5FB7662642F60F0 /* BathroomLogic.swift */;};
@@ -291,13 +343,22 @@
 		8D708449D5F4DD28B9668951 /* HubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubView.swift; sourceTree = "<group>";};
 		8FDC2A12AB4767AC0F2060F6 /* Models.swift */ = {isa = PBXBuildFile; fileRef = B0FE43468A6337409B755978 /* Models.swift */;};
 		90D039D2ACD070ECEA34ACF6 /* BathroomView.swift */ = {isa = PBXBuildFile; fileRef = 54296362B0FC6FAEF8202B2C /* BathroomView.swift */;};
+		936A44D885E382B5A9AA4CA5 /* GamesApi.swift */ = {isa = PBXBuildFile; fileRef = 998CD5EC287B8A5FBB4D21FE /* GamesApi.swift */;};
 		9464F45B0F93CEBBB2D34DAE /* Frameworks CharlotteLuke */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
 				,
 			); runOnlyForDeploymentPostprocessing = 0;};
 		94780D09003A39EE1352BB04 /* BathroomLogic.swift */ = {isa = PBXBuildFile; fileRef = EBDC9503C5FB7662642F60F0 /* BathroomLogic.swift */;};
+		9491855D860F92E6B6048763 /* TonePlayer.swift */ = {isa = PBXBuildFile; fileRef = B8A17751C0569846539C33B8 /* TonePlayer.swift */;};
 		94ABD482AC68DED604E8935C /* VaultCrypto.swift */ = {isa = PBXBuildFile; fileRef = 681800EAE875A93CA9A1421C /* VaultCrypto.swift */;};
+		94EC9A4016B86D61F62B4748 /* ColorTapView.swift */ = {isa = PBXBuildFile; fileRef = 64964FC3242F3E988CB69ABF /* ColorTapView.swift */;};
+		9573F4884E5E559FC0DCE12C /* GamesView.swift */ = {isa = PBXBuildFile; fileRef = E781CC5F99413A23CC7E40BA /* GamesView.swift */;};
 		966792C2FADF3A8B6F76A018 /* SharedViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedViews.swift; sourceTree = "<group>";};
 		96D16C2775231B4C8A4B1FCE /* CustomMoodForm.swift */ = {isa = PBXBuildFile; fileRef = C5A18F4E4961751F969184CD /* CustomMoodForm.swift */;};
+		974CA09DC6766CE3C0D91CE3 /* GamesData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamesData.swift; sourceTree = "<group>";};
+		998CD5EC287B8A5FBB4D21FE /* GamesApi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamesApi.swift; sourceTree = "<group>";};
+		9A0AD86C861C9FDF2D3858E9 /* GamesLogic.swift */ = {isa = PBXBuildFile; fileRef = 127DC8F03B0851A0EE77ABDE /* GamesLogic.swift */;};
+		9A68CC0720C28E5A95690DDD /* GamesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamesTests.swift; sourceTree = "<group>";};
+		9B4696F85C3D7966FA8D93CB /* BubblePopView.swift */ = {isa = PBXBuildFile; fileRef = C1007DE889D88D36DD5E5254 /* BubblePopView.swift */;};
 		9BD2087AFCB924213064BDD1 /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = C635C54687E0746BFD8F7E80 /* Assets.xcassets */;};
 		9C307DFF442EE06245220450 /* CalendarLogic.swift */ = {isa = PBXBuildFile; fileRef = 613EC82D7611CF68EF85FDA2 /* CalendarLogic.swift */;};
 		9D3699724E218891B113C1E3 /* VaultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultView.swift; sourceTree = "<group>";};
@@ -329,6 +390,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = -Onone;
 			}; name = Debug;};
 		AAA47C82CC9C078FFE861FE3 /* CharlotteLukeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharlotteLukeApp.swift; sourceTree = "<group>";};
+		AB4B79B55F5E1A11198F69E8 /* ColorTapView.swift */ = {isa = PBXBuildFile; fileRef = 64964FC3242F3E988CB69ABF /* ColorTapView.swift */;};
 		AB9BA99228BB16231B169B50 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconMac;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -374,6 +436,10 @@
 				A265E5FEA24FF87D8CBB9660 /* CustomMoodLogic.swift */,
 				17598CB1AF5FBB97B023D45A /* CalendarSync.swift */,
 				121D3FC8B95E961BA7E7B2DA /* PhotoCutout.swift */,
+				127DC8F03B0851A0EE77ABDE /* GamesLogic.swift */,
+				974CA09DC6766CE3C0D91CE3 /* GamesData.swift */,
+				998CD5EC287B8A5FBB4D21FE /* GamesApi.swift */,
+				B8A17751C0569846539C33B8 /* TonePlayer.swift */,
 				013D5D59011C1FFBD8E659C2 /* AppState.swift */,
 				38DF21AEF4612506D6BE5CBE /* Views */,
 			); path = Shared; sourceTree = "<group>";};
@@ -383,11 +449,15 @@
 			); runOnlyForDeploymentPostprocessing = 0;};
 		B76C608983DE09DC3E3E733E /* GalleryLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryLogic.swift; sourceTree = "<group>";};
 		B7A4017E5CF0F7464DE29AA3 /* WhiteboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhiteboardView.swift; sourceTree = "<group>";};
+		B8A17751C0569846539C33B8 /* TonePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TonePlayer.swift; sourceTree = "<group>";};
 		B8A1E9B1DF810637FB5C04FE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>";};
 		B96989CCC11562A3CED3F1AC /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>";};
 		BBA2E10FF1ACE9B482EF72EC /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = C635C54687E0746BFD8F7E80 /* Assets.xcassets */;};
 		BC1927DE89E909D15A82F07F /* Theme.swift */ = {isa = PBXBuildFile; fileRef = B96989CCC11562A3CED3F1AC /* Theme.swift */;};
 		BC655B95C216B052D9CE99BB /* GalleryView.swift */ = {isa = PBXBuildFile; fileRef = 810C793A75CD17EC14C1FD43 /* GalleryView.swift */;};
+		BF6F8480F640006562FF71F1 /* ColorTapView.swift */ = {isa = PBXBuildFile; fileRef = 64964FC3242F3E988CB69ABF /* ColorTapView.swift */;};
+		C0AC32FD4592EEB17A879D0C /* FourInARowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FourInARowView.swift; sourceTree = "<group>";};
+		C1007DE889D88D36DD5E5254 /* BubblePopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BubblePopView.swift; sourceTree = "<group>";};
 		C15C37DB24FFD79001C8AD70 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconMac;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -430,11 +500,18 @@
 				MTL_FAST_MATH = YES;
 				SWIFT_OPTIMIZATION_LEVEL = -O;
 			}; name = Release;};
+		C2D2F3FE2188AE7E5F3B23DE /* SaveTheHeartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveTheHeartView.swift; sourceTree = "<group>";};
 		C3195ACDE73141FBC92DB949 /* BathroomView.swift */ = {isa = PBXBuildFile; fileRef = 54296362B0FC6FAEF8202B2C /* BathroomView.swift */;};
+		C4489B05042E15E09C570C87 /* OurWordView.swift */ = {isa = PBXBuildFile; fileRef = 82D9524AE711E0B3285B0CDB /* OurWordView.swift */;};
 		C5A18F4E4961751F969184CD /* CustomMoodForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomMoodForm.swift; sourceTree = "<group>";};
 		C635C54687E0746BFD8F7E80 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>";};
+		C78E38BB0C43E9281769E2D5 /* GamesLogic.swift */ = {isa = PBXBuildFile; fileRef = 127DC8F03B0851A0EE77ABDE /* GamesLogic.swift */;};
+		C9C232B980842FEF498FE558 /* BallCourseView.swift */ = {isa = PBXBuildFile; fileRef = F7FF2A808372FF5E05A20610 /* BallCourseView.swift */;};
+		CA72082CA746DA1D1835FF16 /* WouldYouRatherView.swift */ = {isa = PBXBuildFile; fileRef = 4EED96AC4BCF7DD364910E93 /* WouldYouRatherView.swift */;};
 		CAD1EE98E448CBC48D3F56D1 /* ApiClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApiClient.swift; sourceTree = "<group>";};
+		CE6E91E4714C517A13B44636 /* SaveTheHeartView.swift */ = {isa = PBXBuildFile; fileRef = C2D2F3FE2188AE7E5F3B23DE /* SaveTheHeartView.swift */;};
 		CF672E71C5BA1B4C2EEC7C64 /* WhiteboardLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhiteboardLogic.swift; sourceTree = "<group>";};
+		CFE447D76E1A66E474E4FE26 /* WouldYouRatherView.swift */ = {isa = PBXBuildFile; fileRef = 4EED96AC4BCF7DD364910E93 /* WouldYouRatherView.swift */;};
 		D15A5B036177F5D777305D77 /* WhiteboardLogic.swift */ = {isa = PBXBuildFile; fileRef = CF672E71C5BA1B4C2EEC7C64 /* WhiteboardLogic.swift */;};
 		D2A2903F7DDCA341286745A2 /* PlantLogic.swift */ = {isa = PBXBuildFile; fileRef = 39DBC8F8397EEB0CC91DB527 /* PlantLogic.swift */;};
 		D613F2E74D8AACFD71B2235A /* Resources CharlotteLukeTests */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
@@ -443,6 +520,7 @@
 		D80CB548F4C2A1659DDF22A7 /* Models.swift */ = {isa = PBXBuildFile; fileRef = B0FE43468A6337409B755978 /* Models.swift */;};
 		D9F1CC4B51E186D7E9249555 /* SharedViews.swift */ = {isa = PBXBuildFile; fileRef = 966792C2FADF3A8B6F76A018 /* SharedViews.swift */;};
 		D9F4375E909289EFC80F8104 /* WhiteboardLogic.swift */ = {isa = PBXBuildFile; fileRef = CF672E71C5BA1B4C2EEC7C64 /* WhiteboardLogic.swift */;};
+		D9F8F429BEDD7821A027CEA0 /* OurWordView.swift */ = {isa = PBXBuildFile; fileRef = 82D9524AE711E0B3285B0CDB /* OurWordView.swift */;};
 		DBE374926FE669800ADA807F /* CalendarSync.swift */ = {isa = PBXBuildFile; fileRef = 17598CB1AF5FBB97B023D45A /* CalendarSync.swift */;};
 		DCBF91D7EF5A4399F462C62F /* Build configuration list for PBXNativeTarget "CharlotteLukeTests" */ = {isa = XCConfigurationList; buildConfigurations = (
 				09A9C1D0B16EFE15759FEBBC /* Debug */,
@@ -450,6 +528,7 @@
 			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
 		E1E558CA9571986D118C8A32 /* CalendarLogic.swift */ = {isa = PBXBuildFile; fileRef = 613EC82D7611CF68EF85FDA2 /* CalendarLogic.swift */;};
 		E20B3CA6CC563C2A84217E2D /* LoginView.swift */ = {isa = PBXBuildFile; fileRef = 74276DAD46836BC94DE02FE0 /* LoginView.swift */;};
+		E3715162DBEB66133120D72D /* SaveTheHeartView.swift */ = {isa = PBXBuildFile; fileRef = C2D2F3FE2188AE7E5F3B23DE /* SaveTheHeartView.swift */;};
 		E4142E4578DA54AE13417130 /* VaultView.swift */ = {isa = PBXBuildFile; fileRef = 9D3699724E218891B113C1E3 /* VaultView.swift */;};
 		E475A9D117ADF9F00DD8B459 /* Sources CharlotteLukeTests */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 				4856A4DEF96233D66397D83A /* Theme.swift */,
@@ -467,6 +546,10 @@
 				37007D057C111312D7790895 /* CustomMoodLogic.swift */,
 				F2682E76A4F073CCA14E0C53 /* CalendarSync.swift */,
 				E9CA10DABD65B732A9E060DC /* PhotoCutout.swift */,
+				FF08B4CCD86DE19B6D50422F /* GamesLogic.swift */,
+				17F8B1D68E769633A6A88430 /* GamesData.swift */,
+				8779227C9ABC68DDDF7CB447 /* GamesApi.swift */,
+				672B7390B07427AAB3C21E2A /* TonePlayer.swift */,
 				B4CB08F9B181FC2D071CB42D /* AppState.swift */,
 				480E69B78211DC0FF184E456 /* SharedViews.swift */,
 				9D4D9FBAE7373BDA1E1636C4 /* LoginView.swift */,
@@ -479,13 +562,28 @@
 				55D83EDCEB719F1A4C273C9E /* WhiteboardView.swift */,
 				1F931AE4FFB1E59266F5FFA7 /* VaultView.swift */,
 				5ADB30D64D09B72F5962AFD6 /* CustomMoodForm.swift */,
+				9573F4884E5E559FC0DCE12C /* GamesView.swift */,
+				5BCCEF9471993D41125B58C5 /* SaveTheHeartView.swift */,
+				C4489B05042E15E09C570C87 /* OurWordView.swift */,
+				2B1C0303F82427D27F03DE5E /* FourInARowView.swift */,
+				7F8A86967413B1C197E493A1 /* BubblePopView.swift */,
+				AB4B79B55F5E1A11198F69E8 /* ColorTapView.swift */,
+				C9C232B980842FEF498FE558 /* BallCourseView.swift */,
+				78DFB92BABEC3A13C9F06BF7 /* DateSpinnerView.swift */,
+				CFE447D76E1A66E474E4FE26 /* WouldYouRatherView.swift */,
+				30CED2F508527E16473D17F2 /* FidgetBallsView.swift */,
 				1628B0F0BA035311FF21DBB7 /* CharlotteLukeTests.swift */,
+				E737BBDB8E26653EC1EB40D0 /* GamesTests.swift */,
 			); runOnlyForDeploymentPostprocessing = 0;};
 		E5B065F6A82C9AB46D5A5C0F /* QuestionRoomSocket.swift */ = {isa = PBXBuildFile; fileRef = 2BE7873B8C320B4F6A9F4A4C /* QuestionRoomSocket.swift */;};
 		E65197236940E213004F5C96 /* WhiteboardView.swift */ = {isa = PBXBuildFile; fileRef = B7A4017E5CF0F7464DE29AA3 /* WhiteboardView.swift */;};
+		E737BBDB8E26653EC1EB40D0 /* GamesTests.swift */ = {isa = PBXBuildFile; fileRef = 9A68CC0720C28E5A95690DDD /* GamesTests.swift */;};
+		E781CC5F99413A23CC7E40BA /* GamesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamesView.swift; sourceTree = "<group>";};
+		E9279D9AAFEA96559F6B080E /* FidgetBallsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FidgetBallsView.swift; sourceTree = "<group>";};
 		E9CA10DABD65B732A9E060DC /* PhotoCutout.swift */ = {isa = PBXBuildFile; fileRef = 121D3FC8B95E961BA7E7B2DA /* PhotoCutout.swift */;};
 		EACD0C9B251299688A507EE6 /* MoodLogic.swift */ = {isa = PBXBuildFile; fileRef = 5920C25E3BAB7D30F4A2401D /* MoodLogic.swift */;};
 		EBDC9503C5FB7662642F60F0 /* BathroomLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BathroomLogic.swift; sourceTree = "<group>";};
+		ECA38E8F279111182B7E98EE /* OurWordView.swift */ = {isa = PBXBuildFile; fileRef = 82D9524AE711E0B3285B0CDB /* OurWordView.swift */;};
 		F16A9491B6CF1DBCD163D794 /* MoodView.swift */ = {isa = PBXBuildFile; fileRef = 3122F9F737ABBC8BF5BA1BB4 /* MoodView.swift */;};
 		F2682E76A4F073CCA14E0C53 /* CalendarSync.swift */ = {isa = PBXBuildFile; fileRef = 17598CB1AF5FBB97B023D45A /* CalendarSync.swift */;};
 		F32E35BCFF4AEF33DDA1C01D /* Resources CharlotteLuke */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
@@ -493,7 +591,10 @@
 			); runOnlyForDeploymentPostprocessing = 0;};
 		F62FB5C5E3A66EAADC75B317 /* CharlotteLukeTests */ = {isa = PBXGroup; children = (
 				11A8610A5B26FD9B602FECEB /* CharlotteLukeTests.swift */,
+				9A68CC0720C28E5A95690DDD /* GamesTests.swift */,
 			); path = CharlotteLukeTests; sourceTree = "<group>";};
+		F64ED392054F7688AA4AB2F8 /* GamesView.swift */ = {isa = PBXBuildFile; fileRef = E781CC5F99413A23CC7E40BA /* GamesView.swift */;};
+		F7FF2A808372FF5E05A20610 /* BallCourseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BallCourseView.swift; sourceTree = "<group>";};
 		F86F15FB65125D3E1569410D /* Sources CharlotteLuke */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 				BC1927DE89E909D15A82F07F /* Theme.swift */,
 				8FDC2A12AB4767AC0F2060F6 /* Models.swift */,
@@ -510,6 +611,10 @@
 				086D36A831CB27B1481FF314 /* CustomMoodLogic.swift */,
 				6DD65F47ED1C7FC3CF55E3F2 /* CalendarSync.swift */,
 				43A40DFD8B57D1A599440DD4 /* PhotoCutout.swift */,
+				C78E38BB0C43E9281769E2D5 /* GamesLogic.swift */,
+				5C69772B0E664FCD84A07145 /* GamesData.swift */,
+				936A44D885E382B5A9AA4CA5 /* GamesApi.swift */,
+				9491855D860F92E6B6048763 /* TonePlayer.swift */,
 				45FA1C0511FB0421F3954487 /* AppState.swift */,
 				D9F1CC4B51E186D7E9249555 /* SharedViews.swift */,
 				293FD433A712FECF8DC461E8 /* LoginView.swift */,
@@ -522,11 +627,22 @@
 				E65197236940E213004F5C96 /* WhiteboardView.swift */,
 				06CBBE46444B573D222CD502 /* VaultView.swift */,
 				6C8F8B4147321D1EEE779E5E /* CustomMoodForm.swift */,
+				843D3F2341FA8B21807CE072 /* GamesView.swift */,
+				E3715162DBEB66133120D72D /* SaveTheHeartView.swift */,
+				ECA38E8F279111182B7E98EE /* OurWordView.swift */,
+				84B8704A62E9867619D33935 /* FourInARowView.swift */,
+				285A38A3125B22FFDC3256CD /* BubblePopView.swift */,
+				BF6F8480F640006562FF71F1 /* ColorTapView.swift */,
+				0CF07E226423C1D37671B397 /* BallCourseView.swift */,
+				48813C117D84C5F1A694BA8B /* DateSpinnerView.swift */,
+				3F77EE08D81B82ED7E6391BE /* WouldYouRatherView.swift */,
+				28B62917F12F67BE6567F788 /* FidgetBallsView.swift */,
 				014382E3ABC3015FD03F3FD0 /* CharlotteLukeApp.swift */,
 			); runOnlyForDeploymentPostprocessing = 0;};
 		FBB8DF2BDF5F0E69567ACBB0 /* CalendarView.swift */ = {isa = PBXBuildFile; fileRef = 069E22B60CC403D5F427D843 /* CalendarView.swift */;};
 		FBC04809481378C1B9177B70 /* MoodLogic.swift */ = {isa = PBXBuildFile; fileRef = 5920C25E3BAB7D30F4A2401D /* MoodLogic.swift */;};
 		FC81495CF64307267B1070F6 /* BathroomView.swift */ = {isa = PBXBuildFile; fileRef = 54296362B0FC6FAEF8202B2C /* BathroomView.swift */;};
+		FF08B4CCD86DE19B6D50422F /* GamesLogic.swift */ = {isa = PBXBuildFile; fileRef = 127DC8F03B0851A0EE77ABDE /* GamesLogic.swift */;};
 		FFED165E360D7ACDD0360AA6 /* ApiClient.swift */ = {isa = PBXBuildFile; fileRef = CAD1EE98E448CBC48D3F56D1 /* ApiClient.swift */;};
 	};
 	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
