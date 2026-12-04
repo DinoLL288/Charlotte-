@@ -123,3 +123,13 @@ struct ComingSoonTile: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.black.opacity(0.06)))
     }
 }
+
+/// Copy text to the clipboard on either platform.
+func copyToClipboard(_ text: String) {
+#if os(iOS)
+    UIPasteboard.general.string = text
+#elseif os(macOS)
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+#endif
+}

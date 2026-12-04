@@ -42,6 +42,16 @@ struct CharlotteLukeMacApp: App {
                     .keyboardShortcut("2", modifiers: .command)
                 Button("Bathroom check-ins") { appState.route = .bathroom }
                     .keyboardShortcut("3", modifiers: .command)
+                Button("Calendar") { appState.route = .calendar }
+                    .keyboardShortcut("4", modifiers: .command)
+                Button("Our plant") { appState.route = .plant }
+                    .keyboardShortcut("5", modifiers: .command)
+                Button("Gallery") { appState.route = .gallery }
+                    .keyboardShortcut("6", modifiers: .command)
+                Button("Whiteboard") { appState.route = .whiteboard }
+                    .keyboardShortcut("7", modifiers: .command)
+                Button("Vault") { appState.route = .vault }
+                    .keyboardShortcut("8", modifiers: .command)
             }
         }
     }
@@ -58,16 +68,22 @@ private struct MacSidebar: View {
                 Label("Mood tracker", systemImage: "face.smiling").tag(AppRoute.mood)
                 Label("Bathroom check-ins", systemImage: "figure.stand").tag(AppRoute.bathroom)
             }
+            Section("Plans & dates") {
+                Label("Calendar", systemImage: "calendar").tag(AppRoute.calendar)
+                Label("Our plant", systemImage: "leaf").tag(AppRoute.plant)
+            }
+            Section("Memories") {
+                Label("Gallery", systemImage: "photo").tag(AppRoute.gallery)
+            }
+            Section("Play") {
+                Label("Whiteboard", systemImage: "pencil.and.scribble").tag(AppRoute.whiteboard)
+                Label("Vault", systemImage: "lock").tag(AppRoute.vault)
+            }
             Section("Coming soon") {
-                Label("Calendar", systemImage: "calendar").tag(AppRoute.comingSoon("Calendar"))
-                Label("Our plant", systemImage: "leaf").tag(AppRoute.comingSoon("Our plant"))
-                Label("Gallery", systemImage: "photo").tag(AppRoute.comingSoon("Gallery"))
                 Label("Games", systemImage: "gamecontroller").tag(AppRoute.comingSoon("Games"))
                 Label("Journal", systemImage: "book").tag(AppRoute.comingSoon("Journal"))
                 Label("Wishlist", systemImage: "gift").tag(AppRoute.comingSoon("Wishlist"))
                 Label("Watch together", systemImage: "play.tv").tag(AppRoute.comingSoon("Watch together"))
-                Label("Whiteboard", systemImage: "pencil.and.scribble").tag(AppRoute.comingSoon("Whiteboard"))
-                Label("Vault", systemImage: "lock").tag(AppRoute.comingSoon("Vault"))
             }
         }
         .listStyle(.sidebar)
@@ -94,6 +110,16 @@ private struct MacDetail: View {
             MoodView(user: user)
         case .bathroom:
             BathroomView(user: user)
+        case .calendar:
+            CalendarView(user: user)
+        case .plant:
+            PlantView(user: user)
+        case .gallery:
+            GalleryView(user: user)
+        case .whiteboard:
+            WhiteboardView(user: user)
+        case .vault:
+            VaultView()
         case .comingSoon(let title):
             VStack(spacing: 12) {
                 Text(title).font(.siteTitle2).foregroundColor(Site.navyHeading)

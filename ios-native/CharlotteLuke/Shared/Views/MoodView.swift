@@ -82,6 +82,32 @@ final class MoodViewModel: ObservableObject {
             status = "Could not delete that mood."
         }
     }
+
+    /// Add a custom emotion (name + emoji) — saved forever via
+    /// /api/custom-moods, then it appears in the mood grid.
+    func addCustomMood(emoji: String, name: String) async -> Bool {
+        do {
+            customs = try await api.addCustomMood(emoji: emoji, name: name, user: user)
+            status = "Added “\(name)” \(emoji)."
+            return true
+        } catch let error as ApiError {
+            status = error.localizedDescription
+            return false
+        } catch {
+            status = "Could not add that emotion."
+            return false
+        }
+    }
+
+    /// Delete one of my own custom emotions (only the author may).
+    func deleteCustomMood(id: String) async {
+        do {
+            customs = try await api.deleteCustomMood(id: id, user: user)
+            status = "Emotion removed."
+        } catch {
+            status = "Could not remove that emotion."
+        }
+    }
 }
 
 struct MoodView: View {
@@ -95,6 +121,7 @@ struct MoodView: View {
     @State private var intensity = 3.0
     @State private var note = ""
     @State private var saving = false
+    @State private var showingCustomMoodForm = false
 
     init(user: String) {
         _model = StateObject(wrappedValue: MoodViewModel(user: user))
@@ -203,6 +230,11 @@ struct MoodView: View {
                                         note = ""
                                     }
                                 }
+                                Button("Add your own emotion…") {
+                                    showingCustomMoodForm = true
+                                }
+                                .font(.subheadline)
+                                .foregroundColor(Site.blue)
                                 StatusText(text: model.status)
                                 Text(model.liveStatus)
                                     .font(.caption)
@@ -281,6 +313,15 @@ struct MoodView: View {
         .background(Site.cream.ignoresSafeArea())
         .task { await model.start() }
         .onDisappear { model.stop() }
+        .sheet(isPresented: $showingCustomMoodForm) {
+            CustomMoodFormView(
+                user: user,
+                customs: model.customs,
+                onAdd: { emoji, name in await model.addCustomMood(emoji: emoji, name: name) },
+                onDelete: { custom in await model.deleteCustomMood(id: custom.id) },
+                onDone: { showingCustomMoodForm = false }
+            )
+        }
     }
 
     private func dayTitle(_ key: String) -> String {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 // iOS app shell: a NavigationStack over the shared screens. The hub is
-// the root; Mood and Bathroom are pushed from it.
+// the root; the feature screens are pushed from it.
 @main
 struct CharlotteLukeApp: App {
     @StateObject private var appState = AppState()
@@ -23,6 +23,21 @@ struct CharlotteLukeApp: App {
                                 case .bathroom:
                                     BathroomView(user: user)
                                         .navigationTitle("Bathroom check-ins")
+                                case .calendar:
+                                    CalendarView(user: user)
+                                        .navigationTitle("Calendar")
+                                case .plant:
+                                    PlantView(user: user)
+                                        .navigationTitle("Our plant")
+                                case .gallery:
+                                    GalleryView(user: user)
+                                        .navigationTitle("Gallery")
+                                case .whiteboard:
+                                    WhiteboardView(user: user)
+                                        .navigationTitle("Whiteboard")
+                                case .vault:
+                                    VaultView()
+                                        .navigationTitle("Our little safe")
                                 case .comingSoon(let title):
                                     Text("\(title) is coming in a later update.")
                                         .foregroundColor(Site.muted)

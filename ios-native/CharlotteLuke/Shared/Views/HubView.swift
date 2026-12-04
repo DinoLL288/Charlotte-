@@ -1,9 +1,10 @@
 import SwiftUI
 
 // Hub — "Our little universe" (index.html). This batch: the hero, the
-// latest moods from /api/trackers, and the tiles for Mood and Bathroom.
-// Everything else is a greyed-out tile until its batch lands, so the hub
-// already maps the whole site without promising what it can't do yet.
+// latest moods from /api/trackers, and the tiles for Mood, Bathroom,
+// Calendar, Plant, Gallery, Whiteboard and Vault. Everything else is
+// a greyed-out tile until its batch lands, so the hub already maps
+// the whole site without promising what it can't do yet.
 struct HubView: View {
     @EnvironmentObject private var appState: AppState
 
@@ -50,13 +51,22 @@ struct HubView: View {
 
                     SiteSectionTitle(text: "Plans & dates")
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                        ComingSoonTile(emoji: "📅", title: "Calendar")
-                        ComingSoonTile(emoji: "🌱", title: "Our plant")
+                        NavigationLink(value: AppRoute.calendar) {
+                            HubTile(emoji: "📅", title: "Calendar", detail: "Dates, plans and countdowns")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.plant) {
+                            HubTile(emoji: "🌱", title: "Our plant", detail: "Water it together and watch it grow.")
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     SiteSectionTitle(text: "Memories")
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                        ComingSoonTile(emoji: "🖼️", title: "Gallery")
+                        NavigationLink(value: AppRoute.gallery) {
+                            HubTile(emoji: "🖼️", title: "Gallery", detail: "Our photos, in albums.")
+                        }
+                        .buttonStyle(.plain)
                         ComingSoonTile(emoji: "📖", title: "Journal")
                         ComingSoonTile(emoji: "🎁", title: "Wishlist")
                         ComingSoonTile(emoji: "📸", title: "Timeline")
@@ -66,8 +76,14 @@ struct HubView: View {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                         ComingSoonTile(emoji: "🎮", title: "Games")
                         ComingSoonTile(emoji: "🎬", title: "Watch together")
-                        ComingSoonTile(emoji: "🖊️", title: "Whiteboard")
-                        ComingSoonTile(emoji: "🔒", title: "Vault")
+                        NavigationLink(value: AppRoute.whiteboard) {
+                            HubTile(emoji: "🖊️", title: "Whiteboard", detail: "A shared board to draw on together.")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: AppRoute.vault) {
+                            HubTile(emoji: "🔒", title: "Vault", detail: "Our little safe — shared logins, locked.")
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     if let error {

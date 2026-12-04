@@ -553,15 +553,6 @@ struct CalendarView: View {
             model.status = message
         }
     }
-
-    private func copyToClipboard(_ text: String) {
-#if os(iOS)
-        UIPasteboard.general.string = text
-#elseif os(macOS)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-#endif
-    }
 }
 
 /// The event being added or edited, with its day and position in that day.
