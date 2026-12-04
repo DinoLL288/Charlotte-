@@ -11,6 +11,8 @@ struct HubView: View {
     @State private var latestMoods: [String: TrackersMood] = [:]
     @State private var loadingMoods = true
     @State private var error: String? = nil
+    /// Fidget balls — off by default on phone, same as the site.
+    @AppStorage("charlotte-fidget-balls-enabled") private var fidgetBallsOn = false
 
     private var user: String { appState.user ?? "Luke" }
     private var other: String { user == "Luke" ? "Charlotte" : "Luke" }
@@ -74,7 +76,10 @@ struct HubView: View {
 
                     SiteSectionTitle(text: "Play")
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                        ComingSoonTile(emoji: "🎮", title: "Games")
+                        NavigationLink(value: AppRoute.games) {
+                            HubTile(emoji: "🎮", title: "Games", detail: "Save the heart, Our Word, Four in a Row and more — earn love tokens along the way.")
+                        }
+                        .buttonStyle(.plain)
                         ComingSoonTile(emoji: "🎬", title: "Watch together")
                         NavigationLink(value: AppRoute.whiteboard) {
                             HubTile(emoji: "🖊️", title: "Whiteboard", detail: "A shared board to draw on together.")
@@ -84,6 +89,20 @@ struct HubView: View {
                             HubTile(emoji: "🔒", title: "Vault", detail: "Our little safe — shared logins, locked.")
                         }
                         .buttonStyle(.plain)
+                    }
+
+                    SiteCard {
+                        Toggle(isOn: $fidgetBallsOn) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Fidget balls")
+                                    .font(.headline)
+                                    .foregroundColor(Site.navyHeading)
+                                Text("Balls fall and pile up at the bottom. Off by default on phone.")
+                                    .font(.subheadline)
+                                    .foregroundColor(Site.muted)
+                            }
+                        }
+                        .toggleStyle(.switch)
                     }
 
                     if let error {
@@ -102,6 +121,11 @@ struct HubView: View {
             }
         }
         .background(Site.cream.ignoresSafeArea())
+        .overlay {
+            if fidgetBallsOn {
+                FidgetBallsOverlay()
+            }
+        }
         .task { await loadMoods() }
         .refreshable { await loadMoods() }
     }

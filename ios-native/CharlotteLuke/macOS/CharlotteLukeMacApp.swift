@@ -76,11 +76,11 @@ private struct MacSidebar: View {
                 Label("Gallery", systemImage: "photo").tag(AppRoute.gallery)
             }
             Section("Play") {
+                Label("Games", systemImage: "gamecontroller").tag(AppRoute.games)
                 Label("Whiteboard", systemImage: "pencil.and.scribble").tag(AppRoute.whiteboard)
                 Label("Vault", systemImage: "lock").tag(AppRoute.vault)
             }
             Section("Coming soon") {
-                Label("Games", systemImage: "gamecontroller").tag(AppRoute.comingSoon("Games"))
                 Label("Journal", systemImage: "book").tag(AppRoute.comingSoon("Journal"))
                 Label("Wishlist", systemImage: "gift").tag(AppRoute.comingSoon("Wishlist"))
                 Label("Watch together", systemImage: "play.tv").tag(AppRoute.comingSoon("Watch together"))
@@ -120,6 +120,24 @@ private struct MacDetail: View {
             WhiteboardView(user: user)
         case .vault:
             VaultView()
+        case .games:
+            GamesView(user: user)
+        case .saveTheHeart:
+            SaveTheHeartView(user: user)
+        case .ourWord:
+            OurWordView(user: user)
+        case .fourInARow:
+            FourInARowView(user: user)
+        case .bubblePop:
+            BubblePopView(user: user)
+        case .colorTap:
+            ColorTapView()
+        case .ballCourse:
+            BallCourseView(user: user)
+        case .dateSpinner:
+            DateSpinnerView()
+        case .wouldYouRather:
+            WouldYouRatherView(user: user)
         case .comingSoon(let title):
             VStack(spacing: 12) {
                 Text(title).font(.siteTitle2).foregroundColor(Site.navyHeading)

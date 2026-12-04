@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 // Where the app can go. Hub, Mood, Bathroom, Calendar, Plant, Gallery,
-// Whiteboard and Vault exist; the rest are shown on the hub as
+// Whiteboard, Vault and the Games exist; the rest are shown on the hub as
 // "coming soon" and land in later batches.
 enum AppRoute: Hashable {
     case hub
@@ -13,6 +13,15 @@ enum AppRoute: Hashable {
     case gallery
     case whiteboard
     case vault
+    case games
+    case saveTheHeart
+    case ourWord
+    case fourInARow
+    case bubblePop
+    case colorTap
+    case ballCourse
+    case dateSpinner
+    case wouldYouRather
     case comingSoon(String)
 }
 
