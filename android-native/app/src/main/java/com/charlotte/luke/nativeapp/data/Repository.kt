@@ -27,9 +27,26 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import com.charlotte.luke.nativeapp.logic.YOUTUBE_UPLOAD_CHUNK_BYTES
+import com.charlotte.luke.nativeapp.logic.YOUTUBE_UPLOAD_MAX_RECOVERIES
+import com.charlotte.luke.nativeapp.logic.hasYoutubeUploadScope
+import com.charlotte.luke.nativeapp.logic.parseResumeOffset
+import com.charlotte.luke.nativeapp.logic.parseYoutubeUploadVideoId
+import com.charlotte.luke.nativeapp.logic.youtubeApiErrorMessage
+import com.charlotte.luke.nativeapp.logic.youtubeContentRange
+import com.charlotte.luke.nativeapp.logic.youtubeResumeRange
+import com.charlotte.luke.nativeapp.logic.youtubeUploadMetadataJson
+import java.io.File
+import java.io.RandomAccessFile
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
 
 /**
  * One place for every call the app makes to the live site.
@@ -306,6 +323,258 @@ class CharlotteRepository(
 
     suspend fun youtubeVideos(): Result<List<YoutubeVideo>> =
         runCatching { api.youtubeVideos().videos }
+
+    // --- YouTube video upload (assets/js/gallery-videos.js) ---
+
+    /**
+     * Whether the shared server connection can upload videos yet:
+     * GET /api/google-auth reports youtubeUpload from the stored
+     * scope. False until the youtube-upload-scope site change is
+     * merged and the shared account is connected again.
+     */
+    suspend fun youtubeUploadConnected(): Result<Boolean> = runCatching {
+        val status = api.googleAuthStatus()
+        status["youtubeUpload"]?.jsonPrimitive?.booleanOrNull ?: false
+    }
+
+    /**
+     * Mint a token for YouTube from the server's stored connection,
+     * the same way photo uploads mint a Photos token. Refuses when
+     * the minted token does not carry the YouTube upload scope, so a
+     * Photos-only connection fails here with a plain message instead
+     * of halfway through an upload.
+     */
+    suspend fun mintYoutubeToken(): Result<GoogleTokenResponse> = runCatching {
+        val token = api.googleToken(mapOf("action" to "token"))
+        if (token.accessToken.isBlank()) {
+            throw IllegalStateException("Connect our shared Google Photos account first.")
+        }
+        if (!hasYoutubeUploadScope(token.scope)) {
+            throw IllegalStateException(
+                "Video upload isn't connected yet. On the website, connect our shared Google Photos account again so it picks up the YouTube permission."
+            )
+        }
+        token
+    }
+
+    /** Our shared YouTube channel, from the channels list for this token. */
+    suspend fun youtubeChannel(accessToken: String): Result<YoutubeChannel> = runCatching {
+        withContext(Dispatchers.IO) {
+            val http = okhttp3.OkHttpClient()
+            val request = okhttp3.Request.Builder()
+                .url("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true")
+                .header("Authorization", "Bearer $accessToken")
+                .get()
+                .build()
+            val response = http.newCall(request).execute()
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IllegalStateException(youtubeApiErrorMessage(body, "YouTube could not confirm our channel (HTTP ${response.code})."))
+            }
+            val json = siteJson.parseToJsonElement(body).jsonObject
+            val snippet = json["items"]?.jsonArray?.firstOrNull()?.jsonObject
+                ?.get("snippet")?.jsonObject
+                ?: throw IllegalStateException("This Google account has no accessible YouTube channel.")
+            YoutubeChannel(
+                title = snippet["title"]?.jsonPrimitive?.content.orEmpty(),
+                handle = snippet["customUrl"]?.jsonPrimitive?.content.orEmpty(),
+            )
+        }
+    }
+
+    /**
+     * Upload a video file to YouTube as Unlisted, then register it on
+     * our shelf — the browser flow in gallery-videos.js, done natively:
+     * start a resumable session, send 16 MB chunks with progress, and
+     * resume up to 3 times after a broken connection. The file is read
+     * from disk chunk by chunk, never held in memory whole. Returns
+     * the YouTube video ID.
+     */
+    suspend fun uploadVideoToYoutube(
+        accessToken: String,
+        file: File,
+        contentType: String,
+        title: String,
+        description: String,
+        album: String,
+        onProgress: (uploadedBytes: Long, totalBytes: Long) -> Unit,
+    ): Result<String> = runCatching {
+        withContext(Dispatchers.IO) {
+            val total = file.length()
+            if (total <= 0) throw IllegalStateException("Choose a video file first.")
+            val http = okhttp3.OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(120, TimeUnit.SECONDS)
+                .writeTimeout(120, TimeUnit.SECONDS)
+                .build()
+            val uploadUrl = beginYoutubeUpload(http, accessToken, contentType, total, title, description)
+            val videoId = uploadYoutubeChunks(http, accessToken, file, contentType, total, uploadUrl, onProgress)
+            registerYoutubeVideo(videoId, accessToken, album)
+            videoId
+        }
+    }
+
+    private fun beginYoutubeUpload(
+        http: okhttp3.OkHttpClient,
+        accessToken: String,
+        contentType: String,
+        total: Long,
+        title: String,
+        description: String,
+    ): String {
+        val request = okhttp3.Request.Builder()
+            .url("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status")
+            .header("Authorization", "Bearer $accessToken")
+            .header("Content-Type", "application/json; charset=UTF-8")
+            .header("X-Upload-Content-Length", total.toString())
+            .header("X-Upload-Content-Type", contentType)
+            .post(youtubeUploadMetadataJson(title, description).toRequestBody("application/json; charset=UTF-8".toMediaType()))
+            .build()
+        val response = http.newCall(request).execute()
+        val body = response.body?.string().orEmpty()
+        if (!response.isSuccessful) {
+            throw IllegalStateException(youtubeApiErrorMessage(body, "YouTube could not start the upload."))
+        }
+        val uploadUrl = response.header("Location").orEmpty()
+        if (!uploadUrl.startsWith("https://www.googleapis.com/upload/youtube/v3/videos")) {
+            throw IllegalStateException("YouTube did not return a valid resumable upload link.")
+        }
+        return uploadUrl
+    }
+
+    private class YoutubeChunkResult(val code: Int, val body: String, val range: String?)
+
+    private sealed interface YoutubeResume {
+        data class Completed(val videoId: String) : YoutubeResume
+        data class At(val offset: Long) : YoutubeResume
+    }
+
+    private fun putYoutubeChunk(
+        http: okhttp3.OkHttpClient,
+        accessToken: String,
+        uploadUrl: String,
+        file: File,
+        contentType: String,
+        offset: Long,
+        end: Long,
+        total: Long,
+        onProgress: (Long, Long) -> Unit,
+    ): YoutubeChunkResult {
+        val body = object : RequestBody() {
+            override fun contentType() = contentType.toMediaType()
+            override fun contentLength() = end - offset
+            override fun writeTo(sink: BufferedSink) {
+                RandomAccessFile(file, "r").use { raf ->
+                    raf.seek(offset)
+                    val buffer = ByteArray(8192)
+                    var remaining = end - offset
+                    var written = 0L
+                    while (remaining > 0) {
+                        val read = raf.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                        if (read < 0) break
+                        sink.write(buffer, 0, read)
+                        remaining -= read
+                        written += read
+                        onProgress(offset + written, total)
+                    }
+                }
+            }
+        }
+        val request = okhttp3.Request.Builder()
+            .url(uploadUrl)
+            .header("Authorization", "Bearer $accessToken")
+            .header("Content-Type", contentType)
+            .header("Content-Range", youtubeContentRange(offset, end, total))
+            .put(body)
+            .build()
+        val response = http.newCall(request).execute()
+        return YoutubeChunkResult(response.code, response.body?.string().orEmpty(), response.header("Range"))
+    }
+
+    private fun queryYoutubeResume(
+        http: okhttp3.OkHttpClient,
+        accessToken: String,
+        uploadUrl: String,
+        total: Long,
+    ): YoutubeResume {
+        val request = okhttp3.Request.Builder()
+            .url(uploadUrl)
+            .header("Authorization", "Bearer $accessToken")
+            .header("Content-Range", youtubeResumeRange(total))
+            .put(ByteArray(0).toRequestBody(null))
+            .build()
+        val response = http.newCall(request).execute()
+        val body = response.body?.string().orEmpty()
+        return when {
+            response.isSuccessful -> {
+                val id = parseYoutubeUploadVideoId(body)
+                    ?: throw IllegalStateException("YouTube finished receiving the file but did not return its video ID.")
+                YoutubeResume.Completed(id)
+            }
+            response.code == 308 -> YoutubeResume.At(parseResumeOffset(response.header("Range")) ?: 0L)
+            else -> throw IllegalStateException(
+                youtubeApiErrorMessage(body, "Google could not resume this video (HTTP ${response.code}).")
+            )
+        }
+    }
+
+    private suspend fun uploadYoutubeChunks(
+        http: okhttp3.OkHttpClient,
+        accessToken: String,
+        file: File,
+        contentType: String,
+        total: Long,
+        uploadUrl: String,
+        onProgress: (Long, Long) -> Unit,
+    ): String {
+        var offset = 0L
+        var recoveries = 0
+        while (offset < total) {
+            val end = minOf(offset + YOUTUBE_UPLOAD_CHUNK_BYTES, total)
+            try {
+                val result = putYoutubeChunk(http, accessToken, uploadUrl, file, contentType, offset, end, total, onProgress)
+                recoveries = 0
+                when {
+                    result.code == 308 -> offset = end
+                    result.code in 200..299 -> {
+                        return parseYoutubeUploadVideoId(result.body)
+                            ?: throw IllegalStateException("YouTube finished receiving the file but did not return its video ID.")
+                    }
+                    else -> throw IllegalStateException(
+                        youtubeApiErrorMessage(result.body, "YouTube stopped the upload (HTTP ${result.code}).")
+                    )
+                }
+            } catch (e: Exception) {
+                if (++recoveries > YOUTUBE_UPLOAD_MAX_RECOVERIES) {
+                    throw IllegalStateException("${e.message} Google could not resume this upload after three attempts.")
+                }
+                delay(700L * recoveries)
+                val resumed = try {
+                    queryYoutubeResume(http, accessToken, uploadUrl, total)
+                } catch (_: Exception) {
+                    continue
+                }
+                when (resumed) {
+                    is YoutubeResume.Completed -> return resumed.videoId
+                    is YoutubeResume.At -> offset = resumed.offset
+                }
+            }
+        }
+        throw IllegalStateException("YouTube finished receiving the file but did not return its video ID.")
+    }
+
+    private suspend fun registerYoutubeVideo(videoId: String, accessToken: String, album: String) {
+        val result = api.registerYoutubeVideo(buildJsonObject {
+            put("videoId", videoId)
+            put("accessToken", accessToken)
+            put("album", album.ifBlank { "General" })
+        })
+        val error = result["error"]?.jsonPrimitive?.content
+        if (error != null) throw IllegalStateException(error)
+        if (result["ok"]?.jsonPrimitive?.booleanOrNull == false) {
+            throw IllegalStateException("The upload is on YouTube, but we could not save it to our shared list.")
+        }
+    }
 
     /** Raw gallery list (photos + folders) without resolving Google URLs. */
     suspend fun galleryMeta(): Result<GalleryResponse> = runCatching { api.gallery() }
