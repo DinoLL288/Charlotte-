@@ -172,6 +172,27 @@ class LocalGameStore(context: Context) {
         ).apply()
     }
 
+    // Save the heart stats (hangman.js 'hangman-wins', 'hangman-streak'
+    // and 'hangman-best-streak' localStorage keys, on this device only —
+    // the site keeps them per device too, not shared).
+    fun loadHangmanWins(): Int = prefs.getInt(HANGMAN_WINS_KEY, 0)
+
+    fun saveHangmanWins(wins: Int) {
+        prefs.edit().putInt(HANGMAN_WINS_KEY, wins).apply()
+    }
+
+    fun loadHangmanStreak(): Int = prefs.getInt(HANGMAN_STREAK_KEY, 0)
+
+    fun saveHangmanStreak(streak: Int) {
+        prefs.edit().putInt(HANGMAN_STREAK_KEY, streak).apply()
+    }
+
+    fun loadHangmanBestStreak(): Int = prefs.getInt(HANGMAN_BEST_STREAK_KEY, 0)
+
+    fun saveHangmanBestStreak(best: Int) {
+        prefs.edit().putInt(HANGMAN_BEST_STREAK_KEY, best).apply()
+    }
+
     companion object {
         const val ADVENT_KEY = "advent-2026-opened"
         const val SECRETS_KEY = "charlotte-secrets-v1"
@@ -183,6 +204,9 @@ class LocalGameStore(context: Context) {
         const val COLOR_TAP_BEST_KEY = "color-tap-best"
         const val OUR_WORD_STATE_KEY = "our-word-state"
         const val OUR_WORD_STREAK_KEY = "our-word-streak"
+        const val HANGMAN_WINS_KEY = "hangman-wins"
+        const val HANGMAN_STREAK_KEY = "hangman-streak"
+        const val HANGMAN_BEST_STREAK_KEY = "hangman-best-streak"
         fun ballCourseKey(user: String) = "charlotte-ball-course-$user"
     }
 }
