@@ -1,6 +1,5 @@
 package com.charlotte.luke.nativeapp
 
-import com.charlotte.luke.nativeapp.data.BathroomResponse
 import com.charlotte.luke.nativeapp.data.MoodEntry
 import com.charlotte.luke.nativeapp.logic.QUEUE_KIND_BATHROOM_STATE
 import com.charlotte.luke.nativeapp.logic.QUEUE_KIND_MOOD_DELETE
