@@ -44,6 +44,8 @@ import com.charlotte.luke.nativeapp.data.MoodEntry
 import com.charlotte.luke.nativeapp.data.PlantResponse
 import com.charlotte.luke.nativeapp.data.ResolvedPhoto
 import com.charlotte.luke.nativeapp.data.TrackersResponse
+import com.charlotte.luke.nativeapp.data.DownloadState
+import com.charlotte.luke.nativeapp.logic.ReleaseInfo
 import com.charlotte.luke.nativeapp.logic.UpdateCheckOutcome
 import com.charlotte.luke.nativeapp.logic.describeCountdown
 import com.charlotte.luke.nativeapp.logic.findNextUp
@@ -76,6 +78,11 @@ fun HubScreen(
     onSignOut: () -> Unit,
     onNavigate: (String) -> Unit = {},
     updateAvailable: UpdateCheckOutcome.Available? = null,
+    releaseAvailable: ReleaseInfo? = null,
+    downloadState: DownloadState = DownloadState.Idle,
+    onDownloadRelease: (ReleaseInfo) -> Unit = {},
+    onInstallRelease: () -> Unit = {},
+    onOpenUnknownSources: () -> Unit = {},
 ) {
     var events by remember { mutableStateOf<Map<String, List<CalendarEvent>>>(emptyMap()) }
     var plant by remember { mutableStateOf<PlantResponse?>(null) }
@@ -134,10 +141,28 @@ fun HubScreen(
             }
         }
 
-        // In-app update check (MainActivity): a newer build is ready
-        // on the branch. The app is sideloaded, so this only ever
-        // prompts a pull + rebuild on the PC — never an install.
-        if (updateAvailable != null) {
+        // Release updates (MainActivity): a newer `native-v*` release
+        // offers a Download button that fetches the APK and opens the
+        // system installer. Otherwise the branch-head check below only
+        // ever prompts a pull + rebuild on the PC.
+        if (releaseAvailable != null) {
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    SiteCard {
+                        SiteCardInner {
+                            Text("A newer version of the app is ready", fontWeight = FontWeight.Bold, color = SiteNavyHeading)
+                            ReleaseDownloadControls(
+                                release = releaseAvailable,
+                                downloadState = downloadState,
+                                onDownload = onDownloadRelease,
+                                onInstall = onInstallRelease,
+                                onOpenUnknownSources = onOpenUnknownSources,
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (updateAvailable != null) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     SiteCard {

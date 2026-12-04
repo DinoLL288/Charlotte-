@@ -31,11 +31,18 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.charlotte.luke.nativeapp.data.AppUpdateChecker
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
+import com.charlotte.luke.nativeapp.data.DownloadState
 import com.charlotte.luke.nativeapp.data.OfflineConnectivity
 import com.charlotte.luke.nativeapp.data.OfflineStore
+import com.charlotte.luke.nativeapp.data.ReleaseDownloader
 import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.data.VaultAutoLock
+import com.charlotte.luke.nativeapp.data.canInstallUnknownApps
 import com.charlotte.luke.nativeapp.data.createCharlotteApi
+import com.charlotte.luke.nativeapp.data.installApk
+import com.charlotte.luke.nativeapp.data.openUnknownSourcesSettings
+import com.charlotte.luke.nativeapp.logic.ReleaseCheckOutcome
+import com.charlotte.luke.nativeapp.logic.ReleaseInfo
 import com.charlotte.luke.nativeapp.logic.UpdateCheckOutcome
 import kotlinx.coroutines.launch
 import com.charlotte.luke.nativeapp.ui.AdventScreen
@@ -139,15 +146,68 @@ private fun CharlotteApp(
     val user = signedInUser ?: return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val releaseDownloader = remember { ReleaseDownloader() }
 
-    // In-app update check, once per sign-in: silent unless a newer
-    // build exists — the app is sideloaded, so the notice only ever
-    // prompts a pull + rebuild, never an install.
+    // Release updates, once per sign-in. Releases are the source of
+    // truth for installable updates: a newer `native-v*` release
+    // offers a Download button on the Hub and in Profile. Anything
+    // else falls back to the branch-head check (pull + rebuild) —
+    // including when no releases are published yet.
     var updateNotice by remember { mutableStateOf<UpdateCheckOutcome.Available?>(null) }
+    var releaseNotice by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var downloadState by remember { mutableStateOf<DownloadState>(DownloadState.Idle) }
     LaunchedEffect(user) {
-        when (val result = updateChecker.check(BuildConfig.BUILD_COMMIT_SHA)) {
-            is UpdateCheckOutcome.Available -> updateNotice = result
-            else -> Unit
+        when (val release = updateChecker.checkRelease(BuildConfig.VERSION_CODE)) {
+            is ReleaseCheckOutcome.Available -> releaseNotice = release.release
+            else -> when (val result = updateChecker.check(BuildConfig.BUILD_COMMIT_SHA)) {
+                is UpdateCheckOutcome.Available -> updateNotice = result
+                else -> Unit
+            }
+        }
+    }
+
+    // Downloads a release APK into the app's private files dir, with
+    // progress. Never downloads from anywhere except a `native-v*`
+    // release asset on this repo (ReleaseDownloader enforces that).
+    fun startReleaseDownload(info: ReleaseInfo) {
+        scope.launch {
+            downloadState = DownloadState.Downloading(0f)
+            try {
+                val file = releaseDownloader.download(context.applicationContext, info) { progress ->
+                    downloadState = DownloadState.Downloading(progress)
+                }
+                downloadState = DownloadState.Downloaded(file, info)
+            } catch (e: Exception) {
+                downloadState = DownloadState.Failed(
+                    e.message ?: "The download failed. Try again when you're online.",
+                )
+            }
+        }
+    }
+
+    // Opens the downloaded APK in the system installer. Android 8+
+    // only allows that once "Install unknown apps" is on for this
+    // app, so when it is off the state says so and the Open Settings
+    // button sends Luke to that exact setting — the download stays
+    // ready, and Install works once he comes back.
+    fun installRelease() {
+        val downloaded = when (val state = downloadState) {
+            is DownloadState.Downloaded -> state.file to state.release
+            is DownloadState.NeedsPermission -> state.file to state.release
+            else -> return
+        }
+        val (file, release) = downloaded
+        if (!canInstallUnknownApps(context)) {
+            downloadState = DownloadState.NeedsPermission(file, release)
+            return
+        }
+        if (installApk(context, file)) {
+            // The system installer takes over from here; if Luke
+            // cancels it, the next Download reuses the file already
+            // on the phone, so it is instant.
+            downloadState = DownloadState.Idle
+        } else {
+            downloadState = DownloadState.Failed("Could not open the installer. Try again.")
         }
     }
 
@@ -210,6 +270,11 @@ private fun CharlotteApp(
                     },
                     onNavigate = { route -> navController.navigate(route) },
                     updateAvailable = updateNotice,
+                    releaseAvailable = releaseNotice,
+                    downloadState = downloadState,
+                    onDownloadRelease = ::startReleaseDownload,
+                    onInstallRelease = ::installRelease,
+                    onOpenUnknownSources = { openUnknownSourcesSettings(context) },
                 )
             }
             composable(Tab.Calendar.route) { CalendarScreen(repository, user) }
@@ -261,6 +326,11 @@ private fun CharlotteApp(
                 ProfileScreen(
                     repository, user,
                     updateChecker = updateChecker,
+                    releaseAvailable = releaseNotice,
+                    downloadState = downloadState,
+                    onDownloadRelease = ::startReleaseDownload,
+                    onInstallRelease = ::installRelease,
+                    onOpenUnknownSources = { openUnknownSourcesSettings(context) },
                     onSignOut = {
                         repository.signOut()
                         signedInUser = null

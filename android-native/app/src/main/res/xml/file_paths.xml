@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release updates: the system installer only ever opens APKs this
+     app downloaded into its own private files/updates/ folder. -->
+<paths>
+    <files-path name="updates" path="updates/" />
+</paths>

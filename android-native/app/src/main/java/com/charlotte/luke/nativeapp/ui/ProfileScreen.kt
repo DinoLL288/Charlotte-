@@ -47,8 +47,11 @@ import coil.compose.AsyncImage
 import com.charlotte.luke.nativeapp.BuildConfig
 import com.charlotte.luke.nativeapp.data.AppUpdateChecker
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
+import com.charlotte.luke.nativeapp.data.DownloadState
 import com.charlotte.luke.nativeapp.data.Preferences
 import com.charlotte.luke.nativeapp.data.SharedAccount
+import com.charlotte.luke.nativeapp.logic.ReleaseCheckOutcome
+import com.charlotte.luke.nativeapp.logic.ReleaseInfo
 import com.charlotte.luke.nativeapp.logic.UpdateCheckOutcome
 import com.charlotte.luke.nativeapp.logic.formatShortDate
 import com.charlotte.luke.nativeapp.logic.shortSha
@@ -76,6 +79,11 @@ fun ProfileScreen(
     user: String,
     updateChecker: AppUpdateChecker,
     onSignOut: () -> Unit,
+    releaseAvailable: ReleaseInfo? = null,
+    downloadState: DownloadState = DownloadState.Idle,
+    onDownloadRelease: (ReleaseInfo) -> Unit = {},
+    onInstallRelease: () -> Unit = {},
+    onOpenUnknownSources: () -> Unit = {},
 ) {
     var loading by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -85,6 +93,9 @@ fun ProfileScreen(
     var youtubeClientId by remember { mutableStateOf("") }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updateBusy by remember { mutableStateOf(false) }
+    // The release found by a manual check (freshest); the launch
+    // check's release (releaseAvailable) is the fallback.
+    var checkedRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
     var busy by remember { mutableStateOf(false) }
     var avatarBusy by remember { mutableStateOf(false) }
     var pickedBytes by remember { mutableStateOf<ByteArray?>(null) }
@@ -374,22 +385,61 @@ fun ProfileScreen(
                     SiteCardInner {
                         SiteSectionTitle("App updates")
                         Text(
-                            "This build is ${shortSha(BuildConfig.BUILD_COMMIT_SHA)}. The app is sideloaded, so an update means pulling feature/android-native and rebuilding in Android Studio (Ctrl+Shift+B) — the app never installs anything itself.",
+                            "This build is version ${BuildConfig.VERSION_CODE} (${shortSha(BuildConfig.BUILD_COMMIT_SHA)}). Updates come as GitHub releases (native-vN): download one here and install it, or pull feature/android-native and rebuild in Android Studio (Ctrl+Shift+B).",
                             color = SiteMuted, fontSize = 13.sp,
                         )
+                        val releaseToOffer = checkedRelease ?: releaseAvailable
+                        if (releaseToOffer != null) {
+                            ReleaseDownloadControls(
+                                release = releaseToOffer,
+                                downloadState = downloadState,
+                                onDownload = onDownloadRelease,
+                                onInstall = onInstallRelease,
+                                onOpenUnknownSources = onOpenUnknownSources,
+                            )
+                        }
                         if (updateStatus != null) Text(updateStatus!!, color = SiteMuted, fontSize = 13.sp)
                         Button(
                             onClick = {
                                 updateBusy = true
                                 scope.launch {
-                                    updateStatus = when (val result = updateChecker.check(BuildConfig.BUILD_COMMIT_SHA)) {
-                                        is UpdateCheckOutcome.Available -> {
-                                            val whenBuilt = formatShortDate(result.headDate).takeIf { it.isNotBlank() } ?: shortSha(result.headSha)
-                                            "A newer version is ready (built $whenBuilt, ${shortSha(result.headSha)}). Pull feature/android-native and rebuild in Android Studio (Ctrl+Shift+B)."
+                                    // Releases are the source of truth
+                                    // for installable updates; when
+                                    // none are published yet, fall
+                                    // back to the branch-head check.
+                                    when (val release = updateChecker.checkRelease(BuildConfig.VERSION_CODE)) {
+                                        is ReleaseCheckOutcome.Available -> {
+                                            checkedRelease = release.release
+                                            updateStatus = null
                                         }
-                                        UpdateCheckOutcome.UpToDate -> "You're on the latest version."
-                                        UpdateCheckOutcome.Unreachable -> "Could not reach GitHub. Try again when you're online."
-                                        UpdateCheckOutcome.UnknownBuild -> "This build doesn't know its own version — rebuild it to enable update checks."
+                                        is ReleaseCheckOutcome.AvailableNoApk -> {
+                                            checkedRelease = null
+                                            updateStatus = "Version ${release.release.tag} is published but has no APK attached yet. Pull feature/android-native and rebuild in Android Studio (Ctrl+Shift+B)."
+                                        }
+                                        ReleaseCheckOutcome.NoReleases -> {
+                                            checkedRelease = null
+                                            updateStatus = when (val result = updateChecker.check(BuildConfig.BUILD_COMMIT_SHA)) {
+                                                is UpdateCheckOutcome.Available -> {
+                                                    val whenBuilt = formatShortDate(result.headDate).takeIf { it.isNotBlank() } ?: shortSha(result.headSha)
+                                                    "No releases are published yet. A newer build is ready on the branch (built $whenBuilt, ${shortSha(result.headSha)}) — pull feature/android-native and rebuild in Android Studio (Ctrl+Shift+B)."
+                                                }
+                                                UpdateCheckOutcome.UpToDate -> "No releases are published yet, and you're on the latest branch build."
+                                                UpdateCheckOutcome.Unreachable -> "Could not reach GitHub. Try again when you're online."
+                                                UpdateCheckOutcome.UnknownBuild -> "This build doesn't know its own version — rebuild it to enable update checks."
+                                            }
+                                        }
+                                        ReleaseCheckOutcome.UpToDate -> {
+                                            checkedRelease = null
+                                            updateStatus = "You're on the latest version."
+                                        }
+                                        ReleaseCheckOutcome.Unreachable -> {
+                                            checkedRelease = null
+                                            updateStatus = "Could not reach GitHub. Try again when you're online."
+                                        }
+                                        ReleaseCheckOutcome.UnknownBuild -> {
+                                            checkedRelease = null
+                                            updateStatus = "This build doesn't know its own version — rebuild it to enable update checks."
+                                        }
                                     }
                                     updateBusy = false
                                 }

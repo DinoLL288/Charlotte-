@@ -10,6 +10,12 @@
          at toggle time, never at first launch. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- Release updates: the app downloads a newer release APK and
+         opens the system installer. Android 8+ only allows that once
+         the user has turned on "Install unknown apps" for this app —
+         the app checks and sends Luke to that setting, never installs
+         silently. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -35,6 +41,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Release updates: hands a downloaded APK to the system
+             installer. Only the app's private files/updates/ folder is
+             shared, so no other app can read or replace the file. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

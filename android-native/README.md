@@ -70,6 +70,52 @@ Android Studio). A release APK is signed with a different key than the
 debug APK, so it will not install over a debug build — uninstall the
 debug app first, then install the release and sign in again.
 
+## Updates via GitHub releases
+
+The app is sideloaded, not on Google Play, so updates come as GitHub
+releases on this repo — the app checks for them itself and offers a
+Download button that fetches the APK and opens the system installer.
+
+**The convention (the app follows it exactly):**
+
+- Tags are `native-v<versionCode>` — e.g. `native-v3` for
+  `versionCode` 3. Bump `versionCode` in `app/build.gradle.kts` for
+  every release; `versionName` can stay "1.0".
+- One `.apk` asset per release: the signed release APK, named
+  `app-release.apk`. It must be built from the `feature/android-native`
+  branch and signed with the same keystore as the install it updates,
+  or Android will refuse the install.
+- The older `android-v1.0` / `android-v1.1` / `android-v1.2` tags
+  belong to the Capacitor app and are ignored by this app.
+- No releases are created automatically — publishing is a manual
+  decision. Do not create a release or upload an APK unless Luke
+  asks for it.
+
+**How to publish a release (on the PC):**
+
+1. Pull `feature/android-native`, bump `versionCode`, and build the
+   signed release APK (`Ctrl+Shift+B` in VS Code, or
+   `./gradlew assembleRelease`).
+2. On GitHub, create a release on the `feature/android-native`
+   branch (or from the commit you built), tag it `native-v<versionCode>`
+   (e.g. `native-v3`), leave it as a full release — not a draft, not
+   a prerelease — and attach `app/build/outputs/apk/release/app-release.apk`
+   as the asset.
+
+**How the app checks:** on launch and from Profile → "Check for
+updates", it asks the public GitHub API for the releases on this repo
+(no sign-in), takes the newest release that is not a draft or
+prerelease and whose tag is `native-v*`, and compares its versionCode
+with the installed build. A newer release with an APK shows a
+Download button on the Hub banner and in Profile; the download goes
+to the app's private files folder (never a shared folder) and only
+ever from a `native-v*` release asset on this repo, then the system
+installer opens. The first install from the app needs "Install
+unknown apps" turned on for Charlotte & Luke in Settings — the app
+sends you to that exact setting. When no `native-v*` release exists
+yet, the launch check stays silent and the manual check says so
+plainly, falling back to the branch-head check ("pull and rebuild").
+
 The UI is styled to match the website (navy/gold, serif headings,
 `ui/SiteComponents.kt` for the shared hero, cards and section titles).
 
