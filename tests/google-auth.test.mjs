@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { getGalleryUser, issueSession } from '../functions/api/_gallery-auth.js';
 import {
   GOOGLE_PHOTOS_SCOPES,
+  GOOGLE_SERVER_SCOPES,
   decryptRefreshToken,
   encryptRefreshToken,
   exchangeAuthCode,
@@ -17,7 +18,8 @@ const sessionSecret = 'test-gallery-session-secret-not-for-production';
 const clientSecret = 'test-google-client-secret-not-for-production';
 const clientId = '924567335912-test.apps.googleusercontent.com';
 const origin = 'https://charlotte-3ts.pages.dev';
-const scopes = GOOGLE_PHOTOS_SCOPES.join(' ');
+const scopes = GOOGLE_SERVER_SCOPES.join(' ');
+const photosScopes = GOOGLE_PHOTOS_SCOPES.join(' ');
 
 // In-memory D1 stand-in for the google_auth table, same shape as the
 // whiteboard tests' FakeD1: prepare/bind/first/run for the SQL used.
@@ -160,20 +162,31 @@ test('google-auth status reports not configured without the client secret', asyn
   const request = await authedRequest('/api/google-auth');
   const response = await googleAuthGet({ request, env });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, serverConfigured: false, connected: false });
+  assert.deepEqual(await response.json(), { ok: true, serverConfigured: false, connected: false, youtubeUpload: false });
 });
 
 test('google-auth status reports connected only once a token is stored', async () => {
   const env = makeEnv();
   const request = await authedRequest('/api/google-auth');
-  assert.deepEqual(await (await googleAuthGet({ request, env })).json(), { ok: true, serverConfigured: true, connected: false });
+  assert.deepEqual(await (await googleAuthGet({ request, env })).json(), { ok: true, serverConfigured: true, connected: false, youtubeUpload: false });
 
   const { fetchImpl } = googleStub(() => tokenOk());
   await withFetch(fetchImpl, async () => {
     const { response } = await postAction(env, 'exchange', { code: '4/valid-test-code' });
     assert.equal(response.status, 200);
   });
-  assert.deepEqual(await (await googleAuthGet({ request, env })).json(), { ok: true, serverConfigured: true, connected: true });
+  assert.deepEqual(await (await googleAuthGet({ request, env })).json(), { ok: true, serverConfigured: true, connected: true, youtubeUpload: true });
+});
+
+test('google-auth status reports youtubeUpload false for a Photos-only connection', async () => {
+  // An older stored connection (Photos scopes only) cannot mint a
+  // YouTube token until the shared account is connected again.
+  const env = makeEnv();
+  const encrypted = await encryptRefreshToken(sessionSecret, 'test-refresh-token');
+  env.WHITEBOARD_DB.tableExists = true;
+  env.WHITEBOARD_DB.row = { refresh_token: encrypted, scope: photosScopes, updated_at: new Date().toISOString() };
+  const request = await authedRequest('/api/google-auth');
+  assert.deepEqual(await (await googleAuthGet({ request, env })).json(), { ok: true, serverConfigured: true, connected: true, youtubeUpload: false });
 });
 
 test('exchange stores the refresh token encrypted, never in plain text', async () => {
@@ -265,7 +278,18 @@ test('exchange rejects a grant that misses a Photos scope', async () => {
   const narrow = googleStub(() => tokenOk({ scope: 'https://www.googleapis.com/auth/photoslibrary.appendonly' }));
   const result = await withFetch(narrow.fetchImpl, async () => postAction(env, 'exchange', { code: '4/valid-test-code' }));
   assert.equal(result.response.status, 400);
-  assert.match(result.body.error, /did not grant photo access/);
+  assert.match(result.body.error, /did not grant photo and video upload access/);
+  assert.equal(await getStoredGoogleAuth(env.WHITEBOARD_DB), null);
+});
+
+test('exchange rejects a Photos-only grant (no YouTube upload scopes)', async () => {
+  // A fresh connect must grant the YouTube scopes too, or the stored
+  // connection could never mint a token that uploads videos.
+  const env = makeEnv();
+  const photosOnly = googleStub(() => tokenOk({ scope: photosScopes }));
+  const result = await withFetch(photosOnly.fetchImpl, async () => postAction(env, 'exchange', { code: '4/valid-test-code' }));
+  assert.equal(result.response.status, 400);
+  assert.match(result.body.error, /did not grant photo and video upload access/);
   assert.equal(await getStoredGoogleAuth(env.WHITEBOARD_DB), null);
 });
 
