@@ -1,0 +1,107 @@
+import SwiftUI
+
+// macOS app shell: a REAL Mac app, not the iPhone app in a phone window —
+// a resizable window with a sidebar (NavigationSplitView) and menu-bar
+// commands (Cmd+1/2/3 jump to the main sections). The screens themselves
+// are the same shared SwiftUI views as iOS; only the shell differs.
+@main
+struct CharlotteLukeMacApp: App {
+    @StateObject private var appState = AppState()
+
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if appState.isSignedIn, let user = appState.user {
+                    NavigationSplitView {
+                        MacSidebar(user: user)
+                    } detail: {
+                        MacDetail(user: user)
+                    }
+                    .navigationSplitViewStyle(.balanced)
+                } else if appState.isCheckingSession {
+                    ProgressView("Checking your sign-in…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Site.cream)
+                } else {
+                    LoginView()
+                        .frame(minWidth: 420, minHeight: 560)
+                }
+            }
+            .environmentObject(appState)
+            .task {
+                await appState.restoreSession()
+            }
+        }
+        .defaultSize(width: 1100, height: 750)
+        .windowResizability(.contentMinSize)
+        .commands {
+            CommandMenu("Go") {
+                Button("Hub") { appState.route = .hub }
+                    .keyboardShortcut("1", modifiers: .command)
+                Button("Mood tracker") { appState.route = .mood }
+                    .keyboardShortcut("2", modifiers: .command)
+                Button("Bathroom check-ins") { appState.route = .bathroom }
+                    .keyboardShortcut("3", modifiers: .command)
+            }
+        }
+    }
+}
+
+private struct MacSidebar: View {
+    @EnvironmentObject private var appState: AppState
+    let user: String
+
+    var body: some View {
+        List(selection: $appState.route) {
+            Section("Our little universe") {
+                Label("Hub", systemImage: "house").tag(AppRoute.hub)
+                Label("Mood tracker", systemImage: "face.smiling").tag(AppRoute.mood)
+                Label("Bathroom check-ins", systemImage: "figure.stand").tag(AppRoute.bathroom)
+            }
+            Section("Coming soon") {
+                Label("Calendar", systemImage: "calendar").tag(AppRoute.comingSoon("Calendar"))
+                Label("Our plant", systemImage: "leaf").tag(AppRoute.comingSoon("Our plant"))
+                Label("Gallery", systemImage: "photo").tag(AppRoute.comingSoon("Gallery"))
+                Label("Games", systemImage: "gamecontroller").tag(AppRoute.comingSoon("Games"))
+                Label("Journal", systemImage: "book").tag(AppRoute.comingSoon("Journal"))
+                Label("Wishlist", systemImage: "gift").tag(AppRoute.comingSoon("Wishlist"))
+                Label("Watch together", systemImage: "play.tv").tag(AppRoute.comingSoon("Watch together"))
+                Label("Whiteboard", systemImage: "pencil.and.scribble").tag(AppRoute.comingSoon("Whiteboard"))
+                Label("Vault", systemImage: "lock").tag(AppRoute.comingSoon("Vault"))
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle("Charlotte & Luke")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Sign out") {
+                    Task { await appState.signOut() }
+                }
+            }
+        }
+    }
+}
+
+private struct MacDetail: View {
+    @EnvironmentObject private var appState: AppState
+    let user: String
+
+    var body: some View {
+        switch appState.route {
+        case .hub:
+            HubView()
+        case .mood:
+            MoodView(user: user)
+        case .bathroom:
+            BathroomView(user: user)
+        case .comingSoon(let title):
+            VStack(spacing: 12) {
+                Text(title).font(.siteTitle2).foregroundColor(Site.navyHeading)
+                Text("Coming in a later update.")
+                    .foregroundColor(Site.muted)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Site.cream)
+        }
+    }
+}

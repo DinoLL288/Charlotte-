@@ -1,0 +1,45 @@
+import Foundation
+import SwiftUI
+
+// Where the app can go. Only Hub, Mood and Bathroom exist in this batch;
+// the rest are shown on the hub as "coming soon" and land in later batches.
+enum AppRoute: Hashable {
+    case hub
+    case mood
+    case bathroom
+    case comingSoon(String)
+}
+
+/// Shared app state: who is signed in, and where we are. Both targets
+/// (iOS and macOS) drive the same state; only the shell around it differs.
+@MainActor
+final class AppState: ObservableObject {
+    @Published var user: String? = SessionStore.shared.user
+    @Published var route: AppRoute = .hub
+    @Published var isCheckingSession = false
+
+    var isSignedIn: Bool { user != nil && SessionStore.shared.isSignedIn }
+
+    /// On launch, a stored session is checked against the server before
+    /// we trust it — a token the site has forgotten must not look signed in.
+    func restoreSession() async {
+        guard SessionStore.shared.isSignedIn else {
+            user = nil
+            return
+        }
+        isCheckingSession = true
+        defer { isCheckingSession = false }
+        if await ApiClient.shared.refreshSession() {
+            user = SessionStore.shared.user
+        } else {
+            SessionStore.shared.clear()
+            user = nil
+        }
+    }
+
+    func signOut() async {
+        await ApiClient.shared.logout()
+        user = nil
+        route = .hub
+    }
+}

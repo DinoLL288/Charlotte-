@@ -1,0 +1,421 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		013D5D59011C1FFBD8E659C2 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>";};
+		014382E3ABC3015FD03F3FD0 /* CharlotteLukeApp.swift */ = {isa = PBXBuildFile; fileRef = AAA47C82CC9C078FFE861FE3 /* CharlotteLukeApp.swift */;};
+		09A9C1D0B16EFE15759FEBBC /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Charlotte & Luke Tests";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.charlotte.luke.native.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = -Onone;
+			}; name = Debug;};
+		0A5E7792738CBBAE8FBA59ED /* ApiClient.swift */ = {isa = PBXBuildFile; fileRef = CAD1EE98E448CBC48D3F56D1 /* ApiClient.swift */;};
+		0E36CF361CD4CB5D811C0BEC /* Build configuration list for PBXNativeTarget "CharlotteLuke" */ = {isa = XCConfigurationList; buildConfigurations = (
+				A6C5144D1EC4B2A88F43613E /* Debug */,
+				548D4E40E94B46080B907EF1 /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		0F073129014B4D6C7D19BB5E /* macOS */ = {isa = PBXGroup; children = (
+				8C3A7897EC00E570191E6CA1 /* CharlotteLukeMacApp.swift */,
+				623C005A511BE099905F042F /* Info.plist */,
+			); path = macOS; sourceTree = "<group>";};
+		10A7FF6012F893F3A7CD22F5 /* QuestionRoomSocket.swift */ = {isa = PBXBuildFile; fileRef = 2BE7873B8C320B4F6A9F4A4C /* QuestionRoomSocket.swift */;};
+		11A8610A5B26FD9B602FECEB /* CharlotteLukeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharlotteLukeTests.swift; sourceTree = "<group>";};
+		146DFA293D47D3F755684E1F /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = System/Library/Frameworks/XCTest.framework; sourceTree = SDKROOT;};
+		1628B0F0BA035311FF21DBB7 /* CharlotteLukeTests.swift */ = {isa = PBXBuildFile; fileRef = 11A8610A5B26FD9B602FECEB /* CharlotteLukeTests.swift */;};
+		18428567158B2D3273DD33B9 /* Resources CharlotteLukeMac */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				BBA2E10FF1ACE9B482EF72EC /* Assets.xcassets */,
+			); runOnlyForDeploymentPostprocessing = 0;};
+		185A6A0C74FB60D34DCD51FC /* CharlotteLukeMac */ = {isa = PBXNativeTarget; buildConfigurationList = 8A813DAB33AE60F52B07E35B /* Build configuration list for PBXNativeTarget "CharlotteLukeMac" */; buildPhases = (
+				88F535EA0906A85FA88CDA24 /* Sources */,
+				62045F9F9EC6E6DFB5F80AA6 /* Frameworks */,
+				18428567158B2D3273DD33B9 /* Resources */,
+			); buildRules = (); dependencies = (); name = CharlotteLukeMac; productName = CharlotteLukeMac; productReference = 7A517FCFA02EE1042871EC79 /* CharlotteLukeMac.app */; productType = "com.apple.product-type.application";};
+		1E8FB29F4E42A034617E9E4F /* SharedViews.swift */ = {isa = PBXBuildFile; fileRef = 966792C2FADF3A8B6F76A018 /* SharedViews.swift */;};
+		1F4E3D13C2320EDA50221924 /* Build configuration list for PBXProject */ = {isa = XCConfigurationList; buildConfigurations = (
+				4A43692AD8BCEEB8B727C85B /* Debug */,
+				C28449456A5A705A7479770B /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		26F07D651BDEE6138076E0CC /* SessionStore.swift */ = {isa = PBXBuildFile; fileRef = 52F4126D503DBA7A74670E77 /* SessionStore.swift */;};
+		28DD89046B5420BC30E5B1A6 /* HubView.swift */ = {isa = PBXBuildFile; fileRef = 8D708449D5F4DD28B9668951 /* HubView.swift */;};
+		293FD433A712FECF8DC461E8 /* LoginView.swift */ = {isa = PBXBuildFile; fileRef = 74276DAD46836BC94DE02FE0 /* LoginView.swift */;};
+		2A0D8305C2DDB83BF88649DC /* CharlotteLukeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CharlotteLukeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+		2BE7873B8C320B4F6A9F4A4C /* QuestionRoomSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionRoomSocket.swift; sourceTree = "<group>";};
+		2F3A6B1E78F896718625FF06 /* Products */ = {isa = PBXGroup; children = (
+				47DF554E72AFCD56D150840C /* CharlotteLuke.app */,
+				7A517FCFA02EE1042871EC79 /* CharlotteLukeMac.app */,
+				2A0D8305C2DDB83BF88649DC /* CharlotteLukeTests.xctest */,
+			); sourceTree = "<group>";};
+		3079126748433CDA862DD362 /* MoodView.swift */ = {isa = PBXBuildFile; fileRef = 3122F9F737ABBC8BF5BA1BB4 /* MoodView.swift */;};
+		3122F9F737ABBC8BF5BA1BB4 /* MoodView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodView.swift; sourceTree = "<group>";};
+		325B5526CDD8471464441063 /* HubView.swift */ = {isa = PBXBuildFile; fileRef = 8D708449D5F4DD28B9668951 /* HubView.swift */;};
+		35CA6F975ADB674AAB2D1B3E /* XCTest.framework */ = {isa = PBXBuildFile; fileRef = 146DFA293D47D3F755684E1F /* XCTest.framework */;};
+		38DF21AEF4612506D6BE5CBE /* Views */ = {isa = PBXGroup; children = (
+				966792C2FADF3A8B6F76A018 /* SharedViews.swift */,
+				74276DAD46836BC94DE02FE0 /* LoginView.swift */,
+				8D708449D5F4DD28B9668951 /* HubView.swift */,
+				3122F9F737ABBC8BF5BA1BB4 /* MoodView.swift */,
+				54296362B0FC6FAEF8202B2C /* BathroomView.swift */,
+			); path = Views; sourceTree = "<group>";};
+		455BD6EAEAD8171EAD869130 /* SessionStore.swift */ = {isa = PBXBuildFile; fileRef = 52F4126D503DBA7A74670E77 /* SessionStore.swift */;};
+		45D9CBF90FE33EC43E46B044 /* SessionStore.swift */ = {isa = PBXBuildFile; fileRef = 52F4126D503DBA7A74670E77 /* SessionStore.swift */;};
+		45FA1C0511FB0421F3954487 /* AppState.swift */ = {isa = PBXBuildFile; fileRef = 013D5D59011C1FFBD8E659C2 /* AppState.swift */;};
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {isa = PBXProject; attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					54D816B2FEED548677CB383B = { CreatedOnToolsVersion = 16.0; };
+					185A6A0C74FB60D34DCD51FC = { CreatedOnToolsVersion = 16.0; };
+					5968FB6033AE235A6A59FF7A = { CreatedOnToolsVersion = 16.0; };
+				};
+			};
+			buildConfigurationList = 1F4E3D13C2320EDA50221924 /* Build configuration list for PBXProject */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 518DA81DB9B99529C0C0AEBE;
+			productRefGroup = 2F3A6B1E78F896718625FF06 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				54D816B2FEED548677CB383B /* CharlotteLuke */,
+				185A6A0C74FB60D34DCD51FC /* CharlotteLukeMac */,
+				5968FB6033AE235A6A59FF7A /* CharlotteLukeTests */,
+			);};
+		47DF554E72AFCD56D150840C /* CharlotteLuke.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CharlotteLuke.app; sourceTree = BUILT_PRODUCTS_DIR;};
+		480E69B78211DC0FF184E456 /* SharedViews.swift */ = {isa = PBXBuildFile; fileRef = 966792C2FADF3A8B6F76A018 /* SharedViews.swift */;};
+		4856A4DEF96233D66397D83A /* Theme.swift */ = {isa = PBXBuildFile; fileRef = B96989CCC11562A3CED3F1AC /* Theme.swift */;};
+		4A43692AD8BCEEB8B727C85B /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = -Onone;
+			}; name = Debug;};
+		518DA81DB9B99529C0C0AEBE /* main */ = {isa = PBXGroup; children = (
+				B2D5844E035FF568F198FE68 /* CharlotteLuke */,
+				F62FB5C5E3A66EAADC75B317 /* CharlotteLukeTests */,
+				2F3A6B1E78F896718625FF06 /* Products */,
+			); sourceTree = "<group>";};
+		52F4126D503DBA7A74670E77 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>";};
+		54296362B0FC6FAEF8202B2C /* BathroomView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BathroomView.swift; sourceTree = "<group>";};
+		548D4E40E94B46080B907EF1 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = "CharlotteLuke/iOS/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.charlotte.luke.native;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = -O;
+			}; name = Release;};
+		54D816B2FEED548677CB383B /* CharlotteLuke */ = {isa = PBXNativeTarget; buildConfigurationList = 0E36CF361CD4CB5D811C0BEC /* Build configuration list for PBXNativeTarget "CharlotteLuke" */; buildPhases = (
+				F86F15FB65125D3E1569410D /* Sources */,
+				9464F45B0F93CEBBB2D34DAE /* Frameworks */,
+				F32E35BCFF4AEF33DDA1C01D /* Resources */,
+			); buildRules = (); dependencies = (); name = CharlotteLuke; productName = CharlotteLuke; productReference = 47DF554E72AFCD56D150840C /* CharlotteLuke.app */; productType = "com.apple.product-type.application";};
+		5920C25E3BAB7D30F4A2401D /* MoodLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodLogic.swift; sourceTree = "<group>";};
+		5968FB6033AE235A6A59FF7A /* CharlotteLukeTests */ = {isa = PBXNativeTarget; buildConfigurationList = DCBF91D7EF5A4399F462C62F /* Build configuration list for PBXNativeTarget "CharlotteLukeTests" */; buildPhases = (
+				E475A9D117ADF9F00DD8B459 /* Sources */,
+				B5547655D09D075FEDD7D295 /* Frameworks */,
+				D613F2E74D8AACFD71B2235A /* Resources */,
+			); buildRules = (); dependencies = (); name = CharlotteLukeTests; productName = CharlotteLukeTests; productReference = 2A0D8305C2DDB83BF88649DC /* CharlotteLukeTests.xctest */; productType = "com.apple.product-type.bundle.unit-test";};
+		5F33AC3490C6FE15692A9D27 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Charlotte & Luke Tests";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.charlotte.luke.native.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = -O;
+			}; name = Release;};
+		61DE36F3C605F677097A32EF /* Models.swift */ = {isa = PBXBuildFile; fileRef = B0FE43468A6337409B755978 /* Models.swift */;};
+		62045F9F9EC6E6DFB5F80AA6 /* Frameworks CharlotteLukeMac */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
+				,
+			); runOnlyForDeploymentPostprocessing = 0;};
+		623C005A511BE099905F042F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>";};
+		6414A193A02F15292BED69DB /* CharlotteLukeMacApp.swift */ = {isa = PBXBuildFile; fileRef = 8C3A7897EC00E570191E6CA1 /* CharlotteLukeMacApp.swift */;};
+		6C282B16DBA43122D62C7F6B /* AppState.swift */ = {isa = PBXBuildFile; fileRef = 013D5D59011C1FFBD8E659C2 /* AppState.swift */;};
+		72DB2638BBD68CAE6EA1DE2A /* BathroomLogic.swift */ = {isa = PBXBuildFile; fileRef = EBDC9503C5FB7662642F60F0 /* BathroomLogic.swift */;};
+		74276DAD46836BC94DE02FE0 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>";};
+		7774DA57E58A65B39D175F97 /* Theme.swift */ = {isa = PBXBuildFile; fileRef = B96989CCC11562A3CED3F1AC /* Theme.swift */;};
+		7791F016DD79B5542B9F608B /* HubView.swift */ = {isa = PBXBuildFile; fileRef = 8D708449D5F4DD28B9668951 /* HubView.swift */;};
+		7A517FCFA02EE1042871EC79 /* CharlotteLukeMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CharlotteLukeMac.app; sourceTree = BUILT_PRODUCTS_DIR;};
+		7DB1784FA8AAB4CA5CA860EC /* MoodLogic.swift */ = {isa = PBXBuildFile; fileRef = 5920C25E3BAB7D30F4A2401D /* MoodLogic.swift */;};
+		887A6F90336FF23D95C3914B /* Resources */ = {isa = PBXGroup; children = (
+				C635C54687E0746BFD8F7E80 /* Assets.xcassets */,
+			); path = Resources; sourceTree = "<group>";};
+		88F535EA0906A85FA88CDA24 /* Sources CharlotteLukeMac */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				7774DA57E58A65B39D175F97 /* Theme.swift */,
+				D80CB548F4C2A1659DDF22A7 /* Models.swift */,
+				0A5E7792738CBBAE8FBA59ED /* ApiClient.swift */,
+				45D9CBF90FE33EC43E46B044 /* SessionStore.swift */,
+				A54B902E7171BF0D7B8A6A88 /* QuestionRoomSocket.swift */,
+				FBC04809481378C1B9177B70 /* MoodLogic.swift */,
+				94780D09003A39EE1352BB04 /* BathroomLogic.swift */,
+				6C282B16DBA43122D62C7F6B /* AppState.swift */,
+				1E8FB29F4E42A034617E9E4F /* SharedViews.swift */,
+				E20B3CA6CC563C2A84217E2D /* LoginView.swift */,
+				7791F016DD79B5542B9F608B /* HubView.swift */,
+				B3C51DBAF53BFFF3B0BDC16C /* MoodView.swift */,
+				90D039D2ACD070ECEA34ACF6 /* BathroomView.swift */,
+				6414A193A02F15292BED69DB /* CharlotteLukeMacApp.swift */,
+			); runOnlyForDeploymentPostprocessing = 0;};
+		893E39F88DF4D11F22C2C4C1 /* BathroomLogic.swift */ = {isa = PBXBuildFile; fileRef = EBDC9503C5FB7662642F60F0 /* BathroomLogic.swift */;};
+		89B4F50B692E984409887F82 /* iOS */ = {isa = PBXGroup; children = (
+				AAA47C82CC9C078FFE861FE3 /* CharlotteLukeApp.swift */,
+				B8A1E9B1DF810637FB5C04FE /* Info.plist */,
+			); path = iOS; sourceTree = "<group>";};
+		8A813DAB33AE60F52B07E35B /* Build configuration list for PBXNativeTarget "CharlotteLukeMac" */ = {isa = XCConfigurationList; buildConfigurations = (
+				C15C37DB24FFD79001C8AD70 /* Debug */,
+				AB9BA99228BB16231B169B50 /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		8C3A7897EC00E570191E6CA1 /* CharlotteLukeMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharlotteLukeMacApp.swift; sourceTree = "<group>";};
+		8D708449D5F4DD28B9668951 /* HubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubView.swift; sourceTree = "<group>";};
+		8FDC2A12AB4767AC0F2060F6 /* Models.swift */ = {isa = PBXBuildFile; fileRef = B0FE43468A6337409B755978 /* Models.swift */;};
+		90D039D2ACD070ECEA34ACF6 /* BathroomView.swift */ = {isa = PBXBuildFile; fileRef = 54296362B0FC6FAEF8202B2C /* BathroomView.swift */;};
+		9464F45B0F93CEBBB2D34DAE /* Frameworks CharlotteLuke */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
+				,
+			); runOnlyForDeploymentPostprocessing = 0;};
+		94780D09003A39EE1352BB04 /* BathroomLogic.swift */ = {isa = PBXBuildFile; fileRef = EBDC9503C5FB7662642F60F0 /* BathroomLogic.swift */;};
+		966792C2FADF3A8B6F76A018 /* SharedViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedViews.swift; sourceTree = "<group>";};
+		9BD2087AFCB924213064BDD1 /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = C635C54687E0746BFD8F7E80 /* Assets.xcassets */;};
+		9D4D9FBAE7373BDA1E1636C4 /* LoginView.swift */ = {isa = PBXBuildFile; fileRef = 74276DAD46836BC94DE02FE0 /* LoginView.swift */;};
+		A51A357A957066DD1DAD96AD /* ApiClient.swift */ = {isa = PBXBuildFile; fileRef = CAD1EE98E448CBC48D3F56D1 /* ApiClient.swift */;};
+		A54B902E7171BF0D7B8A6A88 /* QuestionRoomSocket.swift */ = {isa = PBXBuildFile; fileRef = 2BE7873B8C320B4F6A9F4A4C /* QuestionRoomSocket.swift */;};
+		A6C5144D1EC4B2A88F43613E /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = "CharlotteLuke/iOS/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.charlotte.luke.native;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = -Onone;
+			}; name = Debug;};
+		AAA47C82CC9C078FFE861FE3 /* CharlotteLukeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharlotteLukeApp.swift; sourceTree = "<group>";};
+		AB9BA99228BB16231B169B50 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconMac;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = "CharlotteLuke/macOS/Info.plist";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.charlotte.luke.native.mac;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = -O;
+			}; name = Release;};
+		B0FE43468A6337409B755978 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>";};
+		B2D5844E035FF568F198FE68 /* CharlotteLuke */ = {isa = PBXGroup; children = (
+				B46A6AFB1DC88CE23F6E63F1 /* Shared */,
+				89B4F50B692E984409887F82 /* iOS */,
+				0F073129014B4D6C7D19BB5E /* macOS */,
+				887A6F90336FF23D95C3914B /* Resources */,
+			); path = CharlotteLuke; sourceTree = "<group>";};
+		B3C51DBAF53BFFF3B0BDC16C /* MoodView.swift */ = {isa = PBXBuildFile; fileRef = 3122F9F737ABBC8BF5BA1BB4 /* MoodView.swift */;};
+		B46A6AFB1DC88CE23F6E63F1 /* Shared */ = {isa = PBXGroup; children = (
+				B96989CCC11562A3CED3F1AC /* Theme.swift */,
+				B0FE43468A6337409B755978 /* Models.swift */,
+				CAD1EE98E448CBC48D3F56D1 /* ApiClient.swift */,
+				52F4126D503DBA7A74670E77 /* SessionStore.swift */,
+				2BE7873B8C320B4F6A9F4A4C /* QuestionRoomSocket.swift */,
+				5920C25E3BAB7D30F4A2401D /* MoodLogic.swift */,
+				EBDC9503C5FB7662642F60F0 /* BathroomLogic.swift */,
+				013D5D59011C1FFBD8E659C2 /* AppState.swift */,
+				38DF21AEF4612506D6BE5CBE /* Views */,
+			); path = Shared; sourceTree = "<group>";};
+		B4CB08F9B181FC2D071CB42D /* AppState.swift */ = {isa = PBXBuildFile; fileRef = 013D5D59011C1FFBD8E659C2 /* AppState.swift */;};
+		B5547655D09D075FEDD7D295 /* Frameworks CharlotteLukeTests */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
+				35CA6F975ADB674AAB2D1B3E /* XCTest.framework */,
+			); runOnlyForDeploymentPostprocessing = 0;};
+		B8A1E9B1DF810637FB5C04FE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>";};
+		B96989CCC11562A3CED3F1AC /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>";};
+		BBA2E10FF1ACE9B482EF72EC /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = C635C54687E0746BFD8F7E80 /* Assets.xcassets */;};
+		BC1927DE89E909D15A82F07F /* Theme.swift */ = {isa = PBXBuildFile; fileRef = B96989CCC11562A3CED3F1AC /* Theme.swift */;};
+		C15C37DB24FFD79001C8AD70 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconMac;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = "CharlotteLuke/macOS/Info.plist";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.charlotte.luke.native.mac;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = -Onone;
+			}; name = Debug;};
+		C28449456A5A705A7479770B /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = -O;
+			}; name = Release;};
+		C3195ACDE73141FBC92DB949 /* BathroomView.swift */ = {isa = PBXBuildFile; fileRef = 54296362B0FC6FAEF8202B2C /* BathroomView.swift */;};
+		C635C54687E0746BFD8F7E80 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>";};
+		CAD1EE98E448CBC48D3F56D1 /* ApiClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApiClient.swift; sourceTree = "<group>";};
+		D613F2E74D8AACFD71B2235A /* Resources CharlotteLukeTests */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				,
+			); runOnlyForDeploymentPostprocessing = 0;};
+		D80CB548F4C2A1659DDF22A7 /* Models.swift */ = {isa = PBXBuildFile; fileRef = B0FE43468A6337409B755978 /* Models.swift */;};
+		D9F1CC4B51E186D7E9249555 /* SharedViews.swift */ = {isa = PBXBuildFile; fileRef = 966792C2FADF3A8B6F76A018 /* SharedViews.swift */;};
+		DCBF91D7EF5A4399F462C62F /* Build configuration list for PBXNativeTarget "CharlotteLukeTests" */ = {isa = XCConfigurationList; buildConfigurations = (
+				09A9C1D0B16EFE15759FEBBC /* Debug */,
+				5F33AC3490C6FE15692A9D27 /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		E20B3CA6CC563C2A84217E2D /* LoginView.swift */ = {isa = PBXBuildFile; fileRef = 74276DAD46836BC94DE02FE0 /* LoginView.swift */;};
+		E475A9D117ADF9F00DD8B459 /* Sources CharlotteLukeTests */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				4856A4DEF96233D66397D83A /* Theme.swift */,
+				61DE36F3C605F677097A32EF /* Models.swift */,
+				FFED165E360D7ACDD0360AA6 /* ApiClient.swift */,
+				455BD6EAEAD8171EAD869130 /* SessionStore.swift */,
+				E5B065F6A82C9AB46D5A5C0F /* QuestionRoomSocket.swift */,
+				7DB1784FA8AAB4CA5CA860EC /* MoodLogic.swift */,
+				893E39F88DF4D11F22C2C4C1 /* BathroomLogic.swift */,
+				B4CB08F9B181FC2D071CB42D /* AppState.swift */,
+				480E69B78211DC0FF184E456 /* SharedViews.swift */,
+				9D4D9FBAE7373BDA1E1636C4 /* LoginView.swift */,
+				325B5526CDD8471464441063 /* HubView.swift */,
+				F16A9491B6CF1DBCD163D794 /* MoodView.swift */,
+				C3195ACDE73141FBC92DB949 /* BathroomView.swift */,
+				1628B0F0BA035311FF21DBB7 /* CharlotteLukeTests.swift */,
+			); runOnlyForDeploymentPostprocessing = 0;};
+		E5B065F6A82C9AB46D5A5C0F /* QuestionRoomSocket.swift */ = {isa = PBXBuildFile; fileRef = 2BE7873B8C320B4F6A9F4A4C /* QuestionRoomSocket.swift */;};
+		EACD0C9B251299688A507EE6 /* MoodLogic.swift */ = {isa = PBXBuildFile; fileRef = 5920C25E3BAB7D30F4A2401D /* MoodLogic.swift */;};
+		EBDC9503C5FB7662642F60F0 /* BathroomLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BathroomLogic.swift; sourceTree = "<group>";};
+		F16A9491B6CF1DBCD163D794 /* MoodView.swift */ = {isa = PBXBuildFile; fileRef = 3122F9F737ABBC8BF5BA1BB4 /* MoodView.swift */;};
+		F32E35BCFF4AEF33DDA1C01D /* Resources CharlotteLuke */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				9BD2087AFCB924213064BDD1 /* Assets.xcassets */,
+			); runOnlyForDeploymentPostprocessing = 0;};
+		F62FB5C5E3A66EAADC75B317 /* CharlotteLukeTests */ = {isa = PBXGroup; children = (
+				11A8610A5B26FD9B602FECEB /* CharlotteLukeTests.swift */,
+			); path = CharlotteLukeTests; sourceTree = "<group>";};
+		F86F15FB65125D3E1569410D /* Sources CharlotteLuke */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				BC1927DE89E909D15A82F07F /* Theme.swift */,
+				8FDC2A12AB4767AC0F2060F6 /* Models.swift */,
+				A51A357A957066DD1DAD96AD /* ApiClient.swift */,
+				26F07D651BDEE6138076E0CC /* SessionStore.swift */,
+				10A7FF6012F893F3A7CD22F5 /* QuestionRoomSocket.swift */,
+				EACD0C9B251299688A507EE6 /* MoodLogic.swift */,
+				72DB2638BBD68CAE6EA1DE2A /* BathroomLogic.swift */,
+				45FA1C0511FB0421F3954487 /* AppState.swift */,
+				D9F1CC4B51E186D7E9249555 /* SharedViews.swift */,
+				293FD433A712FECF8DC461E8 /* LoginView.swift */,
+				28DD89046B5420BC30E5B1A6 /* HubView.swift */,
+				3079126748433CDA862DD362 /* MoodView.swift */,
+				FC81495CF64307267B1070F6 /* BathroomView.swift */,
+				014382E3ABC3015FD03F3FD0 /* CharlotteLukeApp.swift */,
+			); runOnlyForDeploymentPostprocessing = 0;};
+		FBC04809481378C1B9177B70 /* MoodLogic.swift */ = {isa = PBXBuildFile; fileRef = 5920C25E3BAB7D30F4A2401D /* MoodLogic.swift */;};
+		FC81495CF64307267B1070F6 /* BathroomView.swift */ = {isa = PBXBuildFile; fileRef = 54296362B0FC6FAEF8202B2C /* BathroomView.swift */;};
+		FFED165E360D7ACDD0360AA6 /* ApiClient.swift */ = {isa = PBXBuildFile; fileRef = CAD1EE98E448CBC48D3F56D1 /* ApiClient.swift */;};
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}
