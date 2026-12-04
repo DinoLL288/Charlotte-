@@ -42,7 +42,7 @@ class SaveTheHeartTest {
         val (next, result) = hangmanGuess(HangmanState("HEART"), 'E')
         assertEquals(HangmanGuessResult.CORRECT, result)
         assertEquals(0, next.wrong)
-        assertEquals(" _ E A _ _", hangmanMaskedWord(next))
+        assertEquals("_ E _ _ _", hangmanMaskedWord(next))
     }
 
     @Test

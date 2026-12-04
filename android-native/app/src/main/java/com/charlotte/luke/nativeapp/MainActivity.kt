@@ -189,7 +189,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("bathroom") { BathroomScreen(repository, user) }
             composable("question-night") { QuestionNightScreen(repository, user) }
             // Batch D: games + whiteboard (games.html, ball-course.html,
-            // love-wordle.html, whiteboard.html).
+            // hangman.html, whiteboard.html).
             composable("games") { GamesScreen(onNavigate = { route -> navController.navigate(route) }) }
             composable("four-in-a-row") { FourInARowScreen(repository, user) }
             composable("bubble-pop") { BubblePopScreen(repository, user) }
@@ -197,6 +197,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("ball-course") { BallCourseScreen(user) }
             composable("memory-match") { MemoryMatchScreen(repository, user) }
             composable("our-word") { OurWordScreen(repository, user) }
+            composable("save-the-heart") { SaveTheHeartScreen(repository, user) }
             composable("whiteboard") { WhiteboardScreen(repository, user) }
             composable("spinner") { DateSpinnerScreen() }
             composable("love") { LoveScreen(repository, user) }
