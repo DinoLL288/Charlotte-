@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 // Gallery — gallery.html, ported the way the Android app did it
 // (GalleryScreen.kt): photo lists, albums, photo detail, and the
@@ -14,7 +15,9 @@ import SwiftUI
 //
 // Photo stickers: turn any photo into a sticker from its detail
 // sheet, with the background cut out via Vision (see PhotoCutout).
-// Uploading new photos comes in a later batch, like the video upload.
+// Uploading new photos is here too (GalleryUpload.swift): pick from
+// Photos, choose albums, and it saves to our shared Google Photos
+// account with progress. Video upload is still on the website.
 @MainActor
 final class GalleryViewModel: ObservableObject {
     @Published var photos: [GalleryPhoto] = []
@@ -26,6 +29,8 @@ final class GalleryViewModel: ObservableObject {
     @Published var error: String? = nil
     @Published var status: String? = nil
     @Published var resolvingGoogle = false
+    @Published var uploading = false
+    @Published var uploadProgress: Double? = nil
 
     private let api = ApiClient.shared
     private let user: String
@@ -92,6 +97,27 @@ final class GalleryViewModel: ObservableObject {
         }
     }
 
+    /// Upload a picked photo to our shared Google Photos account and
+    /// register it in the gallery, with progress. The gallery reloads
+    /// after, so the new photo appears in the grid.
+    func upload(photo: PickedPhoto, albums: [String]) async {
+        uploading = true
+        uploadProgress = 0
+        defer {
+            uploading = false
+            uploadProgress = nil
+        }
+        do {
+            try await uploadPhotoToGooglePhotos(photo, albums: albums) { [weak self] fraction in
+                Task { @MainActor in self?.uploadProgress = fraction }
+            }
+            status = "Added to the gallery 💛"
+            await load()
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+
     /// Make a sticker from a resolved photo. Tries the Vision cut-out
     /// first; when that is unavailable (or finds no subject) it falls
     /// back to the whole photo and says so, like the website does.
@@ -152,6 +178,14 @@ struct GalleryView: View {
     @State private var selectedAlbum = "all"
     @State private var selectedPhoto: ResolvedPhoto? = nil
     @State private var makingSticker = false
+    @State private var showingUpload = false
+    @State private var showingPicker = false
+    @State private var pickerItem: PhotosPickerItem? = nil
+    @State private var pickedPhoto: PickedPhoto? = nil
+    @State private var pickedInfo: String? = nil
+    @State private var selectedUploadAlbums: Set<String> = ["General"]
+    @State private var extraFolders: [String] = []
+    @State private var newFolder = ""
 
     init(user: String) {
         _model = StateObject(wrappedValue: GalleryViewModel(user: user))
@@ -183,6 +217,8 @@ struct GalleryView: View {
 
                 VStack(alignment: .leading, spacing: 16) {
                     googleStatusRow
+
+                    uploadCard
 
                     if model.loading {
                         ProgressView().frame(maxWidth: .infinity)
@@ -269,6 +305,119 @@ struct GalleryView: View {
                 Text("Some of our photos live in Google Photos. Connect our shared Google Photos account on the website to see them here.")
                     .font(.subheadline)
                     .foregroundColor(Site.muted)
+            }
+        }
+    }
+
+    /// "Add to our gallery" — picks a photo from the device, saves it
+    /// to our shared Google Photos account and registers it in the
+    /// gallery, with album checkboxes. Videos are uploaded to YouTube
+    /// as Unlisted from the website, not here.
+    private var uploadCard: some View {
+        let folders = (["General"] + model.folders.filter { $0 != "General" && $0 != "Old Photos" } + extraFolders)
+        return SiteCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Button(showingUpload ? "Close upload" : "＋ Add to our gallery") {
+                    showingUpload.toggle()
+                }
+                .fontWeight(.bold)
+                .foregroundColor(Site.navyHeading)
+                if showingUpload {
+                    Text("Add a little memory 💌")
+                        .font(.headline)
+                        .foregroundColor(Site.navyHeading)
+                    Text("New photos save to our shared Google Photos account. Videos are uploaded to YouTube as Unlisted from the website.")
+                        .font(.subheadline)
+                        .foregroundColor(Site.muted)
+                    Button(pickedPhoto == nil ? "＋ Choose photo" : "Change photo") {
+                        // The PhotosPicker sheet opens below.
+                        pickerItem = nil
+                        showingPicker = true
+                    }
+                    if let pickedInfo {
+                        Text(pickedInfo)
+                            .font(.subheadline)
+                            .foregroundColor(Site.navyHeading)
+                    }
+                    Text("Albums")
+                        .fontWeight(.bold)
+                        .foregroundColor(Site.navyHeading)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(folders, id: \.self) { folder in
+                                let selected = selectedUploadAlbums.contains(folder)
+                                Button(folder) {
+                                    if selected {
+                                        selectedUploadAlbums.remove(folder)
+                                    } else {
+                                        selectedUploadAlbums.insert(folder)
+                                    }
+                                }
+                                .font(.subheadline)
+                                .fontWeight(selected ? .bold : .regular)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(selected ? Site.blue : .white)
+                                .foregroundColor(selected ? .white : Site.navyHeading)
+                                .cornerRadius(999)
+                            }
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        TextField("New album name", text: $newFolder)
+                            .textFieldStyle(.roundedBorder)
+                        SiteButton(title: "Create") {
+                            let name = newFolder.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !name.isEmpty else { return }
+                            if name.caseInsensitiveCompare("General") == .orderedSame ||
+                                name.caseInsensitiveCompare("Old Photos") == .orderedSame {
+                                model.status = "That album name is already reserved."
+                                return
+                            }
+                            if !folders.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+                                extraFolders.append(name)
+                            }
+                            selectedUploadAlbums.insert(name)
+                            newFolder = ""
+                        }
+                    }
+                    if let progress = model.uploadProgress {
+                        ProgressView(value: progress)
+                            .tint(Site.blue)
+                        Text("Uploading… \(Int(progress * 100))%")
+                            .font(.caption)
+                            .foregroundColor(Site.muted)
+                    }
+                    SiteButton(
+                        title: model.uploading ? "Uploading…" : "Save to the gallery",
+                        isEnabled: pickedPhoto != nil && !selectedUploadAlbums.isEmpty && !model.uploading
+                    ) {
+                        guard let photo = pickedPhoto else { return }
+                        Task {
+                            await model.upload(photo: photo, albums: Array(selectedUploadAlbums))
+                            pickedPhoto = nil
+                            pickedInfo = nil
+                            showingUpload = false
+                        }
+                    }
+                }
+            }
+        }
+        .photosPicker(isPresented: $showingPicker, selection: $pickerItem, matching: .images)
+        .onChange(of: pickerItem) { item in
+            guard let item else { return }
+            Task {
+                guard let data = try? await item.loadTransferable(type: Data.self) else {
+                    model.status = "That photo could not be read."
+                    return
+                }
+                guard let prepared = preparePhotoForUpload(imageData: data, originalName: nil) else {
+                    model.status = "That photo could not be read."
+                    return
+                }
+                pickedPhoto = prepared
+                let mb = Double(prepared.data.count) / 1024 / 1024
+                pickedInfo = "\(prepared.fileName) · \(String(format: "%.1f", mb)) MB"
             }
         }
     }
