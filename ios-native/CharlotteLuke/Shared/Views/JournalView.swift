@@ -6,7 +6,8 @@ import SwiftUI
 /// "d MMM yyyy" for an ISO timestamp, in Perth time. Shared by the
 /// batch-4 views (same module, so one definition serves them all).
 func formatIsoDay(_ iso: String) -> String {
-    guard let date = parseISODate(iso) else { return iso }
+    // A bare "YYYY-MM-DD" key parses too, so due dates read nicely.
+    guard let date = parseISODate(iso) ?? dateFromKey(iso) else { return iso }
     let formatter = DateFormatter()
     formatter.calendar = perthCalendar()
     formatter.timeZone = perthTimeZone
