@@ -46,6 +46,11 @@ SHARED_SWIFT = [
     "CharlotteLuke/Shared/Batch4Logic.swift",
     "CharlotteLuke/Shared/OpenWhenData.swift",
     "CharlotteLuke/Shared/GalleryUpload.swift",
+    "CharlotteLuke/Shared/YoutubeUpload.swift",
+    "CharlotteLuke/Shared/OfflineQueue.swift",
+    "CharlotteLuke/Shared/OfflineStore.swift",
+    "CharlotteLuke/Shared/OfflineSync.swift",
+    "CharlotteLuke/Shared/UpdateCheck.swift",
     "CharlotteLuke/Shared/AppState.swift",
     "CharlotteLuke/Shared/Views/SharedViews.swift",
     "CharlotteLuke/Shared/Views/LoginView.swift",
@@ -55,6 +60,7 @@ SHARED_SWIFT = [
     "CharlotteLuke/Shared/Views/CalendarView.swift",
     "CharlotteLuke/Shared/Views/PlantView.swift",
     "CharlotteLuke/Shared/Views/GalleryView.swift",
+    "CharlotteLuke/Shared/Views/VideoUploadView.swift",
     "CharlotteLuke/Shared/Views/WhiteboardView.swift",
     "CharlotteLuke/Shared/Views/VaultView.swift",
     "CharlotteLuke/Shared/Views/CustomMoodForm.swift",
@@ -86,7 +92,7 @@ SHARED_SWIFT = [
 
 IOS_ONLY = ["CharlotteLuke/iOS/CharlotteLukeApp.swift"]
 MAC_ONLY = ["CharlotteLuke/macOS/CharlotteLukeMacApp.swift"]
-TEST_ONLY = ["CharlotteLukeTests/CharlotteLukeTests.swift", "CharlotteLukeTests/GamesTests.swift", "CharlotteLukeTests/Batch4Tests.swift"]
+TEST_ONLY = ["CharlotteLukeTests/CharlotteLukeTests.swift", "CharlotteLukeTests/GamesTests.swift", "CharlotteLukeTests/Batch4Tests.swift", "CharlotteLukeTests/Batch5Tests.swift"]
 ASSETS = "CharlotteLuke/Resources/Assets.xcassets"
 PLISTS = ["CharlotteLuke/iOS/Info.plist", "CharlotteLuke/macOS/Info.plist"]
 
@@ -165,6 +171,27 @@ for target, files in targets.items():
     fw = [(uid("build:CharlotteLukeTests:XCTest"), "XCTest.framework")] if target == "CharlotteLukeTests" else []
     phase(uid(f"phase:{target}:frameworks"), f"Frameworks {target}",
           "PBXFrameworksBuildPhase", fw)
+
+# --- Stamp build commit ----------------------------------------------------
+# A run-script phase for both app targets that writes this build's git
+# SHA into the BUILT app's Info.plist as GitCommitSHA, so the in-app
+# update check (UpdateCheck.swift) knows what it was built from.
+# It stamps the built plist, not the checked-in source one, so the
+# working copy stays clean. If git is unavailable (an exported
+# source tree), the stamp is "unknown" and the check says so plainly.
+stamp_lines = [
+    'SHA=$(git -C "${SRCROOT}/.." rev-parse HEAD 2>/dev/null || echo unknown)',
+    'PLIST="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"',
+    'if [ -f "$PLIST" ]; then',
+    '  /usr/libexec/PlistBuddy -c "Set :GitCommitSHA $SHA" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :GitCommitSHA string $SHA" "$PLIST"',
+    'fi',
+]
+stamp_script = "\\n".join(stamp_lines).replace('"', '\\"')
+for target in ("CharlotteLuke", "CharlotteLukeMac"):
+    add(uid(f"phase:{target}:stamp"), "Stamp build commit",
+        'isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; '
+        'files = (); inputPaths = (); name = "Stamp build commit"; outputPaths = (); '
+        f'runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "{stamp_script}";')
 
 # --- Groups ----------------------------------------------------------------
 groups = {
@@ -334,6 +361,9 @@ for target in targets:
         (uid(f"phase:{target}:frameworks"), "Frameworks"),
         (uid(f"phase:{target}:resources"), "Resources"),
     ]
+    if target != "CharlotteLukeTests":
+        # The stamp runs last, after the Info.plist is processed.
+        phases.append((uid(f"phase:{target}:stamp"), "Stamp build commit"))
     phase_list = ",\n\t\t\t\t".join(f"{pid} /* {c} */" for pid, c in phases)
     add(uid(f"target:{target}"), target,
         f"isa = PBXNativeTarget; buildConfigurationList = {uid(f'configlist:{target}')} "
