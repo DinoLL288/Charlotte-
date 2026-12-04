@@ -36,6 +36,13 @@ let googleTokenClient = null;
 let googleClientIdPromise = null;
 let googlePendingRequest = null;
 const googlePhotosScopes = 'https://www.googleapis.com/auth/photoslibrary.appendonly https://www.googleapis.com/auth/photoslibrary.readonly.appcreateddata';
+// The scopes the shared server connection asks for when the account is
+// connected on the site: the Photos scopes above plus the YouTube
+// upload scopes, so the server-minted token can also upload videos.
+// Only the server code client (getGoogleCodeClient) uses these — the
+// browser fallback token client stays Photos-only, so existing
+// browser-only Photos tokens keep working.
+const googleServerScopes = `${googlePhotosScopes} https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly`;
 // The Google account that holds our shared photos. Silent re-auth (prompt:
 // 'none') targets this account specifically, so it never silently signs
 // in as a personal account and shows the wrong photos.
@@ -164,7 +171,7 @@ async function getGoogleCodeClient() {
   if (!googleCodeClient) {
     googleCodeClient = google.accounts.oauth2.initCodeClient({
       client_id: clientId,
-      scope: googlePhotosScopes,
+      scope: googleServerScopes,
       ux_mode: 'popup',
       // The popup hands the code straight to the browser, so there is
       // no redirect back to the site: Google expects this literal
