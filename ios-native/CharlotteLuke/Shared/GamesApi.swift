@@ -11,6 +11,11 @@ import Foundation
 
 struct PlayfulStateResponse: Decodable {
     var tokens: [String: Int] = [:]
+    // The worker stores finds as objects {user, emoji, rare, at}
+    // (question-room-worker 'playful-find'); the whole playful-state
+    // call — including the token balance — broke when this was modelled
+    // as [String], so finds are objects, like discoveries.html reads.
+    var finds: [PlayfulFind] = []
 }
 
 struct WouldYouRatherResponse: Decodable {
