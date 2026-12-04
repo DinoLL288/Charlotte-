@@ -1,0 +1,101 @@
+# Charlotte & Luke — native Android app, automatic release
+#
+# On every push to feature/android-native that touches android-native/,
+# build the signed release APK and publish it as GitHub release
+# `native-v<versionCode>` (e.g. native-v3), so the app's in-app update
+# button has an APK to download. The app only offers releases tagged
+# `native-v*`; other tags (e.g. the Capacitor app's android-v*) are ignored.
+#
+# Signing needs four repository secrets (repo -> Settings -> Secrets and
+# variables -> Actions -> New repository secret):
+#   ANDROID_KEYSTORE_BASE64  the release keystore, base64-encoded
+#   KEYSTORE_PASSWORD        the keystore password
+#   KEY_ALIAS                the key alias
+#   KEY_PASSWORD             the key password
+# If any of them is missing the job fails with a clear error and publishes
+# nothing — an unsigned APK is never built or published.
+
+name: Android native release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/android-native]
+    paths:
+      - 'android-native/**'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check signing secrets are set
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          for name in ANDROID_KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing signing secret(s):$missing — add them at GitHub repo -> Settings -> Secrets and variables -> Actions -> New repository secret. See android-native/README.md (\"Automatic releases\"). No APK was built or published."
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Restore signing files
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > android-native/keystore.jks
+          {
+            printf 'storeFile=%s\n' "keystore.jks"
+            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+          } > android-native/keystore.properties
+
+      - name: Read versionCode
+        id: version
+        run: |
+          code=$(grep -m1 'versionCode' android-native/app/build.gradle.kts | grep -oE '[0-9]+' | head -1)
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK
+        working-directory: android-native
+        run: ./gradlew assembleRelease
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          tag="native-v$VERSION_CODE"
+          apk="android-native/app/build/outputs/apk/release/app-release.apk"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" \
+              --title "Charlotte & Luke native v$VERSION_CODE" \
+              --notes "Automatic release build from feature/android-native."
+          fi
