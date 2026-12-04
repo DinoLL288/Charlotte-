@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -52,6 +53,7 @@ import com.charlotte.luke.nativeapp.logic.BUBBLE_POP_FRENZY_COST
 import com.charlotte.luke.nativeapp.logic.BUBBLE_POP_FRENZY_SECONDS
 import com.charlotte.luke.nativeapp.logic.BUBBLE_POP_SECONDS
 import com.charlotte.luke.nativeapp.logic.bubblePopGain
+import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 import kotlinx.coroutines.delay
@@ -86,6 +88,7 @@ private data class PopBubble(
 @Composable
 fun BubblePopScreen(repository: CharlotteRepository, user: String) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val sounds = remember { PopSoundPlayer(context) }
     var soundOn by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()

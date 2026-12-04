@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -102,6 +103,7 @@ private fun colorToHex(color: Color): String {
 @Composable
 fun FourInARowScreen(repository: CharlotteRepository, user: String) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val gameStore = remember { LocalGameStore(context) }
     val scope = rememberCoroutineScope()
 
@@ -253,7 +255,7 @@ fun FourInARowScreen(repository: CharlotteRepository, user: String) {
                         for (col in 0 until FOUR_COLS) {
                             Box(
                                 Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(8.dp))
-                                    .clickable(enabled = !over && !animating) { playColumn(col, pitch.value, density) },
+                                    .clickable(enabled = !over && !animating) { playColumn(col, pitch.value, density.density) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text("▼", color = hexToColor(colours.getValue(player.first)), fontSize = 18.sp)
@@ -279,7 +281,7 @@ fun FourInARowScreen(repository: CharlotteRepository, user: String) {
                                     },
                                     onTap = { offset ->
                                         val col = (offset.x / pitchPx).toInt().coerceIn(0, FOUR_COLS - 1)
-                                        playColumn(col, pitch.value, density)
+                                        playColumn(col, pitch.value, density.density)
                                     },
                                 )
                             },
@@ -331,7 +333,7 @@ fun FourInARowScreen(repository: CharlotteRepository, user: String) {
                                     .offset {
                                         IntOffset(
                                             (fallingDisc.col * pitchPx).roundToInt(),
-                                            (fallingDisc.row * pitchPx + fallAnim.value * density).roundToInt(),
+                                            (fallingDisc.row * pitchPx + fallAnim.value * density.density).roundToInt(),
                                         )
                                     }
                                     .size(cell),

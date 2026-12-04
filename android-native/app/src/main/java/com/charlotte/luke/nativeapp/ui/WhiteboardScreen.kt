@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.onSizeChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,6 +47,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -135,7 +135,7 @@ fun WhiteboardScreen(repository: CharlotteRepository, user: String) {
     var saving by remember { mutableStateOf(false) }
     var tool by remember { mutableStateOf("pen") }
     var color by remember { mutableStateOf("#143f5f") }
-    var size by remember { mutableStateOf(0.009) }
+    var brushSize by remember { mutableStateOf(0.009) }
     var gridOn by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
     val (startHue, startSaturation, startValue) = whiteboardHexToHsv("#143f5f")
@@ -406,13 +406,13 @@ fun WhiteboardScreen(repository: CharlotteRepository, user: String) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((label, value) in WHITEBOARD_SIZES) {
                     OutlinedButton(
-                        onClick = { size = value },
+                        onClick = { brushSize = value },
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(
                             label,
-                            fontWeight = if (size == value) FontWeight.Bold else FontWeight.Normal,
-                            color = if (size == value) SiteBlue else SiteNavyHeading,
+                            fontWeight = if (brushSize == value) FontWeight.Bold else FontWeight.Normal,
+                            color = if (brushSize == value) SiteBlue else SiteNavyHeading,
                         )
                     }
                 }
@@ -461,7 +461,7 @@ fun WhiteboardScreen(repository: CharlotteRepository, user: String) {
                 .then(if (fullscreen) Modifier else Modifier.clip(RoundedCornerShape(16.dp)))
                 .background(Color.White)
                 .onSizeChanged { boardW = it.width.toFloat(); boardH = it.height.toFloat() }
-                .pointerInput(tool, color, size, boardW, boardH) {
+                .pointerInput(tool, color, brushSize, boardW, boardH) {
                     detectDragGestures(
                         onDragStart = { offset ->
                             if (boardW <= 0f || boardH <= 0f) return@detectDragGestures
@@ -472,7 +472,7 @@ fun WhiteboardScreen(repository: CharlotteRepository, user: String) {
                                 id = "local-" + UUID.randomUUID().toString(),
                                 author = user,
                                 color = color,
-                                size = size,
+                                size = brushSize,
                                 eraser = tool == "eraser",
                                 points = listOf(listOf(point.first.toDouble(), point.second.toDouble())),
                             )
@@ -500,7 +500,7 @@ fun WhiteboardScreen(repository: CharlotteRepository, user: String) {
                             val pts = whiteboardShapePoints(tool, anchor!!, point, aspect) ?: listOf(anchor!!)
                             stroke.copy(points = pts.map { listOf(it.first.toDouble(), it.second.toDouble()) })
                         } else {
-                            stroke.copy(points = stroke.points + listOf(point.first.toDouble(), point.second.toDouble()))
+                            stroke.copy(points = stroke.points + listOf(listOf(point.first.toDouble(), point.second.toDouble())))
                         }
                         current = updated
                         val idx = pending.indexOfFirst { it.id == stroke.id }

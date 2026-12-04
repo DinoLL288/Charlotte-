@@ -83,6 +83,7 @@ import com.charlotte.luke.nativeapp.ui.FourInARowScreen
 import com.charlotte.luke.nativeapp.ui.GamesScreen
 import com.charlotte.luke.nativeapp.ui.MemoryMatchScreen
 import com.charlotte.luke.nativeapp.ui.OurWordScreen
+import com.charlotte.luke.nativeapp.ui.SaveTheHeartScreen
 import com.charlotte.luke.nativeapp.ui.WhiteboardScreen
 import com.charlotte.luke.nativeapp.ui.WhiteboardFullscreen
 import com.charlotte.luke.nativeapp.ui.WouldYouRatherScreen
@@ -222,7 +223,7 @@ private fun CharlotteApp(
     // The whiteboard's true fullscreen (WhiteboardScreen) hides the
     // bottom nav and the Scaffold padding too, so the board is
     // edge-to-edge; everything comes back when it shrinks.
-    val whiteboardFullscreen by WhiteboardFullscreen.isFullscreen
+    val whiteboardFullscreen = WhiteboardFullscreen.isFullscreen
     Scaffold(
         containerColor = SiteCream,
         bottomBar = {

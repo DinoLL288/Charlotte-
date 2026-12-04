@@ -105,7 +105,7 @@ fun deviceSyncTitle(ev: CalendarEvent): String =
 fun deviceSyncDescription(ev: CalendarEvent): String = listOfNotNull(
     ev.time.takeIf { it.isNotBlank() },
     if (ev.kind == "whatsapp-call" && ev.durationMinutes != null) "Duration: ${ev.durationMinutes} minutes" else null,
-    if (ev.kind == "whatsapp-call" && ev.initiatedBy.isNotBlank()) "Started by: ${ev.initiatedBy}" else null,
+    if (ev.kind == "whatsapp-call" && ev.initiatedBy?.isNotBlank() == true) "Started by: ${ev.initiatedBy}" else null,
 ).joinToString(" · ")
 
 /** The three yearly specials from assets/js/special-dates.js, as feed items. */

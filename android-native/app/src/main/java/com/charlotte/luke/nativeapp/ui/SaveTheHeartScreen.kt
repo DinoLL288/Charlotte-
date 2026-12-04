@@ -245,6 +245,7 @@ fun SaveTheHeartScreen(repository: CharlotteRepository, user: String) {
     }
 }
 
+@Composable
 private fun Pill(text: String) {
     Text(
         text,
