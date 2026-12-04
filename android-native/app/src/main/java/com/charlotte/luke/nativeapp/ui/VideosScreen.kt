@@ -59,30 +59,22 @@ import kotlinx.coroutines.launch
  * two tabs. "Our videos" is the shared YouTube shelf — unlisted videos
  * we uploaded together, newest first; tapping one opens it in the
  * YouTube app (no WebView, same as the gallery and Watch together).
- * Uploading a video still happens on the website (Batch F3
- * investigated it properly): the site has no upload endpoint of its
- * own — the browser gets a per-upload Google token through a
- * sign-in popup (assets/js/gallery-videos.js) and uploads straight
- * to Google, and /api/youtube-videos only verifies the finished
- * upload and saves it to our shelf. The token the app can mint from
- * /api/google-auth carries only the Google Photos scopes, so Google
- * would refuse a YouTube upload with it; and an Android sign-in
- * would fail too, because the server exchanges codes with a
- * hardcoded redirect_uri of 'postmessage' while Android codes need
- * an empty one. What would unblock it: a small site change asking
- * for the youtube.upload + youtube.readonly scopes when the shared
- * Google account is connected (functions/api/google-auth.js +
- * assets/js/gallery.js), and Luke re-connecting that account once in
- * the browser so the stored connection gains those scopes — then the
- * app could mint a YouTube token the same way it already mints a
- * Photos token and do the same resumable upload. Until then, no
- * half-working upload is shipped here. "TikTok plans" are
+ * Uploading a video happens here now, natively: the app mints a
+ * YouTube token from the server's stored connection (which asks for
+ * the youtube.upload scope since the youtube-upload-scope site
+ * change), uploads the file to YouTube as Unlisted with a resumable
+ * upload, and /api/youtube-videos verifies it and saves it to our
+ * shelf — the same flow as the browser in gallery-videos.js, with
+ * no WebView and no sign-in popup on the phone. Until the site
+ * change is merged and the shared account is connected again, the
+ * upload screen says plainly that it is not connected yet.
+ * "TikTok plans" are
  * the TikTok links we want to dance to — save one with an optional
  * date and time, and the site adds it to the calendar automatically;
  * tapping a link opens it in the TikTok app.
  */
 @Composable
-fun VideosScreen(repository: CharlotteRepository, user: String) {
+fun VideosScreen(repository: CharlotteRepository, user: String, onNavigate: (String) -> Unit = {}) {
     val context = LocalContext.current
     var tab by remember { mutableStateOf(0) } // 0 = our videos, 1 = TikTok plans
     var videos by remember { mutableStateOf<List<YoutubeVideo>>(emptyList()) }
@@ -141,14 +133,22 @@ fun VideosScreen(repository: CharlotteRepository, user: String) {
         } else if (tab == 0) {
             item {
                 Text(
-                    "Our video shelf — videos we uploaded to YouTube as Unlisted so we can watch them together here. Uploading still happens on the website.",
+                    "Our video shelf — videos we uploaded to YouTube as Unlisted so we can watch them together here.",
                     color = SiteMuted,
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                 )
             }
+            item {
+                Button(
+                    onClick = { onNavigate("video-upload") },
+                    colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("📹 Upload a video") }
+            }
             if (videos.isEmpty()) {
-                item { Text("No videos yet. Upload one from the website and it will show up here.", color = SiteMuted) }
+                item { Text("No videos yet. Upload one and it will show up here.", color = SiteMuted) }
             } else {
                 items(videos.size) { index ->
                     val video = videos[index]

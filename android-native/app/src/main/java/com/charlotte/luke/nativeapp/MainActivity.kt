@@ -37,6 +37,7 @@ import com.charlotte.luke.nativeapp.ui.CalendarScreen
 import com.charlotte.luke.nativeapp.ui.DateSpinnerScreen
 import com.charlotte.luke.nativeapp.ui.DiscoveriesScreen
 import com.charlotte.luke.nativeapp.ui.GalleryScreen
+import com.charlotte.luke.nativeapp.ui.VideoUploadScreen
 import com.charlotte.luke.nativeapp.ui.VideosScreen
 import com.charlotte.luke.nativeapp.ui.HubScreen
 import com.charlotte.luke.nativeapp.ui.InfoScreen
@@ -201,7 +202,8 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("love") { LoveScreen(repository, user) }
             composable("love-store") { LoveStoreScreen(repository, user) }
             composable("discoveries") { DiscoveriesScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
-            composable("videos") { VideosScreen(repository, user) }
+            composable("videos") { VideosScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
+            composable("video-upload") { VideoUploadScreen(repository) }
             composable("stickers") { StickersScreen(repository, user) }
             composable("achievements") { AchievementsScreen(repository, user) }
             composable("stats") { StatsScreen(repository, user) }
