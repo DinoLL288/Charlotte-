@@ -32,6 +32,9 @@ struct CharlotteLukeApp: App {
                                 case .gallery:
                                     GalleryView(user: user)
                                         .navigationTitle("Gallery")
+                                case .videoUpload:
+                                    VideoUploadView()
+                                        .navigationTitle("Upload a video")
                                 case .whiteboard:
                                     WhiteboardView(user: user)
                                         .navigationTitle("Whiteboard")
@@ -116,9 +119,25 @@ struct CharlotteLukeApp: App {
                     }
                     .onChange(of: appState.route) { route in
                         // Hub tiles that are real screens push; the hub
-                        // itself pops back to the root.
+                        // itself pops back to the root. A screen can
+                        // also ask for a route (Gallery → video upload):
+                        // push it, unless it is already on top.
                         if route == .hub {
                             path = []
+                        } else if path.last != route {
+                            path.append(route)
+                        }
+                    }
+                    .onChange(of: path) { newPath in
+                        // Keep appState.route in step with the stack,
+                        // so a screen can ask for the same route twice
+                        // in a row (pop back to Gallery, tap the video
+                        // button again). The guards stop the two
+                        // handlers echoing each other.
+                        if let top = newPath.last {
+                            if appState.route != top { appState.route = top }
+                        } else if appState.route != .hub {
+                            appState.route = .hub
                         }
                     }
                     .onChange(of: appState.user) { _ in
@@ -134,6 +153,9 @@ struct CharlotteLukeApp: App {
             }
             .environmentObject(appState)
             .task {
+                // The offline outbox watches for reconnection from
+                // launch; Mood and Bathroom flush on load too.
+                OfflineSync.shared.start()
                 await appState.restoreSession()
             }
         }

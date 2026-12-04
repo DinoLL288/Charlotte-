@@ -17,7 +17,9 @@ import PhotosUI
 // sheet, with the background cut out via Vision (see PhotoCutout).
 // Uploading new photos is here too (GalleryUpload.swift): pick from
 // Photos, choose albums, and it saves to our shared Google Photos
-// account with progress. Video upload is still on the website.
+// account with progress. Video upload lives on its own screen
+// (VideoUploadView.swift) — pick a video, it goes up to our shared
+// YouTube channel as Unlisted, then lands on our video shelf.
 @MainActor
 final class GalleryViewModel: ObservableObject {
     @Published var photos: [GalleryPhoto] = []
@@ -40,28 +42,41 @@ final class GalleryViewModel: ObservableObject {
     }
 
     /// Load the list first; Google URLs resolve after, in the
-    /// background, so the grid is never held up by Google.
+    /// background, so the grid is never held up by Google. Offline,
+    /// the last saved list is shown instead (read-only — B2 photos
+    /// still carry their signed URLs, Google ones wait for a
+    /// connection, like the site does offline).
     func load() async {
         loading = true
         defer { loading = false }
         do {
             let response = try await api.gallery()
-            photos = response.photos
-            folders = response.folders
-            googlePhotosCount = response.googlePhotosCount
-            // B2 photos already have URLs; show them immediately.
-            var resolvedNow: [String: ResolvedPhoto] = [:]
-            for photo in resolveGalleryPhotos(photos, baseUrls: [:]) {
-                resolvedNow[photo.photo.path] = photo
-            }
-            resolved = resolvedNow
+            applyGalleryResponse(response)
+            OfflineStore.shared.saveCachedGallery(response)
             error = nil
         } catch {
+            if isOfflineError(error), let cached = OfflineStore.shared.loadCachedGallery() {
+                applyGalleryResponse(cached)
+                error = "You're offline — showing the last saved gallery. Changes need a connection."
+                return
+            }
             self.error = "Could not load the gallery."
             return
         }
         await loadGoogleStatus()
         await resolveGoogleUrls()
+    }
+
+    private func applyGalleryResponse(_ response: GalleryResponse) {
+        photos = response.photos
+        folders = response.folders
+        googlePhotosCount = response.googlePhotosCount
+        // B2 photos already have URLs; show them immediately.
+        var resolvedNow: [String: ResolvedPhoto] = [:]
+        for photo in resolveGalleryPhotos(photos, baseUrls: [:]) {
+            resolvedNow[photo.photo.path] = photo
+        }
+        resolved = resolvedNow
     }
 
     func loadGoogleStatus() async {
@@ -311,8 +326,8 @@ struct GalleryView: View {
 
     /// "Add to our gallery" — picks a photo from the device, saves it
     /// to our shared Google Photos account and registers it in the
-    /// gallery, with album checkboxes. Videos are uploaded to YouTube
-    /// as Unlisted from the website, not here.
+    /// gallery, with album checkboxes. Videos go up to YouTube as
+    /// Unlisted from the video upload screen instead.
     private var uploadCard: some View {
         let folders = (["General"] + model.folders.filter { $0 != "General" && $0 != "Old Photos" } + extraFolders)
         return SiteCard {
@@ -322,11 +337,16 @@ struct GalleryView: View {
                 }
                 .fontWeight(.bold)
                 .foregroundColor(Site.navyHeading)
+                Button("🎬 Upload a video to YouTube") {
+                    appState.route = .videoUpload
+                }
+                .fontWeight(.bold)
+                .foregroundColor(Site.navyHeading)
                 if showingUpload {
                     Text("Add a little memory 💌")
                         .font(.headline)
                         .foregroundColor(Site.navyHeading)
-                    Text("New photos save to our shared Google Photos account. Videos are uploaded to YouTube as Unlisted from the website.")
+                    Text("New photos save to our shared Google Photos account. Videos go up to our shared YouTube channel as Unlisted — tap “Upload a video to YouTube” above.")
                         .font(.subheadline)
                         .foregroundColor(Site.muted)
                     Button(pickedPhoto == nil ? "＋ Choose photo" : "Change photo") {

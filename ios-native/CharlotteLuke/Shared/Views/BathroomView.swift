@@ -16,8 +16,11 @@ final class BathroomViewModel: ObservableObject {
     @Published var loading = true
     @Published var status: String? = "Loading our check-ins…"
     @Published var liveStatus = "Connecting to our shared room…"
+    /// Writes waiting in the offline outbox (see OfflineSync).
+    @Published var pendingCount = 0
 
     private let api = ApiClient.shared
+    private let offline = OfflineSync.shared
     private var socket: QuestionRoomSocket?
     private var cancellables: Set<AnyCancellable> = []
     private let user: String
@@ -29,6 +32,22 @@ final class BathroomViewModel: ObservableObject {
     var breaks: [BathroomBreak] { buildBathroomBreaks(data.events) }
 
     func start() async {
+        offline.start()
+        offline.$pendingCount
+            .sink { [weak self] count in
+                Task { @MainActor in self?.pendingCount = count }
+            }
+            .store(in: &cancellables)
+        offline.$lastFlushAt
+            .compactMap { $0 }
+            .sink { [weak self] _ in
+                // The flush sent something: reload from the server,
+                // which is the source of truth.
+                Task { @MainActor in await self?.load(quiet: true) }
+            }
+            .store(in: &cancellables)
+        // Flush anything queued while offline first, then fetch.
+        _ = await offline.flush()
         await load()
         let socket = QuestionRoomSocket(
             onBathroom: { [weak self] _ in
@@ -57,14 +76,25 @@ final class BathroomViewModel: ObservableObject {
         defer { loading = false }
         do {
             data = try await api.bathroom()
+            OfflineStore.shared.saveCachedBathroom(data)
             status = nil
         } catch {
-            status = "Could not load our check-ins."
+            // Offline: show the last saved check-ins, read-only, like
+            // the Android app — never a blank screen for no connection.
+            if isOfflineError(error), let cached = OfflineStore.shared.loadCachedBathroom() {
+                data = cached
+                status = "You're offline — showing the last saved check-ins."
+            } else {
+                status = "Could not load our check-ins."
+            }
         }
     }
 
     /// Flip our own check-in, with the website's optimistic update: show
     /// the new state straight away, roll it back if the save fails.
+    /// Offline, the flip is queued instead (desired state, not a
+    /// toggle — two taps offline send one final state) and the screen
+    /// keeps showing the new state until the sync lands.
     func flip(active: Bool) async {
         let previous = data
         // Optimistic update, like bathroom.js saveCheckIn.
@@ -80,9 +110,16 @@ final class BathroomViewModel: ObservableObject {
         status = active ? "Our bathroom check-in is saved." : "We’re back together. Return recorded."
         do {
             data = try await api.flipBathroom(user: user, active: active)
+            OfflineStore.shared.saveCachedBathroom(data)
         } catch {
-            data = previous
-            status = error.localizedDescription
+            if isOfflineError(error) {
+                offline.enqueue(QueuedOp(kind: queueKindBathroomState, user: user, active: active))
+                OfflineStore.shared.saveCachedBathroom(data)
+                status = "Saved — will sync when you're back online."
+            } else {
+                data = previous
+                status = error.localizedDescription
+            }
         }
     }
 }
@@ -118,6 +155,7 @@ struct BathroomView: View {
                         }
                     }
                     StatusText(text: model.status)
+                    PendingSyncChip(count: model.pendingCount)
                     Text(model.liveStatus)
                         .font(.caption)
                         .foregroundColor(Site.muted)

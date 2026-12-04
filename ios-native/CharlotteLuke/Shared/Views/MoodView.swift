@@ -19,8 +19,11 @@ final class MoodViewModel: ObservableObject {
     @Published var loading = true
     @Published var status: String? = nil
     @Published var liveStatus = "Connecting to live moods…"
+    /// Writes waiting in the offline outbox (see OfflineSync).
+    @Published var pendingCount = 0
 
     private let api = ApiClient.shared
+    private let offline = OfflineSync.shared
     private var socket: QuestionRoomSocket?
     private var cancellables: Set<AnyCancellable> = []
     private let user: String
@@ -32,6 +35,22 @@ final class MoodViewModel: ObservableObject {
     var other: String { user == "Luke" ? "Charlotte" : "Luke" }
 
     func start() async {
+        offline.start()
+        offline.$pendingCount
+            .sink { [weak self] count in
+                Task { @MainActor in self?.pendingCount = count }
+            }
+            .store(in: &cancellables)
+        offline.$lastFlushAt
+            .compactMap { $0 }
+            .sink { [weak self] _ in
+                // The flush sent something: reload from the server,
+                // which is the source of truth.
+                Task { @MainActor in await self?.load(quiet: true) }
+            }
+            .store(in: &cancellables)
+        // Flush anything queued while offline first, then fetch.
+        _ = await offline.flush()
         await load()
         let socket = QuestionRoomSocket(
             onRefresh: { [weak self] in
@@ -59,27 +78,57 @@ final class MoodViewModel: ObservableObject {
         do {
             entries = try await api.moodEntries(user: user)
             customs = try await api.customMoods()
+            OfflineStore.shared.saveCachedMood(entries)
             status = nil
         } catch {
-            status = "Could not load moods."
+            // Offline: show the last saved moods, read-only, like
+            // the Android app — never a blank screen for no connection.
+            if isOfflineError(error), let cached = OfflineStore.shared.loadCachedMood() {
+                entries = cached
+                status = "You're offline — showing the last saved moods."
+            } else {
+                status = "Could not load moods."
+            }
         }
     }
 
     func saveMood(date: String, mood: String, intensity: Int, note: String) async {
         do {
             entries = try await api.saveMood(user: user, date: date, mood: mood, intensity: intensity, note: note)
+            OfflineStore.shared.saveCachedMood(entries)
             status = "Mood saved."
         } catch {
-            status = "Could not save that mood."
+            if isOfflineError(error) {
+                // Queue it and show it straight away: the entry is
+                // keyed by a temp id until the server assigns a real one.
+                let tempId = UUID().uuidString
+                let op = QueuedOp(kind: queueKindMoodLog, user: user, date: date, mood: mood, intensity: intensity, note: note, entryId: tempId)
+                offline.enqueue(op)
+                entries = applyMoodLogToCache(entries, op: op, nowIso: ISO8601DateFormatter().string(from: Date()))
+                OfflineStore.shared.saveCachedMood(entries)
+                status = "Saved — will sync when you're back online."
+            } else {
+                status = "Could not save that mood."
+            }
         }
     }
 
     func deleteMood(date: String, id: String) async {
         do {
             entries = try await api.deleteMood(user: user, date: date, id: id)
+            OfflineStore.shared.saveCachedMood(entries)
             status = "Mood deleted."
         } catch {
-            status = "Could not delete that mood."
+            if isOfflineError(error) {
+                // Deleting an entry that only exists as a queued log
+                // cancels that log instead (enqueueOp handles it).
+                offline.enqueue(QueuedOp(kind: queueKindMoodDelete, user: user, date: date, entryId: id))
+                entries = applyMoodDeleteToCache(entries, user: user, date: date, entryId: id)
+                OfflineStore.shared.saveCachedMood(entries)
+                status = "Deleted — will sync when you're back online."
+            } else {
+                status = "Could not delete that mood."
+            }
         }
     }
 
@@ -154,6 +203,8 @@ struct MoodView: View {
                     }
                     .pickerStyle(.segmented)
                     .onChange(of: viewing) { _ in Task { await model.load(quiet: true) } }
+
+                    PendingSyncChip(count: model.pendingCount)
 
                     if model.loading {
                         ProgressView().frame(maxWidth: .infinity)

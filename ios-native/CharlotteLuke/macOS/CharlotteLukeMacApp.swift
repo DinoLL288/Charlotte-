@@ -2,17 +2,20 @@ import SwiftUI
 
 // macOS app shell: a REAL Mac app, not the iPhone app in a phone window —
 // a resizable window with a sidebar (NavigationSplitView) and menu-bar
-// commands (Cmd+1/2/3 jump to the main sections). The screens themselves
-// are the same shared SwiftUI views as iOS; only the shell differs.
+// commands (Cmd+1…9 jump to the main sections, Cmd+Opt+S toggles the
+// sidebar). The screens themselves are the same shared SwiftUI views
+// as iOS; only the shell differs. The sidebar covers every screen, so
+// nothing is only reachable from a Hub tile.
 @main
 struct CharlotteLukeMacApp: App {
     @StateObject private var appState = AppState()
+    @State private var columnVisibility = NavigationSplitViewVisibility.all
 
     var body: some Scene {
         WindowGroup {
             Group {
                 if appState.isSignedIn, let user = appState.user {
-                    NavigationSplitView {
+                    NavigationSplitView(columnVisibility: $columnVisibility) {
                         MacSidebar(user: user)
                     } detail: {
                         MacDetail(user: user)
@@ -29,6 +32,9 @@ struct CharlotteLukeMacApp: App {
             }
             .environmentObject(appState)
             .task {
+                // The offline outbox watches for reconnection from
+                // launch; Mood and Bathroom flush on load too.
+                OfflineSync.shared.start()
                 await appState.restoreSession()
             }
         }
@@ -52,6 +58,32 @@ struct CharlotteLukeMacApp: App {
                     .keyboardShortcut("7", modifiers: .command)
                 Button("Vault") { appState.route = .vault }
                     .keyboardShortcut("8", modifiers: .command)
+                Button("Games") { appState.route = .games }
+                    .keyboardShortcut("9", modifiers: .command)
+                Divider()
+                Button("Upload a video") { appState.route = .videoUpload }
+                Button("Journal") { appState.route = .journal }
+                Button("Wishlist") { appState.route = .wishlist }
+                Button("Timeline") { appState.route = .timeline }
+                Button("Messages") { appState.route = .messages }
+                Button("Love store") { appState.route = .loveStore }
+                Button("Achievements") { appState.route = .achievements }
+                Button("Advent calendar") { appState.route = .advent }
+                Button("Photo of the day") { appState.route = .photoOfTheDay }
+                Button("Milestones") { appState.route = .milestones }
+                Button("Our Story") { appState.route = .story }
+                Button("Bucket list") { appState.route = .bucketList }
+                Button("On this day") { appState.route = .onThisDay }
+                Button("Secrets journey") { appState.route = .secrets }
+                Button("Watch together") { appState.route = .watch }
+            }
+            CommandMenu("View") {
+                Button("Toggle Sidebar") {
+                    withAnimation {
+                        columnVisibility = columnVisibility == .all ? .detailOnly : .all
+                    }
+                }
+                .keyboardShortcut("s", modifiers: [.command, .option])
             }
         }
     }
@@ -74,6 +106,7 @@ private struct MacSidebar: View {
             }
             Section("Memories") {
                 Label("Gallery", systemImage: "photo").tag(AppRoute.gallery)
+                Label("Upload a video", systemImage: "video.badge.plus").tag(AppRoute.videoUpload)
                 Label("Journal", systemImage: "book").tag(AppRoute.journal)
                 Label("Wishlist", systemImage: "gift").tag(AppRoute.wishlist)
                 Label("Timeline", systemImage: "photo.on.rectangle").tag(AppRoute.timeline)
@@ -127,6 +160,8 @@ private struct MacDetail: View {
             PlantView(user: user)
         case .gallery:
             GalleryView(user: user)
+        case .videoUpload:
+            VideoUploadView()
         case .whiteboard:
             WhiteboardView(user: user)
         case .vault:

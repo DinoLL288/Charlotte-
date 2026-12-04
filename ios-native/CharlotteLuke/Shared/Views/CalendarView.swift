@@ -33,10 +33,19 @@ final class CalendarViewModel: ObservableObject {
         loading = true
         defer { loading = false }
         do {
-            events = try await api.calendar().events
+            let response = try await api.calendar()
+            events = response.events
+            OfflineStore.shared.saveCachedCalendar(response)
             error = nil
         } catch {
-            self.error = "Could not load the calendar."
+            // Offline: show the last saved calendar, read-only — the
+            // screen says so, and writes still need a connection.
+            if isOfflineError(error), let cached = OfflineStore.shared.loadCachedCalendar() {
+                events = cached.events
+                error = "You're offline — showing the last saved calendar. Changes need a connection."
+            } else {
+                self.error = "Could not load the calendar."
+            }
         }
         // Quiet days are only for the device-calendar copy; a failure
         // there must not break the calendar itself.

@@ -179,6 +179,9 @@ struct SaveTheHeartView: View {
         }
         .background(Site.cream.ignoresSafeArea())
         .task { await model.loadTokens() }
+        // On macOS a physical keyboard only reaches a focused view, so
+        // the game view is focusable — on iOS this is a no-op.
+        .focusable()
         .onKeyPress { press in
             guard !hangmanIsOver(model.state) else { return .ignored }
             let ch = press.key.character

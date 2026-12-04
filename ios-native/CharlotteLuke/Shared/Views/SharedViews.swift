@@ -102,6 +102,25 @@ struct StatusText: View {
     }
 }
 
+/// The "N changes waiting to sync" chip for the offline outbox
+/// (Mood + Bathroom). Shown only while the queue is non-empty.
+struct PendingSyncChip: View {
+    let count: Int
+
+    var body: some View {
+        if count > 0 {
+            Text("\(count) change\(count == 1 ? "" : "s") waiting to sync")
+                .font(.caption)
+                .fontWeight(.semibold)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Color(red: 0xFD / 255, green: 0xF0 / 255, blue: 0xD5 / 255))
+                .foregroundColor(Site.navyHeading)
+                .cornerRadius(999)
+        }
+    }
+}
+
 /// A hub tile for a section that is not built yet. Shown greyed out so
 /// the hub already maps the whole site, without promising what it can't do.
 struct ComingSoonTile: View {

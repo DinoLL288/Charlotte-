@@ -2,8 +2,8 @@ import SwiftUI
 
 // Hub — "Our little universe" (index.html). The hero, the latest
 // moods from /api/trackers, and tiles for every site area. Nothing is
-// left greyed out: the final batch only adds the native video upload,
-// the in-app update check and the offline queue.
+// left greyed out: native video upload, the in-app update check and
+// the offline queue are all in now too.
 struct HubView: View {
     @EnvironmentObject private var appState: AppState
 
@@ -26,6 +26,22 @@ struct HubView: View {
                 )
 
                 VStack(alignment: .leading, spacing: 16) {
+                    // A newer build is ready (silent launch check):
+                    // the app is sideloaded, so it can only prompt —
+                    // pull feature/ios-native and rebuild in Xcode.
+                    if case .available = appState.updateOutcome {
+                        SiteCard {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("A newer version of the app is ready")
+                                    .font(.headline)
+                                    .foregroundColor(Site.navyHeading)
+                                Text(appState.updateStatus ?? "")
+                                    .font(.subheadline)
+                                    .foregroundColor(Site.muted)
+                            }
+                        }
+                    }
+
                     SiteSectionTitle(text: "Latest moods")
                     SiteCard {
                         if loadingMoods {
@@ -160,6 +176,24 @@ struct HubView: View {
                         .toggleStyle(.switch)
                     }
 
+                    // App updates: the app is sideloaded, so the
+                    // check only detects a newer build and prompts —
+                    // it can never install one itself.
+                    SiteCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("App updates")
+                                .font(.headline)
+                                .foregroundColor(Site.navyHeading)
+                            Text("This build: \(appState.buildShortSha). The app checks GitHub for a newer build of feature/ios-native; when one is ready, pull the branch and rebuild in Xcode.")
+                                .font(.subheadline)
+                                .foregroundColor(Site.muted)
+                            SiteButton(title: appState.updateChecking ? "Checking…" : "Check for updates", isEnabled: !appState.updateChecking) {
+                                Task { await appState.checkForUpdates(manual: true) }
+                            }
+                            StatusText(text: appState.updateStatus)
+                        }
+                    }
+
                     if let error {
                         StatusText(text: error)
                     }
@@ -181,7 +215,11 @@ struct HubView: View {
                 FidgetBallsOverlay()
             }
         }
-        .task { await loadMoods() }
+        .task {
+            await loadMoods()
+            // Silent launch check: only an available update surfaces.
+            await appState.checkForUpdates()
+        }
         .refreshable { await loadMoods() }
     }
 
