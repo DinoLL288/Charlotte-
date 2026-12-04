@@ -10,12 +10,16 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -25,10 +29,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.charlotte.luke.nativeapp.data.AppUpdateChecker
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
+import com.charlotte.luke.nativeapp.data.OfflineConnectivity
+import com.charlotte.luke.nativeapp.data.OfflineStore
 import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.data.VaultAutoLock
 import com.charlotte.luke.nativeapp.data.createCharlotteApi
+import com.charlotte.luke.nativeapp.logic.UpdateCheckOutcome
+import kotlinx.coroutines.launch
 import com.charlotte.luke.nativeapp.ui.AdventScreen
 import com.charlotte.luke.nativeapp.ui.ApartScreen
 import com.charlotte.luke.nativeapp.ui.BathroomScreen
@@ -91,10 +100,12 @@ class MainActivity : ComponentActivity() {
             },
         )
         val sessionStore = SessionStore(applicationContext)
-        val repository = CharlotteRepository(createCharlotteApi(sessionStore), sessionStore)
+        val offlineStore = OfflineStore(applicationContext)
+        val repository = CharlotteRepository(createCharlotteApi(sessionStore), sessionStore, offlineStore)
+        val updateChecker = AppUpdateChecker()
         setContent {
             CharlotteLukeTheme {
-                CharlotteApp(repository, sessionStore)
+                CharlotteApp(repository, sessionStore, updateChecker)
             }
         }
     }
@@ -109,7 +120,11 @@ private enum class Tab(val route: String, val label: String, val icon: String) {
 }
 
 @Composable
-private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionStore) {
+private fun CharlotteApp(
+    repository: CharlotteRepository,
+    sessionStore: SessionStore,
+    updateChecker: AppUpdateChecker,
+) {
     var signedInUser by remember { mutableStateOf(sessionStore.user?.takeIf { sessionStore.isSignedIn }) }
     val navController = rememberNavController()
 
@@ -122,6 +137,28 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
     }
 
     val user = signedInUser ?: return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // In-app update check, once per sign-in: silent unless a newer
+    // build exists — the app is sideloaded, so the notice only ever
+    // prompts a pull + rebuild, never an install.
+    var updateNotice by remember { mutableStateOf<UpdateCheckOutcome.Available?>(null) }
+    LaunchedEffect(user) {
+        when (val result = updateChecker.check(BuildConfig.BUILD_COMMIT_SHA)) {
+            is UpdateCheckOutcome.Available -> updateNotice = result
+            else -> Unit
+        }
+    }
+
+    // Flush the bathroom/mood outbox whenever the connection comes
+    // back, while the app is alive. The Mood and Bathroom screens
+    // flush on load too, for the case the app was fully closed.
+    DisposableEffect(Unit) {
+        val connectivity = OfflineConnectivity(context)
+        connectivity.register { scope.launch { repository.syncOfflineQueue() } }
+        onDispose { connectivity.unregister() }
+    }
     // The whiteboard's true fullscreen (WhiteboardScreen) hides the
     // bottom nav and the Scaffold padding too, so the board is
     // edge-to-edge; everything comes back when it shrinks.
@@ -172,6 +209,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
                         signedInUser = null
                     },
                     onNavigate = { route -> navController.navigate(route) },
+                    updateAvailable = updateNotice,
                 )
             }
             composable(Tab.Calendar.route) { CalendarScreen(repository, user) }
@@ -222,6 +260,7 @@ private fun CharlotteApp(repository: CharlotteRepository, sessionStore: SessionS
             composable("profile") {
                 ProfileScreen(
                     repository, user,
+                    updateChecker = updateChecker,
                     onSignOut = {
                         repository.signOut()
                         signedInUser = null

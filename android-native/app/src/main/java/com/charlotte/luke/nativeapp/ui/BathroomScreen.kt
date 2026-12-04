@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,6 +93,8 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
     var laterReturn by remember { mutableStateOf("") }
     var laterStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    // Writes waiting in the offline outbox (BathroomWriteResult.queued).
+    val pendingCount by repository.offlinePendingCount.collectAsState()
 
     fun fallbackAvatar(name: String) =
         "https://ui-avatars.com/api/?name=$name&background=e8f6ff&color=2873a6&size=128"
@@ -111,9 +114,17 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
     fun load() {
         loading = true
         scope.launch {
+            // Flush anything queued while offline first, then fetch.
+            repository.syncOfflineQueue()
             repository.bathroom()
                 .onSuccess { data = it; status = null }
-                .onFailure { status = "Could not load our check-ins" }
+                .onFailure {
+                    // Offline: show the last saved check-ins instead of an empty screen.
+                    repository.cachedBathroom()?.let { cached ->
+                        data = cached
+                        status = "You're offline — showing the last saved check-ins."
+                    } ?: run { status = "Could not load our check-ins" }
+                }
             loading = false
         }
     }
@@ -173,9 +184,13 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
         status = null
         scope.launch {
             repository.saveBathroomCheckIn(active)
-                .onSuccess {
-                    data = it
-                    status = if (active) "Our bathroom check-in is saved." else "We’re back together. Return recorded."
+                .onSuccess { result ->
+                    data = result.data
+                    status = when {
+                        result.queued -> "Saved — will sync when you're back online."
+                        active -> "Our bathroom check-in is saved."
+                        else -> "We’re back together. Return recorded."
+                    }
                 }
                 .onFailure { status = it.message ?: "Could not save our check-in" }
             busy = false
@@ -233,6 +248,10 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
             Text("Bathroom tracker", fontFamily = FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
             Text("One tap when we step away, one tap when we’re back.", color = SiteMuted)
             Text(liveStatus, color = SiteMuted, fontSize = 13.sp)
+            if (pendingCount > 0) Text(
+                "$pendingCount change${if (pendingCount == 1) "" else "s"} waiting to sync",
+                color = SiteMuted, fontSize = 13.sp,
+            )
             if (status != null) Text(status!!, color = SiteNavyHeading)
             TextButton(onClick = ::load) { Text("Refresh", color = SiteBlue) }
         }

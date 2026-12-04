@@ -44,9 +44,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.charlotte.luke.nativeapp.BuildConfig
+import com.charlotte.luke.nativeapp.data.AppUpdateChecker
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.Preferences
 import com.charlotte.luke.nativeapp.data.SharedAccount
+import com.charlotte.luke.nativeapp.logic.UpdateCheckOutcome
+import com.charlotte.luke.nativeapp.logic.formatShortDate
+import com.charlotte.luke.nativeapp.logic.shortSha
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
@@ -69,6 +74,7 @@ import kotlinx.coroutines.launch
 fun ProfileScreen(
     repository: CharlotteRepository,
     user: String,
+    updateChecker: AppUpdateChecker,
     onSignOut: () -> Unit,
 ) {
     var loading by remember { mutableStateOf(true) }
@@ -77,6 +83,8 @@ fun ProfileScreen(
     var prefs by remember { mutableStateOf(Preferences()) }
     var accounts by remember { mutableStateOf<List<SharedAccount>>(emptyList()) }
     var youtubeClientId by remember { mutableStateOf("") }
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    var updateBusy by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var avatarBusy by remember { mutableStateOf(false) }
     var pickedBytes by remember { mutableStateOf<ByteArray?>(null) }
@@ -360,6 +368,38 @@ fun ProfileScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
                 ) { Text(if (busy) "Saving…" else "Save our settings") }
                 if (status != null) Text(status!!, color = SiteMuted)
+            }
+            item {
+                SiteCard {
+                    SiteCardInner {
+                        SiteSectionTitle("App updates")
+                        Text(
+                            "This build is ${shortSha(BuildConfig.BUILD_COMMIT_SHA)}. The app is sideloaded, so an update means pulling feature/android-native and rebuilding in Android Studio (Ctrl+Shift+B) — the app never installs anything itself.",
+                            color = SiteMuted, fontSize = 13.sp,
+                        )
+                        if (updateStatus != null) Text(updateStatus!!, color = SiteMuted, fontSize = 13.sp)
+                        Button(
+                            onClick = {
+                                updateBusy = true
+                                scope.launch {
+                                    updateStatus = when (val result = updateChecker.check(BuildConfig.BUILD_COMMIT_SHA)) {
+                                        is UpdateCheckOutcome.Available -> {
+                                            val whenBuilt = formatShortDate(result.headDate).takeIf { it.isNotBlank() } ?: shortSha(result.headSha)
+                                            "A newer version is ready (built $whenBuilt, ${shortSha(result.headSha)}). Pull feature/android-native and rebuild in Android Studio (Ctrl+Shift+B)."
+                                        }
+                                        UpdateCheckOutcome.UpToDate -> "You're on the latest version."
+                                        UpdateCheckOutcome.Unreachable -> "Could not reach GitHub. Try again when you're online."
+                                        UpdateCheckOutcome.UnknownBuild -> "This build doesn't know its own version — rebuild it to enable update checks."
+                                    }
+                                    updateBusy = false
+                                }
+                            },
+                            enabled = !updateBusy,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
+                        ) { Text(if (updateBusy) "Checking…" else "Check for updates") }
+                    }
+                }
             }
             item {
                 SiteSectionTitle("Account")

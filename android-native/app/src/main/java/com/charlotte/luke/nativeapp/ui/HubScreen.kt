@@ -44,9 +44,12 @@ import com.charlotte.luke.nativeapp.data.MoodEntry
 import com.charlotte.luke.nativeapp.data.PlantResponse
 import com.charlotte.luke.nativeapp.data.ResolvedPhoto
 import com.charlotte.luke.nativeapp.data.TrackersResponse
+import com.charlotte.luke.nativeapp.logic.UpdateCheckOutcome
 import com.charlotte.luke.nativeapp.logic.describeCountdown
 import com.charlotte.luke.nativeapp.logic.findNextUp
 import com.charlotte.luke.nativeapp.logic.formatPhotoDayDate
+import com.charlotte.luke.nativeapp.logic.formatShortDate
+import com.charlotte.luke.nativeapp.logic.shortSha
 import com.charlotte.luke.nativeapp.logic.perthNow
 import com.charlotte.luke.nativeapp.logic.perthToday
 import com.charlotte.luke.nativeapp.logic.photoDayCaption
@@ -72,6 +75,7 @@ fun HubScreen(
     user: String,
     onSignOut: () -> Unit,
     onNavigate: (String) -> Unit = {},
+    updateAvailable: UpdateCheckOutcome.Available? = null,
 ) {
     var events by remember { mutableStateOf<Map<String, List<CalendarEvent>>>(emptyMap()) }
     var plant by remember { mutableStateOf<PlantResponse?>(null) }
@@ -127,6 +131,25 @@ fun HubScreen(
             SiteHeroHeader(user = user, togetherText = "$daysTogether days together \uD83D\uDC9B")
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onSignOut) { Text("Sign out", color = SiteMuted) }
+            }
+        }
+
+        // In-app update check (MainActivity): a newer build is ready
+        // on the branch. The app is sideloaded, so this only ever
+        // prompts a pull + rebuild on the PC — never an install.
+        if (updateAvailable != null) {
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    SiteCard {
+                        SiteCardInner {
+                            Text("A newer version of the app is ready", fontWeight = FontWeight.Bold, color = SiteNavyHeading)
+                            Text(
+                                "Built ${formatShortDate(updateAvailable.headDate).takeIf { it.isNotBlank() } ?: shortSha(updateAvailable.headSha)} (${shortSha(updateAvailable.headSha)}). Pull feature/android-native and rebuild in Android Studio (Ctrl+Shift+B).",
+                                color = SiteMuted, fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
             }
         }
 

@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,11 +99,21 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
     var connectKey by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val dateKey = perthDateKey(date)
+    // Writes waiting in the offline outbox (MoodWriteResult.queued).
+    val pendingCount by repository.offlinePendingCount.collectAsState()
 
     fun load() {
         loading = true
         scope.launch {
-            repository.moodEntries(viewing).onSuccess { entries = it }.onFailure { status = "Could not load moods." }
+            // Flush anything queued while offline first, then fetch.
+            repository.syncOfflineQueue()
+            repository.moodEntries(viewing).onSuccess { entries = it }.onFailure {
+                // Offline: show the last saved moods instead of an empty screen.
+                repository.cachedMoodEntries()?.let { cached ->
+                    entries = cached
+                    status = "You're offline — showing the last saved moods."
+                } ?: run { status = "Could not load moods." }
+            }
             repository.customMoods().onSuccess { customs = it }
             loading = false
         }
@@ -160,6 +171,10 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
             Text("Mood tracker", fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
             Text("How are we feeling today?", color = SiteMuted)
             Text(liveStatus, color = SiteMuted, fontSize = 13.sp)
+            if (pendingCount > 0) Text(
+                "$pendingCount change${if (pendingCount == 1) "" else "s"} waiting to sync",
+                color = SiteSectionGold, fontSize = 13.sp,
+            )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = viewing == user, onClick = { viewing = user }, label = { Text(user) }, colors = chipColors())
@@ -199,7 +214,12 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
                             if (viewing == user && entry.id.isNotBlank()) {
                                 TextButton(onClick = {
                                     scope.launch {
-                                        repository.deleteMood(user, dateKey, entry.id).onSuccess { entries = it }.onFailure { status = "Could not delete that mood." }
+                                        repository.deleteMood(user, dateKey, entry.id)
+                                            .onSuccess { result ->
+                                                entries = result.entries
+                                                if (result.queued) status = "Deleted — will sync when you're back online."
+                                            }
+                                            .onFailure { status = "Could not delete that mood." }
                                     }
                                 }) { Text("Delete", color = Color(0xFFA1443A)) }
                             }
@@ -251,7 +271,11 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
                                 val mood = selected ?: return@Button
                                 scope.launch {
                                     repository.saveMood(user, dateKey, mood, intensity.toInt(), note.trim())
-                                        .onSuccess { entries = it; status = "Mood added."; selected = null; note = "" }
+                                        .onSuccess { result ->
+                                            entries = result.entries
+                                            status = if (result.queued) "Saved — will sync when you're back online." else "Mood added."
+                                            selected = null; note = ""
+                                        }
                                         .onFailure { status = "Could not save that mood." }
                                 }
                             },
