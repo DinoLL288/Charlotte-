@@ -1,12 +1,18 @@
 import Foundation
 import SwiftUI
 
-// Where the app can go. Only Hub, Mood and Bathroom exist in this batch;
-// the rest are shown on the hub as "coming soon" and land in later batches.
+// Where the app can go. Hub, Mood, Bathroom, Calendar, Plant, Gallery,
+// Whiteboard and Vault exist; the rest are shown on the hub as
+// "coming soon" and land in later batches.
 enum AppRoute: Hashable {
     case hub
     case mood
     case bathroom
+    case calendar
+    case plant
+    case gallery
+    case whiteboard
+    case vault
     case comingSoon(String)
 }
 

@@ -1,0 +1,379 @@
+import SwiftUI
+
+// Gallery — gallery.html, ported the way the Android app did it
+// (GalleryScreen.kt): photo lists, albums, photo detail, and the
+// Google Photos connection state shown honestly.
+//
+// The list renders before the slow Google URLs resolve, like the
+// site: GET /api/gallery answers with the photos and folders straight
+// away (B2 photos already carry signed URLs), and the Google Photos
+// ones are resolved in the background with a server-minted token +
+// mediaItems:batchGet. A tile Google can no longer find is dropped,
+// not shown broken. "Google Photos connected" only ever comes from
+// GET /api/google-auth — never from a local guess.
+//
+// Photo stickers: turn any photo into a sticker from its detail
+// sheet, with the background cut out via Vision (see PhotoCutout).
+// Uploading new photos comes in a later batch, like the video upload.
+@MainActor
+final class GalleryViewModel: ObservableObject {
+    @Published var photos: [GalleryPhoto] = []
+    @Published var folders: [String] = []
+    @Published var resolved: [String: ResolvedPhoto] = [:] // by photo.path
+    @Published var googlePhotosCount = 0
+    @Published var googleConnected: Bool? = nil // nil = not asked yet
+    @Published var loading = true
+    @Published var error: String? = nil
+    @Published var status: String? = nil
+    @Published var resolvingGoogle = false
+
+    private let api = ApiClient.shared
+    private let user: String
+
+    init(user: String) {
+        self.user = user
+    }
+
+    /// Load the list first; Google URLs resolve after, in the
+    /// background, so the grid is never held up by Google.
+    func load() async {
+        loading = true
+        defer { loading = false }
+        do {
+            let response = try await api.gallery()
+            photos = response.photos
+            folders = response.folders
+            googlePhotosCount = response.googlePhotosCount
+            // B2 photos already have URLs; show them immediately.
+            resolved = Dictionary(
+                uniqueKeysWithValues: resolveGalleryPhotos(photos, baseUrls: [:]).map { ($0.photo.path, $0) }
+            )
+            error = nil
+        } catch {
+            self.error = "Could not load the gallery."
+            return
+        }
+        await loadGoogleStatus()
+        await resolveGoogleUrls()
+    }
+
+    func loadGoogleStatus() async {
+        if let status = try? await api.googleAuthStatus() {
+            googleConnected = status.connected
+        }
+    }
+
+    /// Resolve the Google Photos URLs in the background (up to 50
+    /// ids per batchGet). A failure leaves the B2 photos in place
+    /// and says so — the list is not held hostage by Google.
+    func resolveGoogleUrls() async {
+        let googleIds = photos
+            .filter { $0.provider == "google-photos" && !$0.mediaItemId.isEmpty }
+            .map { $0.mediaItemId }
+        guard !googleIds.isEmpty else { return }
+        resolvingGoogle = true
+        defer { resolvingGoogle = false }
+        do {
+            let token = try await api.googleToken()
+            var baseUrls: [String: String] = [:]
+            for chunk in googleIds.chunked(into: 50) {
+                let resolvedChunk = try await api.googleBatchGet(accessToken: token.accessToken, ids: chunk)
+                baseUrls.merge(resolvedChunk) { _, new in new }
+            }
+            let newlyResolved = resolveGalleryPhotos(photos, baseUrls: baseUrls)
+            for photo in newlyResolved {
+                resolved[photo.photo.path] = photo
+            }
+        } catch {
+            status = "Google Photos is not connected, so some photos can’t be shown yet."
+        }
+    }
+
+    /// Make a sticker from a resolved photo. Tries the Vision cut-out
+    /// first; when that is unavailable (or finds no subject) it falls
+    /// back to the whole photo and says so, like the website does.
+    func makeSticker(from resolvedPhoto: ResolvedPhoto, cutout: Bool) async {
+        status = "Getting the photo ready…"
+        do {
+            let bytes = try await api.stickerPhotoBytes(url: resolvedPhoto.fullUrl)
+            guard let image = cgImage(from: bytes) else {
+                status = "That photo could not be read for a sticker."
+                return
+            }
+            var usedCutout = false
+            var working: CGImage? = nil
+            if cutout {
+                working = await foregroundCutoutImage(from: image)
+                usedCutout = working != nil
+            }
+            let source = working ?? image
+            // Downscale through 512 → 384 → 256 → 192 until the data
+            // URL fits the server's limit.
+            var dataUrl: String? = nil
+            for attempt in 0..<stickerSizeSteps.count {
+                guard let maxSide = stickerSizeStepForAttempt(attempt),
+                      let scaled = downscaledCGImage(source, maxSide: maxSide) else { break }
+                let candidate = usedCutout ? pngDataURL(for: scaled) : jpegDataURL(for: scaled)
+                if let candidate, stickerDataUrlFits(candidate) {
+                    dataUrl = candidate
+                    break
+                }
+                if attempt == stickerSizeSteps.count - 1 { dataUrl = candidate }
+            }
+            guard let dataUrl else {
+                status = "That photo is too large to save as a sticker."
+                return
+            }
+            _ = try await api.importSticker(user: user, name: stickerNameFor(resolvedPhoto.photo), dataUrl: dataUrl)
+            status = usedCutout
+                ? "Sticker saved! ✂️"
+                : "Sticker saved — the cut-out isn’t available on this device, so the whole photo was used instead."
+        } catch {
+            status = "Could not save that sticker."
+        }
+    }
+}
+
+private extension Array {
+    func chunked(into size: Int) -> [[Element]] {
+        stride(from: 0, to: count, by: size).map {
+            Array(self[$0..<Swift.min($0 + size, count)])
+        }
+    }
+}
+
+struct GalleryView: View {
+    @EnvironmentObject private var appState: AppState
+    @StateObject private var model: GalleryViewModel
+
+    @State private var selectedAlbum = "all"
+    @State private var selectedPhoto: ResolvedPhoto? = nil
+    @State private var makingSticker = false
+
+    init(user: String) {
+        _model = StateObject(wrappedValue: GalleryViewModel(user: user))
+    }
+
+    private var user: String { appState.user ?? "Luke" }
+
+    private var albumNames: [String] {
+        var names = ["all"]
+        names += model.folders.filter { $0 != "General" }
+        if model.folders.contains("General") { names.append("General") }
+        return names
+    }
+
+    private var visiblePhotos: [ResolvedPhoto] {
+        let all = model.resolved.values.sorted { ($0.photo.uploadedAt, $0.photo.id) > ($1.photo.uploadedAt, $1.photo.id) }
+        if selectedAlbum == "all" { return all }
+        return all.filter { $0.photo.album == selectedAlbum }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                SiteHero(
+                    eyebrow: "Our memories",
+                    title: "Gallery",
+                    subtitle: "\(distinctGalleryPhotos(model.photos).count) memories"
+                )
+
+                VStack(alignment: .leading, spacing: 16) {
+                    googleStatusRow
+
+                    if model.loading {
+                        ProgressView().frame(maxWidth: .infinity)
+                    } else if let error = model.error {
+                        SiteCard {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(error).foregroundColor(Color(red: 0xA1 / 255, green: 0x44 / 255, blue: 0x3A / 255))
+                                SiteButton(title: "Try again") { Task { await model.load() } }
+                            }
+                        }
+                    } else {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(albumNames, id: \.self) { album in
+                                    Button(album == "all" ? "All albums" : album) { selectedAlbum = album }
+                                        .font(.subheadline)
+                                        .fontWeight(selectedAlbum == album ? .bold : .regular)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .background(selectedAlbum == album ? Site.blue : .white)
+                                        .foregroundColor(selectedAlbum == album ? .white : Site.navyHeading)
+                                        .cornerRadius(999)
+                                }
+                            }
+                        }
+
+                        if visiblePhotos.isEmpty {
+                            SiteCard {
+                                Text(model.resolvingGoogle
+                                     ? "Loading our photos…"
+                                     : "No photos yet.")
+                                    .foregroundColor(Site.muted)
+                            }
+                        } else {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                                ForEach(visiblePhotos) { photo in
+                                    photoTile(photo)
+                                }
+                            }
+                        }
+                    }
+
+                    StatusText(text: model.status)
+                }
+                .padding(16)
+            }
+        }
+        .background(Site.cream.ignoresSafeArea())
+        .task { await model.load() }
+        .refreshable { await model.load() }
+        .sheet(item: $selectedPhoto) { photo in
+            PhotoDetailSheet(
+                photo: photo,
+                model: model,
+                makingSticker: $makingSticker,
+                onMakeSticker: { cutout in
+                    Task {
+                        makingSticker = true
+                        defer { makingSticker = false }
+                        await model.makeSticker(from: photo, cutout: cutout)
+                    }
+                }
+            )
+        }
+    }
+
+    private var googleStatusRow: some View {
+        SiteCard {
+            HStack(spacing: 10) {
+                if let connected = model.googleConnected {
+                    Text(connected ? "Google Photos connected ✓" : "Google Photos is not connected")
+                        .fontWeight(.semibold)
+                        .foregroundColor(Site.navyHeading)
+                } else {
+                    Text("Checking Google Photos…").foregroundColor(Site.muted)
+                }
+                Spacer()
+                if model.resolvingGoogle {
+                    ProgressView()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if model.googleConnected == false && model.googlePhotosCount > 0 {
+                Text("Some of our photos live in Google Photos. Connect our shared Google Photos account on the website to see them here.")
+                    .font(.subheadline)
+                    .foregroundColor(Site.muted)
+            }
+        }
+    }
+
+    private func photoTile(_ photo: ResolvedPhoto) -> some View {
+        Button { selectedPhoto = photo } label: {
+            ZStack {
+                Rectangle()
+                    .fill(Site.wash)
+                    .aspectRatio(1, contentMode: .fit)
+                AsyncImage(url: URL(string: photo.thumbUrl)) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFill()
+                    case .failure:
+                        Text("📷").font(.largeTitle)
+                    case .empty:
+                        ProgressView()
+                    @unknown default:
+                        Text("📷").font(.largeTitle)
+                    }
+                }
+                .aspectRatio(1, contentMode: .fill)
+                .clipped()
+            }
+            .cornerRadius(12)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct PhotoDetailSheet: View {
+    let photo: ResolvedPhoto
+    @ObservedObject var model: GalleryViewModel
+    @Binding var makingSticker: Bool
+    let onMakeSticker: (Bool) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    AsyncImage(url: URL(string: photo.fullUrl)) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image.resizable().scaledToFit()
+                        case .failure:
+                            Text("This photo could not be loaded.")
+                                .foregroundColor(Site.muted)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 40)
+                        case .empty:
+                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
+                        @unknown default:
+                            EmptyView()
+                        }
+                    }
+                    .cornerRadius(16)
+                    .background(Site.wash)
+                    .cornerRadius(16)
+
+                    Text(photo.photo.name.isEmpty ? "Our memory" : photo.photo.name)
+                        .font(.siteTitle3)
+                        .foregroundColor(Site.navyHeading)
+                    if !photo.photo.caption.isEmpty {
+                        Text(photo.photo.caption).foregroundColor(Site.navyHeading)
+                    }
+                    Text("\(photo.photo.uploadedByName) · \(formatPhotoDate(photo.photo.uploadedAt)) · \(photo.photo.album.isEmpty ? "General" : photo.photo.album)")
+                        .font(.subheadline)
+                        .foregroundColor(Site.muted)
+
+                    Divider()
+
+                    Text("Make a sticker").font(.headline).foregroundColor(Site.navyHeading)
+                    Text("Turn this photo into a sticker for the whiteboard and ball course.")
+                        .font(.subheadline)
+                        .foregroundColor(Site.muted)
+                    HStack(spacing: 8) {
+                        SiteButton(title: makingSticker ? "Saving…" : "✂️ Cut-out sticker", isEnabled: !makingSticker) {
+                            onMakeSticker(true)
+                        }
+                        SiteButton(title: "Whole photo", isSecondary: true, isEnabled: !makingSticker) {
+                            onMakeSticker(false)
+                        }
+                    }
+                    StatusText(text: model.status)
+                }
+                .padding(16)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func formatPhotoDate(_ iso: String) -> String {
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let date = parser.date(from: iso) ?? ISO8601DateFormatter().date(from: iso)
+        guard let date else { return iso }
+        let formatter = DateFormatter()
+        formatter.calendar = perthCalendar()
+        formatter.timeZone = perthTimeZone
+        formatter.locale = Locale(identifier: "en_AU")
+        formatter.dateFormat = "d MMM yyyy"
+        return formatter.string(from: date)
+    }
+}
