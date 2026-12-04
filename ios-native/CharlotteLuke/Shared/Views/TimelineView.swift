@@ -49,7 +49,7 @@ final class TimelineViewModel: ObservableObject {
                 .map { $0.mediaItemId }
             if !googleIds.isEmpty, let token = try? await api.googleToken() {
                 var baseUrls: [String: String] = [:]
-                for chunk in googleIds.chunked50 {
+                for chunk in chunked(googleIds, into: 50) {
                     if let part = try? await api.googleBatchGet(accessToken: token.accessToken, ids: chunk) {
                         baseUrls.merge(part) { _, new in new }
                     }
@@ -98,15 +98,6 @@ final class TimelineViewModel: ObservableObject {
     }
 }
 
-private extension Array {
-    var chunked50: [[Element]] {
-        stride(from: 0, to: count, by: 50).map {
-            Array(self[$0..<Swift.min($0 + 50, count)])
-        }
-    }
-}
-
-@MainActor
 struct TimelineView: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var model: TimelineViewModel

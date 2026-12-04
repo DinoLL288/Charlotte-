@@ -1083,6 +1083,14 @@ func watchSyncPosition(nowPlaying: NowPlayingState?, now: Date = Date()) -> Doub
     return max(0, position + now.timeIntervalSince(updatedAt))
 }
 
+/// Split an array into chunks of `size`, for the 50-at-a-time
+/// Google Photos batchGet calls.
+func chunked<T>(_ array: [T], into size: Int) -> [[T]] {
+    stride(from: 0, to: array.count, by: size).map {
+        Array(array[$0..<Swift.min($0 + size, array.count)])
+    }
+}
+
 private extension String {
     func ifEmpty(_ fallback: String) -> String {
         isEmpty ? fallback : self
