@@ -46,6 +46,22 @@ export const GOOGLE_PHOTOS_SCOPES = [
   'https://www.googleapis.com/auth/photoslibrary.appendonly',
   'https://www.googleapis.com/auth/photoslibrary.readonly.appcreateddata'
 ];
+// The YouTube scopes the shared server connection also asks for, so
+// the server-minted token can upload videos to our shared channel as
+// well as read and add Google Photos. The browser fallback token
+// client in gallery.js stays Photos-only; only the server code client
+// asks for these, so existing browser-only Photos tokens keep working.
+// Note: the scopes must also be listed on the OAuth consent screen in
+// Google Cloud Console (project molten-crowbar-513403-j7), or Google
+// answers the connect with invalid_scope.
+export const GOOGLE_YOUTUBE_SCOPES = [
+  'https://www.googleapis.com/auth/youtube.upload',
+  'https://www.googleapis.com/auth/youtube.readonly'
+];
+// Everything a fresh server connection must be granted: Photos plus
+// YouTube upload. Older stored connections (Photos only) no longer
+// pass the check and must be connected again.
+export const GOOGLE_SERVER_SCOPES = [...GOOGLE_PHOTOS_SCOPES, ...GOOGLE_YOUTUBE_SCOPES];
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 // See the header comment: the GIS code client uses a popup, so Google
@@ -248,20 +264,29 @@ function isValidAuthCode(code) {
 
 function scopesCoverGranted(grantedScope) {
   const granted = String(grantedScope || '').split(' ').filter(Boolean);
-  return GOOGLE_PHOTOS_SCOPES.every(scope => granted.includes(scope));
+  return GOOGLE_SERVER_SCOPES.every(scope => granted.includes(scope));
+}
+
+// Whether a granted scope string covers the YouTube upload scopes the
+// native app needs to upload videos. The stored scope is whatever
+// Google granted at the last connect; older connections (Photos only)
+// report false until the shared account is connected again.
+function hasYoutubeUploadScope(grantedScope) {
+  const granted = String(grantedScope || '').split(' ').filter(Boolean);
+  return GOOGLE_YOUTUBE_SCOPES.every(scope => granted.includes(scope));
 }
 
 export async function onRequestGet({ request, env }) {
   const user = await getGalleryUser(request, env);
   if (!user) return json({ error: 'Please sign in first.' }, 401);
-  if (!serverAuthConfigured(env)) return json({ ok: true, serverConfigured: false, connected: false });
+  if (!serverAuthConfigured(env)) return json({ ok: true, serverConfigured: false, connected: false, youtubeUpload: false });
   let stored;
   try {
     stored = await getStoredGoogleAuth(env.WHITEBOARD_DB);
   } catch {
     return json({ error: 'Google Photos sign-in status is unavailable right now.' }, 503);
   }
-  return json({ ok: true, serverConfigured: true, connected: Boolean(stored) });
+  return json({ ok: true, serverConfigured: true, connected: Boolean(stored), youtubeUpload: hasYoutubeUploadScope(stored?.scope) });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -289,7 +314,7 @@ export async function onRequestPost({ request, env }) {
       return json({ error: `Google could not finish the sign-in. ${String(error.message || '').slice(0, 200)}` }, 502);
     }
     if (!scopesCoverGranted(result.scope)) {
-      return json({ error: 'Google signed in, but it did not grant photo access. In Google Cloud add photoslibrary.appendonly and photoslibrary.readonly.appcreateddata to the OAuth consent screen, then connect again.' }, 400);
+      return json({ error: 'Google signed in, but it did not grant photo and video upload access. In Google Cloud add photoslibrary.appendonly, photoslibrary.readonly.appcreateddata, youtube.upload and youtube.readonly to the OAuth consent screen, then connect again.' }, 400);
     }
     const existing = await getStoredGoogleAuth(env.WHITEBOARD_DB).catch(() => null);
     if (typeof result.refresh_token === 'string' && result.refresh_token) {
