@@ -163,6 +163,10 @@ data class GoogleTokenResponse(
     val ok: Boolean = false,
     @SerialName("access_token") val accessToken: String = "",
     @SerialName("expires_in") val expiresIn: Int = 3600,
+    // The scopes Google granted for this token, space-separated. The
+    // server returns it; the app needs it to tell whether the token
+    // can upload videos (youtube.upload) or only touch Photos.
+    val scope: String = "",
     val error: String? = null,
 )
 
@@ -236,6 +240,16 @@ data class YoutubeVideosResponse(
     val ok: Boolean = false,
     val videos: List<YoutubeVideo> = emptyList(),
     val error: String? = null,
+)
+
+/**
+ * A YouTube channel for an access token (channels?part=snippet&mine=true).
+ * The upload flow confirms this is our shared channel before sending
+ * anything, so a video never lands on a personal channel by mistake.
+ */
+data class YoutubeChannel(
+    val title: String = "",
+    val handle: String = "",
 )
 
 @Serializable

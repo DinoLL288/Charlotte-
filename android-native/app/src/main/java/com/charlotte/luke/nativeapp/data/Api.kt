@@ -95,6 +95,13 @@ interface CharlotteApi {
     @GET("api/youtube-videos")
     suspend fun youtubeVideos(): YoutubeVideosResponse
 
+    // Video upload: after YouTube accepts the file, the site verifies
+    // the video is unlisted and saves it to our shelf
+    // (functions/api/youtube-videos.js). The body carries the videoId,
+    // the access token that uploaded it, and the album.
+    @POST("api/youtube-videos")
+    suspend fun registerYoutubeVideo(@Body body: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject
+
     @POST("api/google-auth")
     suspend fun googleToken(@Body body: Map<String, String>): GoogleTokenResponse
 
