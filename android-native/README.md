@@ -87,11 +87,21 @@ Download button that fetches the APK and opens the system installer.
   or Android will refuse the install.
 - The older `android-v1.0` / `android-v1.1` / `android-v1.2` tags
   belong to the Capacitor app and are ignored by this app.
-- No releases are created automatically — publishing is a manual
-  decision. Do not create a release or upload an APK unless Luke
-  asks for it.
 
-**How to publish a release (on the PC):**
+**Automatic releases:** `.github/workflows/android-native-release.yml`
+builds the signed release APK and publishes it as
+`native-v<versionCode>` on every push to `feature/android-native`
+that touches `android-native/` — so once a release is out, the
+app's update button has an APK to download. It needs four repository
+secrets (repo → Settings → Secrets and variables → Actions):
+`ANDROID_KEYSTORE_BASE64` (the release keystore, base64-encoded),
+`KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. If any is missing
+the job fails with a clear error and publishes nothing — an unsigned
+APK is never built or published. The keystore itself must never be
+committed; only its base64 form lives in the secret.
+
+**How to publish a release by hand** (if the workflow is not in
+place):
 
 1. Pull `feature/android-native`, bump `versionCode`, and build the
    signed release APK (`Ctrl+Shift+B` in VS Code, or
