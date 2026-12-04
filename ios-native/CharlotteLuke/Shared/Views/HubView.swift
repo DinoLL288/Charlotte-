@@ -29,7 +29,7 @@ struct HubView: View {
                     // A newer build is ready (silent launch check):
                     // the app is sideloaded, so it can only prompt —
                     // pull feature/ios-native and rebuild in Xcode.
-                    if case .available = appState.updateOutcome {
+                    if let outcome = appState.updateOutcome, case .available = outcome {
                         SiteCard {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("A newer version of the app is ready")

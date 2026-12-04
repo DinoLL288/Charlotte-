@@ -164,12 +164,9 @@ final class VideoUploadViewModel: ObservableObject {
 }
 
 struct VideoUploadView: View {
-    @EnvironmentObject private var appState: AppState
     @StateObject private var model = VideoUploadViewModel()
     @State private var showingPicker = false
     @State private var pickerItem: PhotosPickerItem? = nil
-
-    private var user: String { appState.user ?? "Luke" }
 
     var body: some View {
         ScrollView {
