@@ -274,4 +274,288 @@ final class ApiClient {
     func trackers() async throws -> TrackersResponse {
         try await get("api/trackers")
     }
+
+    // MARK: - Calendar (functions/api/calendar.js)
+
+    /// GET /api/calendar — {events: {date: [event]}, sha}.
+    func calendar() async throws -> CalendarResponse {
+        try await get("api/calendar")
+    }
+
+    /// A calendar write, then a fresh read — like the Android app and
+    /// the website, the app shows the server's record after a write.
+    private func calendarWrite(_ body: [String: Any]) async throws -> CalendarResponse {
+        let _: CalendarActionResponse = try await post("api/calendar", body: body).value
+        return try await calendar()
+    }
+
+    /// The event object the website sends in a calendar add/update
+    /// (calendar.html save handler): title, start/end times as "HH:MM",
+    /// details in `time`, who it is for, author, and an optional repeat
+    /// spec ({frequency, until, interval}) that the server expands.
+    static func calendarEventBody(
+        title: String, startTime: String, endTime: String, details: String,
+        forPerson: String, author: String, repeatBody: [String: Any]? = nil
+    ) -> [String: Any] {
+        var event: [String: Any] = [
+            "title": title,
+            "startTime": startTime,
+            "endTime": endTime,
+            "time": details,
+            "for": forPerson,
+            "author": author,
+        ]
+        if let repeatBody { event["repeat"] = repeatBody }
+        return event
+    }
+
+    /// Repeat spec for an add: {frequency, until, interval?}.
+    static func calendarRepeatBody(frequency: String, until: String, interval: Int? = nil) -> [String: Any] {
+        var body: [String: Any] = ["frequency": frequency, "until": until]
+        if let interval { body["interval"] = interval }
+        return body
+    }
+
+    /// POST {action: "add", date, event}.
+    func addCalendarEvent(dateKey: String, event: [String: Any]) async throws -> CalendarResponse {
+        try await calendarWrite(["action": "add", "date": dateKey, "event": event])
+    }
+
+    /// POST {action: "update", date, id, index, event, newDate?}.
+    /// newDate moves the event to another day — that is also how a
+    /// drag-to-move lands.
+    func updateCalendarEvent(
+        dateKey: String, index: Int, id: String?,
+        newDateKey: String, event: [String: Any]
+    ) async throws -> CalendarResponse {
+        var body: [String: Any] = [
+            "action": "update", "date": dateKey, "index": index, "event": event,
+        ]
+        if let id { body["id"] = id }
+        if newDateKey != dateKey { body["newDate"] = newDateKey }
+        return try await calendarWrite(body)
+    }
+
+    /// POST {action: "delete", date, id, index}.
+    func deleteCalendarEvent(dateKey: String, index: Int, id: String?) async throws -> CalendarResponse {
+        var body: [String: Any] = ["action": "delete", "date": dateKey, "index": index]
+        if let id { body["id"] = id }
+        return try await calendarWrite(body)
+    }
+
+    /// POST /api/calendar-sync {action: "get"|"rotate"} — the private,
+    /// tokenised .ics feed link (and its webcal: twin). Rotating kills
+    /// the old link. There is no Google/Apple API sync: the feed link
+    /// is the cloud route, and the app's own device-calendar copy is
+    /// the other one (see CalendarSync).
+    func calendarFeedLink(rotate: Bool = false) async throws -> CalendarFeedLinkResponse {
+        let response: CalendarFeedLinkResponse = try await post(
+            "api/calendar-sync", body: ["action": rotate ? "rotate" : "get"]
+        ).value
+        if !response.ok, let error = response.error {
+            throw ApiError.server(error)
+        }
+        return response
+    }
+
+    /// GET /api/apart — quiet-day ranges (used by the device-calendar
+    /// sync so the copied calendar matches the feed).
+    func apart() async throws -> ApartResponse {
+        try await get("api/apart")
+    }
+
+    // MARK: - Plant (functions/api/plant.js)
+
+    /// GET /api/plant — the whole plant state.
+    func plant() async throws -> PlantResponse {
+        try await get("api/plant")
+    }
+
+    /// POST {action: "water", user} — once per person per Perth day;
+    /// the server answers 400 when they already watered today.
+    func waterPlant(user: String) async throws -> PlantResponse {
+        try await post("api/plant", body: ["action": "water", "user": user]).value
+    }
+
+    /// POST {action: "rename", user, name} — up to 30 characters.
+    func renamePlant(name: String, user: String) async throws -> PlantResponse {
+        try await post("api/plant", body: ["action": "rename", "user": user, "name": name]).value
+    }
+
+    // MARK: - Gallery (functions/api/gallery.js, functions/api/google-auth.js)
+
+    /// GET /api/gallery — the raw list (photos + folders) without
+    /// resolving Google URLs. The screen shows this list first and
+    /// resolves the slow Google URLs in the background, like the site.
+    func gallery(folder: String? = nil) async throws -> GalleryResponse {
+        if let folder, !folder.isEmpty,
+           let encoded = folder.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+            return try await get("api/gallery?folder=\(encoded)")
+        }
+        return try await get("api/gallery")
+    }
+
+    /// GET /api/google-auth — is the shared Google Photos account
+    /// connected on the server? Only this answer counts.
+    func googleAuthStatus() async throws -> GoogleAuthStatus {
+        try await get("api/google-auth")
+    }
+
+    /// POST /api/google-auth {action: "token"} — a short-lived token
+    /// for reading Google Photos.
+    func googleToken() async throws -> GoogleTokenResponse {
+        let response: GoogleTokenResponse = try await post(
+            "api/google-auth", body: ["action": "token"]
+        ).value
+        if response.accessToken.isEmpty {
+            throw ApiError.server(response.error ?? "Google Photos is not connected.")
+        }
+        return response
+    }
+
+    /// Google Photos mediaItems:batchGet — resolve media item ids to
+    /// base URLs, up to 50 at a time. A separate call, straight to
+    /// Google with the server-minted token, no site cookie.
+    func googleBatchGet(accessToken: String, ids: [String]) async throws -> [String: String] {
+        var components = URLComponents(string: "https://photoslibrary.googleapis.com/v1/mediaItems:batchGet")!
+        components.queryItems = ids.map { URLQueryItem(name: "mediaItemIds", value: $0) }
+        guard let url = components.url else { throw ApiError.badResponse }
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        do {
+            let (data, response) = try await session.data(for: request)
+            try check(response: response, data: data)
+            let decoded = try decode(GoogleBatchGetResponse.self, from: data)
+            var out: [String: String] = [:]
+            for result in decoded.mediaItemResults {
+                if let item = result.mediaItem, !item.baseUrl.isEmpty {
+                    out[item.id] = item.baseUrl
+                }
+            }
+            return out
+        } catch let error as ApiError {
+            throw error
+        } catch {
+            throw wrap(error)
+        }
+    }
+
+    /// POST with a JSON body, raw bytes back (the sticker-photo proxy
+    /// answers with the image itself, not JSON).
+    func postRaw(_ path: String, body: [String: Any]) async throws -> Data {
+        let data = try JSONSerialization.data(withJSONObject: body)
+        do {
+            let (responseData, response) = try await session.data(for: request(path: path, method: "POST", body: data))
+            try check(response: response, data: responseData)
+            return responseData
+        } catch let error as ApiError {
+            throw error
+        } catch {
+            throw wrap(error)
+        }
+    }
+
+    /// POST /api/sticker-photo {url} — the same-origin proxy that reads
+    /// a gallery photo server-side so it can become a sticker (the
+    /// photo hosts send no CORS headers; the proxy allow-lists them).
+    func stickerPhotoBytes(url: String) async throws -> Data {
+        try await postRaw("api/sticker-photo", body: ["url": url])
+    }
+
+    /// POST /api/question-room {action: "sticker-import", user, name,
+    /// dataUrl} — save a photo as a sticker in the shared store.
+    /// Returns the saved sticker's id.
+    func importSticker(user: String, name: String, dataUrl: String) async throws -> String {
+        let json = try await postJSON("api/question-room", body: [
+            "action": "sticker-import", "user": user, "name": name, "dataUrl": dataUrl,
+        ])
+        if let error = json["error"] as? String {
+            throw ApiError.server(error)
+        }
+        guard let sticker = json["sticker"] as? [String: Any],
+              let id = sticker["id"] as? String, !id.isEmpty else {
+            throw ApiError.server("Could not save that sticker.")
+        }
+        return id
+    }
+
+    // MARK: - Whiteboard (functions/api/whiteboard.js)
+
+    /// GET /api/whiteboard — the whole board. Clients poll this every
+    /// couple of seconds (the site's POLL_MS is 2s).
+    func whiteboard() async throws -> WhiteboardResponse {
+        try await get("api/whiteboard")
+    }
+
+    private func whiteboardAction(_ body: [String: Any]) async throws -> WhiteboardResponse {
+        let response: WhiteboardResponse = try await post("api/whiteboard", body: body).value
+        if let error = response.error {
+            throw ApiError.server(error)
+        }
+        return response
+    }
+
+    /// POST {action: "add", user, stroke}. The server retries version
+    /// clashes itself, so one call per stroke is enough.
+    func addWhiteboardStroke(user: String, stroke: WhiteboardStroke) async throws -> WhiteboardResponse {
+        let encoder = JSONEncoder()
+        let strokeData = try encoder.encode(stroke)
+        guard let strokeDict = try JSONSerialization.jsonObject(with: strokeData) as? [String: Any] else {
+            throw ApiError.badResponse
+        }
+        return try await whiteboardAction(["action": "add", "user": user, "stroke": strokeDict])
+    }
+
+    /// POST {action: "undo", user} — only your own last stroke.
+    func undoWhiteboardStroke(user: String) async throws -> WhiteboardResponse {
+        try await whiteboardAction(["action": "undo", "user": user])
+    }
+
+    /// POST {action: "clear", user} — wipes the board for both of you.
+    func clearWhiteboard(user: String) async throws -> WhiteboardResponse {
+        try await whiteboardAction(["action": "clear", "user": user])
+    }
+
+    // MARK: - Vault (functions/api/vault.js)
+
+    /// GET /api/vault — {ok, vault: blob|null}. The blob is opaque
+    /// here; it is only ever unsealed on-device (see VaultCrypto).
+    func vault() async throws -> VaultResponse {
+        try await get("api/vault")
+    }
+
+    /// POST {action: "save", vault: blob}.
+    func saveVault(_ blob: VaultBlob) async throws {
+        let encoder = JSONEncoder()
+        let blobData = try encoder.encode(blob)
+        guard let blobDict = try JSONSerialization.jsonObject(with: blobData) as? [String: Any] else {
+            throw ApiError.badResponse
+        }
+        let json = try await postJSON("api/vault", body: ["action": "save", "vault": blobDict])
+        if let error = json["error"] as? String {
+            throw ApiError.server(error)
+        }
+    }
+
+    /// POST {action: "erase"} — deletes the safe for both of us.
+    func eraseVault() async throws {
+        let json = try await postJSON("api/vault", body: ["action": "erase"])
+        if let error = json["error"] as? String {
+            throw ApiError.server(error)
+        }
+    }
+
+    // MARK: - Custom moods (functions/api/custom-moods.js)
+
+    /// POST {action: "delete", user, id} — only the author may delete.
+    func deleteCustomMood(id: String, user: String) async throws -> [CustomMood] {
+        let response: CustomMoodsResponse = try await post(
+            "api/custom-moods",
+            body: ["action": "delete", "user": user, "id": id]
+        ).value
+        if let error = response.error {
+            throw ApiError.server(error)
+        }
+        return response.moods
+    }
 }
