@@ -59,6 +59,19 @@ SDK + JDK 17 on the command line.
 **What you need:** a Mac with Xcode (free from the Mac App Store) and a free
 Apple ID. You cannot build iOS apps on Linux or Windows.
 
+**Native Swift app (the real one — `ios-native/`):** the Capacitor
+shell below is the old route. The fully native Swift/SwiftUI app
+lives in `ios-native/` (branch `feature/ios-native`): one
+`.xcodeproj` with an iOS target (`CharlotteLuke`,
+`com.charlotte.luke.native`) and a macOS target
+(`CharlotteLukeMac`, `com.charlotte.luke.native.mac`), zero
+dependencies, no WebView. Build it with the steps in
+`ios-native/README.md` — open the `.xcodeproj`, pick the
+**CharlotteLuke** scheme, your personal team, Run on your iPhone
+(7-day certificate, re-sign weekly).
+
+**Capacitor shell (old route):**
+
 1. On the Mac: `npm install`, then `npx cap add ios` (creates the `ios/` project — it is not in the repo), then `npx cap sync ios`.
 2. Open `ios/App/App.xcworkspace` in Xcode (open the `.xcworkspace`, not the
    `.xcodeproj`).
@@ -82,6 +95,17 @@ Apple ID. You cannot build iOS apps on Linux or Windows.
 
 **What you need:** a Mac with Xcode command-line tools and Rust
 (`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`).
+
+**Native Swift app (the real one — `ios-native/`):** the Tauri shell
+below is the old route. The fully native Swift/SwiftUI Mac app is
+the `CharlotteLukeMac` target in `ios-native/` (branch
+`feature/ios-native`, bundle id `com.charlotte.luke.native.mac`):
+real Mac app, resizable window, sidebar, menu bar. Build it with
+the steps in `ios-native/README.md` — open the `.xcodeproj`, pick
+the **CharlotteLukeMac** scheme, your personal team, Run on My Mac
+(no weekly re-sign for running it on your own Mac).
+
+**Tauri shell (old route):**
 
 1. `npm install`
 2. Re-create the Tauri project first — `src-tauri/` is not in the repo (see above).
@@ -141,6 +165,7 @@ installs fine here (`cargo 1.100.0` was verified).
 | `capacitor.config.json` | Capacitor config — app id `com.charlotte.luke`, live site URL |
 | `android/` | Capacitor Android project — not in the repo; generate with `npx cap add android` |
 | `ios/` | Capacitor iOS project (Xcode) — not in the repo; generate with `npx cap add ios` |
+| `ios-native/` | Native Swift/SwiftUI apps (branch `feature/ios-native`): iOS target `CharlotteLuke` (`com.charlotte.luke.native`) + macOS target `CharlotteLukeMac` (`com.charlotte.luke.native.mac`), zero dependencies — see `ios-native/README.md` |
 | `apps/capacitor-web/` | Tiny offline fallback page bundled in the mobile apps |
 | `src-tauri/` | Tauri desktop project (Rust) — not in the repo; re-create on the build machine |
 | `tests/native-apps.test.mjs` | Tests that the app configs are valid and point at the live site — removed with the app projects |

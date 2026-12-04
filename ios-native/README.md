@@ -52,6 +52,17 @@ ios-native/
       GalleryUpload.swift        # photo upload: re-encode as JPEG, raw
                                  # Google Photos upload with progress,
                                  # register in the gallery
+      YoutubeUpload.swift        # video upload: resumable YouTube upload
+                                 # (16 MB chunks, 308 resume, delegate
+                                 # progress), channel check, shelf register
+      OfflineQueue.swift         # offline outbox logic: queued ops,
+                                 # collapsing, optimistic cache applies
+      OfflineStore.swift         # durable queue + cached mood/bathroom/
+                                 # calendar/gallery (UserDefaults + JSON)
+      OfflineSync.swift          # NWPathMonitor reconnection watcher +
+                                 # flush that replays the outbox
+      UpdateCheck.swift          # branch-head SHA check for
+                                 # feature/ios-native (GitHub API)
       AppState.swift             # who is signed in, where we are
       Views/                     # Login, Hub, Mood, Bathroom, Calendar, Plant,
                                  # Gallery, Whiteboard, Vault, custom-mood form,
@@ -62,7 +73,7 @@ ios-native/
                                  # Messages (notes + Open-when), Love store,
                                  # Achievements, Advent, Photo of the day,
                                  # Milestones, Our Story, On this day, Secrets
-                                 # journey, Watch together
+                                 # journey, Watch together, Video upload
                                  # (+ shared pieces)
     iOS/CharlotteLukeApp.swift   # iPhone + iPad, NavigationStack
     macOS/CharlotteLukeMacApp.swift  # real Mac app: sidebar, Cmd+1/2/3
@@ -89,10 +100,30 @@ ios-native/
 4. Run. For the iPhone scheme, pick your iPhone as the run destination.
 5. Tests: `xcodebuild test -scheme CharlotteLuke` (or Product → Test in Xcode).
 
+**iPhone (`CharlotteLuke`, `com.charlotte.luke.native`):** run
+destination is your iPhone; the first time, trust your Apple ID on
+the phone (Settings → General → VPN & Device Management). The free
+certificate lasts 7 days — after that, plug the phone in and press
+Run again to re-sign.
+
+**Mac (`CharlotteLukeMac`, `com.charlotte.luke.native.mac`):** run
+destination is My Mac. Same free Apple ID / personal team; no
+weekly re-sign for running it on your own Mac. It is a real Mac app
+— resizable window, sidebar, menu bar — not the iPhone app in a
+phone window.
+
 No provisioning profiles, entitlements, or extra setup needed — the app
 only talks to the site over HTTPS/WSS and stores its session in the
 Keychain. If Xcode complains the bundle id is taken, it isn't: both ids
 are new (the Capacitor app is `com.charlotte.luke`).
+
+The project stamps this build's git SHA into the built app's
+Info.plist as `GitCommitSHA` (the "Stamp build commit" run-script
+phase in `generate-project.py`, `git rev-parse HEAD` at build time),
+so the in-app update check knows what it was built from. It stamps
+the built plist, not the checked-in source one, so the working copy
+stays clean. If git is unavailable, the stamp is `unknown` and the
+check says so plainly instead of guessing.
 
 ## What's in this batch
 
@@ -254,10 +285,74 @@ are new (the Capacitor app is `com.charlotte.luke`).
   account with a real progress bar, then registers in the gallery
   — the website's own upload flow. Photos are re-encoded as JPEG
   on-device first (iPhone photos arrive as HEIC, which the site
-  rejects). Video upload is still on the website.
+  rejects).
 
-## Deliberately not in this batch
+## Final batch (batch 5)
 
-Native video upload, in-app update check, offline queue for
-mood/bathroom, full Mac polish, final README/docs pass. They come
-as the final batch on this same branch.
+- Native video upload: pick a video from Photos (PHPicker), title /
+  description / album, and it uploads to our shared YouTube channel
+  as Unlisted with a resumable upload (16 MB chunks, 308 resume, up
+  to 3 recoveries, real progress from a URLSession delegate), then
+  registers on our video shelf — the website's own upload flow, done
+  natively. It checks the site's `youtubeUpload` status flag first
+  and the minted token's scope again before uploading, and says
+  plainly in-app that upload isn't connected yet if either is false
+  — never pretends to upload when it can't. The channel is checked
+  against @secretdino.ll27 first, and a different channel asks
+  before uploading, like the website does.
+- In-app update check: the app bakes its own commit SHA into the
+  build (see Build above) and checks the `feature/ios-native`
+  branch head on GitHub. A banner on the Hub when a newer build
+  exists, plus a manual "Check for updates" row in the Hub's App
+  updates card (with this build's short SHA). It only detects and
+  prompts — it cannot install, the app is sideloaded, so the banner
+  and the card say that plainly ("pull feature/ios-native and
+  rebuild in Xcode"). A failed check is silent on launch and plain
+  on a manual check, never an error to dismiss.
+- Offline queue for mood + bathroom: mood logs/deletes and bathroom
+  check-ins queue durably on-device (UserDefaults + JSON) when
+  offline and sync on reconnection, with optimistic display, a
+  "N changes waiting to sync" chip, and collapsing (two bathroom
+  taps offline send one final state; deleting an offline-only mood
+  cancels its queued log). Everything else still needs a connection.
+  Sync only fires while the app is running — if it is fully closed
+  when the connection returns, it flushes on next open. Mood,
+  bathroom, calendar and gallery also show their last saved copy
+  offline (read-only, and the screens say so). Android only caches
+  mood + bathroom; the calendar/gallery cached read is extra here.
+- Full Mac polish: the sidebar covers every screen (including video
+  upload), the Go menu covers every section (Cmd+1…9 for the main
+  nine), a View menu toggles the sidebar (Cmd+Opt+S), and the
+  physical keyboard reaches Save the heart and Our Word on Mac
+  (`.focusable()` — `.onKeyPress` only fires on a focused view
+  there). No new features — polish on what was there. Sheets stay
+  window-attached sheets on Mac, whiteboard fullscreen uses the
+  Mac window fullscreen, and the resizable window keeps its
+  content-minimum size.
+- Docs: this README and the root APPS.md (iOS/macOS sections only).
+
+## First build — things to check
+
+These are the watch-list items flagged while writing the code, all
+untested (nothing here has compiled or run yet):
+
+- CommonCrypto / PBKDF2 import (VaultCrypto) — the vault's
+  key derivation.
+- Vision cut-out availability (PhotoCutout) — the sticker mask,
+  and its graceful fallback when the mask is unavailable.
+- EventKit prompts (CalendarSync) — the device-calendar copy and
+  its permission flow.
+- Drag-to-move feel (CalendarView) — dragging an event onto
+  another day, on touch and on Mac.
+- URLSession upload delegate (YoutubeUpload) — the chunked
+  resumable upload's progress and 308 resume after a dropped
+  connection.
+- WebSocket reconnect (QuestionRoomSocket) — live mood/bathroom
+  sync after a drop, and the 30s ping.
+- The "Stamp build commit" script phase — the Hub's App updates
+  card should show a real 7-character SHA, not "unknown", and the
+  update check should report up to date on a fresh build.
+- The offline queue end to end — log a mood offline, close the
+  app, come back online, open it, and watch the chip clear.
+- PHPicker video picking on both targets, and the YouTube channel
+  confirm when the token's channel is not @secretdino.ll27.
