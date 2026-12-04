@@ -41,7 +41,21 @@ import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import com.charlotte.luke.nativeapp.logic.QUEUE_KIND_BATHROOM_STATE
+import com.charlotte.luke.nativeapp.logic.QUEUE_KIND_MOOD_DELETE
+import com.charlotte.luke.nativeapp.logic.QUEUE_KIND_MOOD_LOG
+import com.charlotte.luke.nativeapp.logic.QueuedOp
+import com.charlotte.luke.nativeapp.logic.applyBathroomStateToCache
+import com.charlotte.luke.nativeapp.logic.applyMoodDeleteToCache
+import com.charlotte.luke.nativeapp.logic.applyMoodLogToCache
+import com.charlotte.luke.nativeapp.logic.collapseOps
+import com.charlotte.luke.nativeapp.logic.enqueueOp
+import com.charlotte.luke.nativeapp.logic.isNetworkError
+import java.time.Instant
+import java.util.UUID
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -55,11 +69,44 @@ import okio.BufferedSink
  * website shows. (B2 photo URLs are pre-signed for 15 minutes, so they are
  * never stored — see [resolveGalleryPhotos].)
  */
+/** A mood write: the entries to show, and whether it only queued. */
+data class MoodWriteResult(
+    val entries: Map<String, Map<String, List<MoodEntry>>>,
+    val queued: Boolean,
+    val tempId: String? = null,
+)
+
+/** A bathroom check-in write: the state to show, and whether it only queued. */
+data class BathroomWriteResult(
+    val data: BathroomResponse,
+    val queued: Boolean,
+)
+
+/** What one queue flush did. */
+data class OfflineSyncResult(
+    val synced: Int,
+    val dropped: Int,
+    val remaining: Int,
+)
+
 class CharlotteRepository(
     private val api: CharlotteApi,
     private val sessionStore: SessionStore,
+    private val offlineStore: OfflineStore,
 ) {
     val user: String? get() = sessionStore.user
+
+    /** How many bathroom/mood writes are waiting to sync. Screens collect this for the pending chip. */
+    private val _offlinePendingCount = MutableStateFlow(offlineStore.loadQueue().size)
+    val offlinePendingCount: StateFlow<Int> get() = _offlinePendingCount
+
+    private fun refreshPendingCount() {
+        _offlinePendingCount.value = offlineStore.loadQueue().size
+    }
+
+    /** Last-known mood entries / bathroom state, for the screens to show with no connection. */
+    fun cachedMoodEntries(): Map<String, Map<String, List<MoodEntry>>>? = offlineStore.loadCachedMood()
+    fun cachedBathroom(): BathroomResponse? = offlineStore.loadCachedBathroom()
 
     /** Sign in exactly like the website does; saves the session cookie. */
     suspend fun login(user: String, password: String): Result<String> {
@@ -193,40 +240,115 @@ class CharlotteRepository(
     suspend fun moodEntries(user: String): Result<Map<String, Map<String, List<MoodEntry>>>> {
         return runCatching {
             val json = api.moodEntries(user = user)
-            normalizeMoodData(json)
+            normalizeMoodData(json).also { offlineStore.saveCachedMood(it) }
         }
     }
 
+    /**
+     * Log a mood, queuing it when offline (bathroom/mood outbox).
+     * Online it posts and saves the fresh entries as the cache.
+     * Offline (an IOException) it enqueues the write, applies it to
+     * the cached entries so the screen shows it straight away, and
+     * reports queued = true. Any other failure (bad date, bad mood)
+     * still fails loudly — the write itself is wrong, not the
+     * connection.
+     */
     suspend fun saveMood(
         user: String,
         date: String,
         mood: String,
         intensity: Int,
         note: String,
-    ): Result<Map<String, Map<String, List<MoodEntry>>>> {
-        return runCatching {
-            val body = buildJsonObject {
-                put("action", "mood")
-                put("user", user)
-                put("date", date)
-                put("mood", mood)
-                put("intensity", intensity)
-                put("note", note)
-            }
-            normalizeMoodData(api.moodAction(body))
+    ): Result<MoodWriteResult> {
+        return try {
+            val entries = postMoodLog(user, date, mood, intensity, note)
+            offlineStore.saveCachedMood(entries)
+            Result.success(MoodWriteResult(entries, queued = false))
+        } catch (e: Exception) {
+            if (!isNetworkError(e)) return Result.failure(e)
+            val tempId = UUID.randomUUID().toString()
+            val op = QueuedOp(
+                id = tempId,
+                kind = QUEUE_KIND_MOOD_LOG,
+                user = user,
+                date = date,
+                mood = mood,
+                intensity = intensity,
+                note = note,
+                entryId = tempId,
+                createdAt = System.currentTimeMillis(),
+            )
+            offlineStore.saveQueue(enqueueOp(offlineStore.loadQueue(), op))
+            refreshPendingCount()
+            val entries = applyMoodLogToCache(
+                offlineStore.loadCachedMood().orEmpty(), op, Instant.now().toString(),
+            )
+            offlineStore.saveCachedMood(entries)
+            Result.success(MoodWriteResult(entries, queued = true, tempId = tempId))
         }
     }
 
-    suspend fun deleteMood(user: String, date: String, id: String): Result<Map<String, Map<String, List<MoodEntry>>>> {
-        return runCatching {
-            val body = buildJsonObject {
-                put("action", "mood-delete")
-                put("user", user)
-                put("date", date)
-                put("id", id)
-            }
-            normalizeMoodData(api.moodAction(body))
+    /**
+     * Delete a mood, queuing it when offline. Deleting an entry that
+     * was itself only logged offline cancels that queued log instead
+     * (see enqueueOp) — nothing is ever posted for an id the server
+     * never saw. The worker answers ok even when the id is already
+     * gone, so a queued delete never fails as stale.
+     */
+    suspend fun deleteMood(user: String, date: String, id: String): Result<MoodWriteResult> {
+        return try {
+            val entries = postMoodDelete(user, date, id)
+            offlineStore.saveCachedMood(entries)
+            Result.success(MoodWriteResult(entries, queued = false))
+        } catch (e: Exception) {
+            if (!isNetworkError(e)) return Result.failure(e)
+            val op = QueuedOp(
+                id = UUID.randomUUID().toString(),
+                kind = QUEUE_KIND_MOOD_DELETE,
+                user = user,
+                date = date,
+                entryId = id,
+                createdAt = System.currentTimeMillis(),
+            )
+            offlineStore.saveQueue(enqueueOp(offlineStore.loadQueue(), op))
+            refreshPendingCount()
+            val entries = applyMoodDeleteToCache(offlineStore.loadCachedMood().orEmpty(), user, date, id)
+            offlineStore.saveCachedMood(entries)
+            Result.success(MoodWriteResult(entries, queued = true))
         }
+    }
+
+    /** The raw mood POSTs, shared by the screens and the flush. */
+    private suspend fun postMoodLog(
+        user: String,
+        date: String,
+        mood: String,
+        intensity: Int,
+        note: String,
+    ): Map<String, Map<String, List<MoodEntry>>> {
+        val body = buildJsonObject {
+            put("action", "mood")
+            put("user", user)
+            put("date", date)
+            put("mood", mood)
+            put("intensity", intensity)
+            put("note", note)
+        }
+        return normalizeMoodData(api.moodAction(body))
+    }
+
+    private suspend fun postMoodDelete(
+        user: String,
+        date: String,
+        id: String,
+    ): Map<String, Map<String, List<MoodEntry>>> {
+        val body = buildJsonObject {
+            put("action", "mood-delete")
+            put("user", user)
+            put("date", date)
+            put("id", id)
+        }
+        return normalizeMoodData(api.moodAction(body))
     }
 
     suspend fun customMoods(): Result<List<CustomMood>> =
@@ -1534,17 +1656,90 @@ class CharlotteRepository(
     // event; like the calendar, the app refetches after a write so what
     // it shows is always the server's record.
 
-    suspend fun bathroom(): Result<BathroomResponse> = runCatching { api.bathroom() }
+    suspend fun bathroom(): Result<BathroomResponse> = runCatching {
+        api.bathroom().also { offlineStore.saveCachedBathroom(it) }
+    }
 
-    suspend fun saveBathroomCheckIn(active: Boolean): Result<BathroomResponse> {
+    /**
+     * Flip a bathroom check-in, queuing it when offline. The queue
+     * stores the DESIRED state, not a toggle, so two taps offline
+     * collapse to one final state. The worker no-ops when the state
+     * already matches, so replaying a queued flip after the other
+     * person already flipped the same way is harmless.
+     */
+    suspend fun saveBathroomCheckIn(active: Boolean): Result<BathroomWriteResult> {
         val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
-        return runCatching {
-            val res = api.questionRoomPost(buildJsonObject {
-                put("action", "bathroom"); put("user", user); put("active", active)
-            })
-            if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
-            api.bathroom()
+        return try {
+            val data = postBathroomState(user, active)
+            offlineStore.saveCachedBathroom(data)
+            Result.success(BathroomWriteResult(data, queued = false))
+        } catch (e: Exception) {
+            if (!isNetworkError(e)) return Result.failure(e)
+            val op = QueuedOp(
+                id = UUID.randomUUID().toString(),
+                kind = QUEUE_KIND_BATHROOM_STATE,
+                user = user,
+                active = active,
+                createdAt = System.currentTimeMillis(),
+            )
+            offlineStore.saveQueue(enqueueOp(offlineStore.loadQueue(), op))
+            refreshPendingCount()
+            val data = applyBathroomStateToCache(
+                offlineStore.loadCachedBathroom(), user, active, Instant.now().toString(),
+            )
+            offlineStore.saveCachedBathroom(data)
+            Result.success(BathroomWriteResult(data, queued = true))
         }
+    }
+
+    /** The raw bathroom flip, shared by the screen and the flush. */
+    private suspend fun postBathroomState(user: String, active: Boolean): BathroomResponse {
+        val res = api.questionRoomPost(buildJsonObject {
+            put("action", "bathroom"); put("user", user); put("active", active)
+        })
+        if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
+        return api.bathroom()
+    }
+
+    /**
+     * Flush the bathroom/mood outbox, in order. A network failure
+     * mid-flush stops the flush and keeps the rest for the next
+     * reconnection; a write the server rejects (bad data) is dropped
+     * so one bad op can never block the queue forever. When the queue
+     * empties, the mood entries and bathroom state are refetched —
+     * the server is the source of truth, and the refetch also picks
+     * up anything the other person did while we were offline.
+     */
+    suspend fun syncOfflineQueue(): OfflineSyncResult {
+        val ops = collapseOps(offlineStore.loadQueue())
+        var synced = 0
+        var dropped = 0
+        var remaining = ops
+        for (op in ops) {
+            try {
+                when (op.kind) {
+                    QUEUE_KIND_MOOD_LOG -> postMoodLog(op.user, op.date, op.mood, op.intensity, op.note)
+                    QUEUE_KIND_MOOD_DELETE -> postMoodDelete(op.user, op.date, op.entryId)
+                    QUEUE_KIND_BATHROOM_STATE -> postBathroomState(op.user, op.active)
+                    else -> Unit
+                }
+                synced++
+                remaining = remaining - op
+            } catch (e: Exception) {
+                if (isNetworkError(e)) break
+                dropped++
+                remaining = remaining - op
+            }
+        }
+        offlineStore.saveQueue(remaining)
+        refreshPendingCount()
+        if (remaining.isEmpty() && synced > 0) {
+            for (u in ops.map { it.user }.distinct()) {
+                runCatching { moodEntries(u) }
+            }
+            runCatching { bathroom() }
+        }
+        return OfflineSyncResult(synced = synced, dropped = dropped, remaining = remaining.size)
     }
 
     suspend fun addBathroomHistorySession(startAt: String, returnAt: String?): Result<BathroomResponse> {

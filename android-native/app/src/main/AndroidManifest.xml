@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Offline outbox: the reconnection watcher only needs to know
+         when a network appears (a normal permission, no prompt). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Batch F2: device calendar sync writes our shared events into a
          dedicated calendar on the phone (Calendar Provider). Asked for
          at toggle time, never at first launch. -->

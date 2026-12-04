@@ -14,6 +14,18 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// The commit this build was made from, baked in at build time so the
+// in-app update check can compare it with the branch head on GitHub.
+// Falls back to "unknown" when git is not around (a build from a bare
+// source copy), so the build never fails over it.
+val buildCommitSha: String = runCatching {
+    ProcessBuilder("git", "rev-parse", "--short", "HEAD")
+        .directory(rootDir)
+        .redirectErrorStream(true)
+        .start()
+        .inputStream.bufferedReader().readText().trim()
+}.getOrDefault("").ifBlank { "unknown" }
+
 android {
     namespace = "com.charlotte.luke.nativeapp"
     compileSdk = 36
@@ -26,6 +38,9 @@ android {
         targetSdk = 36
         versionCode = 2
         versionName = "1.0"
+
+        // The in-app update check compares this with the branch head.
+        buildConfigField("String", "BUILD_COMMIT_SHA", "\"$buildCommitSha\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -61,6 +76,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // The in-app update check reads BuildConfig.BUILD_COMMIT_SHA.
+        buildConfig = true
     }
     packaging {
         resources {
