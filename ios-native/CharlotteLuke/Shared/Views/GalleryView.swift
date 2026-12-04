@@ -45,9 +45,11 @@ final class GalleryViewModel: ObservableObject {
             folders = response.folders
             googlePhotosCount = response.googlePhotosCount
             // B2 photos already have URLs; show them immediately.
-            resolved = Dictionary(
-                uniqueKeysWithValues: resolveGalleryPhotos(photos, baseUrls: [:]).map { ($0.photo.path, $0) }
-            )
+            var resolvedNow: [String: ResolvedPhoto] = [:]
+            for photo in resolveGalleryPhotos(photos, baseUrls: [:]) {
+                resolvedNow[photo.photo.path] = photo
+            }
+            resolved = resolvedNow
             error = nil
         } catch {
             self.error = "Could not load the gallery."
