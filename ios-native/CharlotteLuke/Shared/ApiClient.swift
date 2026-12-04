@@ -145,7 +145,14 @@ final class ApiClient {
            [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .cannotConnectToHost].contains(urlError.code) {
             return .offline(error)
         }
-        return .offline(error)
+        // Anything else answered or failed locally (a decode error, a
+        // bad URL): it is NOT "offline". Calling it offline would make
+        // the offline queue swallow a write the server would reject,
+        // and replay it forever instead of dropping it.
+        if let apiError = error as? ApiError {
+            return apiError
+        }
+        return .server(error.localizedDescription)
     }
 
     // MARK: - Auth (functions/api/auth/*.js, login.html)

@@ -80,13 +80,13 @@ struct TrackersResponse: Decodable {
 
 // MARK: - Bathroom
 
-struct BathroomStatus: Decodable {
+struct BathroomStatus: Codable {
     var active: Bool = false
     var startedAt: String? = nil
     var returnedAt: String? = nil
 }
 
-struct BathroomEventModel: Decodable, Equatable {
+struct BathroomEventModel: Codable, Equatable {
     var id: String = ""
     var user: String = ""
     var action: String = ""
@@ -94,7 +94,7 @@ struct BathroomEventModel: Decodable, Equatable {
     var addedLater: Bool = false
 }
 
-struct BathroomStats: Decodable {
+struct BathroomStats: Codable {
     var allTime: [String: Int] = [:]
     var daily: [String: [String: Int]] = [:]
     var baselineLimited: Bool = false
@@ -104,7 +104,7 @@ struct BathroomStats: Decodable {
 /// A flip POST answers with the updated bathroom state and/or the new
 /// event; the app refetches after a write, like the Android app and the
 /// website, so what it shows is always the server's record.
-struct BathroomResponse: Decodable {
+struct BathroomResponse: Codable {
     var status: [String: BathroomStatus] = [:]
     var events: [BathroomEventModel] = []
     var stats: BathroomStats = BathroomStats()
@@ -182,7 +182,7 @@ struct CalendarEvent: Codable, Equatable {
     }
 }
 
-struct CalendarResponse: Decodable {
+struct CalendarResponse: Codable {
     var events: [String: [CalendarEvent]] = [:]
     var sha: String? = nil
     var error: String? = nil
@@ -280,13 +280,13 @@ struct GalleryPhoto: Codable, Equatable, Identifiable {
     }
 }
 
-struct GalleryStorage: Decodable {
+struct GalleryStorage: Codable {
     var bytes: Int = 0
     var photos: Int = 0
     var freeAllowanceBytes: Int = 0
 }
 
-struct GalleryResponse: Decodable {
+struct GalleryResponse: Codable {
     var photos: [GalleryPhoto] = []
     var folders: [String] = []
     var storage: GalleryStorage? = nil
