@@ -10,6 +10,10 @@
 	<string>1</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Copy our shared calendar events to this Mac so they show up in your calendar app.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Copy our shared calendar events to this Mac so they show up in your calendar app.</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSHighResolutionCapable</key>

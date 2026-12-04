@@ -19,7 +19,7 @@ let vaultMaxCiphertext = 90000
 /// Additional authenticated data, exactly as the website uses it.
 private let vaultAAD = Data("charlotte-shared-vault-v1".utf8)
 
-enum VaultCryptoError: LocalizedError {
+enum VaultCryptoError: LocalizedError, Equatable {
     case malformedBlob
     case wrongPassphrase
     case sealFailed

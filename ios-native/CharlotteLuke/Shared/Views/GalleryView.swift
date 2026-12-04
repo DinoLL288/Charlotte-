@@ -67,6 +67,7 @@ final class GalleryViewModel: ObservableObject {
     /// ids per batchGet). A failure leaves the B2 photos in place
     /// and says so — the list is not held hostage by Google.
     func resolveGoogleUrls() async {
+        guard googleConnected != false else { return }
         let googleIds = photos
             .filter { $0.provider == "google-photos" && !$0.mediaItemId.isEmpty }
             .map { $0.mediaItemId }
@@ -118,7 +119,6 @@ final class GalleryViewModel: ObservableObject {
                     dataUrl = candidate
                     break
                 }
-                if attempt == stickerSizeSteps.count - 1 { dataUrl = candidate }
             }
             guard let dataUrl else {
                 status = "That photo is too large to save as a sticker."
@@ -142,6 +142,7 @@ private extension Array {
     }
 }
 
+@MainActor
 struct GalleryView: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var model: GalleryViewModel

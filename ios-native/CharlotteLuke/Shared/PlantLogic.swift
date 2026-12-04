@@ -55,6 +55,8 @@ func formatWaterLogTime(_ at: String) -> String {
     formatter.calendar = perthCalendar()
     formatter.timeZone = perthTimeZone
     formatter.locale = Locale(identifier: "en_AU")
+    formatter.amSymbol = "AM"
+    formatter.pmSymbol = "PM"
     formatter.dateFormat = "d MMM yyyy, h:mm a"
     return formatter.string(from: date)
 }

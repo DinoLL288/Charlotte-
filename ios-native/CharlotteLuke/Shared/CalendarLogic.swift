@@ -15,7 +15,7 @@ struct MonthCell: Identifiable {
 /// days (muted pad cells), exactly like the website.
 func monthGrid(year: Int, month: Int) -> [[MonthCell]] {
     let calendar = perthCalendar()
-    var components = DateComponents(year: year, month: month, day: 1)
+    let components = DateComponents(year: year, month: month, day: 1)
     guard let first = calendar.date(from: components) else { return [] }
     let leading = calendar.component(.weekday, from: first) - 1 // Sunday = 0
     guard let daysInMonth = calendar.range(of: .day, in: .month, for: first)?.count else { return [] }
@@ -31,7 +31,6 @@ func monthGrid(year: Int, month: Int) -> [[MonthCell]] {
         }
         grid.append(week)
     }
-    _ = components
     return grid
 }
 
@@ -58,6 +57,8 @@ private func clockString(hour: Int, minute: Int) -> String {
     formatter.calendar = perthCalendar()
     formatter.timeZone = perthTimeZone
     formatter.locale = Locale(identifier: "en_AU")
+    formatter.amSymbol = "AM"
+    formatter.pmSymbol = "PM"
     formatter.dateFormat = "h:mm a"
     return formatter.string(from: date)
 }

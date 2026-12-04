@@ -204,6 +204,7 @@ final class VaultViewModel: ObservableObject {
     }
 }
 
+@MainActor
 struct VaultView: View {
     @StateObject private var model = VaultViewModel()
     @Environment(\.scenePhase) private var scenePhase

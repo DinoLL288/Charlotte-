@@ -56,6 +56,7 @@ final class PlantViewModel: ObservableObject {
     }
 }
 
+@MainActor
 struct PlantView: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var model: PlantViewModel

@@ -106,6 +106,7 @@ final class WhiteboardViewModel: ObservableObject {
     }
 }
 
+@MainActor
 struct WhiteboardView: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var model: WhiteboardViewModel
@@ -168,6 +169,7 @@ struct WhiteboardView: View {
         } message: {
             Text("Clear the whole board for both of you? This cannot be undone.")
         }
+#if os(iOS)
         .fullScreenCover(isPresented: $showFullscreen) {
             WhiteboardFullscreen(
                 model: model,
@@ -180,6 +182,7 @@ struct WhiteboardView: View {
                 onClear: { confirmClear = true }
             )
         }
+#endif
     }
 
     private func enterFullscreen() {

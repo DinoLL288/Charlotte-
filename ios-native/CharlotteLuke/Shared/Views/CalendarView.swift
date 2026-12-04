@@ -111,6 +111,7 @@ final class CalendarViewModel: ObservableObject {
     }
 }
 
+@MainActor
 struct CalendarView: View {
     @EnvironmentObject private var appState: AppState
     @StateObject private var model: CalendarViewModel
@@ -328,6 +329,7 @@ struct CalendarView: View {
         }
     }
 
+    @MainActor
     private func handleDrop(payload: String, to dateKey: String) {
         // Payload is "sourceDateKey|index" from the event row's onDrag.
         let parts = payload.split(separator: "|", maxSplits: 1).map(String.init)
@@ -504,6 +506,7 @@ struct CalendarView: View {
         }
     }
 
+    @MainActor
     private func toggleDeviceSync(_ enabled: Bool) async {
         if !enabled {
             do {
@@ -517,6 +520,7 @@ struct CalendarView: View {
         await syncDeviceCalendar()
     }
 
+    @MainActor
     private func syncDeviceCalendar() async {
         syncBusy = true
         defer { syncBusy = false }
