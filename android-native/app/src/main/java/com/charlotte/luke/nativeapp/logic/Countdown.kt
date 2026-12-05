@@ -156,6 +156,6 @@ fun describeCountdown(target: NextUp, now: ZonedDateTime = perthNow()): Countdow
         }
         return CountdownWords(headline = "Today!", detail = detail)
     }
-    if (dayDiff == 1L) return CountdownWords(headline = "Tomorrow", detail = detail)
-    return CountdownWords(headline = "in $dayDiff days", detail = detail)
+    if (dayDiff == 1L) return CountdownWords(headline = "Tomorrow · ${countdownText(target.at, now)}", detail = detail)
+    return CountdownWords(headline = countdownText(target.at, now), detail = detail)
 }

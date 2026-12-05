@@ -35,7 +35,11 @@ sealed interface UpdateCheckOutcome {
 fun isUpdateAvailable(currentSha: String, headSha: String): Boolean {
     if (currentSha.isBlank() || currentSha.equals("unknown", ignoreCase = true)) return false
     if (headSha.isBlank()) return false
-    return !currentSha.equals(headSha, ignoreCase = true)
+        // The build embeds a short SHA (`git rev-parse --short HEAD`) while the
+    // GitHub API returns the full 40-char SHA, so compare by prefix.
+    val a = currentSha.trim().lowercase()
+    val b = headSha.trim().lowercase()
+    return !(a == b || b.startsWith(a) || a.startsWith(b))
 }
 
 /** "979ecd5" from a full SHA. */

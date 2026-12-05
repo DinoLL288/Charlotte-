@@ -121,10 +121,10 @@ fun HubScreen(
     LaunchedEffect(Unit) {
         var ticks = 0
         while (true) {
-            delay(30_000)
+            delay(1_000)
             ticks += 1
             now = perthNow()
-            if (ticks % 10 == 0) load()
+            if (ticks % 300 == 0) load()
         }
     }
 

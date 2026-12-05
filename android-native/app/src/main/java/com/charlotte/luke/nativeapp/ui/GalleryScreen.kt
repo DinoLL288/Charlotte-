@@ -2,6 +2,8 @@ package com.charlotte.luke.nativeapp.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -369,10 +371,9 @@ private fun UploadCard(
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun usePickedUri(uri: Uri, fallbackName: String = "memory.jpg") {
         pickedUri = uri
-        pickedType = context.contentResolver.getType(uri) ?: ""
+        pickedType = context.contentResolver.getType(uri) ?: "image/jpeg"
         var name = ""
         var size = 0L
         context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
@@ -383,9 +384,25 @@ private fun UploadCard(
                 if (sizeIdx >= 0) size = cursor.getLong(sizeIdx)
             }
         }
-        pickedName = name.ifBlank { "memory.jpg" }
+        if (size <= 0L) {
+            size = runCatching { context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0L }.getOrDefault(0L)
+        }
+        pickedName = name.ifBlank { fallbackName }
         pickedSize = size
         status = null
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        usePickedUri(uri)
+    }
+
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = cameraUri
+        if (ok && uri != null) {
+            usePickedUri(uri, "camera-${System.currentTimeMillis()}.jpg")
+        }
     }
 
     SiteCard {
@@ -395,10 +412,24 @@ private fun UploadCard(
         ) {
             Text("Add a little memory 💌", fontWeight = FontWeight.Bold, color = SiteNavyHeading, fontSize = 18.sp)
             Text("New photos save to our shared Google Photos account. Videos are uploaded to YouTube as Unlisted from the website.", color = SiteMuted, fontSize = 14.sp)
-            OutlinedButton(
-                onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                shape = RoundedCornerShape(999.dp),
-            ) { Text(if (pickedUri == null) "＋ Choose photo" else "Change photo") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    shape = RoundedCornerShape(999.dp),
+                ) { Text(if (pickedUri == null) "Choose photo" else "Change photo") }
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+                            val file = File(dir, "photo-${System.currentTimeMillis()}.jpg")
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                            cameraUri = uri
+                            camera.launch(uri)
+                        }.onFailure { status = "Couldn't open the camera on this phone." }
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                ) { Text("Take photo") }
+            }
             if (pickedUri != null) {
                 Text(
                     "$pickedName · ${(pickedSize / 1024.0 / 1024.0).let { "%.1f".format(it) }} MB",
