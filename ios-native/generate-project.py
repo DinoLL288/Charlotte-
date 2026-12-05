@@ -166,9 +166,17 @@ add(uid("build:CharlotteLukeTests:XCTest"), "XCTest.framework",
 
 
 def phase(oid, comment, kind, files):
-    file_list = ",\n\t\t\t\t".join(f"{fid} /* {c} */" for fid, c in files)
+    # An empty file list must be `files = ();` — emitting an empty
+    # parenthesised list with a lone comma (`files = (\n\t\t\t\t,\n\t\t\t);`)
+    # is a parse error and Xcode refuses to open the project at all
+    # (first cloud build failed on exactly this, exit code 74).
+    if not files:
+        files_part = "files = (); "
+    else:
+        file_list = ",\n\t\t\t\t".join(f"{fid} /* {c} */" for fid, c in files)
+        files_part = f"files = (\n\t\t\t\t{file_list},\n\t\t\t); "
     add(oid, comment,
-        f"isa = {kind}; buildActionMask = 2147483647; files = (\n\t\t\t\t{file_list},\n\t\t\t); "
+        f"isa = {kind}; buildActionMask = 2147483647; {files_part}"
         "runOnlyForDeploymentPostprocessing = 0;")
     return oid
 

@@ -306,9 +306,7 @@
 		613EC82D7611CF68EF85FDA2 /* CalendarLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarLogic.swift; sourceTree = "<group>";};
 		61893D1B437A1DB206A2C517 /* DateSpinnerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateSpinnerView.swift; sourceTree = "<group>";};
 		61DE36F3C605F677097A32EF /* Models.swift */ = {isa = PBXBuildFile; fileRef = B0FE43468A6337409B755978 /* Models.swift */;};
-		62045F9F9EC6E6DFB5F80AA6 /* Frameworks CharlotteLukeMac */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
-				,
-			); runOnlyForDeploymentPostprocessing = 0;};
+		62045F9F9EC6E6DFB5F80AA6 /* Frameworks CharlotteLukeMac */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
 		623C005A511BE099905F042F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>";};
 		628C60FDEEA18E1FD3377B25 /* Batch4Logic.swift */ = {isa = PBXBuildFile; fileRef = A54945720BBAA84B95330ABF /* Batch4Logic.swift */;};
 		6414A193A02F15292BED69DB /* CharlotteLukeMacApp.swift */ = {isa = PBXBuildFile; fileRef = 8C3A7897EC00E570191E6CA1 /* CharlotteLukeMacApp.swift */;};
@@ -444,9 +442,7 @@
 		90D039D2ACD070ECEA34ACF6 /* BathroomView.swift */ = {isa = PBXBuildFile; fileRef = 54296362B0FC6FAEF8202B2C /* BathroomView.swift */;};
 		91D8EF8B8FB9F096F71852A8 /* OpenWhenData.swift */ = {isa = PBXBuildFile; fileRef = F298A4793B5EE366E41D44AF /* OpenWhenData.swift */;};
 		936A44D885E382B5A9AA4CA5 /* GamesApi.swift */ = {isa = PBXBuildFile; fileRef = 998CD5EC287B8A5FBB4D21FE /* GamesApi.swift */;};
-		9464F45B0F93CEBBB2D34DAE /* Frameworks CharlotteLuke */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
-				,
-			); runOnlyForDeploymentPostprocessing = 0;};
+		9464F45B0F93CEBBB2D34DAE /* Frameworks CharlotteLuke */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
 		94780D09003A39EE1352BB04 /* BathroomLogic.swift */ = {isa = PBXBuildFile; fileRef = EBDC9503C5FB7662642F60F0 /* BathroomLogic.swift */;};
 		9491855D860F92E6B6048763 /* TonePlayer.swift */ = {isa = PBXBuildFile; fileRef = B8A17751C0569846539C33B8 /* TonePlayer.swift */;};
 		94ABD482AC68DED604E8935C /* VaultCrypto.swift */ = {isa = PBXBuildFile; fileRef = 681800EAE875A93CA9A1421C /* VaultCrypto.swift */;};
@@ -658,9 +654,7 @@
 		D1E754F77586A7B359412A39 /* AdventView.swift */ = {isa = PBXBuildFile; fileRef = CBCA7AB70EA61AC64CF98EF4 /* AdventView.swift */;};
 		D2A2903F7DDCA341286745A2 /* PlantLogic.swift */ = {isa = PBXBuildFile; fileRef = 39DBC8F8397EEB0CC91DB527 /* PlantLogic.swift */;};
 		D60C7FF911137C625706221F /* SecretsView.swift */ = {isa = PBXBuildFile; fileRef = FADA93B4C7F89AF568A3A3DA /* SecretsView.swift */;};
-		D613F2E74D8AACFD71B2235A /* Resources CharlotteLukeTests */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
-				,
-			); runOnlyForDeploymentPostprocessing = 0;};
+		D613F2E74D8AACFD71B2235A /* Resources CharlotteLukeTests */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
 		D7970650D582864025E96F4D /* PhotoOfTheDayView.swift */ = {isa = PBXBuildFile; fileRef = DB2EC1AEBFD936B8ECC2D4FA /* PhotoOfTheDayView.swift */;};
 		D80CB548F4C2A1659DDF22A7 /* Models.swift */ = {isa = PBXBuildFile; fileRef = B0FE43468A6337409B755978 /* Models.swift */;};
 		D9F1CC4B51E186D7E9249555 /* SharedViews.swift */ = {isa = PBXBuildFile; fileRef = 966792C2FADF3A8B6F76A018 /* SharedViews.swift */;};
