@@ -28,7 +28,7 @@ struct HubView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     // A newer build is ready (silent launch check):
                     // the app is sideloaded, so it can only prompt —
-                    // pull feature/ios-native and rebuild in Xcode.
+                    // download the new build from GitHub Releases.
                     if let outcome = appState.updateOutcome, case .available = outcome {
                         SiteCard {
                             VStack(alignment: .leading, spacing: 6) {
@@ -184,7 +184,7 @@ struct HubView: View {
                             Text("App updates")
                                 .font(.headline)
                                 .foregroundColor(Site.navyHeading)
-                            Text("This build: \(appState.buildShortSha). The app checks GitHub for a newer build of feature/ios-native; when one is ready, pull the branch and rebuild in Xcode.")
+                            Text("This build: \(appState.buildShortSha). The app checks GitHub for a newer build of feature/ios-native; when one is ready, download it from GitHub Releases — CharlotteLuke.ipa for iPhone, CharlotteLukeMac.zip for Mac.")
                                 .font(.subheadline)
                                 .foregroundColor(Site.muted)
                             SiteButton(title: appState.updateChecking ? "Checking…" : "Check for updates", isEnabled: !appState.updateChecking) {

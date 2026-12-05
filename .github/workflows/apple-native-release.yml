@@ -1,0 +1,167 @@
+# Charlotte & Luke — native Apple apps, automatic cloud release
+#
+# On every push to feature/ios-native that touches ios-native/, run
+# the unit tests, build both native apps on GitHub's macOS runner
+# (Luke's Mac is terrible and Windows cannot run Xcode), and publish
+# them as one GitHub release — so Luke never has to build on his Mac.
+#
+# Release format: tag `apple-v<VERSION>` (e.g. apple-v1), where
+# VERSION is the single integer in ios-native/VERSION. The tag must
+# increase for every new release: the job FAILS if apple-v<VERSION>
+# already exists, and the error tells you to bump ios-native/VERSION
+# (and re-run generate-project.py so the Xcode build number follows
+# it). Nothing is built or published in that case.
+#
+# How this lines up with the in-app update check (UpdateCheck.swift):
+# the app does NOT read release tags — it compares its own stamped
+# commit SHA against the feature/ios-native branch head on GitHub.
+# Every cloud release is built from that branch head, so a new
+# release always shows up as "a newer build is ready" in the app,
+# and the banner now points at the release download instead of at
+# rebuilding in Xcode. The tag is the human/download identifier;
+# the SHA is what the app actually checks.
+#
+# Signing: OFF for both apps (CODE_SIGNING_ALLOWED=NO). No Apple
+# signing secrets exist and none are needed. That means:
+#   - CharlotteLuke.ipa is UNSIGNED. Luke installs it from Windows
+#     with Sideloadly (or AltStore), which signs it at install time
+#     with his own free Apple ID — 7-day certificate, re-sign weekly.
+#   - CharlotteLukeMac.zip holds an UNSIGNED .app. On the Mac, unzip
+#     and right-click the app > Open the first time to bypass
+#     Gatekeeper. No Xcode, no weekly re-sign. It does not run on
+#     Windows.
+# A failed test or a missing build file fails the job and publishes
+# NOTHING — a partial release (one file missing) is never published.
+# Both files are also uploaded as workflow artifacts as a fallback.
+
+name: Apple native release
+
+on:
+  push:
+    branches: [feature/ios-native]
+    paths:
+      - 'ios-native/**'
+      - '.github/workflows/apple-native-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apple-native-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Read release version
+        id: version
+        run: |
+          version=$(tr -d '[:space:]' < ios-native/VERSION)
+          case "$version" in
+            ''|*[!0-9]*)
+              echo "::error::ios-native/VERSION must be a single integer, got '$version'."
+              exit 1
+              ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=apple-v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check the release tag does not exist yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists — bump the integer in ios-native/VERSION (then re-run ios-native/generate-project.py so the Xcode build number follows it) before pushing again. Nothing was built or published."
+            exit 1
+          fi
+
+      - name: Check the Xcode schemes are shared
+        run: |
+          schemes=$(xcodebuild -list -project ios-native/CharlotteLuke.xcodeproj)
+          echo "$schemes"
+          for name in CharlotteLuke CharlotteLukeMac; do
+            if ! echo "$schemes" | grep -q "$name"; then
+              echo "::error::Scheme $name not found — it must be shared (ios-native/CharlotteLuke.xcodeproj/xcshareddata/xcschemes/$name.xcscheme). Nothing was built or published."
+              exit 1
+            fi
+          done
+
+      - name: Run the iOS unit tests
+        # Simulator name must match one on the runner: if a newer
+        # Xcode drops the iPhone 16 simulator, update the name here.
+        run: |
+          xcodebuild test \
+            -scheme CharlotteLuke \
+            -project ios-native/CharlotteLuke.xcodeproj \
+            -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build the iPhone app (unsigned archive)
+        run: |
+          xcodebuild archive \
+            -scheme CharlotteLuke \
+            -project ios-native/CharlotteLuke.xcodeproj \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/CharlotteLuke.xcarchive \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          test -f build/CharlotteLuke.xcarchive/Products/Applications/CharlotteLuke.app/Info.plist \
+            || { echo "::error::iPhone archive produced no .app — nothing was published."; exit 1; }
+
+      - name: Package the iPhone app as an unsigned .ipa
+        run: |
+          rm -rf build/Payload && mkdir -p build/Payload
+          cp -R build/CharlotteLuke.xcarchive/Products/Applications/CharlotteLuke.app build/Payload/
+          cd build && ditto -c -k --keepParent Payload CharlotteLuke.ipa
+          test -s CharlotteLuke.ipa \
+            || { echo "::error::CharlotteLuke.ipa is empty — nothing was published."; exit 1; }
+
+      - name: Build the Mac app (unsigned)
+        run: |
+          xcodebuild build \
+            -scheme CharlotteLukeMac \
+            -project ios-native/CharlotteLuke.xcodeproj \
+            -destination 'generic/platform=macOS' \
+            -configuration Release \
+            -derivedDataPath build/derived-mac \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          test -d build/derived-mac/Build/Products/Release/CharlotteLukeMac.app \
+            || { echo "::error::Mac build produced no .app — nothing was published."; exit 1; }
+
+      - name: Package the Mac app
+        run: |
+          cd build/derived-mac/Build/Products/Release
+          ditto -c -k --keepParent CharlotteLukeMac.app "$GITHUB_WORKSPACE/build/CharlotteLukeMac.zip"
+          test -s "$GITHUB_WORKSPACE/build/CharlotteLukeMac.zip" \
+            || { echo "::error::CharlotteLukeMac.zip is empty — nothing was published."; exit 1; }
+
+      - name: Upload build artifacts (fallback)
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-apps-${{ steps.version.outputs.tag }}-${{ github.sha }}
+          path: |
+            build/CharlotteLuke.ipa
+            build/CharlotteLukeMac.zip
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$TAG" build/CharlotteLuke.ipa build/CharlotteLukeMac.zip \
+            --title "Charlotte & Luke Apple apps v$VERSION" \
+            --notes "Automatic cloud build from feature/ios-native ($GITHUB_SHA).
+
+          CharlotteLuke.ipa — iPhone/iPad app, UNSIGNED: install with Sideloadly (or AltStore) on Windows using your own free Apple ID (7-day certificate, re-sign weekly).
+          CharlotteLukeMac.zip — Mac app, UNSIGNED: unzip, then right-click the app > Open the first time to bypass Gatekeeper. No Xcode needed, no weekly re-sign. It does not run on Windows."

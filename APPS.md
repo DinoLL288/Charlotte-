@@ -70,6 +70,18 @@ dependencies, no WebView. Build it with the steps in
 **CharlotteLuke** scheme, your personal team, Run on your iPhone
 (7-day certificate, re-sign weekly).
 
+**Automatic cloud builds (the easy route — no Mac needed):** every
+push to `feature/ios-native` that touches `ios-native/` makes
+GitHub's macOS runner build both native apps and publish them as
+one release tagged `apple-v<VERSION>` (see
+`.github/workflows/apple-native-release.yml` and
+`ios-native/README.md` — "Automatic cloud builds"). Download
+`CharlotteLuke.ipa` from the release and install it from Windows
+with [Sideloadly](https://sideloadly.io/) (free), which signs the
+unsigned app with your own free Apple ID at install time — the
+7-day certificate still applies, so re-install about once a week.
+The in-app "Check for updates" points at these releases.
+
 **Capacitor shell (old route):**
 
 1. On the Mac: `npm install`, then `npx cap add ios` (creates the `ios/` project — it is not in the repo), then `npx cap sync ios`.
@@ -104,6 +116,15 @@ real Mac app, resizable window, sidebar, menu bar. Build it with
 the steps in `ios-native/README.md` — open the `.xcodeproj`, pick
 the **CharlotteLukeMac** scheme, your personal team, Run on My Mac
 (no weekly re-sign for running it on your own Mac).
+
+**Automatic cloud builds (the easy route — no Xcode needed):** the
+same release as the iPhone app above (tag `apple-v<VERSION>`,
+`.github/workflows/apple-native-release.yml`) includes
+`CharlotteLukeMac.zip`. Download it on the Mac, unzip, and
+right-click the app → Open the first time — it is unsigned, so
+Gatekeeper blocks a plain double-click, but right-click Open runs
+it from then on. No weekly re-sign. The Mac app does not run on
+Windows.
 
 **Tauri shell (old route):**
 
@@ -166,6 +187,7 @@ installs fine here (`cargo 1.100.0` was verified).
 | `android/` | Capacitor Android project — not in the repo; generate with `npx cap add android` |
 | `ios/` | Capacitor iOS project (Xcode) — not in the repo; generate with `npx cap add ios` |
 | `ios-native/` | Native Swift/SwiftUI apps (branch `feature/ios-native`): iOS target `CharlotteLuke` (`com.charlotte.luke.native`) + macOS target `CharlotteLukeMac` (`com.charlotte.luke.native.mac`), zero dependencies — see `ios-native/README.md` |
+| `.github/workflows/apple-native-release.yml` | Cloud builds for the native Apple apps: tests, then unsigned `CharlotteLuke.ipa` + `CharlotteLukeMac.zip` published as release `apple-v<VERSION>` (VERSION from `ios-native/VERSION`) — see `ios-native/README.md` |
 | `apps/capacitor-web/` | Tiny offline fallback page bundled in the mobile apps |
 | `src-tauri/` | Tauri desktop project (Rust) — not in the repo; re-create on the build machine |
 | `tests/native-apps.test.mjs` | Tests that the app configs are valid and point at the live site — removed with the app projects |

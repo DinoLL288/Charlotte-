@@ -8,6 +8,15 @@ import Foundation
 // compares commit SHAs, not version numbers (MARKETING_VERSION 1.0
 // stays put).
 //
+// The check does NOT read release tags. It reads the
+// feature/ios-native branch head, and every automatic cloud build
+// (.github/workflows/apple-native-release.yml) is built from that
+// branch head and published as apple-v<VERSION> on GitHub Releases,
+// so a new cloud release always shows up here as "a newer build is
+// ready" — and the banner points at that release download, not at
+// rebuilding in Xcode. The tag is the human/download identifier;
+// the SHA is what the app actually checks.
+//
 // The build's own SHA is stamped into the built app's Info.plist by
 // the "Stamp build commit" script phase in generate-project.py (git
 // rev-parse HEAD at build time). A build without it reports
@@ -16,6 +25,9 @@ import Foundation
 let updateCheckRepo = "DinoLL288/Charlotte-"
 let updateCheckBranch = "feature/ios-native"
 let updateCheckURL = "https://api.github.com/repos/\(updateCheckRepo)/branches/\(updateCheckBranch)"
+/// Where the cloud-built apps live: the workflow publishes one
+/// release per version with CharlotteLuke.ipa + CharlotteLukeMac.zip.
+let updateReleasesURL = "https://github.com/\(updateCheckRepo)/releases"
 
 // MARK: - Outcome
 
@@ -118,7 +130,7 @@ func updateStatusText(for outcome: UpdateCheckOutcome) -> String {
     case .available(let headSha, let headDate):
         let when = formatUpdateHeadDate(headDate)
         let built = when.isEmpty ? shortSha(headSha) : "\(when) (\(shortSha(headSha)))"
-        return "A newer build is ready — built \(built). Pull \(updateCheckBranch) and rebuild in Xcode. This app is sideloaded, so it can't update itself."
+        return "A newer build is ready — built \(built). Download it from GitHub Releases (\(updateReleasesURL)): CharlotteLuke.ipa for iPhone, CharlotteLukeMac.zip for Mac. This app is sideloaded, so it can't update itself."
     case .unreachable:
         return "Could not reach GitHub. Try again when you're online."
     case .unknownBuild:

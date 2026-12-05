@@ -16,6 +16,18 @@ import os
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
+# The release version: the single integer in ios-native/VERSION.
+# It is the Xcode build number (CURRENT_PROJECT_VERSION) for every
+# target, and the cloud-build workflow tags the GitHub release
+# apple-v<VERSION> from it. Bump it (one integer, no "v") for each
+# new release you want published; the workflow refuses to publish
+# over an existing apple-v tag, so a bump is what makes a new
+# release possible. The in-app update check does not read this
+# number — it compares commit SHAs — so a bump alone, without a
+# new commit, changes nothing the app can see.
+with open(os.path.join(ROOT, "VERSION")) as f:
+    BUILD_NUMBER = f.read().strip()
+
 
 def uid(key: str) -> str:
     return hashlib.md5(key.encode()).hexdigest()[:24].upper()
@@ -278,7 +290,7 @@ project_base = [
     ("ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS", "YES"),
     ("CLANG_ENABLE_MODULES", "YES"),
     ("CODE_SIGN_STYLE", "Automatic"),
-    ("CURRENT_PROJECT_VERSION", "1"),
+    ("CURRENT_PROJECT_VERSION", BUILD_NUMBER),
     ("DEVELOPMENT_TEAM", '""'),
     ("ENABLE_USER_SCRIPT_SANDBOXING", "YES"),
     ("GCC_WARN_ABOUT_RETURN_TYPE", "YES_ERROR"),
@@ -305,7 +317,7 @@ ios_base = [
     ("ASSETCATALOG_COMPILER_APPICON_NAME", "AppIcon"),
     ("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME", "AccentColor"),
     ("CODE_SIGN_STYLE", "Automatic"),
-    ("CURRENT_PROJECT_VERSION", "1"),
+    ("CURRENT_PROJECT_VERSION", BUILD_NUMBER),
     ("INFOPLIST_FILE", '"CharlotteLuke/iOS/Info.plist"'),
     ("IPHONEOS_DEPLOYMENT_TARGET", "17.0"),
     ("MARKETING_VERSION", "1.0"),
@@ -321,7 +333,7 @@ mac_base = [
     ("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME", "AccentColor"),
     ("CODE_SIGN_STYLE", "Automatic"),
     ("COMBINE_HIDPI_IMAGES", "YES"),
-    ("CURRENT_PROJECT_VERSION", "1"),
+    ("CURRENT_PROJECT_VERSION", BUILD_NUMBER),
     ("INFOPLIST_FILE", '"CharlotteLuke/macOS/Info.plist"'),
     ("MACOSX_DEPLOYMENT_TARGET", "14.0"),
     ("MARKETING_VERSION", "1.0"),
@@ -333,7 +345,7 @@ mac_base = [
 test_base = [
     ("BUNDLE_LOADER", '"$(TEST_HOST)"'),
     ("CODE_SIGN_STYLE", "Automatic"),
-    ("CURRENT_PROJECT_VERSION", "1"),
+    ("CURRENT_PROJECT_VERSION", BUILD_NUMBER),
     ("GENERATE_INFOPLIST_FILE", "YES"),
     ("INFOPLIST_KEY_CFBundleDisplayName", '"Charlotte & Luke Tests"'),
     ("IPHONEOS_DEPLOYMENT_TARGET", "17.0"),
@@ -415,3 +427,119 @@ lines += [
 with open(os.path.join(out_dir, "project.pbxproj"), "w") as f:
     f.write("\n".join(lines) + "\n")
 print("wrote", os.path.join(out_dir, "project.pbxproj"))
+
+# --- Shared schemes ---------------------------------------------------------
+# xcodebuild on a fresh checkout (CI included) can only see schemes
+# that are shared — an unshared scheme lives in xcuserdata and is
+# invisible to it. So the two schemes are generated here too, from
+# the same deterministic target ids, and committed under
+# xcshareddata/xcschemes. CharlotteLuke's scheme runs the unit tests;
+# CharlotteLukeMac's has none (the test bundle is iOS-only).
+
+def _buildable(target, product):
+    return (
+        '            <BuildableReference\n'
+        '               BuildableIdentifier = "primary"\n'
+        f'               BlueprintIdentifier = "{uid(f"target:{target}")}"\n'
+        f'               BuildableName = "{product}"\n'
+        f'               BlueprintName = "{target}"\n'
+        '               ReferencedContainer = "container:CharlotteLuke.xcodeproj">\n'
+        "            </BuildableReference>\n"
+    )
+
+
+def _entry(target, product, testing, running, profiling, archiving, analyzing):
+    return (
+        "         <BuildActionEntry\n"
+        f'            buildForTesting = "{testing}"\n'
+        f'            buildForRunning = "{running}"\n'
+        f'            buildForProfiling = "{profiling}"\n'
+        f'            buildForArchiving = "{archiving}"\n'
+        f'            buildForAnalyzing = "{analyzing}">\n'
+        + _buildable(target, product)
+        + "         </BuildActionEntry>\n"
+    )
+
+
+def _scheme(app_target, app_product, test_target=None):
+    entries = _entry(app_target, app_product, "YES", "YES", "YES", "YES", "YES")
+    if test_target is not None:
+        entries += _entry(test_target, "CharlotteLukeTests.xctest",
+                          "YES", "NO", "NO", "NO", "NO")
+    if test_target is not None:
+        testables = (
+            "      <Testables>\n"
+            "         <TestableReference\n"
+            '            skipped = "NO">\n'
+            + _buildable(test_target, "CharlotteLukeTests.xctest")
+            + "         </TestableReference>\n"
+            "      </Testables>\n"
+        )
+    else:
+        testables = "      <Testables>\n      </Testables>\n"
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        "<Scheme\n"
+        '   LastUpgradeVersion = "1600"\n'
+        '   version = "1.7">\n'
+        "   <BuildAction\n"
+        '      parallelizeBuildables = "YES"\n'
+        '      buildImplicitDependencies = "YES">\n'
+        "      <BuildActionEntries>\n"
+        + entries
+        + "      </BuildActionEntries>\n"
+        "   </BuildAction>\n"
+        "   <TestAction\n"
+        '      buildConfiguration = "Debug"\n'
+        '      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"\n'
+        '      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"\n'
+        '      shouldUseLaunchSchemeArgsEnv = "YES">\n'
+        + testables
+        + "   </TestAction>\n"
+        "   <LaunchAction\n"
+        '      buildConfiguration = "Debug"\n'
+        '      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"\n'
+        '      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"\n'
+        '      launchStyle = "0"\n'
+        '      useCustomWorkingDirectory = "NO"\n'
+        '      ignoresPersistentStateOnLaunch = "NO"\n'
+        '      debugDocumentVersioning = "YES"\n'
+        '      debugServiceExtension = "internal"\n'
+        '      allowLocationSimulation = "YES">\n'
+        "      <BuildableProductRunnable\n"
+        '         runnableDebuggingMode = "0">\n'
+        + _buildable(app_target, app_product)
+        + "      </BuildableProductRunnable>\n"
+        "   </LaunchAction>\n"
+        "   <ProfileAction\n"
+        '      buildConfiguration = "Release"\n'
+        '      shouldUseLaunchSchemeArgsEnv = "YES"\n'
+        '      savedToolIdentifier = ""\n'
+        '      useCustomWorkingDirectory = "NO"\n'
+        '      debugDocumentVersioning = "YES">\n'
+        "      <BuildableProductRunnable\n"
+        '         runnableDebuggingMode = "0">\n'
+        + _buildable(app_target, app_product)
+        + "      </BuildableProductRunnable>\n"
+        "   </ProfileAction>\n"
+        "   <AnalyzeAction\n"
+        '      buildConfiguration = "Debug">\n'
+        "   </AnalyzeAction>\n"
+        "   <ArchiveAction\n"
+        '      buildConfiguration = "Release"\n'
+        '      revealArchiveInOrganizer = "YES">\n'
+        "   </ArchiveAction>\n"
+        "</Scheme>\n"
+    )
+
+
+schemes_dir = os.path.join(out_dir, "xcshareddata", "xcschemes")
+os.makedirs(schemes_dir, exist_ok=True)
+for _name, _app, _product, _test in [
+    ("CharlotteLuke", "CharlotteLuke", "CharlotteLuke.app", "CharlotteLukeTests"),
+    ("CharlotteLukeMac", "CharlotteLukeMac", "CharlotteLukeMac.app", None),
+]:
+    _path = os.path.join(schemes_dir, f"{_name}.xcscheme")
+    with open(_path, "w") as f:
+        f.write(_scheme(_app, _product, _test))
+    print("wrote", _path)

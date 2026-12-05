@@ -5,9 +5,14 @@ no Capacitor, no pods, zero external dependencies (URLSession +
 URLSessionWebSocketTask only). Same site, same account, same data: anything
 done in the app shows up on the website and vice versa.
 
-> **Not built yet.** There is no Xcode or Swift toolchain on the Linux VM
-> this was written on, so nothing here has compiled or run. The first real
-> build is on Luke's Mac (see below).
+> **Not built yet — on this machine.** There is no Xcode or Swift
+> toolchain on the Linux VM this was written on, so nothing here has
+> compiled or run. The builds now happen in the cloud instead (see
+> "Automatic cloud builds" below): GitHub's macOS runner builds both
+> apps and publishes them as a release, so Luke never has to build
+> on his Mac. The first cloud build is also the first proof the
+> project builds at all — until it runs green, treat everything
+> here as uncompiled code.
 
 ## Layout
 
@@ -80,8 +85,72 @@ ios-native/
     Resources/Assets.xcassets    # app icons from icons/icon-512.png,
                                  # navy/gold splash, gold accent
   CharlotteLukeTests/            # XCTest for the data layer + mood/bathroom logic
+  VERSION                        # the release version (one integer):
+                                 # cloud builds tag apple-v<VERSION>
   generate-project.py            # regenerates the .xcodeproj (deterministic UUIDs)
+                                 # AND the two shared schemes, from the
+                                 # same ids — xcodebuild on a fresh
+                                 # checkout can only see shared schemes
+  CharlotteLuke.xcodeproj/xcshareddata/xcschemes/
+                                 # CharlotteLuke + CharlotteLukeMac schemes
 ```
+
+## Automatic cloud builds
+
+`.github/workflows/apple-native-release.yml` (branch
+`feature/ios-native`) builds both apps on GitHub's macOS runner —
+no Mac, no Xcode needed on Luke's side at all:
+
+- **Trigger:** any push to `feature/ios-native` that touches
+  `ios-native/`, or a manual run from the Actions tab.
+- **Tests first:** `xcodebuild test` for the `CharlotteLuke` scheme
+  on an iPhone 16 simulator. (The Mac scheme has no test run — the
+  test bundle is iOS-only — but the Mac app is still compiled.)
+- **iPhone:** unsigned archive of `CharlotteLuke`, packaged as
+  `CharlotteLuke.ipa`. **Mac:** unsigned build of
+  `CharlotteLukeMac`, zipped as `CharlotteLukeMac.zip`.
+- **Publish:** one GitHub release tagged `apple-v<VERSION>` with
+  both files attached, plus the same files as workflow artifacts
+  as a fallback. A failed test or a missing file fails the job and
+  publishes nothing — never a partial release.
+- **No secrets needed:** both apps are built unsigned
+  (`CODE_SIGNING_ALLOWED=NO`), so there is nothing to set up in
+  the repo settings.
+
+**Versioning — how a new release happens:** bump the single
+integer in `ios-native/VERSION` (then re-run
+`ios-native/generate-project.py` so the Xcode build number
+`CURRENT_PROJECT_VERSION` follows it) and push. The workflow
+refuses to publish over an existing `apple-v` tag, so without a
+bump there is no new release — same trap as the Android app's
+`versionCode`. The first release is `apple-v1`.
+
+**How the in-app update check sees it:** the app does not read
+release tags — it compares its own stamped commit SHA against the
+`feature/ios-native` branch head on GitHub. Every cloud release
+is built from that branch head, so a new release always shows up
+as "a newer build is ready", and the banner points at the release
+download.
+
+**Installing the iPhone app from Windows:** download
+`CharlotteLuke.ipa` from the release, then install it with
+[Sideloadly](https://sideloadly.io/) (free) — plug the iPhone in
+(or use Wi-Fi), pick the `.ipa`, sign in with your free Apple ID
+when it asks. Sideloadly signs the app with your own Apple ID at
+install time. The free certificate lasts **7 days**, so re-install
+about once a week (Sideloadly can do it over Wi-Fi once set up).
+AltStore works the same way if you prefer it. The phone needs to
+trust your Apple ID the first time (Settings → General → VPN &
+Device Management).
+
+**Installing the Mac app:** download `CharlotteLukeMac.zip` on
+the Mac, unzip it, drag `CharlotteLukeMac.app` to Applications
+(or run it from Downloads). The first time, right-click the app
+→ Open → Open — it is unsigned, so Gatekeeper blocks a plain
+double-click, but right-click Open runs it from then on. No
+Xcode, no weekly re-sign. The Mac app does **not** run on
+Windows — it is a macOS app; on Windows you want the iPhone
+`.ipa` above.
 
 ## Targets
 
@@ -306,8 +375,9 @@ check says so plainly instead of guessing.
   exists, plus a manual "Check for updates" row in the Hub's App
   updates card (with this build's short SHA). It only detects and
   prompts — it cannot install, the app is sideloaded, so the banner
-  and the card say that plainly ("pull feature/ios-native and
-  rebuild in Xcode"). A failed check is silent on launch and plain
+  and the card say that plainly, and point at the GitHub Releases
+  download (see "Automatic cloud builds" above) instead of at
+  rebuilding in Xcode. A failed check is silent on launch and plain
   on a manual check, never an error to dismiss.
 - Offline queue for mood + bathroom: mood logs/deletes and bathroom
   check-ins queue durably on-device (UserDefaults + JSON) when
@@ -356,3 +426,8 @@ untested (nothing here has compiled or run yet):
   app, come back online, open it, and watch the chip clear.
 - PHPicker video picking on both targets, and the YouTube channel
   confirm when the token's channel is not @secretdino.ll27.
+- The first cloud build (Actions → Apple native release): the
+  shared schemes, the iPhone 16 simulator name, and the unsigned
+  archive all have to work on the runner — if the test step fails
+  on the simulator name, that name is the first thing to update
+  in `.github/workflows/apple-native-release.yml`.
