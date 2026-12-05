@@ -496,13 +496,6 @@ fun HubScreen(
                             icon = "❓",
                         )
                     }
-                    Box(Modifier.clickable { onNavigate("games") }) {
-                        SiteRowCard(
-                            title = "Games",
-                            subtitle = "Four in a Row, Bubble Pop, Color Tap, Ball course, Memory Match, Our Word",
-                            icon = "🎮",
-                        )
-                    }
                     Box(Modifier.clickable { onNavigate("whiteboard") }) {
                         SiteRowCard(
                             title = "Whiteboard",
@@ -648,6 +641,63 @@ fun HubScreen(
                             title = "Terms of Service",
                             subtitle = "A few kind ground rules",
                             icon = "💙",
+                        )
+                    }
+                }
+            }
+            // Games: their own section at the bottom of the hub, so each
+            // game opens straight from home instead of going through the
+            // Games screen first.
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SiteSectionTitle("Games")
+                    Box(Modifier.clickable { onNavigate("four-in-a-row") }) {
+                        SiteRowCard(
+                            title = "Four in a Row",
+                            subtitle = "Drop discs, first to four wins — pick your own disc colours",
+                            icon = "🔴",
+                        )
+                    }
+                    Box(Modifier.clickable { onNavigate("bubble-pop") }) {
+                        SiteRowCard(
+                            title = "Bubble Pop",
+                            subtitle = "Pop the bubbles as they rise — 60 seconds, combos pay off",
+                            icon = "🫧",
+                        )
+                    }
+                    Box(Modifier.clickable { onNavigate("color-tap") }) {
+                        SiteRowCard(
+                            title = "Color Tap",
+                            subtitle = "Tap the button matching the WORD, not the ink — 30 seconds",
+                            icon = "🎨",
+                        )
+                    }
+                    Box(Modifier.clickable { onNavigate("save-the-heart") }) {
+                        SiteRowCard(
+                            title = "Save the heart",
+                            subtitle = "Guess the love word one letter at a time — six wrong guesses and the heart breaks",
+                            icon = "💌",
+                        )
+                    }
+                    Box(Modifier.clickable { onNavigate("ball-course") }) {
+                        SiteRowCard(
+                            title = "Ball course",
+                            subtitle = "Build a course from stickers, then drop balls and watch them bounce",
+                            icon = "🎢",
+                        )
+                    }
+                    Box(Modifier.clickable { onNavigate("memory-match") }) {
+                        SiteRowCard(
+                            title = "Memory Match",
+                            subtitle = "Find all six pairs — a match is a token, a full board is five more",
+                            icon = "🃏",
+                        )
+                    }
+                    Box(Modifier.clickable { onNavigate("our-word") }) {
+                        SiteRowCard(
+                            title = "Our Word",
+                            subtitle = "One shared five-letter word a day — same word for both of you",
+                            icon = "💬",
                         )
                     }
                 }
