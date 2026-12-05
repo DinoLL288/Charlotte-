@@ -138,7 +138,6 @@ fun HubScreen(
         "${days}d ${hours}h ${minutes}m ${secs}s together \uD83D\uDC9B"
     }
     val nextUp = findNextUp(events, now = now)
-    val nextUpWords = nextUp?.let { describeCountdown(it, now) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -148,8 +147,6 @@ fun HubScreen(
             SiteHeroHeader(
                 user = user,
                 togetherText = togetherText,
-                countdownLabel = nextUp?.let { "${it.icon} ${nextUpWords?.headline.orEmpty()}" },
-                countdownDetail = nextUpWords?.detail,
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onSignOut) { Text("Sign out", color = SiteMuted) }
