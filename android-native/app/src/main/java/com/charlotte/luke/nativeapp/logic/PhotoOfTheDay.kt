@@ -26,7 +26,7 @@ fun pickPhotoOfTheDay(photos: List<ResolvedPhoto>, dateKey: String): ResolvedPho
         .filter { it.fullUrl.isNotBlank() && it.photo.id.isNotBlank() && seen.add(it.photo.id) }
         .sortedBy { it.photo.id }
     if (list.isEmpty()) return null
-    return list[hashDateKey(dateKey) % list.size]
+    return list[Math.floorMod(hashDateKey(dateKey), list.size)]
 }
 
 /** When a photo was taken/uploaded: uploadedAt, else the 13-digit stamp in its name. */
