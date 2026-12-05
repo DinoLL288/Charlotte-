@@ -114,10 +114,12 @@ fun countdownText(at: ZonedDateTime, now: ZonedDateTime = perthNow()): String {
     val hours = seconds / 3600
     seconds %= 3600
     val minutes = seconds / 60
+    val secs = seconds % 60
     return buildList {
-        if (days > 0) add("${days}d")
-        if (hours > 0 || days > 0) add("${hours}h")
+        add("${days}d")
+        add("${hours}h")
         add("${minutes}m")
+        add("${secs}s")
     }.joinToString(" ")
 }
 

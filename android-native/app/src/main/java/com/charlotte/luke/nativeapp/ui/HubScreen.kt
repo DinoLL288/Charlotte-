@@ -53,6 +53,7 @@ import com.charlotte.luke.nativeapp.logic.formatPhotoDayDate
 import com.charlotte.luke.nativeapp.logic.formatShortDate
 import com.charlotte.luke.nativeapp.logic.shortSha
 import com.charlotte.luke.nativeapp.logic.perthNow
+import com.charlotte.luke.nativeapp.logic.PERTH
 import com.charlotte.luke.nativeapp.logic.perthToday
 import com.charlotte.luke.nativeapp.logic.photoDayCaption
 import com.charlotte.luke.nativeapp.logic.photoOfTheDayDate
@@ -128,7 +129,14 @@ fun HubScreen(
         }
     }
 
-    val daysTogether = ChronoUnit.DAYS.between(LocalDate.of(2026, 10, 26), perthToday())
+    val togetherSince = java.time.ZonedDateTime.of(LocalDate.of(2026, 10, 26), java.time.LocalTime.MIDNIGHT, PERTH)
+    val togetherText = run {
+        var seconds = java.time.Duration.between(togetherSince, now).seconds.coerceAtLeast(0)
+        val days = seconds / 86400; seconds %= 86400
+        val hours = seconds / 3600; seconds %= 3600
+        val minutes = seconds / 60; val secs = seconds % 60
+        "${days}d ${hours}h ${minutes}m ${secs}s together \uD83D\uDC9B"
+    }
     val nextUp = findNextUp(events, now = now)
     val nextUpWords = nextUp?.let { describeCountdown(it, now) }
 
@@ -139,7 +147,7 @@ fun HubScreen(
         item {
             SiteHeroHeader(
                 user = user,
-                togetherText = "$daysTogether days together \uD83D\uDC9B",
+                togetherText = togetherText,
                 countdownLabel = nextUp?.let { "${it.icon} ${nextUpWords?.headline.orEmpty()}" },
                 countdownDetail = nextUpWords?.detail,
             )
