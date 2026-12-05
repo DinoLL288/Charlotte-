@@ -92,7 +92,12 @@ private const val HERO_PHOTO_URL =
     "https://charlotte-3ts.pages.dev/assets/images/holding-hands-mobile.webp"
 
 @Composable
-fun SiteHeroHeader(user: String, togetherText: String) {
+fun SiteHeroHeader(
+    user: String,
+    togetherText: String,
+    countdownLabel: String? = null,
+    countdownDetail: String? = null,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -153,6 +158,23 @@ fun SiteHeroHeader(user: String, togetherText: String) {
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Text(togetherText, color = Color.White, fontWeight = FontWeight.SemiBold)
+        }
+        if (!countdownLabel.isNullOrBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0x33FFFFFF))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("NEXT UP", color = Color(0xFFECD7A0), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(countdownLabel, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    if (!countdownDetail.isNullOrBlank()) {
+                        Text(countdownDetail, color = Color(0xFFDCECF5), fontSize = 12.sp)
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text("Signed in as $user", color = Color(0xFFD3E7F3), fontSize = 13.sp)

@@ -129,13 +129,20 @@ fun HubScreen(
     }
 
     val daysTogether = ChronoUnit.DAYS.between(LocalDate.of(2026, 10, 26), perthToday())
+    val nextUp = findNextUp(events, now = now)
+    val nextUpWords = nextUp?.let { describeCountdown(it, now) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            SiteHeroHeader(user = user, togetherText = "$daysTogether days together \uD83D\uDC9B")
+            SiteHeroHeader(
+                user = user,
+                togetherText = "$daysTogether days together \uD83D\uDC9B",
+                countdownLabel = nextUp?.let { "${it.icon} ${nextUpWords?.headline.orEmpty()}" },
+                countdownDetail = nextUpWords?.detail,
+            )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onSignOut) { Text("Sign out", color = SiteMuted) }
             }
@@ -191,7 +198,6 @@ fun HubScreen(
         }
 
         if (!loading) {
-            val nextUp = findNextUp(events, now = now)
             item {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiteSectionTitle("Next up together")

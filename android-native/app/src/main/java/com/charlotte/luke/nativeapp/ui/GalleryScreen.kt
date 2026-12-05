@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -152,7 +153,7 @@ fun GalleryScreen(repository: CharlotteRepository) {
                 OutlinedButton(
                     onClick = { showUpload = !showUpload },
                     shape = RoundedCornerShape(999.dp),
-                ) { Text(if (showUpload) "Close upload" else "＋ Add to our gallery") }
+                ) { Text(if (showUpload) "Close" else "?? Add / take a photo") }
             }
         }
 
@@ -412,12 +413,8 @@ private fun UploadCard(
         ) {
             Text("Add a little memory 💌", fontWeight = FontWeight.Bold, color = SiteNavyHeading, fontSize = 18.sp)
             Text("New photos save to our shared Google Photos account. Videos are uploaded to YouTube as Unlisted from the website.", color = SiteMuted, fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    shape = RoundedCornerShape(999.dp),
-                ) { Text(if (pickedUri == null) "Choose photo" else "Change photo") }
-                OutlinedButton(
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
                     onClick = {
                         runCatching {
                             val dir = File(context.cacheDir, "camera").apply { mkdirs() }
@@ -428,7 +425,14 @@ private fun UploadCard(
                         }.onFailure { status = "Couldn't open the camera on this phone." }
                     },
                     shape = RoundedCornerShape(999.dp),
-                ) { Text("Take photo") }
+                    colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) { Text("?? Take photo") }
+                OutlinedButton(
+                    onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) { Text(if (pickedUri == null) "Choose photo" else "Change photo") }
             }
             if (pickedUri != null) {
                 Text(
