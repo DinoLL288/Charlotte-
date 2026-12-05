@@ -57,6 +57,12 @@ export function hugsFromOnDay(state, person, day) {
   return state.log.filter(e => e.by === person && perthDateOf(e.at) === day).length;
 }
 
+// The most recent hug from anyone, or null.
+export function lastHug(state) {
+  if (!state || !Array.isArray(state.log) || state.log.length === 0) return null;
+  return state.log[state.log.length - 1];
+}
+
 // The most recent hug from one person, or null.
 export function lastHugFrom(state, person) {
   if (!state || !Array.isArray(state.log)) return null;
@@ -172,7 +178,7 @@ if (typeof document !== 'undefined') {
       var mineToday = user === 'Unknown' ? 0 : hugsFromOnDay(state, user, today);
       var theirsToday = other === 'Unknown' ? 0 : hugsFromOnDay(state, other, today);
       var streak = hugStreak(state, today);
-      var last = other === 'Unknown' ? null : lastHugFrom(state, other);
+      var last = lastHug(state);
 
       if (waiting && waiting.length > 0) {
         var latest = waiting[waiting.length - 1];
@@ -185,9 +191,13 @@ if (typeof document !== 'undefined') {
       }
 
       if (lastHugEl) {
-        lastHugEl.textContent = last
-          ? 'Last hug: ' + other + ' hugged you ' + friendlyAgo(last.at) + ' 🤗'
-          : 'No hugs yet — send the first one! 🤗';
+        // The line follows the most recent hug from either of you, so
+        // it never still says "no hugs yet" after one has been sent.
+        lastHugEl.textContent = !last
+          ? 'No hugs yet — send the first one! 🤗'
+          : last.by === user
+            ? 'You hugged ' + other + ' ' + friendlyAgo(last.at) + ' 🤗'
+            : 'Last hug: ' + other + ' hugged you ' + friendlyAgo(last.at) + ' 🤗';
       }
       if (statsEl) {
         var total = state.totalHugs + (state.totalHugs === 1 ? ' hug' : ' hugs') + ' in total';

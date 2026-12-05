@@ -7,6 +7,7 @@ import {
   normalizeState,
   hugsOnDay,
   hugsFromOnDay,
+  lastHug,
   lastHugFrom,
   hugStreak,
   waitingHugs,
@@ -50,6 +51,17 @@ test('hugsOnDay and hugsFromOnDay count by Perth date', () => {
   assert.equal(hugsFromOnDay(state, 'Charlotte', '2026-12-05'), 1);
   assert.equal(hugsFromOnDay(state, 'Charlotte', '2026-12-04'), 0);
   assert.equal(hugsOnDay(null, '2026-12-05'), 0);
+});
+
+test('lastHug finds the most recent hug from anyone', () => {
+  const state = {
+    totalHugs: 3,
+    log: [hug('Charlotte', '2026-12-04'), hug('Luke', '2026-12-05'), hug('Charlotte', '2026-12-05')]
+  };
+  assert.equal(lastHug(state).by, 'Charlotte');
+  assert.equal(lastHug(state).at, '2026-12-05T04:00:00.000Z');
+  assert.equal(lastHug(defaultState()), null);
+  assert.equal(lastHug(null), null);
 });
 
 test('lastHugFrom finds the most recent hug from one person', () => {
