@@ -64,10 +64,11 @@ import okio.BufferedSink
 
 /**
  * One place for every call the app makes to the live site.
- * Nothing here is cached as site content: calendar, moods, plant and gallery
- * are fetched fresh on open, so what the app shows is always what the
- * website shows. (B2 photo URLs are pre-signed for 15 minutes, so they are
- * never stored — see [resolveGalleryPhotos].)
+ * Calendar, mood and bathroom keep a last-known copy in OfflineStore
+ * so their screens still show something with no connection; plant
+ * and gallery are fetched fresh on open, so what the app shows is
+ * always what the website shows. (B2 photo URLs are pre-signed for
+ * 15 minutes, so they are never stored — see [resolveGalleryPhotos].)
  */
 /** A mood write: the entries to show, and whether it only queued. */
 data class MoodWriteResult(
@@ -108,6 +109,9 @@ class CharlotteRepository(
     fun cachedMoodEntries(): Map<String, Map<String, List<MoodEntry>>>? = offlineStore.loadCachedMood()
     fun cachedBathroom(): BathroomResponse? = offlineStore.loadCachedBathroom()
 
+    /** Last-known calendar events, for the screens to show with no connection. */
+    fun cachedCalendar(): Map<String, List<CalendarEvent>>? = offlineStore.loadCachedCalendar()
+
     /** Sign in exactly like the website does; saves the session cookie. */
     suspend fun login(user: String, password: String): Result<String> {
         return try {
@@ -142,7 +146,16 @@ class CharlotteRepository(
 
     fun signOut() = sessionStore.clear()
 
-    suspend fun calendar(): Result<CalendarResponse> = runCatching { api.calendar() }
+    /**
+     * Fetch the calendar; on success the events are saved as the
+     * last-known copy, so a later failed fetch can still show
+     * something. The save is failure-proof and never breaks the fetch.
+     */
+    suspend fun calendar(): Result<CalendarResponse> = runCatching {
+        val res = api.calendar()
+        runCatching { offlineStore.saveCachedCalendar(res.events) }
+        res
+    }
 
     /**
      * Add / edit / delete a calendar event, exactly like calendar.html does.
@@ -222,7 +235,8 @@ class CharlotteRepository(
     private suspend fun calendarWrite(body: JsonObject): Result<CalendarResponse> = runCatching {
         val res = api.calendarAction(body)
         if (!res.ok) throw IllegalStateException(res.error ?: "Could not save that event.")
-        api.calendar()
+        // Refetch through calendar() so the last-known copy is refreshed too.
+        calendar().getOrThrow()
     }
 
     suspend fun plant(): Result<PlantResponse> = runCatching { api.plant() }

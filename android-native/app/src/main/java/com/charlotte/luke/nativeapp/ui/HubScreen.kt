@@ -47,6 +47,7 @@ import com.charlotte.luke.nativeapp.data.TrackersResponse
 import com.charlotte.luke.nativeapp.data.DownloadState
 import com.charlotte.luke.nativeapp.logic.ReleaseInfo
 import com.charlotte.luke.nativeapp.logic.UpdateCheckOutcome
+import com.charlotte.luke.nativeapp.logic.decideCalendarLoad
 import com.charlotte.luke.nativeapp.logic.describeCountdown
 import com.charlotte.luke.nativeapp.logic.findNextUp
 import com.charlotte.luke.nativeapp.logic.formatPhotoDayDate
@@ -92,6 +93,7 @@ fun HubScreen(
     var moodData by remember { mutableStateOf<Map<String, Map<String, List<MoodEntry>>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var staleCalendar by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(perthNow()) }
     val scope = rememberCoroutineScope()
 
@@ -104,12 +106,16 @@ fun HubScreen(
             val tr = repository.trackers()
             val gal = repository.resolveGalleryPhotos()
             val mo = repository.moodEntries(user)
-            cal.onSuccess { events = it.events }
+            // A failed first fetch must not leave the calendar empty:
+            // fall back to the last-saved events when there are any.
+            val calOutcome = decideCalendarLoad(cal, repository.cachedCalendar())
+            if (calOutcome.events.isNotEmpty() || !calOutcome.failed) events = calOutcome.events
+            staleCalendar = calOutcome.stale
             pl.onSuccess { plant = it }
             tr.onSuccess { trackers = it }
             gal.onSuccess { photos = it }
             mo.onSuccess { moodData = it }
-            if (cal.isFailure) error = "Could not load the calendar."
+            if (calOutcome.failed) error = "Could not load the calendar."
             loading = false
         }
     }
@@ -198,6 +204,13 @@ fun HubScreen(
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     Text(error!!, color = MaterialTheme.colorScheme.error)
                     Button(onClick = ::load, colors = ButtonDefaults.buttonColors(containerColor = SiteBlue)) { Text("Try again") }
+                }
+            }
+        }
+        if (staleCalendar) {
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Text("Showing last saved calendar — couldn't reach the site.", color = SiteMuted)
                 }
             }
         }

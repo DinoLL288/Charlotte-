@@ -65,6 +65,7 @@ import com.charlotte.luke.nativeapp.data.calendarCallBody
 import com.charlotte.luke.nativeapp.data.calendarEventBody
 import com.charlotte.luke.nativeapp.data.calendarRepeatBody
 import com.charlotte.luke.nativeapp.data.dragMoveAllowed
+import com.charlotte.luke.nativeapp.logic.decideCalendarLoad
 import com.charlotte.luke.nativeapp.logic.formatEventTime
 import com.charlotte.luke.nativeapp.logic.monthGrid
 import com.charlotte.luke.nativeapp.logic.perthDateKey
@@ -88,6 +89,7 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
     var events by remember { mutableStateOf<Map<String, List<CalendarEvent>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var staleCalendar by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<EditingEvent?>(null) }
     var confirmDelete by remember { mutableStateOf<EditingEvent?>(null) }
@@ -129,9 +131,12 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
     fun load() {
         loading = true
         scope.launch {
-            repository.calendar()
-                .onSuccess { events = it.events; error = null }
-                .onFailure { error = "Could not load the calendar." }
+            // A failed first fetch must not leave the calendar empty:
+            // fall back to the last-saved events when there are any.
+            val outcome = decideCalendarLoad(repository.calendar(), repository.cachedCalendar())
+            if (outcome.events.isNotEmpty() || !outcome.failed) events = outcome.events
+            staleCalendar = outcome.stale
+            error = if (outcome.failed) "Could not load the calendar." else null
             loading = false
         }
     }
@@ -176,13 +181,19 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
                 )
             }
         }
-        if (loading) {
-            item { CircularProgressIndicator(color = SiteBlue) }
-        } else if (error != null) {
+        if (!loading && error != null) {
             item {
                 Text(error!!, color = Color(0xFFA1443A))
                 Button(onClick = ::load, shape = RoundedCornerShape(999.dp), colors = ButtonDefaults.buttonColors(containerColor = SiteBlue)) { Text("Try again") }
             }
+        }
+        if (!loading && staleCalendar) {
+            item { Text("Showing last saved calendar — couldn't reach the site.", color = SiteMuted) }
+        }
+        if (loading) {
+            item { CircularProgressIndicator(color = SiteBlue) }
+        } else if (error != null && events.isEmpty()) {
+            // Nothing more to show here — the error and Try again are above.
         } else if (view == "month") {
             item {
                 MonthGridView(

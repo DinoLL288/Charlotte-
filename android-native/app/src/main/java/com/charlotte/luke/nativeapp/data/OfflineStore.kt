@@ -7,13 +7,14 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 
 /**
- * Durable offline storage for bathroom + mood only — the same
+ * Durable offline storage for bathroom + mood + calendar — the same
  * plain-SharedPreferences + JSON pattern the app already uses for
  * game state (LocalGameStore), so no new dependency for this alone.
  * SharedPreferences writes are atomic per edit and survive app
  * restarts and process death, which is all the outbox needs: a list
- * of queued writes plus the last-known mood entries and bathroom
- * state, so both screens still show something with no connection.
+ * of queued writes plus the last-known mood entries, bathroom
+ * state and calendar events, so those screens still show something
+ * with no connection.
  */
 class OfflineStore(context: Context) {
     private val prefs = context.getSharedPreferences("charlotte_offline", Context.MODE_PRIVATE)
@@ -70,9 +71,37 @@ class OfflineStore(context: Context) {
         ).apply()
     }
 
+    /**
+     * Last-known calendar events (Map<date, events>), saved on every
+     * successful calendar fetch. A corrupt or missing entry reads as
+     * null, never as an exception, so the cache can never break a load.
+     */
+    fun loadCachedCalendar(): Map<String, List<CalendarEvent>>? {
+        val raw = prefs.getString(CACHED_CALENDAR_KEY, null) ?: return null
+        return runCatching {
+            siteJson.decodeFromString(
+                MapSerializer(String.serializer(), ListSerializer(CalendarEvent.serializer())),
+                raw,
+            )
+        }.getOrNull()
+    }
+
+    fun saveCachedCalendar(events: Map<String, List<CalendarEvent>>) {
+        runCatching {
+            prefs.edit().putString(
+                CACHED_CALENDAR_KEY,
+                siteJson.encodeToString(
+                    MapSerializer(String.serializer(), ListSerializer(CalendarEvent.serializer())),
+                    events,
+                ),
+            ).apply()
+        }
+    }
+
     companion object {
         const val QUEUE_KEY = "offline_queue_v1"
         const val CACHED_MOOD_KEY = "cached_mood_v1"
         const val CACHED_BATHROOM_KEY = "cached_bathroom_v1"
+        const val CACHED_CALENDAR_KEY = "cached_calendar_v1"
     }
 }
