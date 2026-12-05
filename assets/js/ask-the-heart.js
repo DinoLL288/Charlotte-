@@ -37,18 +37,55 @@ export const ANSWERS = [
 
 export const MOODS = ['yes', 'maybe', 'no'];
 
-// Picks a random answer. Pass the index of the previous answer and it will
+// Reassuring answers, only ever given for relationship-ending questions
+// (break-ups, leaving, cheating...). They all say no to the ending, in
+// words that work whichever of the two is asking. They are never in the
+// general pool, so they never show up for ordinary questions.
+export const REASSURING = [
+  { text: 'No — nobody is going anywhere 💕', mood: 'no' },
+  { text: 'Not a chance — you two are in this together', mood: 'no' },
+  { text: 'Nope — your heart is safe', mood: 'no' },
+  { text: 'No — the heart says you are staying together', mood: 'no' },
+];
+
+// Phrases that mark a question as being about the relationship ending.
+// Matched case-insensitively against the typed question. Deliberately
+// narrow: "does she still love me" is not an ending question, so it is
+// left to the normal answers.
+const ENDING_PHRASES = [
+  'break up', 'breakup', 'break-up', 'split up',
+  'leave me', 'leaving me', 'leave you', 'going to leave', 'gonna leave',
+  'dump me', 'dumped', 'end it', 'is it over', 'over between',
+  'walk away', 'give up on', 'stop loving', 'hate me',
+  'cheat on me', 'cheat on you',
+];
+
+export function isEndingQuestion(question) {
+  const q = String(question || '').trim().toLowerCase();
+  if (!q) return false;
+  return ENDING_PHRASES.some((phrase) => q.includes(phrase));
+}
+
+// Picks a random answer. Pass the text of the previous answer and it will
 // not repeat it straight away (there is always another answer to pick).
 // `random` is injectable so tests can be deterministic.
-export function pickAnswer(random, previousIndex) {
+//
+// When the typed question is about the relationship ending, the heart is
+// biased: it only answers from the reassuring answers and the ordinary
+// no-answers, so it never says yes to a break-up. Without a typed
+// question (or for any other question) it draws from all 24 answers.
+export function pickAnswer(random, previousText, question) {
   const r = random || Math.random;
-  if (ANSWERS.length === 0) return null;
-  if (ANSWERS.length === 1) return { answer: ANSWERS[0], index: 0 };
-  let index = Math.floor(r() * ANSWERS.length);
-  if (typeof previousIndex === 'number' && index === previousIndex) {
-    index = (index + 1) % ANSWERS.length;
+  const pool = isEndingQuestion(question)
+    ? [...REASSURING, ...ANSWERS.filter((a) => a.mood === 'no')]
+    : ANSWERS;
+  if (pool.length === 0) return null;
+  if (pool.length === 1) return { answer: pool[0] };
+  let index = Math.floor(r() * pool.length);
+  if (typeof previousText === 'string' && pool[index].text === previousText) {
+    index = (index + 1) % pool.length;
   }
-  return { answer: ANSWERS[index], index };
+  return { answer: pool[index] };
 }
 
 // Keeps the recent-answers list to the newest `max` entries.
@@ -71,7 +108,7 @@ if (typeof document !== 'undefined') {
 
   let asked = 0;
   let recent = [];
-  let previousIndex = -1;
+  let previousText = '';
   let thinking = false;
 
   try { asked = parseInt(localStorage.getItem('ask-the-heart-asked') || '0', 10) || 0; } catch (e) { asked = 0; }
@@ -124,8 +161,8 @@ if (typeof document !== 'undefined') {
 
     setTimeout(function () {
       heartBtn.classList.remove('shaking');
-      const picked = pickAnswer(Math.random, previousIndex);
-      previousIndex = picked.index;
+      const picked = pickAnswer(Math.random, previousText, question);
+      previousText = picked.answer.text;
       asked += 1;
       recent = pushRecent(recent, { q: question, a: picked.answer.text, mood: picked.answer.mood }, 3);
       saveState();
