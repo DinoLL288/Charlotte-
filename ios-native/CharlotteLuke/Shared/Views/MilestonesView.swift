@@ -31,8 +31,8 @@ final class MilestonesViewModel: ObservableObject {
         next = nextMilestone(days: days)
         do {
             if let moods = try? await api.moodEntries(user: user) {
-                let myDays = Set(moods[user]?.keys ?? [])
-                let theirDays = Set(moods[other]?.keys ?? [])
+                let myDays = Set((moods[user] ?? [:]).keys)
+                let theirDays = Set((moods[other] ?? [:]).keys)
                 streaks = moodStreaks(dateKeys: myDays.union(theirDays))
                 totalMoodCount = totalMoods(moods)
             }

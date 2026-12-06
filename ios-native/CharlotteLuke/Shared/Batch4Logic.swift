@@ -296,7 +296,7 @@ func adventKindEmoji(_ kind: String) -> String {
 
 // MARK: - Love store (love-store.html)
 
-struct LoveStoreItem {
+struct LoveStoreItem: Identifiable {
     let id: String
     let title: String
     let cost: Int
