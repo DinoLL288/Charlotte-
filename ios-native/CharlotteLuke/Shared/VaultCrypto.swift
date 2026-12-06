@@ -72,7 +72,7 @@ func vaultDeriveKey(passphrase: String, salt: Data, iterations: Int) -> Data? {
                     CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
                     UInt32(iterations),
                     derivedPtr.baseAddress!.assumingMemoryBound(to: UInt8.self),
-                    derived.count
+                    32
                 )
             }
         }
