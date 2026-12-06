@@ -348,7 +348,7 @@ final class Batch4Tests: XCTestCase {
 
     func testChunked() {
         XCTAssertEqual(chunked([1, 2, 3, 4, 5], into: 2), [[1, 2], [3, 4], [5]])
-        XCTAssertEqual(chunked([], into: 50), [])
+        XCTAssertEqual(chunked([Int](), into: 50), [[Int]]())
     }
 
     func testSanitizedUploadFileName() {

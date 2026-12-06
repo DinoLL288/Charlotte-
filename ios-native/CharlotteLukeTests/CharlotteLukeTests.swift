@@ -342,7 +342,7 @@ final class CharlotteLukeTests: XCTestCase {
     }
 
     func testDeviceSyncTitleAndDescription() {
-        let call = CalendarEvent(title: "WhatsApp voice call", kind: "whatsapp-call", callType: "voice", durationMinutes: 45, initiatedBy: "Luke", time: "")
+        let call = CalendarEvent(title: "WhatsApp voice call", time: "", kind: "whatsapp-call", callType: "voice", durationMinutes: 45, initiatedBy: "Luke")
         XCTAssertEqual(deviceSyncTitle(call), "WhatsApp voice call")
         XCTAssertEqual(deviceSyncDescription(call), "Duration: 45 minutes · Started by: Luke")
         XCTAssertEqual(deviceSyncTitle(CalendarEvent(title: "")), "Our event")
