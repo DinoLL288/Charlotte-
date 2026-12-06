@@ -96,12 +96,12 @@ jobs:
 
       - name: Run the iOS unit tests
         # Simulator name must match one on the runner: if a newer
-        # Xcode drops the iPhone 16 simulator, update the name here.
+        # Xcode drops the iPhone 17 simulator, update the name here.
         run: |
           xcodebuild test \
             -scheme CharlotteLuke \
             -project ios-native/CharlotteLuke.xcodeproj \
-            -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest' \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO
 
