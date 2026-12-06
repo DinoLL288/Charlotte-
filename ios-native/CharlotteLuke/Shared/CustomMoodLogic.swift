@@ -21,11 +21,19 @@ func isValidCustomEmoji(_ value: String) -> Bool {
     }
     let points = Array(emoji.unicodeScalars)
     guard points.count <= 8 else { return false }
-    let zwj = Character(Unicode.Scalar(0x200D)!)
-    let segments = emoji.split(separator: zwj, omittingEmptySubsequences: false)
+    // Split on the ZWJ scalar itself: a joined emoji is one Character,
+    // so Character-based splitting would never see the joiner.
+    var segments: [[Unicode.Scalar]] = [[]]
+    for point in points {
+        if point.value == 0x200D {
+            segments.append([])
+        } else {
+            segments[segments.count - 1].append(point)
+        }
+    }
     guard segments.count <= 4 else { return false }
     for segment in segments {
-        let base = segment.unicodeScalars.filter { scalar in
+        let base = segment.filter { scalar in
             scalar.value != 0xFE0F && !(0x1F3FB...0x1F3FF).contains(scalar.value)
         }
         guard base.count == 1 else { return false }

@@ -66,11 +66,10 @@ func normalizeMoodData(_ raw: [String: Any]) -> [String: [String: [MoodEntry]]] 
         ?? raw
     let dateKeyPattern = #"^\d{4}-\d{2}-\d{2}$"#
     for (key, value) in root {
-        guard let dayMap = value as? [String: Any] else { continue }
         if key.range(of: dateKeyPattern, options: .regularExpression) != nil {
             // Single-user shape: {date: dayValue} — person unknown.
             add(person: "", date: key, entries: parseDayValue(value))
-        } else {
+        } else if let dayMap = value as? [String: Any] {
             // Per-user shape: {person: {date: dayValue}}.
             for (date, dayValue) in dayMap {
                 add(person: key, date: date, entries: parseDayValue(dayValue))

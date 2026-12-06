@@ -3,8 +3,15 @@ import Foundation
 // Response models for https://charlotte-3ts.pages.dev/api/*
 // Everything is defensive: the site has years of odd/old records, so every
 // field has a default and unknown keys are ignored, like the Android app.
-// (Swift's synthesised Decodable init uses decodeIfPresent for properties
-// that carry a default value, so a missing key falls back to the default.)
+// Swift's synthesised Decodable init does not use those defaults for
+// missing non-optional keys, so the response models below decode with
+// decodeOrDefault where a missing key must fall back instead of throwing.
+
+extension KeyedDecodingContainer {
+    func decodeOrDefault<T: Decodable>(_ type: T.Type, forKey key: Key, default defaultValue: T) throws -> T {
+        try decodeIfPresent(type, forKey: key) ?? defaultValue
+    }
+}
 
 struct LoginResponse: Decodable {
     var ok: Bool = false
@@ -111,6 +118,49 @@ struct BathroomResponse: Codable {
     var error: String? = nil
 }
 
+extension BathroomStatus {
+    enum CodingKeys: String, CodingKey { case active, startedAt, returnedAt }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        active = try c.decodeOrDefault(Bool.self, forKey: .active, default: false)
+        startedAt = try c.decodeIfPresent(String.self, forKey: .startedAt)
+        returnedAt = try c.decodeIfPresent(String.self, forKey: .returnedAt)
+    }
+}
+
+extension BathroomEventModel {
+    enum CodingKeys: String, CodingKey { case id, user, action, at, addedLater }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeOrDefault(String.self, forKey: .id, default: "")
+        user = try c.decodeOrDefault(String.self, forKey: .user, default: "")
+        action = try c.decodeOrDefault(String.self, forKey: .action, default: "")
+        at = try c.decodeOrDefault(String.self, forKey: .at, default: "")
+        addedLater = try c.decodeOrDefault(Bool.self, forKey: .addedLater, default: false)
+    }
+}
+
+extension BathroomStats {
+    enum CodingKeys: String, CodingKey { case allTime, daily, baselineLimited }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        allTime = try c.decodeOrDefault([String: Int].self, forKey: .allTime, default: [:])
+        daily = try c.decodeOrDefault([String: [String: Int]].self, forKey: .daily, default: [:])
+        baselineLimited = try c.decodeOrDefault(Bool.self, forKey: .baselineLimited, default: false)
+    }
+}
+
+extension BathroomResponse {
+    enum CodingKeys: String, CodingKey { case status, events, stats, error }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        status = try c.decodeOrDefault([String: BathroomStatus].self, forKey: .status, default: [:])
+        events = try c.decodeOrDefault([BathroomEventModel].self, forKey: .events, default: [])
+        stats = try c.decodeOrDefault(BathroomStats.self, forKey: .stats, default: BathroomStats())
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+    }
+}
+
 // MARK: - Question room live messages
 
 /// The "type" of a live-room message, or nil when it has none.
@@ -188,6 +238,36 @@ struct CalendarResponse: Codable {
     var error: String? = nil
 }
 
+extension CalendarEvent {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id)
+        title = try c.decodeOrDefault(String.self, forKey: .title, default: "")
+        startTime = try c.decodeOrDefault(String.self, forKey: .startTime, default: "")
+        endTime = try c.decodeOrDefault(String.self, forKey: .endTime, default: "")
+        time = try c.decodeOrDefault(String.self, forKey: .time, default: "")
+        author = try c.decodeOrDefault(String.self, forKey: .author, default: "")
+        forPerson = try c.decodeIfPresent(String.self, forKey: .forPerson)
+        quietDay = try c.decodeOrDefault(Bool.self, forKey: .quietDay, default: false)
+        kind = try c.decodeIfPresent(String.self, forKey: .kind)
+        callType = try c.decodeIfPresent(String.self, forKey: .callType)
+        durationMinutes = try c.decodeIfPresent(Int.self, forKey: .durationMinutes)
+        initiatedBy = try c.decodeIfPresent(String.self, forKey: .initiatedBy)
+        repeatId = try c.decodeIfPresent(String.self, forKey: .repeatId)
+        specialDate = try c.decodeOrDefault(Bool.self, forKey: .specialDate, default: false)
+    }
+}
+
+extension CalendarResponse {
+    enum CodingKeys: String, CodingKey { case events, sha, error }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        events = try c.decodeOrDefault([String: [CalendarEvent]].self, forKey: .events, default: [:])
+        sha = try c.decodeIfPresent(String.self, forKey: .sha)
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+    }
+}
+
 /// Answer to a calendar add/update/delete POST.
 struct CalendarActionResponse: Decodable {
     var ok: Bool = false
@@ -244,6 +324,30 @@ struct PlantResponse: Decodable {
     var ok: Bool = false
     var sha: String? = nil
     var error: String? = nil
+}
+
+extension PlantLogEntry {
+    enum CodingKeys: String, CodingKey { case by, at }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        by = try c.decodeOrDefault(String.self, forKey: .by, default: "")
+        at = try c.decodeOrDefault(String.self, forKey: .at, default: "")
+    }
+}
+
+extension PlantResponse {
+    enum CodingKeys: String, CodingKey { case name, plantedAt, totalWaters, lastWatered, log, ok, sha, error }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeOrDefault(String.self, forKey: .name, default: "")
+        plantedAt = try c.decodeOrDefault(String.self, forKey: .plantedAt, default: "")
+        totalWaters = try c.decodeOrDefault(Int.self, forKey: .totalWaters, default: 0)
+        lastWatered = try c.decodeOrDefault([String: String].self, forKey: .lastWatered, default: [:])
+        log = try c.decodeOrDefault([PlantLogEntry].self, forKey: .log, default: [])
+        ok = try c.decodeOrDefault(Bool.self, forKey: .ok, default: false)
+        sha = try c.decodeIfPresent(String.self, forKey: .sha)
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+    }
 }
 
 // MARK: - Gallery (functions/api/gallery.js, gallery.html)
@@ -357,6 +461,35 @@ struct WhiteboardResponse: Decodable {
     var ok: Bool = false
     var id: String? = nil
     var error: String? = nil
+}
+
+extension WhiteboardStroke {
+    enum CodingKeys: String, CodingKey { case id, author, color, size, eraser, points, createdAt }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeOrDefault(String.self, forKey: .id, default: "")
+        author = try c.decodeOrDefault(String.self, forKey: .author, default: "")
+        color = try c.decodeOrDefault(String.self, forKey: .color, default: "#143f5f")
+        size = try c.decodeOrDefault(Double.self, forKey: .size, default: 0.009)
+        eraser = try c.decodeOrDefault(Bool.self, forKey: .eraser, default: false)
+        points = try c.decodeOrDefault([[Double]].self, forKey: .points, default: [])
+        createdAt = try c.decodeOrDefault(String.self, forKey: .createdAt, default: "")
+    }
+}
+
+extension WhiteboardResponse {
+    enum CodingKeys: String, CodingKey { case strokes, clearedAt, clearedBy, sha, version, ok, id, error }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        strokes = try c.decodeOrDefault([WhiteboardStroke].self, forKey: .strokes, default: [])
+        clearedAt = try c.decodeIfPresent(String.self, forKey: .clearedAt)
+        clearedBy = try c.decodeOrDefault(String.self, forKey: .clearedBy, default: "")
+        sha = try c.decodeIfPresent(String.self, forKey: .sha)
+        version = try c.decodeIfPresent(Int.self, forKey: .version)
+        ok = try c.decodeOrDefault(Bool.self, forKey: .ok, default: false)
+        id = try c.decodeIfPresent(String.self, forKey: .id)
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+    }
 }
 
 // MARK: - Vault (functions/api/vault.js, assets/js/vault.js)
