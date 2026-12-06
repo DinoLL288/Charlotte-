@@ -210,8 +210,7 @@ stamp_script = "\\n".join(stamp_lines).replace('"', '\\"')
 for target in ("CharlotteLuke", "CharlotteLukeMac"):
     add(uid(f"phase:{target}:stamp"), "Stamp build commit",
         'isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; '
-        'files = (); inputPaths = (); name = "Stamp build commit"; '
-        'outputPaths = ("$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",); '
+        'files = (); inputPaths = (); name = "Stamp build commit"; outputPaths = (); '
         f'runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "{stamp_script}";')
 
 # --- Groups ----------------------------------------------------------------
@@ -301,7 +300,7 @@ project_base = [
     ("CODE_SIGN_STYLE", "Automatic"),
     ("CURRENT_PROJECT_VERSION", BUILD_NUMBER),
     ("DEVELOPMENT_TEAM", '""'),
-    ("ENABLE_USER_SCRIPT_SANDBOXING", "YES"),
+    ("ENABLE_USER_SCRIPT_SANDBOXING", "NO"),
     ("GCC_WARN_ABOUT_RETURN_TYPE", "YES_ERROR"),
     ("IPHONEOS_DEPLOYMENT_TARGET", "17.0"),
     ("MACOSX_DEPLOYMENT_TARGET", "14.0"),

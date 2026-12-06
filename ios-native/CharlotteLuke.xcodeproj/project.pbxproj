@@ -207,7 +207,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
@@ -605,7 +605,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = -Onone;
 			}; name = Debug;};
 		C16B021A02E338008474993A /* OfflineSync.swift */ = {isa = PBXBuildFile; fileRef = 204DD4A0A85529DC0128D6D2 /* OfflineSync.swift */;};
-		C20631CCA2D04F56942D54F1 /* Stamp build commit */ = {isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; files = (); inputPaths = (); name = "Stamp build commit"; outputPaths = ("$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "SHA=$(git -C \"${SRCROOT}/..\" rev-parse HEAD 2>/dev/null || echo unknown)\nPLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ -f \"$PLIST\" ]; then\n  /usr/libexec/PlistBuddy -c \"Set :GitCommitSHA $SHA\" \"$PLIST\" 2>/dev/null || /usr/libexec/PlistBuddy -c \"Add :GitCommitSHA string $SHA\" \"$PLIST\"\nfi";};
+		C20631CCA2D04F56942D54F1 /* Stamp build commit */ = {isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; files = (); inputPaths = (); name = "Stamp build commit"; outputPaths = (); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "SHA=$(git -C \"${SRCROOT}/..\" rev-parse HEAD 2>/dev/null || echo unknown)\nPLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ -f \"$PLIST\" ]; then\n  /usr/libexec/PlistBuddy -c \"Set :GitCommitSHA $SHA\" \"$PLIST\" 2>/dev/null || /usr/libexec/PlistBuddy -c \"Add :GitCommitSHA string $SHA\" \"$PLIST\"\nfi";};
 		C28449456A5A705A7479770B /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -613,7 +613,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
@@ -626,7 +626,7 @@
 				MTL_FAST_MATH = YES;
 				SWIFT_OPTIMIZATION_LEVEL = -O;
 			}; name = Release;};
-		C2CE39703A5E5D2E81DF9F6D /* Stamp build commit */ = {isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; files = (); inputPaths = (); name = "Stamp build commit"; outputPaths = ("$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "SHA=$(git -C \"${SRCROOT}/..\" rev-parse HEAD 2>/dev/null || echo unknown)\nPLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ -f \"$PLIST\" ]; then\n  /usr/libexec/PlistBuddy -c \"Set :GitCommitSHA $SHA\" \"$PLIST\" 2>/dev/null || /usr/libexec/PlistBuddy -c \"Add :GitCommitSHA string $SHA\" \"$PLIST\"\nfi";};
+		C2CE39703A5E5D2E81DF9F6D /* Stamp build commit */ = {isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; files = (); inputPaths = (); name = "Stamp build commit"; outputPaths = (); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "SHA=$(git -C \"${SRCROOT}/..\" rev-parse HEAD 2>/dev/null || echo unknown)\nPLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ -f \"$PLIST\" ]; then\n  /usr/libexec/PlistBuddy -c \"Set :GitCommitSHA $SHA\" \"$PLIST\" 2>/dev/null || /usr/libexec/PlistBuddy -c \"Add :GitCommitSHA string $SHA\" \"$PLIST\"\nfi";};
 		C2D2F3FE2188AE7E5F3B23DE /* SaveTheHeartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveTheHeartView.swift; sourceTree = "<group>";};
 		C3195ACDE73141FBC92DB949 /* BathroomView.swift */ = {isa = PBXBuildFile; fileRef = 54296362B0FC6FAEF8202B2C /* BathroomView.swift */;};
 		C3621A09EB1021C573C6DEB5 /* OnThisDayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnThisDayView.swift; sourceTree = "<group>";};
