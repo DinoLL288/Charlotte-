@@ -94,16 +94,18 @@ final class BallCourseModel: ObservableObject {
         let dtMs = min(40, now.timeIntervalSince(lastTick) * 1000)
         lastTick = now
         let points = stickers.map { (x: $0.x * areaSize.width, y: $0.y * areaSize.height) }
-        for i in balls.indices {
-            ballCourseStep(&balls[i], dtMs: dtMs, width: areaSize.width, height: areaSize.height, stickers: points)
+        var updated = balls
+        for i in updated.indices {
+            ballCourseStep(&updated[i], dtMs: dtMs, width: areaSize.width, height: areaSize.height, stickers: points)
         }
         // Ball-to-ball nudges, pairwise.
-        for i in balls.indices {
-            for j in (i + 1)..<balls.count {
-                ballCourseCollideBalls(&balls[i], &balls[j])
+        for i in updated.indices {
+            for j in (i + 1)..<updated.count {
+                ballCourseCollideBalls(&updated[i], &updated[j])
             }
         }
-        balls.removeAll { ballCourseIsResting($0) }
+        updated.removeAll { ballCourseIsResting($0) }
+        balls = updated
     }
 }
 
