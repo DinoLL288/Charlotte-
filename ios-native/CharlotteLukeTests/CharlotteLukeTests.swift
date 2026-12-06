@@ -539,7 +539,7 @@ final class CharlotteLukeTests: XCTestCase {
     }
 
     func testWhiteboardResponseDecodes() throws {
-        let data = #"{"strokes": [{"id": "s1", "author": "Luke", "color": "#143f5f", "size": 0.009, "points": [[0.1, 0.2], [0.3, 0.4]]}], "clearedBy": ""}"#.data(using: .utf8)!
+        let data = ##"{"strokes": [{"id": "s1", "author": "Luke", "color": "#143f5f", "size": 0.009, "points": [[0.1, 0.2], [0.3, 0.4]]}], "clearedBy": ""}"##.data(using: .utf8)!
         let response = try JSONDecoder().decode(WhiteboardResponse.self, from: data)
         XCTAssertEqual(response.strokes.count, 1)
         XCTAssertEqual(response.strokes[0].points, [[0.1, 0.2], [0.3, 0.4]])
