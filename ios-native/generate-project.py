@@ -210,7 +210,8 @@ stamp_script = "\\n".join(stamp_lines).replace('"', '\\"')
 for target in ("CharlotteLuke", "CharlotteLukeMac"):
     add(uid(f"phase:{target}:stamp"), "Stamp build commit",
         'isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; '
-        'files = (); inputPaths = (); name = "Stamp build commit"; outputPaths = (); '
+        'files = (); inputPaths = (); name = "Stamp build commit"; '
+        'outputPaths = ("$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",); '
         f'runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "{stamp_script}";')
 
 # --- Groups ----------------------------------------------------------------
