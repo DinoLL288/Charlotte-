@@ -101,7 +101,11 @@ final class BallCourseModel: ObservableObject {
         // Ball-to-ball nudges, pairwise.
         for i in updated.indices {
             for j in (i + 1)..<updated.count {
-                ballCourseCollideBalls(&updated[i], &updated[j])
+                var first = updated[i]
+                var second = updated[j]
+                ballCourseCollideBalls(&first, &second)
+                updated[i] = first
+                updated[j] = second
             }
         }
         updated.removeAll { ballCourseIsResting($0) }
