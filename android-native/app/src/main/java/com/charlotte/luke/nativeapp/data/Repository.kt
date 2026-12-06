@@ -39,10 +39,13 @@ import com.charlotte.luke.nativeapp.logic.youtubeUploadMetadataJson
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.charlotte.luke.nativeapp.logic.QUEUE_KIND_BATHROOM_STATE
 import com.charlotte.luke.nativeapp.logic.QUEUE_KIND_MOOD_DELETE
@@ -100,6 +103,10 @@ class CharlotteRepository(
     /** How many bathroom/mood writes are waiting to sync. Screens collect this for the pending chip. */
     private val _offlinePendingCount = MutableStateFlow(offlineStore.loadQueue().size)
     val offlinePendingCount: StateFlow<Int> get() = _offlinePendingCount
+
+    // Connectivity callbacks can fire in bursts; one flush at a time
+    // stops two syncs racing over the same saved queue.
+    private val offlineSyncMutex = Mutex()
 
     private fun refreshPendingCount() {
         _offlinePendingCount.value = offlineStore.loadQueue().size
@@ -1724,7 +1731,7 @@ class CharlotteRepository(
      * the server is the source of truth, and the refetch also picks
      * up anything the other person did while we were offline.
      */
-    suspend fun syncOfflineQueue(): OfflineSyncResult {
+    suspend fun syncOfflineQueue(): OfflineSyncResult = offlineSyncMutex.withLock {
         val ops = collapseOps(offlineStore.loadQueue())
         var synced = 0
         var dropped = 0
@@ -1739,6 +1746,8 @@ class CharlotteRepository(
                 }
                 synced++
                 remaining = remaining - op
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (isNetworkError(e)) break
                 dropped++
@@ -1753,7 +1762,7 @@ class CharlotteRepository(
             }
             runCatching { bathroom() }
         }
-        return OfflineSyncResult(synced = synced, dropped = dropped, remaining = remaining.size)
+        OfflineSyncResult(synced = synced, dropped = dropped, remaining = remaining.size)
     }
 
     suspend fun addBathroomHistorySession(startAt: String, returnAt: String?): Result<BathroomResponse> {

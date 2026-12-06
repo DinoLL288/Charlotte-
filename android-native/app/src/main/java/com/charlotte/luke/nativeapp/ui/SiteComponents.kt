@@ -23,7 +23,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -102,7 +104,10 @@ fun SiteHeroHeader(
             .clip(RoundedCornerShape(22.dp)),
     ) {
         AsyncImage(
-            model = HERO_PHOTO_URL,
+            model = ImageRequest.Builder(LocalContext.current)
+                .data(HERO_PHOTO_URL)
+                .size(1200, 800)
+                .build(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = BiasAlignment(0f, -0.3f),

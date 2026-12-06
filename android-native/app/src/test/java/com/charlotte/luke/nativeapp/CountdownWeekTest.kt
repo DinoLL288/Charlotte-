@@ -65,8 +65,8 @@ class CountdownWeekTest {
     @Test
     fun countdownTextFormatsDaysHoursMinutes() {
         val at = ZonedDateTime.of(2026, 12, 5, 13, 30, 0, 0, PERTH)
-        assertEquals("2d 4h 30m", countdownText(at, now))
-        assertEquals("0m", countdownText(now.minusHours(1), now))
+        assertEquals("2d 4h 30m 0s", countdownText(at, now))
+        assertEquals("0d 0h 0m 0s", countdownText(now.minusHours(1), now))
     }
 
     @Test
@@ -103,14 +103,14 @@ class CountdownWeekTest {
             mapOf("2026-12-04" to listOf(event("Day out"))),
             now = now,
         )!!
-        assertEquals("Tomorrow", describeCountdown(tomorrow, now).headline)
+        assertEquals("Tomorrow · 0d 15h 0m 0s", describeCountdown(tomorrow, now).headline)
         assertEquals("Day out · Fri 4 Dec", describeCountdown(tomorrow, now).detail)
 
         val later = findNextUp(
             mapOf("2026-12-06" to listOf(event("Trip"))),
             now = now,
         )!!
-        assertEquals("in 3 days", describeCountdown(later, now).headline)
+        assertEquals("2d 15h 0m 0s", describeCountdown(later, now).headline)
     }
 
     @Test
@@ -130,6 +130,22 @@ class CountdownWeekTest {
         assertEquals(listOf("Evening plan"), days[0].items.map { it.title })
         assertEquals("Tomorrow", days[1].label)
         assertEquals("6:00 PM – 8:00 PM", days[0].items[0].time)
+    }
+
+    @Test
+    fun invalidClockTimesDoNotCrashCountdownOrWeek() {
+        val events = mapOf(
+            "2026-12-04" to listOf(
+                event("Midnight-ish", startTime = "24:00", endTime = "24:30"),
+                event("Bad minutes", startTime = "12:60", endTime = "99:99"),
+            ),
+        )
+        // Invalid times are treated as all-day/no-clock-time rather
+        // than throwing DateTimeException during composition.
+        assertEquals("Midnight-ish", findNextUp(events, now = now)?.title)
+        val days = weekDays(events, now)
+        assertEquals(listOf("Midnight-ish", "Bad minutes"), days[0].items.map { it.title })
+        assertEquals(listOf("All day", "All day"), days[0].items.map { it.time })
     }
 
     @Test

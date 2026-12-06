@@ -49,6 +49,9 @@ private fun applyStartTime(day: LocalDate, startTime: String): ZonedDateTime? {
     val match = Regex("""^(\d{1,2}):(\d{2})""").find(startTime) ?: return null
     val hour = match.groupValues[1].toInt()
     val minute = match.groupValues[2].toInt()
+    // Bad stored times (24:00, 12:60, 99:99) must read as "no clock
+    // time", never throw during Hub composition.
+    if (hour !in 0..23 || minute !in 0..59) return null
     return ZonedDateTime.of(LocalDateTime.of(day, java.time.LocalTime.of(hour, minute)), PERTH)
 }
 

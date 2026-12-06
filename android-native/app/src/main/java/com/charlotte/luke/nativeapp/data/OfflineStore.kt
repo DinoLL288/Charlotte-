@@ -15,60 +15,69 @@ import kotlinx.serialization.builtins.serializer
  * of queued writes plus the last-known mood entries, bathroom
  * state and calendar events, so those screens still show something
  * with no connection.
+ *
+ * Every read and write is failure-proof: corrupt JSON, a wrong stored
+ * type, or a preferences failure reads as "nothing saved" and a save
+ * becomes a no-op. Offline convenience data must never crash startup
+ * or a screen load.
  */
 class OfflineStore(context: Context) {
-    private val prefs = context.getSharedPreferences("charlotte_offline", Context.MODE_PRIVATE)
+    private val prefs = runCatching {
+        context.getSharedPreferences("charlotte_offline", Context.MODE_PRIVATE)
+    }.getOrNull()
 
-    fun loadQueue(): List<QueuedOp> {
-        val raw = prefs.getString(QUEUE_KEY, null) ?: return emptyList()
-        return runCatching {
-            siteJson.decodeFromString(ListSerializer(QueuedOp.serializer()), raw)
-        }.getOrDefault(emptyList())
-    }
+    fun loadQueue(): List<QueuedOp> = runCatching {
+        val raw = prefs?.getString(QUEUE_KEY, null) ?: return@runCatching emptyList()
+        siteJson.decodeFromString(ListSerializer(QueuedOp.serializer()), raw)
+    }.getOrDefault(emptyList())
 
     fun saveQueue(ops: List<QueuedOp>) {
-        prefs.edit().putString(
-            QUEUE_KEY,
-            siteJson.encodeToString(ListSerializer(QueuedOp.serializer()), ops),
-        ).apply()
+        runCatching {
+            prefs?.edit()?.putString(
+                QUEUE_KEY,
+                siteJson.encodeToString(ListSerializer(QueuedOp.serializer()), ops),
+            )?.apply()
+        }
     }
 
-    fun loadCachedMood(): Map<String, Map<String, List<MoodEntry>>>? {
-        val raw = prefs.getString(CACHED_MOOD_KEY, null) ?: return null
-        return runCatching {
-            siteJson.decodeFromString(
-                MapSerializer(
-                    String.serializer(),
-                    MapSerializer(String.serializer(), ListSerializer(MoodEntry.serializer())),
-                ),
-                raw,
-            )
-        }.getOrNull()
-    }
+    fun loadCachedMood(): Map<String, Map<String, List<MoodEntry>>>? = runCatching {
+        val raw = prefs?.getString(CACHED_MOOD_KEY, null) ?: return@runCatching null
+        siteJson.decodeFromString(
+            MapSerializer(
+                String.serializer(),
+                MapSerializer(String.serializer(), ListSerializer(MoodEntry.serializer())),
+            ),
+            raw,
+        )
+    }.getOrNull()
 
     fun saveCachedMood(entries: Map<String, Map<String, List<MoodEntry>>>) {
-        prefs.edit().putString(
-            CACHED_MOOD_KEY,
-            siteJson.encodeToString(
-                MapSerializer(
-                    String.serializer(),
-                    MapSerializer(String.serializer(), ListSerializer(MoodEntry.serializer())),
+        runCatching {
+            prefs?.edit()?.putString(
+                CACHED_MOOD_KEY,
+                siteJson.encodeToString(
+                    MapSerializer(
+                        String.serializer(),
+                        MapSerializer(String.serializer(), ListSerializer(MoodEntry.serializer())),
+                    ),
+                    entries,
                 ),
-                entries,
-            ),
-        ).apply()
+            )?.apply()
+        }
     }
 
-    fun loadCachedBathroom(): BathroomResponse? {
-        val raw = prefs.getString(CACHED_BATHROOM_KEY, null) ?: return null
-        return runCatching { siteJson.decodeFromString(BathroomResponse.serializer(), raw) }.getOrNull()
-    }
+    fun loadCachedBathroom(): BathroomResponse? = runCatching {
+        val raw = prefs?.getString(CACHED_BATHROOM_KEY, null) ?: return@runCatching null
+        siteJson.decodeFromString(BathroomResponse.serializer(), raw)
+    }.getOrNull()
 
     fun saveCachedBathroom(data: BathroomResponse) {
-        prefs.edit().putString(
-            CACHED_BATHROOM_KEY,
-            siteJson.encodeToString(BathroomResponse.serializer(), data),
-        ).apply()
+        runCatching {
+            prefs?.edit()?.putString(
+                CACHED_BATHROOM_KEY,
+                siteJson.encodeToString(BathroomResponse.serializer(), data),
+            )?.apply()
+        }
     }
 
     /**
@@ -76,25 +85,23 @@ class OfflineStore(context: Context) {
      * successful calendar fetch. A corrupt or missing entry reads as
      * null, never as an exception, so the cache can never break a load.
      */
-    fun loadCachedCalendar(): Map<String, List<CalendarEvent>>? {
-        val raw = prefs.getString(CACHED_CALENDAR_KEY, null) ?: return null
-        return runCatching {
-            siteJson.decodeFromString(
-                MapSerializer(String.serializer(), ListSerializer(CalendarEvent.serializer())),
-                raw,
-            )
-        }.getOrNull()
-    }
+    fun loadCachedCalendar(): Map<String, List<CalendarEvent>>? = runCatching {
+        val raw = prefs?.getString(CACHED_CALENDAR_KEY, null) ?: return@runCatching null
+        siteJson.decodeFromString(
+            MapSerializer(String.serializer(), ListSerializer(CalendarEvent.serializer())),
+            raw,
+        )
+    }.getOrNull()
 
     fun saveCachedCalendar(events: Map<String, List<CalendarEvent>>) {
         runCatching {
-            prefs.edit().putString(
+            prefs?.edit()?.putString(
                 CACHED_CALENDAR_KEY,
                 siteJson.encodeToString(
                     MapSerializer(String.serializer(), ListSerializer(CalendarEvent.serializer())),
                     events,
                 ),
-            ).apply()
+            )?.apply()
         }
     }
 

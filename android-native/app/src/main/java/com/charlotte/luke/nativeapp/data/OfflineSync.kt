@@ -18,33 +18,40 @@ import android.net.NetworkRequest
  */
 class OfflineConnectivity(context: Context) {
     private val manager =
-        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private var callback: ConnectivityManager.NetworkCallback? = null
 
-    fun isOnline(): Boolean {
-        val network = manager.activeNetwork ?: return false
-        val caps = manager.getNetworkCapabilities(network) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    }
+    fun isOnline(): Boolean = runCatching {
+        val network = manager?.activeNetwork ?: return@runCatching false
+        val caps = manager.getNetworkCapabilities(network) ?: return@runCatching false
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }.getOrDefault(false)
 
     fun register(onAvailable: () -> Unit) {
         if (callback != null) return
+        val connectivityManager = manager ?: return
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                onAvailable()
+                runCatching { onAvailable() }
             }
         }
-        callback = cb
-        manager.registerNetworkCallback(
-            NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build(),
-            cb,
-        )
+        try {
+            connectivityManager.registerNetworkCallback(
+                NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build(),
+                cb,
+            )
+            callback = cb
+        } catch (_: Exception) {
+            // Offline sync is a convenience; failing to watch for
+            // reconnection must never crash the signed-in app.
+            callback = null
+        }
     }
 
     fun unregister() {
-        callback?.let { runCatching { manager.unregisterNetworkCallback(it) } }
+        callback?.let { cb -> runCatching { manager?.unregisterNetworkCallback(cb) } }
         callback = null
     }
 }

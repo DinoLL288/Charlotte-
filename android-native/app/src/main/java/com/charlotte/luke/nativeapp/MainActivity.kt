@@ -44,6 +44,7 @@ import com.charlotte.luke.nativeapp.data.openUnknownSourcesSettings
 import com.charlotte.luke.nativeapp.logic.ReleaseCheckOutcome
 import com.charlotte.luke.nativeapp.logic.ReleaseInfo
 import com.charlotte.luke.nativeapp.logic.UpdateCheckOutcome
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.charlotte.luke.nativeapp.ui.AdventScreen
 import com.charlotte.luke.nativeapp.ui.ApartScreen
@@ -158,12 +159,18 @@ private fun CharlotteApp(
     var releaseNotice by remember { mutableStateOf<ReleaseInfo?>(null) }
     var downloadState by remember { mutableStateOf<DownloadState>(DownloadState.Idle) }
     LaunchedEffect(user) {
-        when (val release = updateChecker.checkRelease(BuildConfig.VERSION_CODE)) {
-            is ReleaseCheckOutcome.Available -> releaseNotice = release.release
-            else -> when (val result = updateChecker.check(BuildConfig.BUILD_COMMIT_SHA)) {
-                is UpdateCheckOutcome.Available -> updateNotice = result
-                else -> Unit
+        try {
+            when (val release = updateChecker.checkRelease(BuildConfig.VERSION_CODE)) {
+                is ReleaseCheckOutcome.Available -> releaseNotice = release.release
+                else -> when (val result = updateChecker.check(BuildConfig.BUILD_COMMIT_SHA)) {
+                    is UpdateCheckOutcome.Available -> updateNotice = result
+                    else -> Unit
+                }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Update checks are silent on launch, even if one fails oddly.
         }
     }
 
@@ -178,6 +185,8 @@ private fun CharlotteApp(
                     downloadState = DownloadState.Downloading(progress)
                 }
                 downloadState = DownloadState.Downloaded(file, info)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 downloadState = DownloadState.Failed(
                     e.message ?: "The download failed. Try again when you're online.",
@@ -217,7 +226,17 @@ private fun CharlotteApp(
     // flush on load too, for the case the app was fully closed.
     DisposableEffect(Unit) {
         val connectivity = OfflineConnectivity(context)
-        connectivity.register { scope.launch { repository.syncOfflineQueue() } }
+        connectivity.register {
+            scope.launch {
+                try {
+                    repository.syncOfflineQueue()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The queue stays saved for the next reconnection.
+                }
+            }
+        }
         onDispose { connectivity.unregister() }
     }
     // The whiteboard's true fullscreen (WhiteboardScreen) hides the

@@ -34,10 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.charlotte.luke.nativeapp.data.CalendarEvent
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.MoodEntry
@@ -70,6 +72,7 @@ import com.charlotte.luke.nativeapp.ui.theme.SiteSectionGold
 import com.charlotte.luke.nativeapp.ui.theme.SiteWash
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -92,31 +95,44 @@ fun HubScreen(
     var photos by remember { mutableStateOf<List<ResolvedPhoto>>(emptyList()) }
     var moodData by remember { mutableStateOf<Map<String, Map<String, List<MoodEntry>>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
+    var hasLoaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var staleCalendar by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(perthNow()) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     fun load() {
-        loading = true
+        // Only the first load blanks the Hub. Refreshes keep the
+        // existing sections on screen, which avoids tearing down and
+        // rebuilding the whole lazy list on a low-memory phone.
+        loading = !hasLoaded
         error = null
         scope.launch {
-            val cal = repository.calendar()
-            val pl = repository.plant()
-            val tr = repository.trackers()
-            val gal = repository.resolveGalleryPhotos()
-            val mo = repository.moodEntries(user)
-            // A failed first fetch must not leave the calendar empty:
-            // fall back to the last-saved events when there are any.
-            val calOutcome = decideCalendarLoad(cal, repository.cachedCalendar())
-            if (calOutcome.events.isNotEmpty() || !calOutcome.failed) events = calOutcome.events
-            staleCalendar = calOutcome.stale
-            pl.onSuccess { plant = it }
-            tr.onSuccess { trackers = it }
-            gal.onSuccess { photos = it }
-            mo.onSuccess { moodData = it }
-            if (calOutcome.failed) error = "Could not load the calendar."
-            loading = false
+            try {
+                val cal = repository.calendar()
+                val pl = repository.plant()
+                val tr = repository.trackers()
+                val gal = repository.resolveGalleryPhotos()
+                val mo = repository.moodEntries(user)
+                // A failed first fetch must not leave the calendar empty:
+                // fall back to the last-saved events when there are any.
+                val calOutcome = decideCalendarLoad(cal, repository.cachedCalendar())
+                if (calOutcome.events.isNotEmpty() || !calOutcome.failed) events = calOutcome.events
+                staleCalendar = calOutcome.stale
+                pl.onSuccess { plant = it }
+                tr.onSuccess { trackers = it }
+                gal.onSuccess { photos = it }
+                mo.onSuccess { moodData = it }
+                if (calOutcome.failed) error = "Could not load the calendar."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = "Could not load the calendar."
+            } finally {
+                hasLoaded = true
+                loading = false
+            }
         }
     }
 
@@ -149,7 +165,7 @@ fun HubScreen(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
+        item(key = "hero") {
             SiteHeroHeader(
                 user = user,
                 togetherText = togetherText,
@@ -164,7 +180,7 @@ fun HubScreen(
         // system installer. Otherwise the branch-head check below only
         // ever prompts a pull + rebuild on the PC.
         if (releaseAvailable != null) {
-            item {
+            item(key = "release-update") {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     SiteCard {
                         SiteCardInner {
@@ -181,7 +197,7 @@ fun HubScreen(
                 }
             }
         } else if (updateAvailable != null) {
-            item {
+            item(key = "branch-update") {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     SiteCard {
                         SiteCardInner {
@@ -197,10 +213,10 @@ fun HubScreen(
         }
 
         if (loading) {
-            item { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator(color = SiteBlue) } }
+            item(key = "loading") { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator(color = SiteBlue) } }
         }
         if (error != null) {
-            item {
+            item(key = "error") {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     Text(error!!, color = MaterialTheme.colorScheme.error)
                     Button(onClick = ::load, colors = ButtonDefaults.buttonColors(containerColor = SiteBlue)) { Text("Try again") }
@@ -208,15 +224,15 @@ fun HubScreen(
             }
         }
         if (staleCalendar) {
-            item {
+            item(key = "stale-calendar") {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     Text("Showing last saved calendar — couldn't reach the site.", color = SiteMuted)
                 }
             }
         }
 
-        if (!loading) {
-            item {
+        if (hasLoaded) {
+            item(key = "next-up") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiteSectionTitle("Next up together")
                     SiteCard {
@@ -241,7 +257,7 @@ fun HubScreen(
                 }
             }
 
-            item {
+            item(key = "this-week") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiteSectionTitle("This week")
                     SiteCard {
@@ -279,7 +295,7 @@ fun HubScreen(
                     p.totalWaters >= 1 -> 1f / 25f
                     else -> 0f
                 }
-                item {
+                item(key = "plant") {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SiteSectionTitle("Our plant")
                         SiteCard {
@@ -305,7 +321,7 @@ fun HubScreen(
             }
 
             trackers?.let { t ->
-                item {
+                item(key = "latest-moods") {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SiteSectionTitle("Latest moods")
                         SiteCard {
@@ -334,7 +350,7 @@ fun HubScreen(
             // from the same date, tapping through to the gallery.
             val todayKey = com.charlotte.luke.nativeapp.logic.perthDateKey(perthToday())
             val photoOfDay = pickPhotoOfTheDay(photos, todayKey)
-            item {
+            item(key = "photo-of-day") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiteSectionTitle("Photo of the day")
                     SiteCard {
@@ -346,7 +362,10 @@ fun HubScreen(
                         } else {
                             Column(Modifier.clickable { onNavigate("gallery") }) {
                                 AsyncImage(
-                                    model = photoOfDay.thumbUrl,
+                                    model = ImageRequest.Builder(context)
+                                        .data(photoOfDay.thumbUrl)
+                                        .size(1000, 750)
+                                        .build(),
                                     contentDescription = photoDayCaption(photoOfDay),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
@@ -367,7 +386,7 @@ fun HubScreen(
             // On this day (assets/js/on-this-day.js): moods and photos
             // from this date in past years, or the most recent memory.
             val onThisDay = pickOnThisDay(moodData, photos, perthToday())
-            item {
+            item(key = "on-this-day") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiteSectionTitle("On this day")
                     SiteCard {
@@ -396,7 +415,10 @@ fun HubScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         AsyncImage(
-                                            model = memoryPhoto.url,
+                                            model = ImageRequest.Builder(context)
+                                                .data(memoryPhoto.url)
+                                                .size(216, 216)
+                                                .build(),
                                             contentDescription = memoryPhoto.name.ifBlank { "A photo from our gallery" },
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)),
@@ -422,7 +444,7 @@ fun HubScreen(
 
             // Date spinner + Watch together: hub rows like the website's
             // calm rows (index.html), tapping through to full screens.
-            item {
+            item(key = "plans-dates") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiteSectionTitle("Plans & dates")
                     Box(Modifier.clickable { onNavigate("spinner") }) {
@@ -443,7 +465,7 @@ fun HubScreen(
             }
             // Batch C: games & secrets (advent.html, would-you-rather.html,
             // secrets.html) — each opens a full native screen.
-            item {
+            item(key = "games-secrets") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiteSectionTitle("Games & secrets")
                     Box(Modifier.clickable { onNavigate("advent") }) {
@@ -520,7 +542,7 @@ fun HubScreen(
             }
             // Batch B: the site's Us / Memories / Mood & wins rows
             // (index.html calm sections) — each opens a full native screen.
-            item {
+            item(key = "us-memories") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiteSectionTitle("Us & memories")
                     Box(Modifier.clickable { onNavigate("journal") }) {
@@ -576,7 +598,7 @@ fun HubScreen(
             }
             // Batch E: love pages, love store, discoveries, videos,
             // stickers, achievements, stats, rules & info pages.
-            item {
+            item(key = "love-little-things") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiteSectionTitle("Love & little things")
                     Box(Modifier.clickable { onNavigate("love") }) {
@@ -660,62 +682,78 @@ fun HubScreen(
             }
             // Games: their own section at the bottom of the hub, so each
             // game opens straight from home instead of going through the
-            // Games screen first.
-            item {
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Games screen first. One lazy item per game keeps the Hub
+            // from composing and measuring all seven cards as one huge
+            // block on a low-memory phone.
+            item(key = "games-title") {
+                Column(Modifier.padding(horizontal = 16.dp)) {
                     SiteSectionTitle("Games")
-                    Box(Modifier.clickable { onNavigate("four-in-a-row") }) {
-                        SiteRowCard(
-                            title = "Four in a Row",
-                            subtitle = "Drop discs, first to four wins — pick your own disc colours",
-                            icon = "🔴",
-                        )
-                    }
-                    Box(Modifier.clickable { onNavigate("bubble-pop") }) {
-                        SiteRowCard(
-                            title = "Bubble Pop",
-                            subtitle = "Pop the bubbles as they rise — 60 seconds, combos pay off",
-                            icon = "🫧",
-                        )
-                    }
-                    Box(Modifier.clickable { onNavigate("color-tap") }) {
-                        SiteRowCard(
-                            title = "Color Tap",
-                            subtitle = "Tap the button matching the WORD, not the ink — 30 seconds",
-                            icon = "🎨",
-                        )
-                    }
-                    Box(Modifier.clickable { onNavigate("save-the-heart") }) {
-                        SiteRowCard(
-                            title = "Save the heart",
-                            subtitle = "Guess the love word one letter at a time — six wrong guesses and the heart breaks",
-                            icon = "💌",
-                        )
-                    }
-                    Box(Modifier.clickable { onNavigate("ball-course") }) {
-                        SiteRowCard(
-                            title = "Ball course",
-                            subtitle = "Build a course from stickers, then drop balls and watch them bounce",
-                            icon = "🎢",
-                        )
-                    }
-                    Box(Modifier.clickable { onNavigate("memory-match") }) {
-                        SiteRowCard(
-                            title = "Memory Match",
-                            subtitle = "Find all six pairs — a match is a token, a full board is five more",
-                            icon = "🃏",
-                        )
-                    }
-                    Box(Modifier.clickable { onNavigate("our-word") }) {
-                        SiteRowCard(
-                            title = "Our Word",
-                            subtitle = "One shared five-letter word a day — same word for both of you",
-                            icon = "💬",
-                        )
-                    }
                 }
             }
-            item { Spacer(Modifier.height(20.dp)) }
+            item(key = "game-four-in-a-row") {
+                Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("four-in-a-row") }) {
+                    SiteRowCard(
+                        title = "Four in a Row",
+                        subtitle = "Drop discs, first to four wins — pick your own disc colours",
+                        icon = "🔴",
+                    )
+                }
+            }
+            item(key = "game-bubble-pop") {
+                Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("bubble-pop") }) {
+                    SiteRowCard(
+                        title = "Bubble Pop",
+                        subtitle = "Pop the bubbles as they rise — 60 seconds, combos pay off",
+                        icon = "🫧",
+                    )
+                }
+            }
+            item(key = "game-color-tap") {
+                Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("color-tap") }) {
+                    SiteRowCard(
+                        title = "Color Tap",
+                        subtitle = "Tap the button matching the WORD, not the ink — 30 seconds",
+                        icon = "🎨",
+                    )
+                }
+            }
+            item(key = "game-save-the-heart") {
+                Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("save-the-heart") }) {
+                    SiteRowCard(
+                        title = "Save the heart",
+                        subtitle = "Guess the love word one letter at a time — six wrong guesses and the heart breaks",
+                        icon = "💌",
+                    )
+                }
+            }
+            item(key = "game-ball-course") {
+                Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("ball-course") }) {
+                    SiteRowCard(
+                        title = "Ball course",
+                        subtitle = "Build a course from stickers, then drop balls and watch them bounce",
+                        icon = "🎢",
+                    )
+                }
+            }
+            item(key = "game-memory-match") {
+                Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("memory-match") }) {
+                    SiteRowCard(
+                        title = "Memory Match",
+                        subtitle = "Find all six pairs — a match is a token, a full board is five more",
+                        icon = "🃏",
+                    )
+                }
+            }
+            item(key = "game-our-word") {
+                Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("our-word") }) {
+                    SiteRowCard(
+                        title = "Our Word",
+                        subtitle = "One shared five-letter word a day — same word for both of you",
+                        icon = "💬",
+                    )
+                }
+            }
+            item(key = "bottom-spacer") { Spacer(Modifier.height(20.dp)) }
         }
     }
 }

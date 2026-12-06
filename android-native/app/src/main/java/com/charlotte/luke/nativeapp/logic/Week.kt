@@ -17,7 +17,12 @@ fun isWeekEvent(ev: CalendarEvent): Boolean = ev.kind != "whatsapp-call"
 
 private fun applyTime(day: LocalDate, hhmm: String): ZonedDateTime? {
     val match = Regex("""^(\d{1,2}):(\d{2})""").find(hhmm) ?: return null
-    return ZonedDateTime.of(day, LocalTime.of(match.groupValues[1].toInt(), match.groupValues[2].toInt()), PERTH)
+    val hour = match.groupValues[1].toInt()
+    val minute = match.groupValues[2].toInt()
+    // Bad stored times (24:00, 12:60, 99:99) must read as "no clock
+    // time", never throw during Hub composition.
+    if (hour !in 0..23 || minute !in 0..59) return null
+    return ZonedDateTime.of(day, LocalTime.of(hour, minute), PERTH)
 }
 
 private val clockFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)

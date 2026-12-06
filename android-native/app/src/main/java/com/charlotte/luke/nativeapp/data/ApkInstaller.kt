@@ -24,16 +24,19 @@ import java.io.File
 /** True when the system will let this app start an APK install. */
 fun canInstallUnknownApps(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
-    return context.packageManager.canRequestPackageInstalls()
+    return runCatching { context.packageManager.canRequestPackageInstalls() }
+        .getOrDefault(false)
 }
 
 /** Opens the "Install unknown apps" setting page for this app. */
 fun openUnknownSourcesSettings(context: Context) {
-    val intent = Intent(
-        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-        Uri.parse("package:${context.packageName}"),
-    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-    context.startActivity(intent)
+    runCatching {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}"),
+        ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        context.startActivity(intent)
+    }
 }
 
 /**
@@ -41,7 +44,7 @@ fun openUnknownSourcesSettings(context: Context) {
  * can handle the install (which should not happen on a normal phone)
  * — the caller shows a plain message instead.
  */
-fun installApk(context: Context, file: File): Boolean {
+fun installApk(context: Context, file: File): Boolean = runCatching {
     val uri = FileProvider.getUriForFile(
         context,
         "${context.packageName}.fileprovider",
@@ -52,5 +55,6 @@ fun installApk(context: Context, file: File): Boolean {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    return runCatching { context.startActivity(intent); true }.getOrDefault(false)
-}
+    context.startActivity(intent)
+    true
+}.getOrDefault(false)
