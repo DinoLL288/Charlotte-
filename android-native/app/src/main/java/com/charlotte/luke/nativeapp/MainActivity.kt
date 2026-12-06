@@ -126,6 +126,7 @@ private enum class Tab(val route: String, val label: String, val icon: String) {
     Mood("mood", "Mood", "😊"),
     Plant("plant", "Plant", "🌱"),
     Gallery("gallery", "Gallery", "📷"),
+    Games("games", "Games", "🎮"),
 }
 
 @Composable

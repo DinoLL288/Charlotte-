@@ -36,7 +36,7 @@ android {
         applicationId = "com.charlotte.luke.native"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
+        versionCode = 12
         versionName = "1.0"
 
         // The in-app update check compares this with the branch head.
