@@ -29,7 +29,7 @@ func isValidCustomEmoji(_ value: String) -> Bool {
             scalar.value != 0xFE0F && !(0x1F3FB...0x1F3FF).contains(scalar.value)
         }
         guard base.count == 1 else { return false }
-        let code = base[0].value
+        let code = base.first!.value
         if (0x30...0x39).contains(code) || (0x41...0x5A).contains(code) || (0x61...0x7A).contains(code) {
             return false
         }
