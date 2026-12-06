@@ -199,7 +199,7 @@ func registerYoutubeVideo(videoId: String, accessToken: String, album: String) a
 /// like the site — so chunks go up through upload tasks with a delegate
 /// that reports bytes sent, and the begin/resume calls through data tasks.
 private final class YoutubeUploadSession: NSObject, URLSessionDataDelegate {
-    private let session: URLSession
+    private var session: URLSession?
     private var received = Data()
     private var continuation: CheckedContinuation<(Data, HTTPURLResponse), Error>?
     private var progressBase: Int64 = 0
@@ -214,7 +214,7 @@ private final class YoutubeUploadSession: NSObject, URLSessionDataDelegate {
         self.session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }
 
-    deinit { session.invalidateAndCancel() }
+    deinit { session?.invalidateAndCancel() }
 
     /// Run one request and return its body + HTTP response.
     /// `body` nil means a plain data task; otherwise an upload task
@@ -227,9 +227,9 @@ private final class YoutubeUploadSession: NSObject, URLSessionDataDelegate {
         let result: (Data, HTTPURLResponse) = try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
             if let body {
-                session.uploadTask(with: request, from: body).resume()
+                session?.uploadTask(with: request, from: body).resume()
             } else {
-                session.dataTask(with: request).resume()
+                session?.dataTask(with: request).resume()
             }
         }
         return result
