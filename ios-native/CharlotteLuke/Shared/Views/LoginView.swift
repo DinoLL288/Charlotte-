@@ -45,7 +45,7 @@ struct LoginView: View {
                             .textContentType(.password)
                             .autocorrectionDisabled()
                         #if os(iOS)
-                            .textInputAutocapitalization(.never)
+                            .noAutocapitalization()
                         #endif
 
                         if let error {

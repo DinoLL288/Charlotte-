@@ -205,7 +205,7 @@ struct WatchView: View {
                     HStack(spacing: 8) {
                         TextField("Paste a YouTube link or video id…", text: $newVideoText)
                             .textFieldStyle(.roundedBorder)
-                            .autocapitalization(.none)
+                            .noAutocapitalization()
                         SiteButton(title: "Add") {
                             guard let videoId = parseYouTubeId(newVideoText) else {
                                 model.status = "That doesn't look like a YouTube link."

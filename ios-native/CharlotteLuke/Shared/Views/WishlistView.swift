@@ -155,10 +155,9 @@ struct WishlistView: View {
                 Form {
                     TextField("What is it?", text: $newName)
                     TextField("Link (optional)", text: $newLink)
-                        .keyboardType(.URL)
-                        .autocapitalization(.none)
+                        .urlKeyboard()
                     TextField("Price (optional)", text: $newPrice)
-                        .keyboardType(.decimalPad)
+                        .decimalKeyboard()
                 }
                 .navigationTitle("Add to the wishlist")
                 .toolbar {

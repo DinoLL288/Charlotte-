@@ -3,6 +3,33 @@ import SwiftUI
 // Shared site-styled pieces, mirroring the website's panels and the
 // Android app's SiteComponents.kt.
 
+extension View {
+    /// iOS keyboard hints that do not exist on macOS.
+    @ViewBuilder func noAutocapitalization() -> some View {
+        #if os(iOS)
+        textInputAutocapitalization(.never)
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder func urlKeyboard() -> some View {
+        #if os(iOS)
+        keyboardType(.URL).textInputAutocapitalization(.never)
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder func decimalKeyboard() -> some View {
+        #if os(iOS)
+        keyboardType(.decimalPad)
+        #else
+        self
+        #endif
+    }
+}
+
 /// The navy → blue hero band every page opens with, like the site.
 struct SiteHero: View {
     let eyebrow: String
