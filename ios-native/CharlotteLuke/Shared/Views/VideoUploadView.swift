@@ -17,6 +17,22 @@ import UniformTypeIdentifiers
 // (Both are done now — PR #2 merged, account re-connected 2026-12-04
 // — but the checks stay, so a revoked scope can never silently
 // pretend to upload.)
+private struct PickedVideoFile: Transferable {
+    let url: URL
+    let name: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { picked in
+            SentTransferredFile(picked.url)
+        } importing: { received in
+            let dest = FileManager.default.temporaryDirectory
+                .appendingPathComponent("video-upload-\(UUID().uuidString)-\(received.file.lastPathComponent)")
+            try FileManager.default.copyItem(at: received.file, to: dest)
+            return PickedVideoFile(url: dest, name: received.file.lastPathComponent)
+        }
+    }
+}
+
 @MainActor
 final class VideoUploadViewModel: ObservableObject {
     @Published var connected: Bool? = nil
@@ -53,22 +69,17 @@ final class VideoUploadViewModel: ObservableObject {
     /// into our own temp file (the picker's copy can disappear), and
     /// prefill the title from the file name like the site does.
     func pick(item: PhotosPickerItem) async {
-        let type = item.supportedContentTypes.first(where: { $0.conforms(to: .video) }) ?? .movie
         do {
-            guard let sourceURL = try await item.loadFileRepresentation(forTypeIdentifier: type.identifier) else {
+            guard let picked = try await item.loadTransferable(type: PickedVideoFile.self) else {
                 status = "That video could not be read."
                 return
             }
-            let ext = sourceURL.pathExtension.isEmpty ? "mp4" : sourceURL.pathExtension
-            let dest = FileManager.default.temporaryDirectory
-                .appendingPathComponent("video-upload-\(Int(Date().timeIntervalSince1970)).\(ext)")
-            if FileManager.default.fileExists(atPath: dest.path) {
-                try FileManager.default.removeItem(at: dest)
-            }
-            try FileManager.default.copyItem(at: sourceURL, to: dest)
-            let size = Int64((try? dest.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            let dest = picked.url
+            let ext = dest.pathExtension.isEmpty ? "mp4" : dest.pathExtension
+            let values = try? dest.resourceValues(forKeys: [URLResourceKey.fileSizeKey])
+            let size = Int64(values?.fileSize ?? 0)
             pickedURL = dest
-            pickedName = sourceURL.lastPathComponent
+            pickedName = picked.name
             pickedSize = size
             pickedType = UTType(filenameExtension: ext)?.preferredMIMEType ?? "video/mp4"
             if title.isEmpty, let name = pickedName {

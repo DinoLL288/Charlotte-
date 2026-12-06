@@ -42,7 +42,7 @@ final class CalendarViewModel: ObservableObject {
             // screen says so, and writes still need a connection.
             if isOfflineError(error), let cached = OfflineStore.shared.loadCachedCalendar() {
                 events = cached.events
-                error = "You're offline — showing the last saved calendar. Changes need a connection."
+                self.error = "You're offline — showing the last saved calendar. Changes need a connection."
             } else {
                 self.error = "Could not load the calendar."
             }

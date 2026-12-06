@@ -57,7 +57,7 @@ final class GalleryViewModel: ObservableObject {
         } catch {
             if isOfflineError(error), let cached = OfflineStore.shared.loadCachedGallery() {
                 applyGalleryResponse(cached)
-                error = "You're offline — showing the last saved gallery. Changes need a connection."
+                self.error = "You're offline — showing the last saved gallery. Changes need a connection."
                 return
             }
             self.error = "Could not load the gallery."
