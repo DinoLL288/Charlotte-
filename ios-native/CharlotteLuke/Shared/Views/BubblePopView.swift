@@ -11,7 +11,7 @@ import SwiftUI
 // time running out plays its two-note ending — all generated, no
 // bundled audio files.
 
-private struct PopBubble: Identifiable, Equatable {
+struct PopBubble: Identifiable, Equatable {
     let id: Int
     var x: Double // fraction of the field width, 0–1
     var y: Double // points from the top of the field
