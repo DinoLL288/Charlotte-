@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickOnThisDay, describeWhen, normalizeMoods } from '../assets/js/on-this-day.js';
+import { pickOnThisDay, describeWhen, normalizeMoods, photoCaption } from '../assets/js/on-this-day.js';
 
 // Friday 27 Nov 2026 — the day the feature was built.
 function today() {
@@ -84,6 +84,18 @@ test('describeWhen labels past dates honestly', function () {
   assert.equal(describeWhen(new Date(2026, 10, 20), now), 'last week');
   assert.equal(describeWhen(new Date(2026, 8, 23), now), '2 months ago');
   assert.equal(describeWhen(new Date(2025, 10, 26), now), 'last year');
+});
+
+test('the look-back photo caption never shows the stored filename', function () {
+  const rawName = '1793471065323-d9ac0229-a7ca-4d6e-a1b9-3154042852b2.jpeg';
+  const recent = photoCaption({ kind: 'recent', photo: { url: 'https://example.com/x.jpg', name: rawName, uploadedBy: 'Charlotte', when: '5 weeks ago' } });
+  assert.equal(recent, 'from 5 weeks ago · Charlotte');
+  assert.ok(!recent.includes(rawName));
+  // Same-day: the heading already says when, so only who added it shows.
+  assert.equal(photoCaption({ kind: 'same-day', photo: { url: 'https://example.com/x.jpg', name: rawName, uploadedBy: 'Luke', when: 'a year ago today' } }), 'Luke');
+  assert.equal(photoCaption({ kind: 'recent', photo: { url: 'https://example.com/x.jpg', name: rawName, uploadedBy: '', when: '2 months ago' } }), 'from 2 months ago');
+  assert.equal(photoCaption({ kind: 'same-day', photo: { url: 'https://example.com/x.jpg', name: rawName, uploadedBy: '', when: 'a year ago today' } }), 'A photo from our gallery');
+  assert.equal(photoCaption({ kind: 'none', photo: null }), '');
 });
 
 test('normalizeMoods handles the per-user and flat shapes', function () {

@@ -229,6 +229,17 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;');
 }
 
+// Short caption under the look-back photo. The stored filename is a
+// storage key (a timestamp plus an id), not a title, so it never
+// shows: just when the photo was added and who added it.
+export function photoCaption(picked) {
+  if (!picked || !picked.photo) return '';
+  const bits = [];
+  if (picked.kind !== 'same-day') bits.push(`from ${picked.photo.when}`);
+  if (picked.photo.uploadedBy) bits.push(picked.photo.uploadedBy);
+  return bits.length ? bits.join(' · ') : 'A photo from our gallery';
+}
+
 // Hub card wiring. Runs only when the card exists on the page.
 // Fetches moods and photos in parallel; on any failure it shows the
 // honest empty state instead of breaking the hub.
@@ -256,9 +267,7 @@ export function initOnThisDayCard() {
       parts.push(`<div style="margin-bottom:6px">${escapeHtml(mood.person)} felt ${escapeHtml(mood.emoji)} ${escapeHtml(mood.label)}${note}${when}</div>`);
     }
     if (picked.photo) {
-      const when = picked.kind === 'same-day' ? '' : ` <span style="color:#6a8292">· from ${escapeHtml(picked.photo.when)}</span>`;
-      const by = picked.photo.uploadedBy ? ` <span style="color:#6a8292">· ${escapeHtml(picked.photo.uploadedBy)}</span>` : '';
-      parts.push(`<a href="gallery.html" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;margin-top:8px"><img src="${escapeHtml(picked.photo.url)}" alt="${escapeHtml(picked.photo.name || 'A photo from our gallery')}" style="width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><span>${escapeHtml(picked.photo.name || 'A photo from our gallery')}${when}${by}</span></a>`);
+      parts.push(`<a href="gallery.html" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;margin-top:8px"><img src="${escapeHtml(picked.photo.url)}" alt="A photo from our gallery" style="width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><span>${escapeHtml(photoCaption(picked))}</span></a>`);
     }
     body.innerHTML = parts.join('');
   };
