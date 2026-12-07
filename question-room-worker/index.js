@@ -1001,6 +1001,55 @@ export class QuestionNightRoom {
         await this.ctx.storage.put('bathroomData', bathroom);
         await this.broadcastBathroom(bathroom, newEvents.length === 1 ? newEvents[0] : newEvents);
         return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, events: newEvents });
+      } else if (body.action === 'bathroom-edit-session') {
+        // Fix the times of one break already in our history (we tapped
+        // at the wrong time, or typed it wrong when adding it later).
+        // Only the person whose break it is can change it. A break
+        // with no start (or no return) only sends the time it has.
+        const user = body.user;
+        const hasStart = Boolean(body.startEventId);
+        const hasEnd = Boolean(body.endEventId);
+        const startAt = hasStart ? new Date(body.startAt || '') : null;
+        const returnAt = hasEnd && body.returnAt ? new Date(body.returnAt) : null;
+        const lowerBound = Date.now() - 10 * 365 * 24 * 60 * 60 * 1000;
+        const badTime = time => !time || Number.isNaN(time.getTime()) || time.getTime() > Date.now() + 5 * 60 * 1000 || time.getTime() < lowerBound;
+        if (!['Charlotte', 'Luke'].includes(user) || (hasStart && badTime(startAt)) || (hasEnd && badTime(returnAt)) || (hasStart && hasEnd && returnAt.getTime() <= startAt.getTime())) {
+          return Response.json({ error: 'Choose a valid time for when we left and, if known, when we got back.' }, { status: 400 });
+        }
+        const bathroom = await this.getBathroomData();
+        const startEvent = body.startEventId ? bathroom.events.find(event => event.id === body.startEventId) : null;
+        const endEvent = body.endEventId ? bathroom.events.find(event => event.id === body.endEventId) : null;
+        if (!startEvent && !endEvent) return Response.json({ error: 'That check-in is no longer in our history.' }, { status: 404 });
+        if ((startEvent && startEvent.user !== user) || (endEvent && endEvent.user !== user)) return Response.json({ error: 'You can only change your own check-in times.' }, { status: 403 });
+        if ((startEvent && startEvent.action !== 'start') || (endEvent && endEvent.action !== 'return')) return Response.json({ error: 'That check-in does not look like a break we can edit.' }, { status: 400 });
+        const clash = (action, time, skipId) => bathroom.events.some(event => event.id !== skipId && event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
+        if (startEvent && clash('start', startAt, startEvent.id)) return Response.json({ error: 'There is already a leaving time at that minute.' }, { status: 400 });
+        if (endEvent && returnAt && clash('return', returnAt, endEvent.id)) return Response.json({ error: 'There is already a return time at that minute.' }, { status: 400 });
+        const updated = [];
+        if (startEvent) {
+          // A start that moves to another day moves its leaderboard
+          // count with it; the all-time total does not change.
+          const oldDay = bathroomDayKey(startEvent.at);
+          const newDay = bathroomDayKey(startAt.toISOString());
+          if (oldDay !== newDay) {
+            bathroom.stats.daily[oldDay] ||= { Charlotte: 0, Luke: 0 };
+            bathroom.stats.daily[oldDay][user] = Math.max(0, (Number(bathroom.stats.daily[oldDay][user]) || 0) - 1);
+            bathroom.stats.daily[newDay] ||= { Charlotte: 0, Luke: 0 };
+            bathroom.stats.daily[newDay][user] = (Number(bathroom.stats.daily[newDay][user]) || 0) + 1;
+          }
+          if (bathroom.status[user]?.active && bathroom.status[user].startedAt === startEvent.at) bathroom.status[user].startedAt = startAt.toISOString();
+          startEvent.at = startAt.toISOString();
+          updated.push(startEvent);
+        }
+        if (endEvent && returnAt) {
+          if (!bathroom.status[user]?.active && bathroom.status[user]?.returnedAt === endEvent.at) bathroom.status[user].returnedAt = returnAt.toISOString();
+          endEvent.at = returnAt.toISOString();
+          updated.push(endEvent);
+        }
+        bathroom.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+        await this.ctx.storage.put('bathroomData', bathroom);
+        await this.broadcastBathroom(bathroom, updated.length === 1 ? updated[0] : updated);
+        return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, events: updated });
       } else if (body.action === 'bathroom-history') {
         const user = body.user;
         const action = body.eventAction === 'return' ? 'return' : body.eventAction === 'start' ? 'start' : '';

@@ -2,6 +2,8 @@
   const user = localStorage.getItem('charlotte-user') || '';
   const names = ['Charlotte', 'Luke'];
   const data = { status: {}, events: [], stats: { allTime: {}, daily: {}, baselineLimited: true } };
+  // Which history break is showing its fix-the-times form, if any.
+  let editingKey = null;
   const photos = {};
   const statusEl = document.getElementById('bathroomStatus');
   const escape = value => { const node = document.createElement('span'); node.textContent = value || ''; return node.innerHTML; };
@@ -125,7 +127,12 @@
       const summary = item.start ? `Stepped away at ${starting}` : `Return at ${ending} · start wasn’t logged`;
       const result = item.end ? `Back at ${ending}` : (data.status[name]?.active && item.start?.id === data.events.find(event => event.user === name && event.action === 'start')?.id) ? 'Break in progress' : item.returnMissing ? 'Return not recorded' : '';
       const later = item.start?.addedLater || item.end?.addedLater;
-      return `<article class="event"><img src="${escape(photos[name] || fallbackPhoto(name))}" alt=""><div class="event-copy"><p><strong>${escape(name)}</strong> · ${escape(summary)}</p><span>${escape(result)}${later ? ' · added later' : ''}</span></div></article>`;
+      const key = `${item.start?.id || ''}:${item.end?.id || ''}`;
+      if (editingKey === key) {
+        return `<article class="event"><img src="${escape(photos[name] || fallbackPhoto(name))}" alt=""><div class="event-copy"><form class="edit-break-form" data-start-id="${escape(item.start?.id || '')}" data-end-id="${escape(item.end?.id || '')}"><p><strong>${escape(name)}</strong> · fix the times</p><label>Stepped away<input type="datetime-local" name="startAt" value="${item.start ? localDateTimeValue(new Date(item.start.at)) : ''}" ${item.start ? '' : 'disabled'}></label>${item.start ? '' : '<span>Start wasn’t logged for this break.</span>'}<label>Got back<input type="datetime-local" name="returnAt" value="${item.end ? localDateTimeValue(new Date(item.end.at)) : ''}" ${item.end ? '' : 'disabled'}></label>${item.end ? '' : '<span>No return recorded yet — tap “I’m back now” above to record it.</span>'}<div class="bathroom-actions"><button class="button" type="submit">Save times</button><button class="button secondary" type="button" data-action="cancel-edit">Cancel</button></div><p class="later-status" role="status"></p></form></div></article>`;
+      }
+      const canEdit = item.user === user && (item.start || item.end);
+      return `<article class="event"><img src="${escape(photos[name] || fallbackPhoto(name))}" alt=""><div class="event-copy"><p><strong>${escape(name)}</strong> · ${escape(summary)}</p><span>${escape(result)}${later ? ' · added later' : ''}</span>${canEdit ? `<button class="button secondary" type="button" data-action="edit-break" data-edit-key="${escape(key)}">Edit times</button>` : ''}</div></article>`;
     }).join('')}</section>`).join('');
   }
 
@@ -227,8 +234,59 @@
     }
     const button = event.target.closest('[data-action]');
     if (!button || button.disabled) return;
+    if (button.dataset.action === 'edit-break') { editingKey = button.dataset.editKey || null; render(); return; }
+    if (button.dataset.action === 'cancel-edit') { editingKey = null; render(); return; }
     button.disabled = true;
     await saveCheckIn(button.dataset.action === 'start', button);
+  });
+
+  // Fix the times of one break already in our history.
+  async function saveBreakEdit(form) {
+    const startId = form.dataset.startId || '';
+    const endId = form.dataset.endId || '';
+    const startInput = form.elements.namedItem('startAt');
+    const returnInput = form.elements.namedItem('returnAt');
+    const message = form.querySelector('.later-status');
+    const startAt = startInput && !startInput.disabled && startInput.value ? new Date(startInput.value) : null;
+    const returnAt = returnInput && !returnInput.disabled && returnInput.value ? new Date(returnInput.value) : null;
+    const now = Date.now();
+    if (startId && (!startAt || Number.isNaN(startAt.getTime()))) { message.textContent = 'Choose when we stepped away.'; return; }
+    if (endId && (!returnAt || Number.isNaN(returnAt.getTime()))) { message.textContent = 'Choose when we got back.'; return; }
+    if (startAt && startAt.getTime() > now + 5 * 60 * 1000) { message.textContent = 'That time is still in the future.'; return; }
+    if (returnAt && returnAt.getTime() > now + 5 * 60 * 1000) { message.textContent = 'That time is still in the future.'; return; }
+    if (startAt && returnAt && returnAt.getTime() <= startAt.getTime()) { message.textContent = 'The return time needs to be after the leaving time.'; return; }
+    const saveButton = form.querySelector('button[type="submit"]');
+    saveButton.disabled = true;
+    message.textContent = 'Saving the new times…';
+    try {
+      const response = await fetch('/api/question-room', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'bathroom-edit-session', user, startEventId: startId, endEventId: endId, startAt: startAt?.toISOString() || '', returnAt: returnAt?.toISOString() || '' })
+      });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error || 'Could not save the new times.');
+      if (json.bathroom) { data.status = json.bathroom.status || data.status; data.stats = json.bathroom.stats || data.stats; }
+      if (Array.isArray(json.events)) {
+        for (const ev of json.events) {
+          const existing = data.events.find(entry => entry.id === ev.id);
+          if (existing) existing.at = ev.at;
+          else data.events = [ev, ...data.events];
+        }
+      }
+      editingKey = null;
+      render();
+      statusEl.textContent = 'Break times updated.';
+    } catch (error) {
+      message.textContent = error.message;
+      saveButton.disabled = false;
+    }
+  }
+
+  document.addEventListener('submit', event => {
+    const form = event.target.closest('.edit-break-form');
+    if (!form) return;
+    event.preventDefault();
+    saveBreakEdit(form);
   });
 
   const laterForm = document.getElementById('bathroomLaterForm');
@@ -280,7 +338,12 @@
         if (message.stats) data.stats = message.stats;
         const newEvents = Array.isArray(message.event) ? message.event : (message.event ? [message.event] : []);
         for (const ev of newEvents) {
-          if (ev && ev.id && !data.events.some(x => x.id === ev.id)) data.events = [ev, ...data.events];
+          if (!ev || !ev.id) continue;
+          // An edit keeps the same id with a new time, so update the
+          // saved entry instead of ignoring it as a duplicate.
+          const existing = data.events.find(entry => entry.id === ev.id);
+          if (existing) { existing.at = ev.at; if (ev.addedLater !== undefined) existing.addedLater = ev.addedLater; }
+          else data.events = [ev, ...data.events];
         }
         data.events = data.events.filter(e => e.id !== 'pending');
         render();
