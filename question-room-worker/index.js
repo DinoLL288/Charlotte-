@@ -15,6 +15,64 @@ function bathroomHasOpenBreak(events, user) {
   return open;
 }
 
+// --- Four in a Row (live two-player game) ---
+// One shared game for Luke & Charlotte. The board, the turn, the wins
+// tally and the disc colours all live in the room, so both phones see
+// the same game. The room is the referee: only the player whose turn
+// it is can drop a disc, and only each player can change their own
+// disc colour. The game has its own presence session (like question
+// night's 2000-01-02): a player is "online" while the game page is open.
+const FOUR_SESSION = '2000-01-03';
+const FOUR_ROWS = 6;
+const FOUR_COLS = 7;
+const FOUR_WIN_TOKENS = 5;
+const FOUR_DRAW_TOKENS = 1;
+
+function fourEmptyBoard() {
+  return Array.from({ length: FOUR_ROWS }, () => Array(FOUR_COLS).fill(null));
+}
+
+function fourLowestEmptyRow(board, col) {
+  for (let row = FOUR_ROWS - 1; row >= 0; row--) if (!board[row][col]) return row;
+  return -1;
+}
+
+function fourBoardFull(board) {
+  for (let col = 0; col < FOUR_COLS; col++) if (fourLowestEmptyRow(board, col) >= 0) return false;
+  return true;
+}
+
+function fourFindWinner(board) {
+  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  for (let row = 0; row < FOUR_ROWS; row++) {
+    for (let col = 0; col < FOUR_COLS; col++) {
+      const player = board[row][col];
+      if (!player) continue;
+      for (const [dr, dc] of dirs) {
+        const cells = [[row, col]];
+        let ok = true;
+        for (let step = 1; step < 4; step++) {
+          const r = row + dr * step, c = col + dc * step;
+          if (r < 0 || r >= FOUR_ROWS || c < 0 || c >= FOUR_COLS || board[r][c] !== player) { ok = false; break; }
+          cells.push([r, c]);
+        }
+        if (ok) return { player, cells };
+      }
+    }
+  }
+  return null;
+}
+
+function fourFreshGame(startingPlayer) {
+  return {
+    board: fourEmptyBoard(), current: startingPlayer, startingPlayer,
+    over: false, winner: null, winningCells: [], lastMove: null,
+    wins: { Luke: 0, Charlotte: 0 },
+    colours: { Luke: '#2a78a8', Charlotte: '#e56b9d' },
+    gameId: crypto.randomUUID(), moves: 0, updatedAt: new Date().toISOString()
+  };
+}
+
 const TRUTH_DARE_PROMPTS = {
   text: {
     truth: [
@@ -129,6 +187,12 @@ export class QuestionNightRoom {
 
     if (request.method === 'GET' && url.searchParams.get('view') === 'love-tasks') {
       return Response.json(await this.getLoveTasks(), { headers: { 'cache-control': 'no-store' } });
+    }
+
+    if (request.method === 'GET' && url.searchParams.get('view') === 'four-in-a-row') {
+      const state = await this.getFourInARowData();
+      const online = (await this.getState(FOUR_SESSION)).online;
+      return Response.json({ ...state, online }, { headers: { 'cache-control': 'no-store' } });
     }
 
     if (request.method === 'GET' && url.searchParams.get('view') === 'questions') {
@@ -455,6 +519,29 @@ export class QuestionNightRoom {
       const day = bathroomDayKey(event.at);
       bathroom.stats.daily[day] ||= { Charlotte: 0, Luke: 0 };
       bathroom.stats.daily[day][event.user] = (Number(bathroom.stats.daily[day][event.user]) || 0) + 1;
+    }
+  }
+
+  async getFourInARowData() {
+    const state = await this.ctx.storage.get('fourInARow');
+    if (state && Array.isArray(state.board) && state.board.length === FOUR_ROWS && Array.isArray(state.board[0])) {
+      state.wins ||= { Luke: 0, Charlotte: 0 };
+      state.colours ||= { Luke: '#2a78a8', Charlotte: '#e56b9d' };
+      state.winningCells ||= [];
+      return state;
+    }
+    const fresh = fourFreshGame('Luke');
+    await this.ctx.storage.put('fourInARow', fresh);
+    return fresh;
+  }
+
+  async broadcastFourInARow(state) {
+    const message = JSON.stringify({ type: 'four-in-a-row', state });
+    for (const socket of this.ctx.getWebSockets()) {
+      const attachment = socket.deserializeAttachment();
+      if (attachment && attachment.sessionDate === FOUR_SESSION) {
+        try { socket.send(message); } catch { /* closed socket */ }
+      }
     }
   }
 
@@ -1066,6 +1153,83 @@ export class QuestionNightRoom {
         await this.ctx.storage.put('bathroomData', bathroom);
         await this.broadcastBathroom(bathroom, newEvent);
         return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, event: newEvent });
+      } else if (body.action === 'four-in-a-row-move') {
+        // Drop a disc. The room is the referee: the game must be live,
+        // it must be your turn, and the column must have room.
+        const user = body.user;
+        const col = Number(body.col);
+        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
+        if (!Number.isInteger(col) || col < 0 || col >= FOUR_COLS) return Response.json({ error: 'Pick a column from 1 to 7.' }, { status: 400 });
+        const state = await this.getFourInARowData();
+        if (state.over) return Response.json({ error: 'That game is over — tap Play again for a rematch.' }, { status: 400 });
+        if (state.current !== user) return Response.json({ error: `It's ${state.current}'s turn — wait for them to drop.` }, { status: 400 });
+        const row = fourLowestEmptyRow(state.board, col);
+        if (row < 0) return Response.json({ error: 'That column is full — pick another one.' }, { status: 400 });
+        state.board[row][col] = user;
+        state.moves += 1;
+        state.lastMove = { row, col, player: user };
+        state.updatedAt = new Date().toISOString();
+        let tokens = null;
+        const winner = fourFindWinner(state.board);
+        if (winner) {
+          state.over = true;
+          state.winner = winner.player;
+          state.winningCells = winner.cells;
+          state.wins[winner.player] = (Number(state.wins[winner.player]) || 0) + 1;
+          const playful = await this.getPlayfulState();
+          playful.tokens[winner.player] = (Number(playful.tokens[winner.player]) || 0) + FOUR_WIN_TOKENS;
+          await this.ctx.storage.put('playfulState', playful);
+          tokens = playful.tokens;
+        } else if (fourBoardFull(state.board)) {
+          state.over = true;
+          state.winner = null;
+          const playful = await this.getPlayfulState();
+          playful.tokens[user] = (Number(playful.tokens[user]) || 0) + FOUR_DRAW_TOKENS;
+          await this.ctx.storage.put('playfulState', playful);
+          tokens = playful.tokens;
+        } else {
+          state.current = user === 'Luke' ? 'Charlotte' : 'Luke';
+        }
+        await this.ctx.storage.put('fourInARow', state);
+        await this.broadcastFourInARow(state);
+        return Response.json({ ok: true, state, tokens });
+      } else if (body.action === 'four-in-a-row-new') {
+        // Start a fresh game. Allowed when the last game is over, when
+        // no disc has been dropped yet, or when the other player is not
+        // online — so a live game can never be wiped from under them.
+        const user = body.user;
+        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
+        const state = await this.getFourInARowData();
+        const other = user === 'Luke' ? 'Charlotte' : 'Luke';
+        const online = (await this.getState(FOUR_SESSION)).online;
+        if (!state.over && state.moves > 0 && online.includes(other)) return Response.json({ error: `${other} is here and this game is still going — finish it first.` }, { status: 400 });
+        const next = fourFreshGame(state.startingPlayer === 'Luke' ? 'Charlotte' : 'Luke');
+        next.wins = state.wins;
+        next.colours = state.colours;
+        await this.ctx.storage.put('fourInARow', next);
+        await this.broadcastFourInARow(next);
+        return Response.json({ ok: true, state: next });
+      } else if (body.action === 'four-in-a-row-colour') {
+        // Change your own disc colour only — never the other player's.
+        const user = body.user;
+        const colour = String(body.colour || '');
+        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
+        if (!/^#[0-9a-fA-F]{6}$/.test(colour)) return Response.json({ error: 'Pick a valid disc colour.' }, { status: 400 });
+        const state = await this.getFourInARowData();
+        state.colours[user] = colour;
+        state.updatedAt = new Date().toISOString();
+        await this.ctx.storage.put('fourInARow', state);
+        await this.broadcastFourInARow(state);
+        return Response.json({ ok: true, state });
+      } else if (body.action === 'four-in-a-row-reset-tally') {
+        const user = body.user;
+        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
+        const state = await this.getFourInARowData();
+        state.wins = { Luke: 0, Charlotte: 0 };
+        state.updatedAt = new Date().toISOString();
+        await this.ctx.storage.put('fourInARow', state);
+        await this.broadcastFourInARow(state);
+        return Response.json({ ok: true, state });
       } else if (body.action === 'configure') {
         const day = Number(body.day);
         if (!Number.isInteger(day) || day < 0 || day > 6 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.openTime || ''))) return Response.json({ error: 'Choose a valid opening day and time' }, { status: 400 });
