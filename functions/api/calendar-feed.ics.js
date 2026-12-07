@@ -66,11 +66,19 @@ export async function onRequestGet({ request, env }) {
           } else {
             endTotal = startTotal + 60;
           }
-          const endDate = new Date(date + 'T00:00:00Z'); endDate.setUTCMinutes(endTotal);
-          const endLocal = endDate.toISOString().slice(0, 10).replace(/-/g, '') + 'T' + endDate.toISOString().slice(11, 16).replace(':', '') + '00';
-          const startLocal = date.replace(/-/g, '') + 'T' + event.startTime.replace(':', '') + '00';
+          // Site times are Australia/Perth wall times (UTC+08:00, no DST).
+          // Emit absolute UTC times: a floating DTSTART like 20261204T160000
+          // was imported by Google into a UTC calendar as 16:00 UTC, so it
+          // showed as midnight in Perth. Subtracting 8 hours keeps the
+          // instant the same everywhere, and rolls overnight ends to the
+          // next day automatically.
+          const toUtcIcs = totalMinutes => {
+            const instant = new Date(date + 'T00:00:00Z');
+            instant.setUTCMinutes(totalMinutes - 8 * 60);
+            return instant.toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
+          };
           const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-          lines.push('BEGIN:VEVENT', `UID:${uid}@project-lover-boy`, `DTSTAMP:${stamp}`, `DTSTART:${startLocal}`, `DTEND:${endLocal}`, `SUMMARY:${escapeIcs(title)}`);
+          lines.push('BEGIN:VEVENT', `UID:${uid}@project-lover-boy`, `DTSTAMP:${stamp}`, `DTSTART:${toUtcIcs(startTotal)}`, `DTEND:${toUtcIcs(endTotal)}`, `SUMMARY:${escapeIcs(title)}`);
           if (details) lines.push(`DESCRIPTION:${escapeIcs(details)}`);
           lines.push('END:VEVENT');
         } else addAllDay(lines, uid, date, title, details);
