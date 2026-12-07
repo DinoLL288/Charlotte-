@@ -73,6 +73,39 @@ function fourFreshGame(startingPlayer) {
   };
 }
 
+// --- Our Word (live shared daily word) ---
+// One five-letter word a day, the same for both of them. Each player
+// guesses on their own board, but their guesses and results live here
+// so the other phone sees them live ("Charlotte got it in 3").
+// The room is the record, not the referee for the word itself: the
+// page holds the word lists and scores each guess, then reports the
+// guess and its result. The room enforces the parts it can — only
+// your own guesses, at most six, only while you are still playing,
+// and a win or loss counts toward your streak exactly once.
+const WORD_SESSION = '2000-01-04';
+
+function ourWordEmptyPlayer() {
+  return { guesses: [], status: 'playing' };
+}
+
+function ourWordEmptyStreak() {
+  return { current: 0, best: 0, lastWonDate: null };
+}
+
+function ourWordRecordWin(streak, dateKey) {
+  const next = { current: streak.current, best: streak.best, lastWonDate: streak.lastWonDate };
+  if (next.lastWonDate === dateKey) return next; // already counted today
+  const yesterday = bathroomDayKey(new Date(Date.now() - 86400000));
+  next.current = next.lastWonDate === yesterday ? next.current + 1 : 1;
+  next.best = Math.max(next.best, next.current);
+  next.lastWonDate = dateKey;
+  return next;
+}
+
+function ourWordRecordLoss(streak) {
+  return { current: 0, best: streak.best, lastWonDate: streak.lastWonDate };
+}
+
 const TRUTH_DARE_PROMPTS = {
   text: {
     truth: [
@@ -193,6 +226,12 @@ export class QuestionNightRoom {
       const state = await this.getFourInARowData();
       const online = (await this.getState(FOUR_SESSION)).online;
       return Response.json({ ...state, online }, { headers: { 'cache-control': 'no-store' } });
+    }
+
+    if (request.method === 'GET' && url.searchParams.get('view') === 'our-word') {
+      const data = await this.getOurWordData();
+      const online = (await this.getState(WORD_SESSION)).online;
+      return Response.json({ ...data, online }, { headers: { 'cache-control': 'no-store' } });
     }
 
     if (request.method === 'GET' && url.searchParams.get('view') === 'questions') {
@@ -540,6 +579,37 @@ export class QuestionNightRoom {
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = socket.deserializeAttachment();
       if (attachment && attachment.sessionDate === FOUR_SESSION) {
+        try { socket.send(message); } catch { /* closed socket */ }
+      }
+    }
+  }
+
+  async getOurWordData() {
+    const today = bathroomDayKey(new Date());
+    let data = await this.ctx.storage.get('ourWord');
+    if (!data || data.date !== today) {
+      data = {
+        date: today,
+        players: { Luke: ourWordEmptyPlayer(), Charlotte: ourWordEmptyPlayer() }
+      };
+      await this.ctx.storage.put('ourWord', data);
+    }
+    const streaks = await this.ctx.storage.get('ourWordStreaks') || {};
+    return {
+      date: data.date,
+      players: data.players,
+      streaks: {
+        Luke: { ...ourWordEmptyStreak(), ...(streaks.Luke || {}) },
+        Charlotte: { ...ourWordEmptyStreak(), ...(streaks.Charlotte || {}) }
+      }
+    };
+  }
+
+  async broadcastOurWord(data) {
+    const message = JSON.stringify({ type: 'our-word', ...data });
+    for (const socket of this.ctx.getWebSockets()) {
+      const attachment = socket.deserializeAttachment();
+      if (attachment && attachment.sessionDate === WORD_SESSION) {
         try { socket.send(message); } catch { /* closed socket */ }
       }
     }
@@ -1230,6 +1300,38 @@ export class QuestionNightRoom {
         await this.ctx.storage.put('fourInARow', state);
         await this.broadcastFourInARow(state);
         return Response.json({ ok: true, state });
+      } else if (body.action === 'our-word-guess') {
+        // Save one of your own guesses for today, with the result your
+        // page scored for it. Only your own slot, at most six guesses,
+        // only while you are still playing — and a win or loss moves
+        // your streak exactly once, when it happens.
+        const user = body.user;
+        const guess = String(body.guess || '').toLowerCase();
+        const status = body.status === 'won' || body.status === 'lost' ? body.status : 'playing';
+        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
+        if (!/^[a-z]{5}$/.test(guess)) return Response.json({ error: 'Guesses are five letters.' }, { status: 400 });
+        const today = bathroomDayKey(new Date());
+        let data = await this.ctx.storage.get('ourWord');
+        if (!data || data.date !== today) {
+          data = { date: today, players: { Luke: ourWordEmptyPlayer(), Charlotte: ourWordEmptyPlayer() } };
+        }
+        const player = data.players[user];
+        if (player.status !== 'playing') return Response.json({ error: 'You have already finished today’s word.' }, { status: 400 });
+        if (player.guesses.length >= 6) return Response.json({ error: 'That was your sixth guess — today’s word is done.' }, { status: 400 });
+        if (player.guesses.includes(guess)) return Response.json({ error: 'That guess is already on the board.' }, { status: 400 });
+        if (status === 'lost' && player.guesses.length + 1 < 6) return Response.json({ error: 'That word is not lost yet — keep guessing.' }, { status: 400 });
+        player.guesses.push(guess);
+        if (status !== 'playing') {
+          player.status = status;
+          const streaks = await this.ctx.storage.get('ourWordStreaks') || {};
+          const streak = { ...ourWordEmptyStreak(), ...(streaks[user] || {}) };
+          streaks[user] = status === 'won' ? ourWordRecordWin(streak, today) : ourWordRecordLoss(streak);
+          await this.ctx.storage.put('ourWordStreaks', streaks);
+        }
+        await this.ctx.storage.put('ourWord', data);
+        const view = await this.getOurWordData();
+        await this.broadcastOurWord(view);
+        return Response.json({ ok: true, ...view });
       } else if (body.action === 'configure') {
         const day = Number(body.day);
         if (!Number.isInteger(day) || day < 0 || day > 6 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.openTime || ''))) return Response.json({ error: 'Choose a valid opening day and time' }, { status: 400 });
