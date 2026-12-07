@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d2c44">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Charlotte">
+  <script src="assets/js/site-shell-guard.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Reasons Jar</title>
+  <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
+  <link rel="stylesheet" href="assets/css/theme.css?v=2">
+  <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
+  <style>
+    body { margin: 0; min-height: 100vh; font-family: var(--font-body); background: linear-gradient(160deg, #eaf7ff, #c3e6fb 42%, #8ecbeb 100%); color: #10344f; }
+    .top-bar { position: fixed; top: 12px; left: 12px; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; }
+    .button { padding: 8px 14px; border-radius: 999px; background: #123a58; color: #fff; text-decoration: none; font-weight: 700; font-size: .85rem; border: 0; cursor: pointer; }
+    .button.secondary { background: rgba(255,255,255,.85); color: #123a58; }
+    .hero { padding: 78px 20px 30px; text-align: center; color: #fff; background: linear-gradient(160deg, #0d2c44, #2a78a8); }
+    .hero .eyebrow { color: #ecd7a0; font-size: 1rem; font-family: var(--font-display); font-style: italic; }
+    .hero h1 { margin: 10px 0 8px; font-size: clamp(2rem, 7vw, 3.2rem); font-weight: 400; }
+    .hero p { margin: 0 auto; max-width: 52ch; color: #e6f3fc; line-height: 1.6; }
+    .shell { width: min(620px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 80px; }
+    .panel { padding: clamp(20px, 5vw, 28px); border-radius: 22px; background: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 50px rgba(20,63,95,.13); text-align: center; }
+    .panel h2 { margin: 0; color: #123a58; font-size: 1.5rem; }
+    .intro { margin: 8px 0 18px; color: #5c7c93; line-height: 1.5; }
+    .today-banner { margin: 0 0 18px; padding: 12px 16px; border-radius: 14px; background: #fff7df; border: 1px solid #e9d9b4; color: #73591f; line-height: 1.5; }
+    .today-banner strong { display: block; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+    .jar-wrap { width: min(260px, 80%); margin: 6px auto 4px; cursor: pointer; }
+    .jar-lid { width: 56%; height: 22px; margin: 0 auto; border-radius: 10px 10px 4px 4px; background: linear-gradient(180deg, #c9a24a, #a9853a); box-shadow: inset 0 2px 0 rgba(255,255,255,.35); }
+    .jar-body { position: relative; height: 210px; margin-top: -2px; border: 4px solid #bcd8e6; border-top: 0; border-radius: 12px 12px 46px 46px; background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(214,238,250,.85)); overflow: hidden; }
+    .jar-body .slip { position: absolute; width: 52px; height: 16px; border-radius: 3px; background: #fffdf5; border: 1px solid #e9d9b4; box-shadow: 0 2px 4px rgba(20,63,95,.12); }
+    .jar-body .slip:nth-child(1) { left: 12%; bottom: 14px; transform: rotate(-8deg); }
+    .jar-body .slip:nth-child(2) { left: 34%; bottom: 8px; transform: rotate(5deg); background: #ffeef5; }
+    .jar-body .slip:nth-child(3) { left: 58%; bottom: 16px; transform: rotate(-4deg); }
+    .jar-body .slip:nth-child(4) { left: 24%; bottom: 40px; transform: rotate(10deg); background: #eef7ff; }
+    .jar-body .slip:nth-child(5) { left: 48%; bottom: 44px; transform: rotate(-10deg); background: #fff7df; }
+    .jar-body .slip:nth-child(6) { left: 66%; bottom: 40px; transform: rotate(7deg); }
+    .jar-body .slip:nth-child(7) { left: 16%; bottom: 68px; transform: rotate(-5deg); background: #ffeef5; }
+    .jar-body .slip:nth-child(8) { left: 40%; bottom: 72px; transform: rotate(9deg); }
+    .jar-body .slip:nth-child(9) { left: 60%; bottom: 70px; transform: rotate(-7deg); background: #eef7ff; }
+    .jar-body .slip:nth-child(10) { left: 30%; bottom: 98px; transform: rotate(4deg); background: #fff7df; }
+    .jar-body .slip:nth-child(11) { left: 52%; bottom: 100px; transform: rotate(-9deg); }
+    .jar-body .slip:nth-child(12) { left: 40%; bottom: 126px; transform: rotate(6deg); background: #ffeef5; }
+    .jar-hint { margin: 8px 0 0; color: #5c7c93; font-size: .9rem; }
+    .status { min-height: 1.4em; margin: 16px 0 0; color: #73591f; font-weight: 700; }
+    .btn { border: 1px solid #143f5f; border-radius: 999px; padding: 12px 26px; color: #fff; background: #143f5f; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 16px; touch-action: manipulation; }
+    .btn:disabled { opacity: .5; cursor: wait; }
+    .btn.secondary { color: #315d78; background: #eef7fb; border-color: #cddfe8; }
+    .btn.small { padding: 8px 18px; font-size: .9rem; margin-top: 10px; }
+    .slip-card { margin-top: 18px; padding: 20px 18px; border-radius: 16px; background: #fffdf5; border: 1px solid #e9d9b4; box-shadow: 0 10px 26px rgba(20,63,95,.14); }
+    .slip-card.pop { animation: slipPop .45s ease; }
+    @keyframes slipPop { from { transform: translateY(-14px) scale(.96); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+    .slip-card .slip-emoji { font-size: 2rem; }
+    .slip-card p { margin: 8px 0 0; color: #123a58; font-size: 1.25rem; line-height: 1.5; font-family: var(--font-display); font-style: italic; }
+    .reason-count { margin: 14px 0 0; color: #5c7c93; font-size: .9rem; }
+    .add-reason { margin-top: 24px; padding-top: 18px; border-top: 1px dashed #c3d8e4; text-align: left; }
+    .add-reason h3 { margin: 0 0 4px; color: #123a58; font-size: 1.1rem; text-align: center; }
+    .add-reason p { margin: 0 0 12px; color: #5c7c93; font-size: .9rem; text-align: center; }
+    .add-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .add-row input[type="text"] { flex: 1 1 200px; max-width: 320px; padding: 10px 14px; border: 1px solid #c8dceb; border-radius: 12px; font: inherit; font-size: 1rem; }
+    .custom-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .custom-list li { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-radius: 999px; background: #eef7fb; border: 1px solid #cddfe8; color: #315d78; font-size: .9rem; font-weight: 700; }
+    .remove-reason { border: 0; background: #d5e3ec; color: #315d78; width: 22px; height: 22px; border-radius: 50%; font: inherit; font-weight: 700; line-height: 1; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <a class="button" href="index.html">← Back to hub</a>
+    <a class="button secondary" href="games.html">All games</a>
+  </div>
+  <header class="hero">
+    <p class="eyebrow">Little reminders</p>
+    <h1>Reasons Jar 🫙</h1>
+    <p>A jar full of reasons why. Pull one out whenever you need a reminder — on a bad day, a good day, or just because.</p>
+  </header>
+  <main class="shell">
+    <div class="panel">
+      <div class="today-banner">
+        <strong>💕 Today&rsquo;s reason — the same for both of you</strong>
+        <span id="todayReason"></span>
+      </div>
+      <h2>What&rsquo;s in the jar?</h2>
+      <p class="intro">Thirty little reasons, folded up and waiting. Tap the jar or the button to pull one out.</p>
+      <div class="jar-wrap" id="reasonJar" role="button" tabindex="0" aria-label="Pull a reason from the jar">
+        <div class="jar-lid" aria-hidden="true"></div>
+        <div class="jar-body" aria-hidden="true">
+          <div class="slip"></div><div class="slip"></div><div class="slip"></div><div class="slip"></div><div class="slip"></div><div class="slip"></div><div class="slip"></div><div class="slip"></div><div class="slip"></div><div class="slip"></div><div class="slip"></div><div class="slip"></div>
+        </div>
+      </div>
+      <p class="jar-hint">Tap the jar 👆</p>
+      <div class="status" id="jarStatus" aria-live="polite">Tap the jar and see what you get. 🫙</div>
+      <button class="btn" id="pullBtn" type="button">Pull a reason 🫙</button>
+      <button class="btn secondary" id="againBtn" type="button" hidden>Pull another</button>
+      <div class="slip-card" id="reasonSlip" aria-live="polite" hidden>
+        <div class="slip-emoji" aria-hidden="true">💌</div>
+        <p id="slipText"></p>
+      </div>
+      <p class="reason-count" id="reasonCount"></p>
+      <div class="add-reason">
+        <h3>Add your own reason 💡</h3>
+        <p>Got a reason of your own? Fold it up and drop it in — it stays on this device.</p>
+        <div class="add-row">
+          <input type="text" id="customReasonInput" maxlength="120" placeholder="e.g. The way you hum while you cook" aria-label="Your reason">
+          <button class="btn small" id="addReasonBtn" type="button">Add to jar</button>
+        </div>
+        <ul class="custom-list" id="customReasons"></ul>
+      </div>
+    </div>
+  </main>
+  <script src="assets/js/avatar.js?v=2"></script>
+  <script type="module" src="assets/js/reasons-jar.js?v=1"></script>
+  <script defer src="assets/js/stickers-overlay.js?v=2"></script>
+</body>
+</html>
