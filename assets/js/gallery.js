@@ -4,7 +4,7 @@ import {
   clearGooglePhotosToken,
 } from './google-photos-token.js';
 import { askStickerStyle, makePhotoSticker, warmCutoutTool } from './photo-stickers.js?v=3';
-import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls } from './gallery-load.js?v=4';
+import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls, buildUploadedPhotoEntries } from './gallery-load.js?v=5';
 
 const form = document.getElementById('uploadForm');
 const input = document.getElementById('photoInput');
@@ -701,7 +701,30 @@ form.addEventListener('submit', async event => {
     const registered = await registerResponse.json();
     if (!registerResponse.ok) throw new Error(registered.error || 'Google Photos saved the image, but our gallery could not index it. Refresh before retrying the upload.');
     status.textContent = 'Memory saved to Google Photos and our gallery ✨'; form.reset(); filename.textContent = 'No photo selected yet';
-    await loadLibrary();
+    // Just add this photo to the grid: Google already gave us its
+    // image address, so the tile shows straight away and nothing else
+    // has to load again. Only fall back to a full reload if Google
+    // did not return an address for it.
+    if (registered.photoId && item.baseUrl) {
+      photos.unshift(...buildUploadedPhotoEntries({
+        photoId: registered.photoId,
+        mediaItemId: item.id,
+        baseUrl: item.baseUrl,
+        fileName: file.name,
+        size: file.size,
+        contentType: type,
+        uploadedBy: localStorage.getItem('charlotte-user') || 'Unknown',
+        uploadedAt: new Date().toISOString(),
+        width: item.mediaMetadata?.width,
+        height: item.mediaMetadata?.height,
+        albums: selected
+      }));
+      photos.sort((a, b) => String(b.uploadedAt || '').localeCompare(String(a.uploadedAt || '')));
+      render();
+      updateStorageUsage();
+    } else {
+      await loadLibrary();
+    }
   } catch (error) {
     status.textContent = error.message;
   }

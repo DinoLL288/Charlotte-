@@ -57,6 +57,34 @@ export function markPhotosWithoutUrlsGone(photos) {
   return marked;
 }
 
+// Build the gallery entries for a photo that was just uploaded, from
+// the details already in hand — no library reload needed. Mirrors the
+// shape the server's photo list returns (see expandPhotos): one entry
+// per album, with the image address Google already gave us for this
+// photo, so its tile shows straight away and nothing else on the page
+// has to load again.
+export function buildUploadedPhotoEntries({ photoId, mediaItemId, baseUrl, fileName, size, contentType, uploadedBy, uploadedAt, width, height, albums }) {
+  const name = String(fileName || 'memory').replace(/[\\/\u0000-\u001f]/g, '').trim().slice(0, 160) || 'memory';
+  const list = Array.isArray(albums) ? albums : [];
+  return list.map(album => ({
+    id: photoId,
+    path: `${photoId}::${album}`,
+    name,
+    album,
+    albums: [...list],
+    uploadedBy: uploadedBy || 'Unknown',
+    uploadedAt: uploadedAt || new Date().toISOString(),
+    caption: '',
+    width: Number(width) || null,
+    height: Number(height) || null,
+    size,
+    provider: 'google-photos',
+    mediaItemId: mediaItemId || '',
+    url: baseUrl ? `${baseUrl}=w400-h400` : '',
+    fullUrl: baseUrl ? `${baseUrl}=d` : ''
+  }));
+}
+
 // Resolve Google Photos URLs for the given photos via
 // mediaItems:batchGet (50 at a time), setting each copy's url/fullUrl
 // from the media item's baseUrl. Throws an Error carrying a `status`

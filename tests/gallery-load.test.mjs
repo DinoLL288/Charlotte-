@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls, VISIBLE_FIRST_COUNT } from '../assets/js/gallery-load.js';
+import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls, buildUploadedPhotoEntries, VISIBLE_FIRST_COUNT } from '../assets/js/gallery-load.js';
 
 function fakeResponse(body, { ok = true, status = 200 } = {}) {
   return { ok, status, json: async () => body };
@@ -179,4 +179,49 @@ test('resolveGooglePhotoUrls marks a deleted photo gone so its tile stops loadin
   assert.equal(photos[1].url, '', 'a gone photo gets no url');
   assert.equal(photos[2].gone, undefined, 'a permission-denied photo is not deletion — it keeps waiting');
   assert.equal(photos[3].gone, true, 'a result with no media item and no status is gone');
+});
+
+test('buildUploadedPhotoEntries makes one entry per album with the photo already showing', function () {
+  const entries = buildUploadedPhotoEntries({
+    photoId: 'photo-9',
+    mediaItemId: 'google-9',
+    baseUrl: 'https://example.invalid/photo-9',
+    fileName: 'beach day.jpg',
+    size: 123456,
+    contentType: 'image/jpeg',
+    uploadedBy: 'Luke',
+    uploadedAt: '2026-12-07T10:00:00.000Z',
+    width: '4032',
+    height: '3024',
+    albums: ['General', 'Summer']
+  });
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].path, 'photo-9::General');
+  assert.equal(entries[1].path, 'photo-9::Summer');
+  assert.equal(entries[0].album, 'General');
+  assert.equal(entries[0].provider, 'google-photos');
+  assert.equal(entries[0].mediaItemId, 'google-9');
+  assert.equal(entries[0].url, 'https://example.invalid/photo-9=w400-h400');
+  assert.equal(entries[0].fullUrl, 'https://example.invalid/photo-9=d');
+  assert.equal(entries[0].width, 4032);
+  assert.equal(entries[0].height, 3024);
+  assert.equal(entries[0].uploadedBy, 'Luke');
+});
+
+test('buildUploadedPhotoEntries cleans the file name the same way the server does', function () {
+  const entries = buildUploadedPhotoEntries({
+    photoId: 'photo-10',
+    mediaItemId: 'google-10',
+    baseUrl: 'https://example.invalid/photo-10',
+    fileName: '  my\\photo.jpg  ',
+    size: 100,
+    contentType: 'image/jpeg',
+    uploadedBy: 'Charlotte',
+    uploadedAt: '2026-12-07T10:00:00.000Z',
+    width: null,
+    height: null,
+    albums: ['General']
+  });
+  assert.equal(entries[0].name, 'myphoto.jpg');
+  assert.equal(entries[0].width, null);
 });
