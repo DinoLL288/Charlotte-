@@ -8,6 +8,7 @@ export const MAX_GUESSES = 6;
 export const WIN_TOKENS = 5;
 export const STATE_KEY = 'our-word-state';
 export const STREAK_KEY = 'our-word-streak';
+export const LIVE_SESSION = '2000-01-04';
 
 // The daily answers: common, clean, guessable five-letter words.
 export const ANSWERS = [
@@ -435,6 +436,16 @@ if (typeof document !== 'undefined') {
     var tiles = [];
     var keys = {};
 
+    // Live sharing: each player's guesses for today live in the room,
+    // so the other phone sees them as they happen. If the room has not
+    // been updated with the live game yet, the page keeps today's
+    // on-this-device game and the other player's progress stays hidden.
+    var live = false;
+    var livePlayers = {};
+    var online = [];
+    var wordSocket = null, wordPingTimer = null, wordReconnectTimer = null;
+    var theirEl = document.getElementById('wordTheirProgress');
+
     function updateTokenCount() {
       if (tokenEl) tokenEl.textContent = tokenBalance;
     }
@@ -474,6 +485,107 @@ if (typeof document !== 'undefined') {
     function renderStreak() {
       if (streakEl) streakEl.textContent = streak.current;
       if (bestEl) bestEl.textContent = streak.best;
+    }
+
+    // How the other player is doing today, live. Only shows while the
+    // room is sharing the game.
+    function renderTheirProgress() {
+      if (!theirEl) return;
+      if (!live) { theirEl.textContent = ''; return; }
+      var other = user === 'Luke' ? 'Charlotte' : 'Luke';
+      var theirs = livePlayers[other];
+      if (!theirs) { theirEl.textContent = ''; return; }
+      var onlineNow = online.indexOf(other) >= 0;
+      var suffix = onlineNow ? ' · online now' : '';
+      if (theirs.status === 'won') theirEl.textContent = other + ' got it in ' + theirs.guesses.length + ' 🎉' + suffix;
+      else if (theirs.status === 'lost') theirEl.textContent = other + ' didn’t get today’s word.' + suffix;
+      else if (theirs.guesses.length > 0) theirEl.textContent = other + ' has ' + theirs.guesses.length + (theirs.guesses.length === 1 ? ' guess' : ' guesses') + ' so far.' + suffix;
+      else theirEl.textContent = onlineNow ? other + ' is here — they haven’t guessed yet.' : other + ' hasn’t played today yet.';
+    }
+
+    // Clear every tile and key, then paint today's saved guesses again.
+    function repaintBoard() {
+      for (var r = 0; r < MAX_GUESSES; r++) {
+        for (var c = 0; c < WORD_LENGTH; c++) {
+          var tile = tiles[r][c];
+          tile.textContent = '';
+          tile.classList.remove('correct', 'present', 'absent', 'filled');
+        }
+      }
+      Object.keys(keys).forEach(function (letter) {
+        keys[letter].classList.remove('correct', 'present', 'absent');
+      });
+      state.guesses.forEach(function (guess, i) { paintRow(i, guess); });
+      paintCurrentRow();
+    }
+
+    // Take the room's shared game as the truth: our guesses and streak,
+    // and the other player's progress.
+    function applyServerWord(data) {
+      if (!data || !data.players) return;
+      livePlayers = data.players;
+      if (data.streaks && data.streaks[user]) {
+        streak = {
+          current: Number(data.streaks[user].current) || 0,
+          best: Number(data.streaks[user].best) || 0,
+          lastWonDate: typeof data.streaks[user].lastWonDate === 'string' ? data.streaks[user].lastWonDate : null
+        };
+        renderStreak();
+      }
+      var mine = livePlayers[user] || { guesses: [], status: 'playing' };
+      if (JSON.stringify(mine.guesses) !== JSON.stringify(state.guesses) || mine.status !== state.status) {
+        state = { date: dateKey, guesses: mine.guesses.slice(), status: mine.status };
+        current = '';
+        repaintBoard();
+        over = state.status !== 'playing';
+        if (state.status === 'won') {
+          if (statusEl) statusEl.textContent = 'Already solved today in ' + state.guesses.length + ' — come back tomorrow for a new word.';
+          showShare();
+        } else if (state.status === 'lost') {
+          if (statusEl) statusEl.textContent = 'Today’s word was ' + answer.toUpperCase() + '. Come back tomorrow for a new one.';
+          showShare();
+        }
+      }
+      renderTheirProgress();
+    }
+
+    async function loadLiveState() {
+      try {
+        var response = await fetch('/api/question-room?view=our-word', { cache: 'no-store' });
+        var json = await response.json();
+        if (!response.ok) throw new Error(json.error || 'Live game unavailable');
+        live = true;
+        online = Array.isArray(json.online) ? json.online : [];
+        applyServerWord(json);
+        connectWord();
+      } catch (error) {
+        // The room has not been updated yet: keep today's
+        // on-this-device game, with no live progress shown.
+        live = false;
+      }
+    }
+
+    function connectWord() {
+      var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      wordSocket = new WebSocket(protocol + '//' + location.host + '/api/question-room?user=' + encodeURIComponent(user) + '&sessionDate=' + LIVE_SESSION);
+      wordSocket.onmessage = function (event) {
+        var message;
+        try { message = JSON.parse(event.data); } catch (e) { return; }
+        if (message.type === 'our-word') {
+          applyServerWord(message);
+        } else if (message.type === 'state' && message.sessionDate === LIVE_SESSION && Array.isArray(message.online)) {
+          online = message.online;
+          renderTheirProgress();
+        }
+      };
+      wordSocket.onopen = function () {
+        clearTimeout(wordReconnectTimer);
+        wordPingTimer = setInterval(function () { if (wordSocket.readyState === WebSocket.OPEN) wordSocket.send(JSON.stringify({ type: 'ping' })); }, 25000);
+      };
+      wordSocket.onclose = function () {
+        clearInterval(wordPingTimer);
+        wordReconnectTimer = setTimeout(connectWord, 2500);
+      };
     }
 
     // Build the 6x5 board.
@@ -582,25 +694,32 @@ if (typeof document !== 'undefined') {
       over = true;
       if (won) {
         state.status = 'won';
-        streak = recordWin(streak, dateKey);
-        saveStreak(localStorage, streak);
+        // Live: the room already moved the streak when the winning
+        // guess landed. Local: keep today's on-device streak.
+        if (!live) {
+          streak = recordWin(streak, dateKey);
+          saveStreak(localStorage, streak);
+        }
         renderStreak();
         addTokens(WIN_TOKENS);
         launchConfetti();
         if (statusEl) statusEl.textContent = 'You got it in ' + state.guesses.length + ' — +' + WIN_TOKENS + ' tokens! 🎉 Same word for both of you today, so go compare.';
       } else {
         state.status = 'lost';
-        streak = recordLoss(streak);
-        saveStreak(localStorage, streak);
+        if (!live) {
+          streak = recordLoss(streak);
+          saveStreak(localStorage, streak);
+        }
         renderStreak();
         if (statusEl) statusEl.textContent = 'Out of guesses — today\'s word was ' + answer.toUpperCase() + '. Come back tomorrow for a new one.';
       }
-      saveState(localStorage, state);
+      if (!live) saveState(localStorage, state);
       showShare();
     }
 
-    function submitGuess() {
-      if (over) return;
+    var submitting = false;
+    async function submitGuess() {
+      if (over || submitting) return;
       if (current.length < WORD_LENGTH) {
         if (statusEl) statusEl.textContent = 'Not enough letters yet.';
         shakeRow(state.guesses.length);
@@ -613,6 +732,34 @@ if (typeof document !== 'undefined') {
         return;
       }
       var rowIndex = state.guesses.length;
+      var statusAfter = guess === answer ? 'won' : (state.guesses.length + 1 >= MAX_GUESSES ? 'lost' : 'playing');
+      if (live) {
+        // The room saves the guess first, so a guess can never land on
+        // this phone without landing for both of us.
+        submitting = true;
+        try {
+          var response = await fetch('/api/question-room', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'our-word-guess', user: user, guess: guess, status: statusAfter })
+          });
+          var json = await response.json();
+          if (!response.ok) throw new Error(json.error || 'Could not save that guess.');
+          state.guesses.push(guess);
+          state.status = statusAfter;
+          current = '';
+          paintRow(rowIndex, guess);
+          applyServerWord(json);
+          if (statusAfter === 'won') endGame(true);
+          else if (statusAfter === 'lost') endGame(false);
+          else if (statusEl) statusEl.textContent = 'Guess ' + (state.guesses.length + 1) + ' of ' + MAX_GUESSES + ' — keep going!';
+        } catch (error) {
+          if (statusEl) statusEl.textContent = error.message;
+          shakeRow(rowIndex);
+        } finally {
+          submitting = false;
+        }
+        return;
+      }
       state.guesses.push(guess);
       paintRow(rowIndex, guess);
       current = '';
@@ -668,6 +815,7 @@ if (typeof document !== 'undefined') {
     // Restore today's saved guesses (a refresh mid-game picks up where it left off).
     state.guesses.forEach(function (guess, i) { paintRow(i, guess); });
     renderStreak();
+    loadLiveState();
     if (state.status === 'won') {
       over = true;
       if (statusEl) statusEl.textContent = 'Already solved today in ' + state.guesses.length + ' — come back tomorrow for a new word.';

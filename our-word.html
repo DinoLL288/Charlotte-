@@ -81,15 +81,16 @@
       <h2>Today's word</h2>
       <p class="word-date" id="wordDate"></p>
       <p class="intro">Guess the five-letter word in six tries. Green means the right letter in the right spot, yellow means it's in the word but in the wrong spot.</p>
+      <p class="intro" id="wordTheirProgress" role="status"></p>
       <div class="word-board" id="wordBoard" role="grid" aria-label="Our Word board"></div>
       <div class="word-keyboard" id="wordKeyboard"></div>
       <div class="status" id="wordStatus">Type or tap a letter to start — you have 6 guesses.</div>
       <button class="btn secondary" id="wordShare" style="display:none">📋 Share my grid</button>
-      <p class="howto"><span class="swatch" style="background:#2e9e5b"></span> Green — right letter, right spot<br><span class="swatch" style="background:#d9a521"></span> Yellow — in the word, wrong spot<br><span class="swatch" style="background:#8a9ba8"></span> Grey — not in the word at all<br>Your guesses save on this device, so you can come back later today and pick up where you left off.</p>
+      <p class="howto"><span class="swatch" style="background:#2e9e5b"></span> Green — right letter, right spot<br><span class="swatch" style="background:#d9a521"></span> Yellow — in the word, wrong spot<br><span class="swatch" style="background:#8a9ba8"></span> Grey — not in the word at all<br>Your guesses save for both of you, so you can see each other's progress live — and pick up where you left off.</p>
     </div>
   </main>
   <script src="assets/js/avatar.js"></script>
-  <script type="module" src="assets/js/our-word.js?v=2"></script>
+  <script type="module" src="assets/js/our-word.js?v=3"></script>
   <script defer src="assets/js/stickers-overlay.js"></script>
 </body>
 </html>
