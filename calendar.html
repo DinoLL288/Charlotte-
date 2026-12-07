@@ -227,6 +227,34 @@
     .modal-field[hidden] {
       display: none;
     }
+    /* Looks like the old <select>, but opens the site's own popup
+       (siteDialog.choice) instead of the browser's native picker. */
+    .choice-field {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #b9dcf5;
+      background: #fff;
+      color: #245b85;
+      font: inherit;
+      font-size: 0.98rem;
+      text-align: left;
+      cursor: pointer;
+    }
+    .choice-field::after {
+      content: '▾';
+      color: #3b7db3;
+    }
+    .choice-field:focus-visible {
+      outline: none;
+      border-color: #2873a6;
+      box-shadow: 0 0 0 3px #2873a633;
+    }
     .modal-date {
       margin-top: -8px;
       font-size: 0.85rem;
@@ -383,25 +411,16 @@
         <input id="eventEnd" type="time" aria-label="End time" title="End time">
       </div>
       <div class="title-row">
-        <label class="modal-field">For
-          <select id="eventFor">
-            <option value="both">Both of us</option>
-            <option value="Luke">Just Luke</option>
-            <option value="Charlotte">Just Charlotte</option>
-          </select>
-        </label>
+        <div class="modal-field">For
+          <button class="choice-field" id="eventForButton" type="button">Both of us</button>
+          <input type="hidden" id="eventFor" value="both">
+        </div>
       </div>
       <div class="title-row" id="repeatRow">
-        <label class="modal-field">Repeat
-          <select id="eventRepeat">
-            <option value="none">No repeat</option>
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="weekdays">Weekdays (Mon–Fri)</option>
-            <option value="monthly">Monthly</option>
-            <option value="every-n-days">Every few days…</option>
-          </select>
-        </label>
+        <div class="modal-field">Repeat
+          <button class="choice-field" id="eventRepeatButton" type="button">No repeat</button>
+          <input type="hidden" id="eventRepeat" value="none">
+        </div>
         <label class="modal-field" id="repeatIntervalField" hidden>Repeat every (days)
           <input id="eventRepeatInterval" type="number" min="2" max="30" value="2" inputmode="numeric" aria-label="Repeat every this many days">
         </label>
@@ -439,7 +458,44 @@
     const eventDate = document.getElementById('eventDate');
     const eventDateLabel = document.getElementById('eventDateLabel');
     const eventFor = document.getElementById('eventFor');
+    const eventForButton = document.getElementById('eventForButton');
     const eventRepeat = document.getElementById('eventRepeat');
+    const eventRepeatButton = document.getElementById('eventRepeatButton');
+    const forLabels = { both: 'Both of us', Luke: 'Just Luke', Charlotte: 'Just Charlotte' };
+    const repeatLabels = { none: 'No repeat', daily: 'Daily', weekly: 'Weekly', weekdays: 'Weekdays (Mon–Fri)', monthly: 'Monthly', 'every-n-days': 'Every few days…' };
+    function setFor(value) {
+      eventFor.value = (value === 'Luke' || value === 'Charlotte') ? value : 'both';
+      eventForButton.textContent = forLabels[eventFor.value];
+    }
+    function updateRepeatFields() {
+      repeatUntilField.hidden = eventRepeat.value === 'none';
+      repeatIntervalField.hidden = eventRepeat.value !== 'every-n-days';
+    }
+    function setRepeat(value) {
+      eventRepeat.value = repeatLabels[value] ? value : 'none';
+      eventRepeatButton.textContent = repeatLabels[eventRepeat.value];
+      updateRepeatFields();
+    }
+    eventForButton.addEventListener('click', async () => {
+      if (!window.siteDialog) return;
+      const chosen = await window.siteDialog.choice('Who is this event for?', {
+        title: 'Who is it for?',
+        choices: [
+          { label: 'Both of us', value: 'both' },
+          { label: 'Just Luke', value: 'Luke' },
+          { label: 'Just Charlotte', value: 'Charlotte' }
+        ]
+      });
+      if (chosen) setFor(chosen);
+    });
+    eventRepeatButton.addEventListener('click', async () => {
+      if (!window.siteDialog) return;
+      const chosen = await window.siteDialog.choice('How often should it repeat?', {
+        title: 'Repeat',
+        choices: Object.entries(repeatLabels).map(([value, label]) => ({ label, value }))
+      });
+      if (chosen) setRepeat(chosen);
+    });
     const eventRepeatUntil = document.getElementById('eventRepeatUntil');
     const eventRepeatInterval = document.getElementById('eventRepeatInterval');
     const repeatIntervalField = document.getElementById('repeatIntervalField');
@@ -838,8 +894,8 @@
       eventStart.value = '';
       eventEnd.value = '';
       eventTime.value = '';
-      eventFor.value = 'both';
-      eventRepeat.value = 'none';
+      setFor('both');
+      setRepeat('none');
       eventRepeatUntil.value = '';
       eventRepeatUntil.min = key;
       eventRepeatInterval.value = '2';
@@ -863,7 +919,7 @@
       eventStart.value = ev.startTime || '';
       eventEnd.value = ev.endTime || '';
       eventTime.value = ev.time || '';
-      eventFor.value = (ev.for === 'Luke' || ev.for === 'Charlotte') ? ev.for : 'both';
+      setFor(ev.for);
       // Editing one instance only ever touches that instance, so the
       // repeat controls are hidden here.
       repeatRow.style.display = 'none';
@@ -879,10 +935,7 @@
       showModal();
     }
 
-    eventRepeat.addEventListener('change', () => {
-      repeatUntilField.hidden = eventRepeat.value === 'none';
-      repeatIntervalField.hidden = eventRepeat.value !== 'every-n-days';
-    });
+    updateRepeatFields();
 
     cancelEvent.addEventListener('click', closeModal);
     modal.addEventListener('click', (e) => {
