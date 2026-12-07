@@ -193,7 +193,11 @@ function journeyStyles() {
   const style = document.createElement('style');
   style.id = 'journey-styles';
   style.textContent = `
-    .journey-marker{position:fixed;left:14px;bottom:14px;z-index:90;width:52px;height:52px;border-radius:50%;border:2px solid #fff3cf;background:linear-gradient(135deg,#f3d27a,#c9a24a);color:#5c4712;font-size:1.5rem;cursor:pointer;box-shadow:0 6px 18px rgba(29,90,128,.35);animation:journey-pulse 2.4s ease-in-out infinite}
+    .journey-marker{position:fixed;left:14px;bottom:96px;z-index:90;width:52px;height:52px;border-radius:50%;border:2px solid #fff3cf;background:linear-gradient(135deg,#f3d27a,#c9a24a);color:#5c4712;font-size:1.5rem;cursor:pointer;box-shadow:0 6px 18px rgba(29,90,128,.35);animation:journey-pulse 2.4s ease-in-out infinite}
+    /* The key used to sit at bottom:14px, in the same corner as the
+       reactions button (48px at bottom:18px) and the draggable
+       stickers button — both covered it, so tapping it did nothing.
+       It now floats above them, clear of the reaction toast too. */
     .journey-marker.solved{background:linear-gradient(135deg,#dcefe2,#a8d5b5);color:#2c6b40}
     @keyframes journey-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
     .journey-sheet{position:fixed;inset:0;z-index:200;display:grid;place-items:end center;background:rgba(13,44,68,.45);padding:16px}
