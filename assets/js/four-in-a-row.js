@@ -1,6 +1,14 @@
-// Four in a Row — a pass-and-play game for Luke & Charlotte.
-// Drop discs into the grid, first to four in a row wins. Pure helpers are
-// exported so tests can check the win detection without a DOM.
+// Four in a Row — a live game for Luke & Charlotte.
+// Drop discs into the grid, first to four in a row wins. The shared
+// game lives in the question room (see question-room-worker/index.js):
+// the board, the turn, the wins tally and the disc colours are all
+// server state, so a disc dropped on one phone lands on the other too.
+// The room is the referee — only the player whose turn it is can
+// drop, and only each player can change their own colour.
+// Pure helpers are exported so tests can check the win detection
+// without a DOM. If the room has not been updated with the live game
+// yet, the page falls back to the old pass-and-play game on this
+// phone only, so it never breaks.
 
 export const ROWS = 6;
 export const COLS = 7;
@@ -10,6 +18,7 @@ export const DRAW_TOKENS = 1;
 export const WINS_KEY = 'four-in-a-row-wins';
 export const COLOURS_KEY = 'four-in-a-row-colours';
 export const DEFAULT_COLOURS = { Luke: '#2a78a8', Charlotte: '#e56b9d' };
+export const LIVE_SESSION = '2000-01-03';
 
 // Only a six-digit #rrggbb colour counts as a stored disc colour.
 export function isValidHex(hex) {
@@ -174,7 +183,19 @@ if (typeof document !== 'undefined') {
 
     var user = 'Unknown';
     try { user = localStorage.getItem('charlotte-user') || 'Unknown'; } catch (e) {}
+    var otherUser = user === 'Luke' ? 'Charlotte' : 'Luke';
 
+    // Live game (server state) or local fallback (this phone only).
+    var live = false;
+    var serverState = null;
+    var online = [];
+    var awaiting = false;
+    var seenMoves = -1;
+    var lastGameId = '';
+    var celebratedFor = '';
+    var socket = null, pingTimer = null, reconnectTimer = null;
+
+    // Local fallback state — today's pass-and-play behaviour.
     var board = createBoard();
     var current = 0; // index into PLAYERS
     var startingPlayer = 0; // alternates each new game so nobody always starts
@@ -243,25 +264,41 @@ if (typeof document !== 'undefined') {
       disc.style.setProperty('--disc-light', lightenHex(colours[playerName], 0.5));
     }
 
-    // Sync the colour pickers, the turn arrow colour and the board to the
-    // current disc colours (e.g. after a picker change).
-    function applyColours() {
+    // Sync the colour pickers and the turn arrow colour to the current
+    // disc colours, without repainting the board.
+    function syncColourPickers() {
       if (lukeColourEl) lukeColourEl.value = colours.Luke;
       if (charlotteColourEl) charlotteColourEl.value = colours.Charlotte;
       updateTurnColour();
+    }
+
+    function applyColours() {
+      syncColourPickers();
       renderBoard();
     }
 
     function updateTurnColour() {
-      if (dropRowEl) dropRowEl.style.setProperty('--turn-colour', colours[PLAYERS[current].name]);
+      if (!dropRowEl) return;
+      var turnName = live && serverState ? serverState.current : PLAYERS[current].name;
+      dropRowEl.style.setProperty('--turn-colour', colours[turnName]);
     }
 
     function bindColourPicker(el, playerName) {
       if (!el) return;
+      // Live preview while dragging; the server only hears about it on change.
       el.addEventListener('input', function () {
         colours[playerName] = el.value;
-        saveColours(localStorage, colours);
-        applyColours();
+        if (!live) saveColours(localStorage, colours);
+        syncColourPickers();
+        renderBoard();
+      });
+      el.addEventListener('change', function () {
+        if (!live) { saveColours(localStorage, colours); return; }
+        if (playerName !== user) return; // only your own colour
+        fetch('/api/question-room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'four-in-a-row-colour', user: user, colour: el.value }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { if (j && j.state) applyServerState(j.state); })
+          .catch(function () {});
       });
     }
     bindColourPicker(lukeColourEl, 'Luke');
@@ -315,7 +352,9 @@ if (typeof document !== 'undefined') {
     // Ghost preview: a faint disc where the current player's disc would land,
     // plus a highlight down the whole column.
     function showColumnHover(col) {
-      if (over || animating || col === hoverCol) return;
+      if (live) {
+        if (!canPlay() || col === hoverCol) return;
+      } else if (over || animating || col === hoverCol) return;
       clearColumnHover();
       hoverCol = col;
       var row = lowestEmptyRow(board, col);
@@ -326,7 +365,8 @@ if (typeof document !== 'undefined') {
       if (row < 0) return;
       var target = boardEl.children[row * COLS + col];
       if (!target) return;
-      var player = PLAYERS[current];
+      var playerName = live && serverState ? serverState.current : PLAYERS[current].name;
+      var player = PLAYERS.find(function (p) { return p.name === playerName; });
       var ghost = document.createElement('span');
       ghost.className = 'four-disc four-ghost four-disc-' + player.disc;
       ghost.textContent = '🤍';
@@ -351,23 +391,202 @@ if (typeof document !== 'undefined') {
     }
 
     function markWinningCells(cells) {
-      cells.forEach(function (pos) {
+      (cells || []).forEach(function (pos) {
         var index = pos[0] * COLS + pos[1];
         var cell = boardEl.children[index];
         if (cell) cell.classList.add('four-win');
       });
     }
 
+    // --- Live game ---
+
+    function bothOnline() {
+      return online.indexOf('Luke') >= 0 && online.indexOf('Charlotte') >= 0;
+    }
+
+    function canPlay() {
+      return live && bothOnline() && serverState && !serverState.over && serverState.current === user && !awaiting;
+    }
+
+    function playerEmoji(name) {
+      return name === 'Luke' ? '💙' : '🩷';
+    }
+
     function setTurnText() {
-      var player = PLAYERS[current];
-      if (turnEl) {
-        turnEl.textContent = player.emoji + ' ' + player.name + ' — your turn';
+      if (!turnEl) return;
+      if (live && serverState) {
+        var state = serverState;
+        if (!bothOnline()) {
+          turnEl.textContent = 'Waiting for ' + otherUser + '…';
+          if (statusEl) statusEl.textContent = otherUser + ' needs this game open on their phone to play live together.';
+        } else if (state.over) {
+          turnEl.textContent = state.winner ? playerEmoji(state.winner) + ' ' + state.winner + ' wins! 🎉' : 'A draw! 🤝';
+          if (statusEl) statusEl.textContent = state.winner ? state.winner + ' takes the game — ' + WIN_TOKENS + ' tokens for ' + state.winner + '. Tap Play again for a rematch.' : 'Board full, nobody got four. Tap Play again.';
+        } else if (state.current === user) {
+          turnEl.textContent = playerEmoji(user) + ' ' + user + ' — your turn';
+          if (statusEl) statusEl.textContent = 'Your turn — tap a column to drop your disc.';
+        } else {
+          turnEl.textContent = playerEmoji(state.current) + ' ' + state.current + ' — their turn';
+          if (statusEl) statusEl.textContent = 'Waiting for ' + state.current + ' to drop…';
+        }
         turnEl.classList.remove('turn-pop');
         void turnEl.offsetWidth; // restart the pop animation
         turnEl.classList.add('turn-pop');
+        return;
       }
+      var player = PLAYERS[current];
+      turnEl.textContent = player.emoji + ' ' + player.name + ' — your turn';
+      turnEl.classList.remove('turn-pop');
+      void turnEl.offsetWidth; // restart the pop animation
+      turnEl.classList.add('turn-pop');
       updateTurnColour();
     }
+
+    // Take the server's game as the truth: board, colours, tally, turn.
+    // A disc that only just landed (a higher move count in the same
+    // game) falls in with the animation instead of appearing.
+    function applyServerState(state) {
+      var isNewGame = !serverState || state.gameId !== lastGameId;
+      var animate = false;
+      if (isNewGame) {
+        lastGameId = state.gameId;
+        seenMoves = state.moves;
+      } else if (state.moves > seenMoves) {
+        animate = true;
+        seenMoves = state.moves;
+      }
+      serverState = state;
+      board = state.board.map(function (row) { return row.slice(); });
+      colours = { Luke: state.colours.Luke, Charlotte: state.colours.Charlotte };
+      wins = { Luke: state.wins.Luke, Charlotte: state.wins.Charlotte };
+      over = state.over;
+      syncColourPickers();
+      var gameId = state.gameId;
+      if (animate && state.lastMove) {
+        var from = measureDropFrom(state.lastMove.row, state.lastMove.col);
+        var duration = fallDurationMs(-from);
+        renderBoard({ row: state.lastMove.row, col: state.lastMove.col, from: from, duration: duration });
+        setTimeout(function () {
+          if (serverState && serverState.gameId === gameId) {
+            renderBoard();
+            if (serverState.over) markWinningCells(serverState.winningCells);
+          }
+        }, duration);
+      } else {
+        renderBoard();
+        if (state.over) markWinningCells(state.winningCells);
+      }
+      renderWins();
+      if (againBtn) againBtn.style.display = state.over ? '' : 'none';
+      if (state.over && state.winner) {
+        var key = state.gameId + ':' + state.winner;
+        if (celebratedFor !== key) {
+          celebratedFor = key;
+          launchConfetti();
+        }
+      }
+      setTurnText();
+    }
+
+    async function loadLiveState() {
+      try {
+        var response = await fetch('/api/question-room?view=four-in-a-row', { cache: 'no-store' });
+        var json = await response.json();
+        if (!response.ok) throw new Error(json.error || 'Live game unavailable');
+        live = true;
+        online = Array.isArray(json.online) ? json.online : [];
+        applyServerState(json);
+        connect();
+      } catch (error) {
+        // The room has not been updated with the live game yet (or we are
+        // offline): keep today's pass-and-play game on this phone only.
+        live = false;
+        if (statusEl) statusEl.textContent = 'Playing on this phone only for now — live play switches on once the room is updated.';
+      }
+    }
+
+    function connect() {
+      var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      socket = new WebSocket(protocol + '//' + location.host + '/api/question-room?user=' + encodeURIComponent(user) + '&sessionDate=' + LIVE_SESSION);
+      socket.onmessage = function (event) {
+        var message;
+        try { message = JSON.parse(event.data); } catch (e) { return; }
+        if (message.type === 'four-in-a-row' && message.state) {
+          applyServerState(message.state);
+        } else if (message.type === 'state' && message.sessionDate === LIVE_SESSION && Array.isArray(message.online)) {
+          online = message.online;
+          setTurnText();
+        }
+      };
+      socket.onopen = function () {
+        clearTimeout(reconnectTimer);
+        pingTimer = setInterval(function () { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' })); }, 25000);
+      };
+      socket.onclose = function () {
+        clearInterval(pingTimer);
+        reconnectTimer = setTimeout(connect, 2500);
+      };
+    }
+
+    async function playColumnLive(col) {
+      if (!canPlay()) return;
+      if (lowestEmptyRow(board, col) < 0) {
+        if (statusEl) statusEl.textContent = 'That column is full — pick another one.';
+        return;
+      }
+      awaiting = true;
+      setTurnText();
+      try {
+        var response = await fetch('/api/question-room', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'four-in-a-row-move', user: user, col: col })
+        });
+        var json = await response.json();
+        if (!response.ok) throw new Error(json.error || 'Could not drop that disc.');
+        if (json.tokens && typeof json.tokens[user] !== 'undefined') {
+          tokenBalance = json.tokens[user];
+          updateTokenCount();
+        }
+        applyServerState(json.state);
+      } catch (error) {
+        if (statusEl) statusEl.textContent = error.message;
+      } finally {
+        awaiting = false;
+        setTurnText();
+      }
+    }
+
+    async function newGameLive() {
+      try {
+        var response = await fetch('/api/question-room', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'four-in-a-row-new', user: user })
+        });
+        var json = await response.json();
+        if (!response.ok) throw new Error(json.error || 'Could not start a new game.');
+        celebratedFor = '';
+        applyServerState(json.state);
+      } catch (error) {
+        if (statusEl) statusEl.textContent = error.message;
+      }
+    }
+
+    async function resetTallyLive() {
+      try {
+        var response = await fetch('/api/question-room', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'four-in-a-row-reset-tally', user: user })
+        });
+        var json = await response.json();
+        if (!response.ok) throw new Error(json.error || 'Could not reset the tally.');
+        applyServerState(json.state);
+        if (statusEl) statusEl.textContent = 'Tally wiped clean — fresh rivalry, same love.';
+      } catch (error) {
+        if (statusEl) statusEl.textContent = error.message;
+      }
+    }
+
+    // --- Local fallback game (pass-and-play on this phone) ---
 
     function newGame() {
       board = createBoard();
@@ -439,7 +658,7 @@ if (typeof document !== 'undefined') {
           b.className = 'four-drop';
           b.textContent = '▼';
           b.setAttribute('aria-label', 'Drop in column ' + (c + 1));
-          b.addEventListener('click', function () { playColumn(c); });
+          b.addEventListener('click', function () { if (live) playColumnLive(c); else playColumn(c); });
           b.addEventListener('pointerenter', function () { showColumnHover(c); });
           b.addEventListener('pointerleave', clearColumnHover);
           b.addEventListener('focus', function () { showColumnHover(c); });
@@ -452,7 +671,8 @@ if (typeof document !== 'undefined') {
     boardEl.addEventListener('click', function (event) {
       var target = event.target.closest ? event.target.closest('.four-cell') : null;
       if (!target) return;
-      playColumn(Number(target.dataset.col));
+      var col = Number(target.dataset.col);
+      if (live) playColumnLive(col); else playColumn(col);
     });
 
     boardEl.addEventListener('pointerover', function (event) {
@@ -462,9 +682,10 @@ if (typeof document !== 'undefined') {
     });
     boardEl.addEventListener('pointerleave', clearColumnHover);
 
-    if (againBtn) againBtn.addEventListener('click', newGame);
+    if (againBtn) againBtn.addEventListener('click', function () { if (live) newGameLive(); else newGame(); });
     if (resetTallyBtn) {
       resetTallyBtn.addEventListener('click', function () {
+        if (live) { resetTallyLive(); return; }
         wins = emptyWins();
         saveWins(localStorage, wins);
         renderWins();
@@ -475,5 +696,6 @@ if (typeof document !== 'undefined') {
     renderWins();
     applyColours();
     setTurnText();
+    loadLiveState();
   })();
 }
