@@ -26,18 +26,43 @@
       color: var(--deep-blue);
     }
     .screen {
-      width: min(1000px, 100%);
+      width: min(1080px, 100%);
       min-height: 100vh;
       margin: 0 auto;
-      padding: 80px 18px 40px;
+      padding: 76px 18px 40px;
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
-      gap: 16px;
+      gap: 14px;
+    }
+    .eyebrow {
+      margin: 0;
+      color: #eaf7ff;
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      text-shadow: 0 2px 8px #428ec080;
     }
     h1 { margin: 0; color: #fff; font-size: clamp(2rem, 6vw, 3.6rem); text-shadow: 0 3px 14px #428ec080; }
-    .subtitle { margin: 0; color: #fff; font-size: clamp(1rem, 3vw, 1.2rem); text-shadow: 0 2px 8px #428ec080; }
+    .subtitle { margin: 0; max-width: 56ch; color: #fff; font-size: clamp(1rem, 3vw, 1.2rem); line-height: 1.5; text-shadow: 0 2px 8px #428ec080; }
+    .summary-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .chip {
+      border-radius: 999px;
+      padding: 8px 16px;
+      background: #ffffffd9;
+      color: #2873a6;
+      font-size: 0.95rem;
+      font-weight: 700;
+      box-shadow: 0 7px 20px #347eac35;
+    }
     .top-bar { position: fixed; top: 16px; left: 16px; z-index: 5; }
     .button {
       border: 0;
@@ -53,31 +78,72 @@
     }
     .button:disabled { opacity: 0.6; cursor: wait; }
     .sections {
-      width: min(980px, 94vw);
+      width: min(1060px, 94vw);
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 18px;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
       align-items: start;
       text-align: left;
+      margin-top: 8px;
     }
     .panel {
       background: #ffffffee;
-      border-radius: 18px;
+      border-radius: 22px;
+      border-top: 5px solid #2873a6;
       box-shadow: 0 12px 30px #347eac30;
       padding: clamp(16px, 4vw, 24px);
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
-    .panel h2 {
-      margin: 0;
-      color: #2873a6;
-      font-size: 1.35rem;
+    .panel-rules { border-top-color: #20708a; }
+    .panel-boundaries { border-top-color: #a86a1f; }
+    .panel-head {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
-    .panel .hint { margin: -4px 0 0; color: #3b7db3; font-size: 0.9rem; }
+    .panel-icon {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      font-size: 1.4rem;
+      background: #d8f1ef;
+    }
+    .panel-boundaries .panel-icon { background: #ffeecf; }
+    .panel-head h2 {
+      margin: 0;
+      flex: 1;
+      color: #2873a6;
+      font-size: 1.35rem;
+    }
+    .panel-boundaries .panel-head h2 { color: #8a5a17; }
+    .count-pill {
+      flex: none;
+      border-radius: 999px;
+      padding: 5px 12px;
+      background: #e8f6ff;
+      color: #20708a;
+      font-size: 0.85rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .panel-boundaries .count-pill { background: #fff3df; color: #8a5a17; }
+    .panel .hint { margin: -6px 0 0; color: #3b7db3; font-size: 0.9rem; }
+    .add-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 14px;
+      background: #f2faff;
+    }
+    .panel-boundaries .add-box { background: #fffaf0; }
+    .add-label { color: #20708a; font-size: 0.9rem; font-weight: 700; }
+    .panel-boundaries .add-label { color: #8a5a17; }
     .panel textarea {
       width: 100%;
       min-height: 74px;
@@ -87,21 +153,64 @@
       padding: 12px 14px;
       font-family: inherit;
       font-size: 1rem;
+      background: #fff;
+      color: var(--deep-blue);
     }
-    .panel .button { align-self: flex-start; }
+    .panel textarea:focus {
+      outline: none;
+      border-color: #20708a;
+      box-shadow: 0 0 0 3px #20708a33;
+    }
+    .panel-boundaries textarea:focus {
+      border-color: #a86a1f;
+      box-shadow: 0 0 0 3px #a86a1f33;
+    }
+    .add-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .char-counter { color: #6a9ec2; font-size: 0.85rem; font-weight: 700; }
+    .add-button {
+      color: #fff;
+      background: #20708a;
+    }
+    .panel-boundaries .add-button { background: #a86a1f; }
+    .enter-hint { margin: 0; color: #6a9ec2; font-size: 0.82rem; }
     .items {
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
     .item {
+      display: flex;
+      gap: 10px;
       background: #e8f6ff;
       border-radius: 12px;
       padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
     }
+    .panel-boundaries .item { background: #fff6e8; }
+    .item.is-new { animation: item-flash 1.8s ease-out; }
+    @keyframes item-flash {
+      from { box-shadow: 0 0 0 3px #7cc4e8; }
+      to { box-shadow: 0 0 0 0 transparent; }
+    }
+    .item-num {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #fff;
+      color: #20708a;
+      font-size: 0.85rem;
+      font-weight: 800;
+      box-shadow: 0 2px 6px #347eac22;
+    }
+    .panel-boundaries .item-num { color: #8a5a17; }
+    .item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
     .item-text { margin: 0; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
     .item-footer {
       display: flex;
@@ -121,7 +230,39 @@
       padding: 2px 4px;
     }
     .delete-btn:hover { text-decoration: underline; }
-    .empty { margin: 0; color: #6a9ec2; font-style: italic; font-size: 0.95rem; }
+    .skeleton {
+      height: 64px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #e8f6ff 25%, #f4fbff 50%, #e8f6ff 75%);
+      background-size: 200% 100%;
+      animation: skeleton-shimmer 1.2s infinite linear;
+    }
+    @keyframes skeleton-shimmer {
+      from { background-position: 200% 0; }
+      to { background-position: -200% 0; }
+    }
+    .empty-card {
+      border: 2px dashed #b9dcf5;
+      border-radius: 12px;
+      padding: 18px 14px;
+      text-align: center;
+    }
+    .empty-icon { font-size: 1.6rem; }
+    .empty-card p { margin: 6px 0 0; color: #6a9ec2; font-size: 0.95rem; }
+    .load-error {
+      border-radius: 12px;
+      padding: 14px;
+      background: #fdeeee;
+      border: 1px solid #f3c1c1;
+      color: #8a3d3d;
+    }
+    .load-error p { margin: 0 0 6px; }
+    .load-error .button { background: #8a3d3d; color: #fff; box-shadow: none; margin-top: 6px; }
+    @media (max-width: 560px) {
+      .screen { padding: 72px 14px 32px; }
+      .panel { padding: 16px; }
+      .add-row { flex-wrap: wrap; }
+    }
   </style>
   <link rel="stylesheet" href="assets/css/theme.css?v=2">
   <link rel="stylesheet" href="assets/css/site-polish.css" data-site-polish="true"><link rel="stylesheet" href="assets/css/site-theme.css" data-site-theme="true"><link rel="stylesheet" href="assets/css/motion.css">
@@ -131,149 +272,56 @@
     <a class="button" href="index.html">← Back to hub</a>
   </div>
   <main class="screen">
+    <p class="eyebrow">Our promises to each other</p>
     <h1>Rules &amp; boundaries</h1>
-    <p class="subtitle">What we agree on and what we need</p>
+    <p class="subtitle">Agreed together, kept together — the promises we make to each other, and the lines we don&rsquo;t cross.</p>
+    <div class="summary-chips" aria-live="polite">
+      <span class="chip" id="rulesChip">🤍 Loading…</span>
+      <span class="chip" id="boundariesChip">🛑 Loading…</span>
+    </div>
 
     <div class="sections">
-      <section class="panel">
-        <h2>🤍 Our rules</h2>
+      <section class="panel panel-rules" aria-labelledby="rulesHeading">
+        <div class="panel-head">
+          <span class="panel-icon" aria-hidden="true">🤍</span>
+          <h2 id="rulesHeading">Our rules</h2>
+          <span class="count-pill" id="rulesCount">…</span>
+        </div>
         <p class="hint">Things we both agree to do.</p>
-        <textarea id="rulesInput" maxlength="500" placeholder="e.g. Always tell each other if something is wrong"></textarea>
-        <button class="button add-button" data-section="rules">Add rule</button>
+        <div class="add-box">
+          <label class="add-label" for="rulesInput">Add a rule</label>
+          <textarea id="rulesInput" maxlength="500" placeholder="e.g. Always tell each other if something is wrong"></textarea>
+          <div class="add-row">
+            <span class="char-counter" id="rulesCounter">0 / 500</span>
+            <button class="button add-button" data-section="rules">Add rule</button>
+          </div>
+          <p class="enter-hint">Enter to add · Shift+Enter for a new line</p>
+        </div>
         <div class="items" id="rulesList"></div>
       </section>
 
-      <section class="panel">
-        <h2>🛑 Our boundaries</h2>
+      <section class="panel panel-boundaries" aria-labelledby="boundariesHeading">
+        <div class="panel-head">
+          <span class="panel-icon" aria-hidden="true">🛑</span>
+          <h2 id="boundariesHeading">Our boundaries</h2>
+          <span class="count-pill" id="boundariesCount">…</span>
+        </div>
         <p class="hint">Things we need to feel safe and respected.</p>
-        <textarea id="boundariesInput" maxlength="500" placeholder="e.g. No going quiet for a whole day without saying why"></textarea>
-        <button class="button add-button" data-section="boundaries">Add boundary</button>
+        <div class="add-box">
+          <label class="add-label" for="boundariesInput">Add a boundary</label>
+          <textarea id="boundariesInput" maxlength="500" placeholder="e.g. No going quiet for a whole day without saying why"></textarea>
+          <div class="add-row">
+            <span class="char-counter" id="boundariesCounter">0 / 500</span>
+            <button class="button add-button" data-section="boundaries">Add boundary</button>
+          </div>
+          <p class="enter-hint">Enter to add · Shift+Enter for a new line</p>
+        </div>
         <div class="items" id="boundariesList"></div>
       </section>
     </div>
   </main>
 
-  <script>
-    const currentUser = localStorage.getItem('charlotte-user') || 'Unknown';
-    const state = { rules: [], boundaries: [] };
-    let currentSha = null;
-
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    }
-
-    function isUnknownAuthor(item) {
-      return !item.author || item.author === 'Unknown';
-    }
-
-    function canDelete(item) {
-      return isUnknownAuthor(item) || item.author === currentUser;
-    }
-
-    function renderSection(section) {
-      const list = document.getElementById(section + 'List');
-      list.innerHTML = '';
-
-      const items = state[section] || [];
-      if (!items.length) {
-        const empty = document.createElement('p');
-        empty.className = 'empty';
-        empty.textContent = section === 'rules' ? 'No rules yet — add the first one.' : 'No boundaries yet — add the first one.';
-        list.appendChild(empty);
-        return;
-      }
-
-      items.forEach(item => {
-        const el = document.createElement('article');
-        el.className = 'item';
-        el.innerHTML = `
-          <p class="item-text">${escapeHtml(item.text)}</p>
-          <div class="item-footer">
-            <span class="item-meta">By ${escapeHtml(item.author || 'Unknown')} • ${escapeHtml(item.date || '')}</span>
-            ${canDelete(item) ? '<button class="delete-btn" type="button">Delete</button>' : ''}
-          </div>
-        `;
-        const deleteButton = el.querySelector('.delete-btn');
-        if (deleteButton) {
-          deleteButton.addEventListener('click', () => deleteItem(section, item));
-        }
-        list.appendChild(el);
-      });
-    }
-
-    function render() {
-      renderSection('rules');
-      renderSection('boundaries');
-    }
-
-    async function loadRules() {
-      try {
-        const res = await fetch('/api/rules');
-        const json = await res.json();
-        state.rules = json.rules || [];
-        state.boundaries = json.boundaries || [];
-        currentSha = json.sha || null;
-      } catch (e) {
-        state.rules = [];
-        state.boundaries = [];
-        currentSha = null;
-      }
-      render();
-    }
-
-    async function addItem(section, button) {
-      const input = document.getElementById(section + 'Input');
-      const text = input.value.trim();
-      if (!text) return;
-
-      button.disabled = true;
-      try {
-        const res = await fetch('/api/rules', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: 'add', section, item: { text }, currentUser, sha: currentSha })
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Failed to save');
-        currentSha = json.sha || currentSha;
-        state.rules = json.rules || state.rules;
-        state.boundaries = json.boundaries || state.boundaries;
-        input.value = '';
-        render();
-      } catch (e) {
-        siteDialog.alert(e.message);
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    async function deleteItem(section, item) {
-      if (!await siteDialog.confirm('Delete this item?')) return;
-      try {
-        const res = await fetch('/api/rules', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: 'delete', section, id: item.id, currentUser, sha: currentSha })
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Failed to delete');
-        currentSha = json.sha || currentSha;
-        state.rules = json.rules || state.rules;
-        state.boundaries = json.boundaries || state.boundaries;
-        render();
-      } catch (e) {
-        siteDialog.alert(e.message);
-      }
-    }
-
-    document.querySelectorAll('.add-button').forEach(button => {
-      button.addEventListener('click', () => addItem(button.dataset.section, button));
-    });
-
-    loadRules();
-  </script>
+  <script src="assets/js/rules.js?v=1"></script>
   <script src="assets/js/avatar.js?v=3"></script>
   <script defer src="assets/js/dialog.js?v=2"></script>
 <script defer src="assets/js/stickers-overlay.js?v=2"></script>
