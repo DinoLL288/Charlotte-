@@ -5,7 +5,7 @@
 // old answer. Navigation requests with no cached copy fall back to the
 // offline page instead of a browser error.
 
-const CACHE_NAME = 'charlotte-v34';
+const CACHE_NAME = 'charlotte-v35';
 const OFFLINE_URL = '/offline.html';
 
 // Static assets to precache — keep in sync with what pages actually load.
@@ -31,10 +31,11 @@ const PRECACHE_ASSETS = [
   '/assets/css/gallery-media.css',
   '/assets/css/surprises.css?v=2',
   '/assets/css/playful.css',
-  '/assets/js/avatar.js?v=3',
-  '/assets/js/together.js',
+  '/assets/js/avatar.js?v=4',
+  '/assets/js/together.js?v=1',
+  '/assets/js/last-known.js?v=1',
   '/assets/js/dialog.js',
-  '/assets/js/site-shell.js',
+  '/assets/js/site-shell.js?v=12',
   '/assets/js/site-shell-guard.js',
   '/assets/js/site-frame.js',
   '/assets/js/site-theme.js?v=2',
@@ -42,7 +43,7 @@ const PRECACHE_ASSETS = [
   '/assets/js/presence.js?v=2',
   '/assets/js/reactions.js',
   '/assets/js/motion.js',
-  '/assets/js/surprises.js?v=2',
+  '/assets/js/surprises.js?v=3',
   '/assets/js/journey.js',
   '/assets/js/secrets.js',
   '/assets/js/special-dates.js',
@@ -169,15 +170,24 @@ self.addEventListener('fetch', event => {
       );
       return;
     }
-    // Content pages: always fetch from the network so HTML is never stale.
-    // Fall back to the cache / offline page only when offline.
+    // Content pages: serve the cached copy instantly when there is one
+    // (stale-while-revalidate), so a repeat visit paints at once instead
+    // of waiting on the network, and revalidate in the background so
+    // the next load is fresh. The pages themselves are mostly static
+    // HTML — the live data comes from API calls, which stay
+    // network-first — so at most one load can show the previous HTML.
+    // No cached copy: fetch from the network, cache a good response,
+    // and fall back to the offline page only when offline.
     event.respondWith(
-      fetch(fetchTarget).then(response => {
-        if (response.ok) {
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, response.clone()));
-        }
-        return response;
-      }).catch(() => caches.open(CACHE_NAME).then(cache => cache.match(event.request).then(cached => cached || cache.match(OFFLINE_URL))))
+      caches.open(CACHE_NAME).then(cache => {
+        return cache.match(event.request).then(cached => {
+          const fetchPromise = fetch(fetchTarget).then(response => {
+            if (response.ok) cache.put(event.request, response.clone());
+            return response;
+          }).catch(() => cached || cache.match(OFFLINE_URL));
+          return cached || fetchPromise;
+        });
+      })
     );
     return;
   }

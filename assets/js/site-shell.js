@@ -87,6 +87,8 @@ frame.addEventListener('load', () => {
   installBouncyBalls();
 
   document.body.classList.remove('is-navigating');
+  // The framed page has painted: the shell skeleton behind it is done.
+  document.body.classList.add('frame-ready');
   frame.classList.add('is-visible');
 });
 
@@ -125,6 +127,7 @@ document.documentElement.dataset.homeLayout = preferences.homeLayout === 'doors'
       pendingPath = '';
       if (event.data.title) document.title = `${event.data.title} · Charlotte & Luke`;
       document.body.classList.remove('is-navigating');
+      document.body.classList.add('frame-ready');
       frame.classList.add('is-visible');
     }
   });

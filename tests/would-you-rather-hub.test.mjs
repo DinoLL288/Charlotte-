@@ -23,7 +23,7 @@ test('the hub has a Would you rather side panel on the left, and a normal row so
 });
 
 test('the hub loads the Would you rather script so the side panel works', () => {
-  assert.ok(html.includes('assets/js/would-you-rather.js?v=2'), 'hub does not load would-you-rather.js');
+  assert.ok(html.includes('assets/js/would-you-rather.js?v=3'), 'hub does not load would-you-rather.js');
 });
 
 test('the Would you rather panel is desktop only and sits in a left rail on wide screens', () => {

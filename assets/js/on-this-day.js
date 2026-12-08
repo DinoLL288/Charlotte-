@@ -250,7 +250,8 @@ export function initOnThisDayCard() {
   if (!body) return;
   const user = localStorage.getItem('charlotte-user') || 'Unknown';
 
-  const render = picked => {
+  const render = (picked, opts) => {
+    body.classList.remove('is-loading');
     if (!picked || picked.kind === 'none') {
       body.innerHTML = '<span style="color:#6a8292">Nothing from past years yet — as we log moods and add photos, they&rsquo;ll show up here.</span>';
       return;
@@ -267,22 +268,49 @@ export function initOnThisDayCard() {
       parts.push(`<div style="margin-bottom:6px">${escapeHtml(mood.person)} felt ${escapeHtml(mood.emoji)} ${escapeHtml(mood.label)}${note}${when}</div>`);
     }
     if (picked.photo) {
-      parts.push(`<a href="gallery.html" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;margin-top:8px"><img src="${escapeHtml(picked.photo.url)}" alt="A photo from our gallery" style="width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><span>${escapeHtml(photoCaption(picked))}</span></a>`);
+      parts.push(`<a href="gallery.html" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;margin-top:8px"><img src="${escapeHtml(picked.photo.url)}" alt="A photo from our gallery" style="width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none" onerror="this.style.display='none'"><span>${escapeHtml(photoCaption(picked))}</span></a>`);
+    }
+    if (opts && opts.offline) {
+      parts.push('<div class="last-known-note">Showing this look-back as last saved — couldn&rsquo;t reach the site.</div>');
     }
     body.innerHTML = parts.join('');
   };
 
-  Promise.all([
-    fetch('/api/question-room?view=mood&user=' + encodeURIComponent(user), { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null)).catch(() => null),
-    fetch('/api/gallery', { cache: 'no-store', credentials: 'same-origin' })
-      .then(r => (r.ok ? r.json() : null)).catch(() => null)
-  ]).then(([moodJson, galleryJson]) => {
+  // Last-known first: the saved look-back paints immediately, then
+  // the live moods + gallery refresh it. The gallery fetch is shared
+  // with the photo-of-the-day card, so the two cost one network call.
+  const LK = (typeof window !== 'undefined' && window.CharlotteLastKnown) || null;
+  const todayKey = dateKeyOf(new Date());
+  let showedCached = false;
+  if (LK) {
+    const cached = LK.read('on-this-day');
+    if (cached && cached.data && cached.data.dateKey === todayKey && cached.data.picked) {
+      showedCached = true;
+      render(cached.data.picked);
+    }
+  }
+  const moodUrl = '/api/question-room?view=mood&user=' + encodeURIComponent(user);
+  const moodPromise = LK
+    ? LK.fetchShared(moodUrl).catch(() => null)
+    : fetch(moodUrl, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const galleryPromise = LK
+    ? LK.fetchShared('/api/gallery').catch(() => null)
+    : fetch('/api/gallery', { cache: 'no-store', credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  Promise.all([moodPromise, galleryPromise]).then(([moodJson, galleryJson]) => {
+    const bothFailed = moodJson === null && galleryJson === null;
+    if (bothFailed && showedCached) {
+      // The refresh failed but the saved look-back is still showing.
+      const cached = LK.read('on-this-day');
+      if (cached && cached.data && cached.data.picked) render(cached.data.picked, { offline: true });
+      return;
+    }
     const moods = (moodJson && (moodJson.entries || moodJson.moods)) || {};
     const photos = (galleryJson && galleryJson.photos) || [];
-    render(pickOnThisDay({ today: new Date(), moods, photos }));
+    const picked = pickOnThisDay({ today: new Date(), moods, photos });
+    if (LK) LK.write('on-this-day', { dateKey: todayKey, picked });
+    render(picked);
   }).catch(() => {
-    render({ kind: 'none', heading: '', moods: [], photo: null });
+    if (!showedCached) render({ kind: 'none', heading: '', moods: [], photo: null });
   });
 }
 

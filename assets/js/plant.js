@@ -108,6 +108,12 @@ if (typeof document !== 'undefined') {
 
     var state = defaultState(today);
     var demoMode = false;
+    // Last-known first: the saved plant paints immediately, then the
+    // live fetch refreshes it. The panel never sits on "Loading…".
+    var localState = loadLocal();
+    if (localState) state = localState;
+    var offlineNoteEl = document.getElementById('plantOfflineNote');
+    render();
 
     function saveLocal() {
       try { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); } catch (e) {}
@@ -130,11 +136,12 @@ if (typeof document !== 'undefined') {
       if (nameEl) nameEl.textContent = state.name ? '“' + state.name + '”' : 'Our little plant';
       if (progressEl) progressEl.style.width = Math.round(info.progress * 100) + '%';
       if (progressLabelEl) {
+        progressLabelEl.classList.remove('is-loading');
         progressLabelEl.textContent = info.next
           ? state.totalWaters + ' waters · ' + (info.next.at - state.totalWaters) + ' more to ' + info.next.name.toLowerCase()
           : state.totalWaters + ' waters · fully grown! 🌻';
       }
-      if (wateredEl) wateredEl.textContent = wateredLine(state, today);
+      if (wateredEl) { wateredEl.classList.remove('is-loading'); wateredEl.textContent = wateredLine(state, today); }
       if (statsEl) {
         statsEl.textContent = 'Planted ' + state.plantedAt + ' · growing for ' + daysGrowing(state.plantedAt, today) +
           (daysGrowing(state.plantedAt, today) === 1 ? ' day' : ' days') + ' · ' + state.totalWaters +
@@ -161,7 +168,9 @@ if (typeof document !== 'undefined') {
         var data = await res.json();
         if (data.error) throw new Error(data.error);
         state = normalizeState(data, today);
+        saveLocal();
         demoMode = false;
+        if (offlineNoteEl) offlineNoteEl.hidden = true;
         if (noteEl) noteEl.style.display = 'none';
       } catch (e) {
         // Previews have no GitHub token, so the shared plant cannot
@@ -169,6 +178,7 @@ if (typeof document !== 'undefined') {
         // still works to try out, and say so plainly.
         demoMode = true;
         state = loadLocal() || defaultState(today);
+        if (offlineNoteEl) offlineNoteEl.hidden = !localState || Boolean(window.__charlottePreviewBypass);
         if (noteEl) noteEl.style.display = 'block';
       }
       render();
@@ -197,6 +207,7 @@ if (typeof document !== 'undefined') {
         var data = await res.json().catch(function () { return {}; });
         if (!res.ok) throw new Error(data.error || 'Could not water the plant');
         state = normalizeState(data, today);
+        saveLocal();
         render();
         setStatus('Splish splash! The plant loved that. 💧');
       } catch (e) {
@@ -228,6 +239,7 @@ if (typeof document !== 'undefined') {
         var data = await res.json().catch(function () { return {}; });
         if (!res.ok) throw new Error(data.error || 'Could not rename the plant');
         state = normalizeState(data, today);
+        saveLocal();
         render();
         setStatus('The plant is now called “' + clean + '”. 🪴');
       } catch (e) {

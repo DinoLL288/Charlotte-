@@ -573,8 +573,15 @@ if (typeof document !== 'undefined') {
     var today = perthToday();
     var question = pickQuestionForDate(today);
     var state = defaultState();
+    // Last-known first: the saved picks paint immediately (the
+    // question itself is computed locally), then the live fetch
+    // refreshes them. The panel never sits on "Loading…".
+    var localState = loadLocal();
+    if (localState) state = localState;
+    var offlineNoteEl = document.getElementById('wyrOfflineNote');
     var demoMode = false;
     var tokenBalance = 0;
+    render();
 
     function saveLocal() {
       try { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); } catch (e) {}
@@ -604,6 +611,7 @@ if (typeof document !== 'undefined') {
     }
 
     function render() {
+      if (statusEl) statusEl.classList.remove('is-loading');
       if (dateEl) dateEl.textContent = formatDateKey(today);
       if (questionEl) questionEl.textContent = 'Would you rather…';
       var entry = dayEntry(state, today);
@@ -731,6 +739,19 @@ if (typeof document !== 'undefined') {
 
     function loadTokens() {
       if (user === 'Unknown') return;
+      // Shares the token badge's playful-state fetch (and the saved
+      // balance) so this page does not fetch it a second time.
+      var LK = (typeof window !== 'undefined' && window.CharlotteLastKnown) || null;
+      if (LK) {
+        LK.loadJson('/api/question-room?view=playful-state', 'playful-tokens', {
+          onData: function (state) {
+            tokenBalance = (state.tokens && state.tokens[user]) || 0;
+            if (tokenEl) tokenEl.textContent = tokenBalance;
+          },
+          onOffline: function () {}
+        });
+        return;
+      }
       fetch('/api/question-room?view=playful-state', { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (s) {
@@ -747,15 +768,29 @@ if (typeof document !== 'undefined') {
         var data = await res.json();
         if (data.error) throw new Error(data.error);
         state = normalizeState(data, today);
+        saveLocal();
         demoMode = false;
+        if (offlineNoteEl) offlineNoteEl.hidden = true;
         if (noteEl) noteEl.style.display = 'none';
       } catch (e) {
         // Previews have no GitHub token, so the shared game cannot
         // load there: fall back to a per-device game so the page still
         // works to try out, and say so plainly.
-        demoMode = true;
-        state = loadLocal() || defaultState();
-        if (noteEl) noteEl.style.display = 'block';
+        // A failed refresh on the live site is not a preview: keep
+        // the saved game and say the refresh failed, instead of
+        // dropping into per-device demo mode and losing shared picks.
+        // Previews never reach the shared game, so a saved demo
+        // game there stays in demo mode; only the live site keeps
+        // its saved shared picks when a refresh fails.
+        var isPreview = Boolean(window.__charlottePreviewBypass);
+        if (localState && !isPreview) {
+          state = localState;
+          if (offlineNoteEl) offlineNoteEl.hidden = false;
+        } else {
+          demoMode = true;
+          state = defaultState();
+          if (noteEl) noteEl.style.display = 'block';
+        }
       }
       render();
       // A match completed on the other person's device still earns
@@ -794,6 +829,7 @@ if (typeof document !== 'undefined') {
         var data = await res.json().catch(function () { return {}; });
         if (!res.ok) throw new Error(data.error || 'Could not save your pick');
         state = normalizeState(data, today);
+        saveLocal();
         afterPick();
         setStatus(pickedLine(dayEntry(state, today), user, today));
       } catch (e) {

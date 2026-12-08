@@ -73,7 +73,7 @@
     function showEmpty(message) {
       if (img) { img.hidden = true; img.removeAttribute('src'); }
       if (empty) empty.hidden = false;
-      if (caption) caption.textContent = message;
+      if (caption) { caption.classList.remove('is-loading'); caption.textContent = message; }
       if (dateEl) dateEl.textContent = '';
     }
 
@@ -86,18 +86,52 @@
         img.hidden = false;
       }
       if (empty) empty.hidden = true;
-      if (caption) caption.textContent = photo.caption || (photo.album ? 'From ' + albumLabel(photo) : 'Our photo of the day');
+      if (caption) { caption.classList.remove('is-loading'); caption.textContent = photo.caption || (photo.album ? 'From ' + albumLabel(photo) : 'Our photo of the day'); }
       if (dateEl) dateEl.textContent = taken ? taken.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
     }
 
-    fetch('/api/gallery', { cache: 'no-store', credentials: 'same-origin' })
-      .then(function (res) { return res.ok ? res.json() : null; })
-      .then(function (result) {
-        var photo = result ? pickPhotoOfTheDay(result.photos || [], localDateKey()) : null;
-        if (photo) showPhoto(photo);
-        else showEmpty('No photos yet — add one in the gallery');
-      })
-      .catch(function () { showEmpty('No photos yet — add one in the gallery'); });
+    // Last-known first: yesterday's pick for today paints immediately,
+    // then the live gallery list refreshes it. The gallery fetch is
+    // shared with the look-back card, so the two cost one network call.
+    var LK = (typeof window !== 'undefined' && window.CharlotteLastKnown) || null;
+    var todayKey = localDateKey();
+    var showedCached = false;
+    if (LK) {
+      var cached = LK.read('photo-of-the-day');
+      if (cached && cached.data && cached.data.dateKey === todayKey && cached.data.photo) {
+        showedCached = true;
+        showPhoto(cached.data.photo);
+      }
+    }
+    var listPromise = LK
+      ? LK.fetchShared('/api/gallery').catch(function () { return null; })
+      : fetch('/api/gallery', { cache: 'no-store', credentials: 'same-origin' })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .catch(function () { return null; });
+    listPromise.then(function (result) {
+      var photo = result ? pickPhotoOfTheDay(result.photos || [], todayKey) : null;
+      if (photo) {
+        if (LK) {
+          LK.write('photo-of-the-day', {
+            dateKey: todayKey,
+            photo: {
+              id: photo.id, url: photo.url, caption: photo.caption || '',
+              album: photo.album || '', uploadedAt: photo.uploadedAt || '', name: photo.name || ''
+            }
+          });
+        }
+        showPhoto(photo);
+      } else if (showedCached) {
+        // The refresh failed but the saved photo is still showing:
+        // say so on its date line instead of pretending it is fresh.
+        var dateEl = document.getElementById('photoDayDate');
+        if (dateEl && dateEl.textContent && dateEl.textContent.indexOf('last saved') === -1) {
+          dateEl.textContent += ' · last saved';
+        }
+      } else {
+        showEmpty('No photos yet — add one in the gallery');
+      }
+    });
   }
 
   if (typeof document !== 'undefined') {

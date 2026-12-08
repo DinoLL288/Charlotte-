@@ -23,7 +23,7 @@ test('the plant has its own side section on the hub, not a row in Us', () => {
 });
 
 test('the hub loads the plant script so the side panel shows live state', () => {
-  assert.ok(html.includes('assets/js/plant.js?v=1'), 'hub does not load plant.js');
+  assert.ok(html.includes('assets/js/plant.js?v=2'), 'hub does not load plant.js');
 });
 
 test('the plant panel sits beside the sections on wide screens', () => {

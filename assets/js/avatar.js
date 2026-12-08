@@ -105,7 +105,7 @@
     document.head.appendChild(theme);
   }
 
-  ['special-dates.js', 'site-theme.js?v=2', 'site-reminders.js', 'reactions.js?v=2', 'motion.js', 'surprises.js?v=2', 'request-cache.js'].forEach(src => {
+  ['special-dates.js', 'site-theme.js?v=2', 'site-reminders.js', 'reactions.js?v=2', 'motion.js', 'last-known.js?v=1', 'surprises.js?v=3', 'request-cache.js'].forEach(src => {
     if (document.querySelector(`script[data-site-helper="${src}"]`)) return;
     const helper = document.createElement('script');
     helper.src = '/assets/js/' + src;

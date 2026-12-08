@@ -214,7 +214,31 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       });
     }
 
+    // Last-known first: the saved calendar paints the countdown
+    // immediately, then the live fetch refreshes it. This week shares
+    // the same cached fetch, so the two panels cost one network call.
+    var LK = (typeof window !== 'undefined' && window.CharlotteLastKnown) || null;
+    var noteEl = document.getElementById('nextUpOfflineNote');
+    function showNote(show) { if (noteEl) noteEl.hidden = !show; }
+
     function load() {
+      if (LK) {
+        LK.loadJson('/api/calendar', 'calendar-events', {
+          onData: function (json) {
+            showNote(false);
+            events = (json && json.events) || {};
+            renderAll();
+          },
+          onOffline: function (hasCached) {
+            showNote(hasCached);
+            if (!hasCached) {
+              events = {};
+              renderAll();
+            }
+          }
+        });
+        return;
+      }
       fetch('/api/calendar', { cache: 'no-store' })
         .then(function (res) { return res.json(); })
         .then(function (json) {

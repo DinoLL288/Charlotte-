@@ -9,6 +9,17 @@
   }
   function enabled() { return readPrefs().playfulExtras !== false; }
 
+  // Last-known tokens: the saved balance paints immediately, then the
+  // live playful-state refreshes it. The balance is also cached after
+  // every award, so the next page already knows the new total.
+  const LK = (typeof window !== 'undefined' && window.CharlotteLastKnown) || null;
+  function setTokenNote(show) {
+    const noteEl = document.getElementById('tokenOfflineNote');
+    if (noteEl) noteEl.hidden = !show;
+    const badge = document.getElementById('tokenBadge');
+    if (badge) badge.title = show ? 'Showing last saved total — couldn\'t reach the site' : '';
+  }
+
   function ensureStyles() {
     if (!document.querySelector('link[data-surprises]')) {
       const link = document.createElement('link');
@@ -210,10 +221,17 @@
     badge.innerHTML = 'Tokens: <span id="tokenBadgeCount">0</span>';
     document.body.appendChild(badge);
     if (user) {
-      fetch('/api/question-room?view=playful-state', { cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(updateTokenBadge)
-        .catch(function () {});
+      if (LK) {
+        LK.loadJson('/api/question-room?view=playful-state', 'playful-tokens', {
+          onData: function (state) { setTokenNote(false); updateTokenBadge(state); },
+          onOffline: function (hasCached) { setTokenNote(hasCached); }
+        });
+      } else {
+        fetch('/api/question-room?view=playful-state', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(updateTokenBadge)
+          .catch(function () {});
+      }
     }
   }
 
@@ -224,7 +242,7 @@
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action: 'playful-find', user: user, emoji: emoji, rare: !!rare })
     }).then(function (r) { return r.json(); })
-      .then(function (res) { if (res && res.state) updateTokenBadge(res.state); })
+      .then(function (res) { if (res && res.state) { if (LK) LK.write('playful-tokens', res.state); updateTokenBadge(res.state); } })
       .catch(function () {});
   }
 
@@ -236,17 +254,20 @@
     sp.setAttribute('aria-label', 'Movable fidget spinner');
     document.body.appendChild(sp);
 
-    // Load shared fidget position
+    // Load shared fidget position — shares the badge's
+    // playful-state fetch, so the two cost one network call.
     if (user) {
-      fetch('/api/question-room?view=playful-state', { cache: 'no-store' })
-        .then(r => r.json())
-        .then(data => {
-          const f = data && data.fidget;
-          if (f && typeof f.x === 'number' && typeof f.y === 'number') {
-            sp.style.right = 'auto'; sp.style.bottom = 'auto';
-            sp.style.left = f.x + 'px'; sp.style.top = f.y + 'px';
-          }
-        }).catch(() => {});
+      const statePromise = LK
+        ? LK.fetchShared('/api/question-room?view=playful-state').catch(() => null)
+        : fetch('/api/question-room?view=playful-state', { cache: 'no-store' })
+          .then(r => r.json()).catch(() => null);
+      statePromise.then(data => {
+        const f = data && data.fidget;
+        if (f && typeof f.x === 'number' && typeof f.y === 'number') {
+          sp.style.right = 'auto'; sp.style.bottom = 'auto';
+          sp.style.left = f.x + 'px'; sp.style.top = f.y + 'px';
+        }
+      }).catch(() => {});
     }
 
     let dragging = false;

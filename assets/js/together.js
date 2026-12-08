@@ -35,8 +35,11 @@
   }
 
   function build() {
+    // Render the real values straight away: the old count-up from zero
+    // took 1.4s to settle on the true number, so the first thing the
+    // user read was wrong. The seconds still tick every second below.
     var html = values().map(function (item) {
-      return '<span class="unit" data-unit="' + item.key + '"><span class="num">' + show(item, 0) +
+      return '<span class="unit" data-unit="' + item.key + '"><span class="num">' + show(item, item.value) +
         '</span><span class="label">' + labelFor(item) + '</span></span>';
     }).join('');
     targets.forEach(function (target) { target.classList.remove('is-loading'); target.innerHTML = html; });
@@ -54,24 +57,8 @@
     });
   }
 
-  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (document.documentElement.dataset.reducedMotion === 'true') reduced = true;
-
   build();
 
-  if (reduced) {
-    update(1);
-  } else {
-    // Count up once, easing out, then settle.
-    var begin = null;
-    var length = 1400;
-    (function frame(now) {
-      if (begin === null) begin = now;
-      var t = Math.min(1, (now - begin) / length);
-      update(1 - Math.pow(1 - t, 4));
-      if (t < 1) requestAnimationFrame(frame);
-    })(performance.now());
-  }
 
   setInterval(function () { update(1); }, SHOW_SECONDS ? 1000 : 30000);
 })();

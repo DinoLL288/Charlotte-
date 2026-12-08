@@ -304,6 +304,16 @@
   /* ---------- Loading shimmer for data that arrives after the page ---------- */
   @keyframes hub-shimmer { 0% { opacity: .45; } 50% { opacity: 1; } 100% { opacity: .45; } }
   [data-together].is-loading, .calm-row.next-up.is-loading .calm-title { animation: hub-shimmer 1.4s ease-in-out infinite; }
+  /* Skeleton bars: grey bars where a live value will land, instead of
+     "Loading…" text. Each widget's render wipes the bar and the
+     is-loading class the moment it paints — cached or live. */
+  .skel-bar { display: block; height: .9em; border-radius: 6px; margin: 2px auto; background: linear-gradient(90deg, #dbe8ef, #eef5f9, #dbe8ef); background-size: 200% 100%; animation: skel-slide 1.4s ease-in-out infinite; }
+  .calm-row .skel-bar, .plant-side .skel-bar, .week-side .skel-bar, .wyr-side .skel-bar, .photo-day-card .skel-bar { margin-left: 0; margin-right: auto; }
+  @keyframes skel-slide { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .skel-bar { animation: none; } }
+  /* Small note shown when a panel is displaying last-saved values
+     because the live refresh could not reach the site. */
+  .last-known-note { margin: 8px 0 0; color: #8a6d2b; font-size: .8rem; line-height: 1.4; }
   @media (prefers-reduced-motion: reduce) { [data-together].is-loading, .calm-row.next-up.is-loading .calm-title { animation: none; opacity: .75; } }
 
   /* ---------- Three doors home (Option A) ---------- */
@@ -360,7 +370,7 @@
       <p class="eyebrow">Charlotte &amp; Luke</p>
       <h1><span class="word" style="--i:0">Our</span> <span class="word" style="--i:1">little</span> <span class="word" style="--i:2">universe</span></h1>
       <p class="hub-hero-sub">Every note, photo, plan and promise — kept in one quiet corner of the internet.</p>
-      <div class="together is-loading" data-together role="timer" aria-label="Time we have been together">Counting our days together…</div>
+      <div class="together is-loading" data-together role="timer" aria-label="Time we have been together"><span class="skel-bar" style="width:220px;max-width:70%"></span></div>
       <p class="together-since">Together since 26 October 2026 · 5:46 pm</p>
     </div>
   </header>
@@ -370,7 +380,7 @@
       <p class="eyebrow" style="color:#ecd7a0">Charlotte &amp; Luke</p>
       <h1>Our little universe</h1>
       <p>Every note, photo, plan and promise — kept in one quiet corner.</p>
-      <div class="together is-loading" data-together role="timer" aria-label="Time we have been together">Counting our days together…</div>
+      <div class="together is-loading" data-together role="timer" aria-label="Time we have been together"><span class="skel-bar" style="width:220px;max-width:70%"></span></div>
       <p class="together-since">Together since 26 October 2026 · 5:46 pm</p>
     </div>
   </header>
@@ -388,7 +398,7 @@
     <span class="emoji-day-emoji" aria-hidden="true">🕰️</span>
     <span class="emoji-day-text">
       <span class="emoji-day-label">On this day</span>
-      <span class="emoji-day-message" id="onThisDayBody">Looking back at past years…</span>
+      <span class="emoji-day-message is-loading" id="onThisDayBody"><span class="skel-bar" style="width:65%"></span></span>
     </span>
   </section>
 
@@ -433,7 +443,8 @@
           <p class="wyr-side-or">— OR —</p>
           <button class="wyr-option" id="wyrOptionB" type="button"><span class="wyr-option-text"></span></button>
         </div>
-        <p class="wyr-side-status" id="wyrStatus">Loading today's question…</p>
+        <p class="wyr-side-status is-loading" id="wyrStatus"><span class="skel-bar" style="width:70%"></span></p>
+        <p class="last-known-note" id="wyrOfflineNote" hidden>Showing today's question as last saved — couldn't reach the site.</p>
         <a class="wyr-side-link" href="would-you-rather.html">See today's question →</a>
       </aside>
       <div class="hub-side">
@@ -443,15 +454,17 @@
         <p class="plant-side-name" id="plantName">Our little plant</p>
         <p class="plant-side-stage" id="plantStage">A tiny seed</p>
         <div class="plant-side-progress-track"><span id="plantProgress"></span></div>
-        <p class="plant-side-progress-label" id="plantProgressLabel">Loading our plant…</p>
-        <p class="plant-side-watered" id="wateredLine">Loading our plant…</p>
+        <p class="plant-side-progress-label is-loading" id="plantProgressLabel"><span class="skel-bar" style="width:70%"></span></p>
+        <p class="plant-side-watered is-loading" id="wateredLine"><span class="skel-bar" style="width:85%"></span></p>
         <button class="plant-side-water" id="waterBtn" type="button">💧 Water the plant</button>
         <p class="plant-side-stats" id="plantStats"></p>
+        <p class="last-known-note" id="plantOfflineNote" hidden>Showing our plant as last saved — couldn't reach the site.</p>
         <a class="plant-side-link" href="plant.html">See our plant →</a>
       </aside>
       <aside class="week-side" aria-label="This week ahead">
         <p class="plant-side-eyebrow">This week</p>
-        <div id="weekList"><p class="week-empty">Loading this week…</p></div>
+        <div id="weekList"><p class="week-empty"><span class="skel-bar" style="width:60%"></span><span class="skel-bar" style="width:80%"></span></p></div>
+        <p class="last-known-note" id="weekOfflineNote" hidden>Showing this week as last saved — couldn't reach the site.</p>
         <a class="plant-side-link" href="calendar.html">See the calendar →</a>
       </aside>
       </div>
@@ -472,7 +485,8 @@
       </div>
       <div class="calm-section">
         <h2 class="calm-section-title">Plans &amp; dates</h2>
-        <a class="calm-row next-up is-loading" data-next-up="card" data-pin-id="next-up" href="calendar.html"><span class="calm-icon">⏳</span><span class="calm-body"><span class="next-up-eyebrow">Next up together</span><span class="calm-title">Counting down…</span><span class="calm-sub">Loading our next date</span></span><span class="calm-arrow">→</span></a>
+        <a class="calm-row next-up is-loading" data-next-up="card" data-pin-id="next-up" href="calendar.html"><span class="calm-icon">⏳</span><span class="calm-body"><span class="next-up-eyebrow">Next up together</span><span class="calm-title"><span class="skel-bar" style="width:55%"></span></span><span class="calm-sub"><span class="skel-bar" style="width:80%"></span></span></span><span class="calm-arrow">→</span></a>
+        <p class="last-known-note" id="nextUpOfflineNote" hidden>Showing next up as last saved — couldn't reach the site.</p>
         <a class="calm-row" href="calendar.html"><span class="calm-icon">📅</span><span class="calm-body"><span class="calm-title">Calendar</span><span class="calm-sub">Dates, plans and countdowns</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="question-night.html"><span class="calm-icon">💬</span><span class="calm-body"><span class="calm-title">Question night</span><span class="calm-sub">A shared room that opens when we’re both ready</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="tiktok.html"><span class="calm-icon">🎵</span><span class="calm-body"><span class="calm-title">TikTok plans</span><span class="calm-sub">Videos we want to dance to</span></span><span class="calm-arrow">→</span></a>
@@ -489,7 +503,7 @@
           </span>
           <span class="photo-day-body">
             <span class="photo-day-label">Photo of the day</span>
-            <span class="photo-day-caption" id="photoDayCaption">Loading today's photo…</span>
+            <span class="photo-day-caption is-loading" id="photoDayCaption"><span class="skel-bar" style="width:75%"></span></span>
             <span class="photo-day-date" id="photoDayDate"></span>
           </span>
         </a>
@@ -737,12 +751,13 @@
       });
     })();
   </script>
-  <script src="assets/js/together.js"></script>
+  <script src="assets/js/together.js?v=1"></script>
   <script src="assets/js/special-dates.js"></script>
-  <script type="module" src="assets/js/next-up.js?v=5"></script>
-  <script src="assets/js/photo-of-the-day.js?v=1"></script>
-  <script type="module" src="assets/js/on-this-day.js?v=2"></script>
-  <script src="assets/js/avatar.js?v=3"></script>
+  <script src="assets/js/last-known.js?v=1" data-site-helper="last-known.js?v=1"></script>
+  <script type="module" src="assets/js/next-up.js?v=6"></script>
+  <script src="assets/js/photo-of-the-day.js?v=2"></script>
+  <script type="module" src="assets/js/on-this-day.js?v=3"></script>
+  <script src="assets/js/avatar.js?v=4"></script>
   <script src="assets/js/emoji-rain.js"></script>
   <script>
     // Pause hero animation when tab is hidden to save GPU on mobile/old devices
@@ -752,9 +767,9 @@
   </script>
 <script type="module" src="assets/js/back-to-top.js?v=1"></script>
 <script type="module" src="assets/js/journey.js?v=2"></script>
-<script type="module" src="assets/js/plant.js?v=1"></script>
-<script type="module" src="assets/js/calendar-hub.js?v=2"></script>
-<script type="module" src="assets/js/would-you-rather.js?v=2"></script>
+<script type="module" src="assets/js/plant.js?v=2"></script>
+<script type="module" src="assets/js/calendar-hub.js?v=3"></script>
+<script type="module" src="assets/js/would-you-rather.js?v=3"></script>
 <script type="module" src="assets/js/hub-pins.js?v=3"></script>
 <script defer src="assets/js/stickers-overlay.js?v=2"></script>
 </body>

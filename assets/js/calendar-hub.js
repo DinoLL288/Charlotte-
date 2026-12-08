@@ -136,7 +136,27 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
     var el = document.getElementById('weekList');
     if (!el) return;
 
+    // Last-known first: the saved week paints immediately, then the
+    // live fetch refreshes it. Next-up shares the same cached fetch,
+    // so the two panels cost one network call between them.
+    var LK = (typeof window !== 'undefined' && window.CharlotteLastKnown) || null;
+    var noteEl = document.getElementById('weekOfflineNote');
+    function showNote(show) { if (noteEl) noteEl.hidden = !show; }
+
     function load() {
+      if (LK) {
+        LK.loadJson('/api/calendar', 'calendar-events', {
+          onData: function (json) {
+            showNote(false);
+            renderWeek(el, weekDays((json && json.events) || {}, new Date()));
+          },
+          onOffline: function (hasCached) {
+            showNote(hasCached);
+            if (!hasCached) renderWeek(el, []);
+          }
+        });
+        return;
+      }
       fetch('/api/calendar', { cache: 'no-store' })
         .then(function (res) { return res.json(); })
         .then(function (json) {

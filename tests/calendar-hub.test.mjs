@@ -115,7 +115,7 @@ test('the hub has a week panel beside the plant panel', async () => {
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   assert.ok(html.includes('<aside class="week-side"'), 'hub has no week side panel');
   assert.ok(html.includes('id="weekList"'), 'week panel has no list element');
-  assert.ok(html.includes('assets/js/calendar-hub.js?v=2'), 'hub does not load calendar-hub.js');
+  assert.ok(html.includes('assets/js/calendar-hub.js?v=3'), 'hub does not load calendar-hub.js');
   assert.ok(html.includes('See the calendar'), 'week panel has no link to the calendar page');
   assert.ok(
     html.indexOf('<aside class="week-side"') > html.indexOf('<div class="hub-side">'),
