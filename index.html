@@ -204,13 +204,13 @@
     @keyframes photo-settle { from { transform: scale(1.08); } to { transform: scale(1); } }
 
     @media (prefers-reduced-motion: no-preference) {
-      .hub-hero-photo { animation: photo-settle 2.8s var(--ease-out) both;
+      .hub-hero-photo { animation: photo-settle 0.8s var(--ease-out) both;
     .hero-paused .hub-hero-photo, .hero-paused .hub-hero .eyebrow, .hero-paused .hub-hero .word, .hero-paused .hub-hero-sub, .hero-paused .hub-hero .together, .hero-paused .together-since { animation-play-state: paused !important; } }
-      .hub-hero .eyebrow { animation: focus-in 0.9s var(--ease-out) 0.1s backwards; }
-      .hub-hero .word { animation: focus-in 0.95s var(--ease-out) backwards; animation-delay: calc(var(--i) * 110ms + 250ms); }
-      .hub-hero-sub { animation: focus-in 0.9s var(--ease-out) 0.85s backwards; }
-      .hub-hero .together { animation: focus-in 0.9s var(--ease-out) 1.05s backwards; }
-      .together-since { animation: focus-in 0.9s var(--ease-out) 1.2s backwards; }
+      .hub-hero .eyebrow { animation: focus-in 0.35s var(--ease-out) 0s backwards; }
+      .hub-hero .word { animation: focus-in 0.35s var(--ease-out) backwards; animation-delay: calc(var(--i) * 40ms); }
+      .hub-hero-sub { animation: focus-in 0.35s var(--ease-out) 0.08s backwards; }
+      .hub-hero .together { animation: focus-in 0.35s var(--ease-out) 0.12s backwards; }
+      .together-since { animation: focus-in 0.35s var(--ease-out) 0.16s backwards; }
     }
   /* ---------- Calm list home (default) ---------- */
   .calm-home { width: min(620px, calc(100% - 32px)); margin: 0 auto 60px; }

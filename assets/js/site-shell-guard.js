@@ -216,12 +216,17 @@
   const name = rawName.replace(/\.html$/i, '') || 'index';
   if (name === 'app-shell' || name === 'login') return;
   const page = `${name}${location.search}${location.hash}`;
-  location.replace(`app-shell.html?page=${encodeURIComponent(page)}`);
+  // Clean URL — no .html, so no 308 hop to the extensionless form.
+  location.replace(`/app-shell?page=${encodeURIComponent(page)}`);
 })();
 
-// Register service worker for caching and offline support
+// Register the service worker for caching and offline support.
+// Registered once, with no version query — the worker updates itself
+// whenever sw.js bytes change, and the cache name is bumped when the
+// precache list changes. Never unregister here: tearing the worker
+// down on every shell load forces a full precache reinstall each time.
 if ('serviceWorker' in navigator && window.top === window.self) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js?v=21').catch(() => {});
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }

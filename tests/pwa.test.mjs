@@ -201,10 +201,14 @@ test('service worker cache name is versioned', () => {
   assert.ok(m, 'CACHE_NAME not found');
 });
 
+// The SW tests below pre-seed the same cache the worker itself opens.
+const swCacheName = fs.readFileSync(path.join(root, 'sw.js'), 'utf8')
+  .match(/CACHE_NAME = '(charlotte-v\d+)'/)[1];
+
 test('navigation offline with no cached copy falls back to the offline page', async () => {
   const h = loadServiceWorker(() => Promise.reject(new Error('offline')));
   // Pre-seed the offline page in the cache.
-  const cache = await h.sandbox.caches.open('charlotte-v20');
+  const cache = await h.sandbox.caches.open(swCacheName);
   const offline = new FakeResponse('<h1>offline</h1>');
   await cache.put('/offline.html', offline);
   const res = await dispatchFetch(h, makeRequest('https://charlotte-3ts.pages.dev/calendar', { mode: 'navigate', accept: 'text/html' }));
@@ -213,15 +217,36 @@ test('navigation offline with no cached copy falls back to the offline page', as
 
 test('navigation offline with a cached copy serves the cached page', async () => {
   const h = loadServiceWorker(() => Promise.reject(new Error('offline')));
-  const cache = await h.sandbox.caches.open('charlotte-v20');
+  const cache = await h.sandbox.caches.open(swCacheName);
   await cache.put('https://charlotte-3ts.pages.dev/calendar', new FakeResponse('<h1>cached calendar</h1>'));
   const res = await dispatchFetch(h, makeRequest('https://charlotte-3ts.pages.dev/calendar', { mode: 'navigate', accept: 'text/html' }));
   assert.equal(res.body, '<h1>cached calendar</h1>');
 });
 
+test('app-shell navigation offline serves the precached shell instantly', async () => {
+  const h = loadServiceWorker(() => Promise.reject(new Error('offline')));
+  const cache = await h.sandbox.caches.open(swCacheName);
+  await cache.put('/app-shell', new FakeResponse('<h1>shell</h1>'));
+  const res = await dispatchFetch(h, makeRequest('https://charlotte-3ts.pages.dev/app-shell?page=games', { mode: 'navigate', accept: 'text/html' }));
+  assert.equal(res.body, '<h1>shell</h1>');
+});
+
+test('app-shell navigation online serves the cache and revalidates it', async () => {
+  const fresh = new FakeResponse('<h1>fresh shell</h1>');
+  const h = loadServiceWorker(() => Promise.resolve(fresh));
+  const cache = await h.sandbox.caches.open(swCacheName);
+  await cache.put('/app-shell', new FakeResponse('<h1>cached shell</h1>'));
+  const res = await dispatchFetch(h, makeRequest('https://charlotte-3ts.pages.dev/app-shell?page=games', { mode: 'navigate', accept: 'text/html' }));
+  assert.equal(res.body, '<h1>cached shell</h1>');
+  // The background revalidation wrote the fresh copy back under /app-shell.
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const updated = await cache.match('/app-shell');
+  assert.equal(updated.body, '<h1>fresh shell</h1>');
+});
+
 test('API offline returns a clear 503 and never serves a cached answer', async () => {
   const h = loadServiceWorker(() => Promise.reject(new Error('offline')));
-  const cache = await h.sandbox.caches.open('charlotte-v20');
+  const cache = await h.sandbox.caches.open(swCacheName);
   // Even if an old API answer is somehow in the cache, it must not be served.
   await cache.put('https://charlotte-3ts.pages.dev/api/calendar', new FakeResponse('{"stale":true}'));
   const res = await dispatchFetch(h, makeRequest('https://charlotte-3ts.pages.dev/api/calendar'));
@@ -263,7 +288,7 @@ test('install precaches the app shell assets without one failure killing it', as
   const event = { waitUntil: p => { waitPromise = p; } };
   for (const fn of h.listeners.install || []) fn(event);
   await waitPromise;
-  const cache = await h.sandbox.caches.open('charlotte-v20');
+  const cache = await h.sandbox.caches.open(swCacheName);
   assert.ok(cache.store.has('/index.html'), 'index was not precached');
   assert.ok(cache.store.has('/offline.html'), 'offline page was not precached');
   assert.ok(!cache.store.has('/assets/js/gallery-videos.js'), 'failed asset was cached');

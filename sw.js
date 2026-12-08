@@ -15,6 +15,7 @@ const OFFLINE_URL = '/offline.html';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
+  '/app-shell',
   '/offline.html',
   '/widgets.html',
   '/site.webmanifest',
@@ -149,8 +150,26 @@ self.addEventListener('fetch', event => {
   const isNavigation = event.request.mode === 'navigate' ||
     (event.request.headers.get('accept') || '').includes('text/html');
   if (isNavigation) {
-    // Always fetch navigation requests from the network so HTML (app-shell) is
-    // never stale. Fall back to the cache / offline page only when offline.
+    // The app shell itself is precached and has no content of its own —
+    // its inline login check still runs from a cached copy — so serve it
+    // from the cache instantly and revalidate in the background. Every
+    // top-level load then paints at once instead of waiting on the network.
+    if (url.pathname === '/app-shell') {
+      event.respondWith(
+        caches.open(CACHE_NAME).then(cache => {
+          return cache.match('/app-shell').then(cached => {
+            const fetchPromise = fetch(fetchTarget).then(response => {
+              if (response.ok) cache.put('/app-shell', response.clone());
+              return response;
+            }).catch(() => cached);
+            return cached || fetchPromise;
+          });
+        })
+      );
+      return;
+    }
+    // Content pages: always fetch from the network so HTML is never stale.
+    // Fall back to the cache / offline page only when offline.
     event.respondWith(
       fetch(fetchTarget).then(response => {
         if (response.ok) {
