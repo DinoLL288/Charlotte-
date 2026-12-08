@@ -1080,6 +1080,18 @@
         "id": "e22ac71a-a88e-4f1b-993b-af4e35fe9cb7",
         "repeatId": "dfdbdfe9-8190-4232-8c96-e2948b2e194f"
       }
+    ],
+    "2026-12-15": [
+      {
+        "title": "HairCut",
+        "startTime": "10:30",
+        "endTime": "",
+        "time": "",
+        "for": "Luke",
+        "author": "Luke",
+        "date": "09/12/2026, 06:19:49",
+        "id": "a95b61e7-ffbb-491c-82ba-5f968d813b2c"
+      }
     ]
   }
 }
