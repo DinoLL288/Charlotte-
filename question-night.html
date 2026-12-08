@@ -149,6 +149,6 @@
     // after one round trip instead of two.
     Promise.all([loadMeta(), loadHistory()]).then(()=>{currentRoomKey=roomKey();}).catch(error=>{showStatus('connectionStatus',error.message);});
   </script>
-<script defer src="assets/js/stickers-overlay.js?v=2"></script>
+<script defer src="assets/js/stickers-overlay.js?v=3"></script>
 </body>
 </html>

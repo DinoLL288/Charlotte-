@@ -27,7 +27,17 @@
     { id:'question', icon:'❓', name:'Mystery' },
   ];
 
-  const pageKey = (location.pathname.split('/').pop() || 'index.html') || 'index.html';
+  // Page keys changed when the site moved to clean extensionless URLs:
+  // the hub used to be `index.html` and is now `index`, but stickers
+  // placed before the move are still stored under `index.html`. Matching
+  // must ignore a trailing `.html`, or those stickers never render again.
+  // A missing key stays 'stickers' (the dedicated stickers page canvas).
+  function normalisePageKey(key) {
+    if (!key) return 'stickers';
+    return String(key).replace(/\.html$/i, '');
+  }
+
+  const pageKey = normalisePageKey(location.pathname.split('/').pop() || 'index.html');
 
   // Inject styles
   const style = document.createElement('style');
@@ -147,8 +157,8 @@
       owned = new Set(json.owned || []);
       imported = Array.isArray(json.stickers) ? json.stickers : [];
       const all = Array.isArray(json.placements) ? json.placements : [];
-      placements = all.filter(p => (p.page || 'stickers') === pageKey);
-    } catch (e) { owned = new Set(); imported = []; placements = []; }
+      placements = all.filter(p => normalisePageKey(p.page) === pageKey);
+    } catch (e) { /* keep last-known owned/imported/placements on a failed reload — a flaky fetch must not wipe the stickers on screen */ }
     render();
   }
 
@@ -328,6 +338,13 @@
       const res = await fetch('/api/question-room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'sticker-clear-page', user, page: pageKey }) });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Could not clear stickers');
+      // Placements stored before the move to clean URLs live under the
+      // legacy `index.html`-style key, and the server deletes exact
+      // matches only — so clear that form too, or stickers you can see
+      // on this page would survive a clear.
+      try {
+        await fetch('/api/question-room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'sticker-clear-page', user, page: pageKey + '.html' }) });
+      } catch (e) { /* the visible stickers are already cleared; ignore */ }
       placements = [];
       selectedOverlayPid = null;
       render();
