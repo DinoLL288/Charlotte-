@@ -102,7 +102,7 @@ test('escapeHtml neutralises markup', () => {
 /* ---------------- Page wiring (file-level) ---------------- */
 
 test('rules.html loads the extracted rules script and keeps the login guard', () => {
-  assert.match(rulesHtml, /<script src="assets\/js\/rules\.js\?v=1"><\/script>/, 'page should load rules.js?v=1');
+  assert.match(rulesHtml, /<script type="module" src="assets\/js\/rules\.js\?v=1"><\/script>/, 'page should load rules.js?v=1 as a module (rules.js uses export, so a classic script tag throws and nothing runs)');
   assert.match(rulesHtml, /localStorage\.getItem\('charlotte-user'\)/, 'login guard must stay');
   assert.doesNotMatch(rulesHtml, /fetch\('\/api\/rules'\)/, 'page logic should live in rules.js, not inline');
   assert.match(rulesJs, /fetch\('\/api\/rules'\)/, 'rules.js should fetch the rules API');
