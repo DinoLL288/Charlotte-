@@ -202,10 +202,13 @@
 }
 
 /* ---------- Token badge ---------- */
+/* Top-right rail, top to bottom: profile picture (16–64px),
+   presence pill (70–106px), this badge (114–147px), then the
+   fidget spinner (154px). Keep the gaps clear so nothing overlaps. */
 .token-badge {
   position: fixed;
   right: 16px;
-  top: 72px;
+  top: 114px;
   z-index: 65;
   padding: 8px 14px;
   border-radius: 999px;
@@ -222,7 +225,7 @@
 .fidget-spinner {
   position: fixed;
   right: 16px;
-  top: 112px;
+  top: 154px;
   z-index: 65;
   width: 62px;
   height: 62px;

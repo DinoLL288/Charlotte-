@@ -11,14 +11,14 @@
   <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
   <link rel="stylesheet" href="assets/css/theme.css?v=2">
   <style>
-    .hero{padding:78px 20px 66px;text-align:center;color:#fff;background:linear-gradient(160deg,#0d2c44,#2a78a8)}.hero .eyebrow{color:var(--gold-soft)}.hero h1{margin:10px 0;font-size:clamp(2.2rem,7vw,3.5rem);font-weight:400}.hero p:last-child{max-width:54ch;margin:0 auto;color:#e6f3fc;line-height:1.6}.top-bar{position:absolute;top:16px;left:16px;z-index:2}.shell{width:min(920px,100%);margin:-30px auto 60px;padding:0 18px;position:relative}.tabs{display:flex;gap:8px;overflow:auto;padding:10px;border-radius:18px;background:rgba(255,255,255,.93);box-shadow:0 14px 36px #143f5f22}.tab{flex:none;border:0;border-radius:999px;padding:10px 15px;color:#315d78;background:transparent;font:inherit;font-weight:700;cursor:pointer}.tab[aria-selected=true]{color:#fff;background:#143f5f}.panel{display:none;margin-top:18px;padding:clamp(20px,4vw,32px);border:1px solid white;border-radius:24px;background:rgba(255,253,247,.97);box-shadow:0 20px 50px #143f5f22}.panel.active{display:block}.panel h2{margin:0;color:#123a58;font-size:1.6rem}.intro{margin:8px 0 18px;color:#5c7c93;line-height:1.55}.token-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:#fff7df;border:1px solid #e9d9b4;color:#73591f;font-weight:700;margin-bottom:14px}.game-area{position:relative;min-height:280px;padding:16px;border:1px dashed #c3d8e4;border-radius:16px;background:#fbfdfe;overflow:hidden}.btn{border:1px solid #143f5f;border-radius:999px;padding:10px 18px;color:#fff;background:#143f5f;font:inherit;font-weight:700;cursor:pointer}.btn:disabled{opacity:.5;cursor:wait}.btn.secondary{color:#315d78;background:#eef7fb;border-color:#cddfe8}.status{min-height:1.4em;margin:12px 0 0;color:#73591f;font-weight:700}.hearts-field{position:relative;height:320px;overflow:hidden}.heart{position:absolute;font-size:1.6rem;cursor:pointer;user-select:none;transition:transform .1s}.heart:hover{transform:scale(1.2)}.mole-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:360px;margin:0 auto}.hole{height:90px;border-radius:50%;background:radial-gradient(circle at 50% 80%,#c8dceb,#eaf4fa);display:grid;place-items:center;font-size:2rem;cursor:pointer;overflow:hidden;position:relative}.mole{display:none}.hole.active .mole{display:block;animation:pop .2s ease}.@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}.reaction-area{position:relative;height:320px;background:#f0f8ff;border-radius:16px}.target{position:absolute;width:50px;height:50px;border-radius:50%;background:#143f5f;color:#fff;display:grid;place-items:center;font-size:1.4rem;cursor:pointer;box-shadow:0 4px 12px #143f5f55}.simon-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:280px;margin:0 auto}.simon-btn{height:80px;border-radius:16px;border:3px solid #fff;cursor:pointer;opacity:.6;transition:opacity .15s,transform .1s}.simon-btn.lit{opacity:1;transform:scale(1.05)}.simon-btn[data-color="0"]{background:#e74c3c}.simon-btn[data-color="1"]{background:#3498db}.simon-btn[data-color="2"]{background:#2ecc71}.simon-btn[data-color="3"]{background:#f1c40f}.memory-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:360px;margin:0 auto}.mem-card{height:70px;border-radius:12px;background:#143f5f;color:#fff;display:grid;place-items:center;font-size:1.6rem;cursor:pointer;transition:transform .2s}.mem-card.flipped{background:#fff;color:#143f5f;border:2px solid #143f5f}.mem-card.matched{background:#d4edda;color:#155724;border:2px solid #28a745;pointer-events:none}@media(max-width:520px){.mole-grid{gap:6px}.hole{height:70px}.memory-grid{gap:6px}.mem-card{height:55px;font-size:1.3rem}}
-  .token-bar{flex-wrap:wrap}.btn{margin:4px}.stars-field{position:relative;height:300px;overflow:hidden} .star{position:absolute;font-size:1.6rem;cursor:pointer;user-select:none} .hole .mole{display:none} .color-btns{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:300px;margin:0 auto} .color-btn{padding:16px;border-radius:12px;border:2px solid #fff;font-weight:700;font-size:1.1rem;cursor:pointer;color:#fff} .rps-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap} .rps-btn{font-size:2.5rem;padding:12px 18px;border:2px solid #d5e3ec;border-radius:16px;background:#fff;cursor:pointer} .ttt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:240px;margin:0 auto} .ttt-cell{height:70px;border-radius:10px;background:#143f5f;color:#fff;font-size:2rem;font-weight:700;cursor:pointer;display:grid;place-items:center;border:2px solid #fff} .ttt-cell.taken{cursor:default;opacity:.8} .scramble-word{font-size:2rem;letter-spacing:.3rem;font-weight:700;color:#123a58;text-align:center;margin:16px 0} .math-problem{font-size:2.5rem;font-weight:700;color:#123a58;text-align:center;margin:16px 0} .dice-area{text-align:center;font-size:3rem;margin:16px 0} .guess-input{padding:10px 14px;border:1px solid #c8dceb;border-radius:12px;font-size:1.1rem;width:120px;text-align:center} .nh-area{position:relative;height:300px;background:#f0f8ff;border-radius:16px;overflow:hidden} .nh-heart{position:absolute;font-size:2rem;transition:none} .nh-pipe{position:absolute;width:40px;background:#27ae60;border-radius:4px} .canvas-game{display:block;margin:0 auto;border-radius:12px;background:#87ceeb} .ttt-grid{max-width:200px} .ttt-cell{height:55px;font-size:1.6rem}</style>
+    .hero{padding:78px 20px 66px;text-align:center;color:#fff;background:linear-gradient(160deg,#0d2c44,#2a78a8)}.hero .eyebrow{color:var(--gold-soft);font-size:1.05rem;letter-spacing:.22em;text-transform:uppercase}.hero h1{margin:10px 0 16px;font-size:clamp(2.2rem,7vw,3.5rem);font-weight:400}.hero p:last-child{max-width:54ch;margin:0 auto;color:#e6f3fc;font-size:1.05rem;line-height:1.7}.top-bar{position:absolute;top:16px;left:16px;z-index:2}.shell{width:min(1120px,100%);margin:-30px auto 60px;padding:0 18px;position:relative}.shell .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:10px;border-radius:18px;background:rgba(255,255,255,.93);box-shadow:0 14px 36px #143f5f22}.tab{border:0;border-radius:999px;padding:10px 15px;color:#315d78;background:transparent;font:inherit;font-weight:700;cursor:pointer;text-align:center}.tab[aria-selected=true]{color:#fff;background:#143f5f}.panel{display:none;margin-top:18px;padding:clamp(20px,4vw,32px);border:1px solid white;border-radius:24px;background:rgba(255,253,247,.97);box-shadow:0 20px 50px #143f5f22}.panel.active{display:block}.panel h2{margin:0;color:#123a58;font-size:1.6rem}.intro{margin:8px 0 20px;color:#41617a;font-size:1.02rem;line-height:1.6}.token-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:10px 14px;border-radius:14px;background:#fff7df;border:1px solid #e9d9b4;color:#73591f;font-weight:700;margin-bottom:14px}.token-bar .token-links{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.token-bar .token-links a{padding:4px 11px;border-radius:999px;background:#fff;border:1px solid #e9d9b4;color:#73591f;text-decoration:none;font-size:.9rem}.token-bar .token-links-label{color:#8a6d2b;font-size:.85rem}.game-area{position:relative;min-height:280px;padding:16px;border:1px dashed #c3d8e4;border-radius:16px;background:#fbfdfe;overflow:hidden}.game-area.compact{min-height:0}.game-idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#5c7c93;font-weight:700;text-align:center;padding:16px;pointer-events:none;background:#fbfdfe}.game-idle .idle-emoji{font-size:2.4rem;letter-spacing:.4rem}.game-area.playing .game-idle{display:none}.btn{border:1px solid #143f5f;border-radius:999px;padding:10px 18px;color:#fff;background:#143f5f;font:inherit;font-weight:700;cursor:pointer}.btn:disabled{opacity:.5;cursor:wait}.btn.secondary{color:#315d78;background:#eef7fb;border-color:#cddfe8}.panel>.btn{display:block;width:max-content;margin:16px auto 0}.status{min-height:1.4em;margin:12px 0 0;color:#5f4a12;font-weight:700;font-size:1rem}.hearts-field{position:relative;height:320px;overflow:hidden}.heart{position:absolute;font-size:1.6rem;cursor:pointer;user-select:none;transition:transform .1s}.heart:hover{transform:scale(1.2)}.mole-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:360px;margin:0 auto}.hole{height:90px;border-radius:50%;background:radial-gradient(circle at 50% 80%,#c8dceb,#eaf4fa);display:grid;place-items:center;font-size:2rem;cursor:pointer;overflow:hidden;position:relative}.mole{display:none}.hole.active .mole{display:block;animation:pop .2s ease}.@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}.reaction-area{position:relative;height:320px;background:#f0f8ff;border-radius:16px}.target{position:absolute;width:50px;height:50px;border-radius:50%;background:#143f5f;color:#fff;display:grid;place-items:center;font-size:1.4rem;cursor:pointer;box-shadow:0 4px 12px #143f5f55}.simon-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:280px;margin:0 auto}.simon-btn{height:80px;border-radius:16px;border:3px solid #fff;cursor:pointer;opacity:.6;transition:opacity .15s,transform .1s}.simon-btn.lit{opacity:1;transform:scale(1.05)}.simon-btn[data-color="0"]{background:#e74c3c}.simon-btn[data-color="1"]{background:#3498db}.simon-btn[data-color="2"]{background:#2ecc71}.simon-btn[data-color="3"]{background:#f1c40f}.memory-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:360px;margin:0 auto}.mem-card{height:70px;border-radius:12px;background:#143f5f;color:#fff;display:grid;place-items:center;font-size:1.6rem;cursor:pointer;transition:transform .2s}.mem-card.flipped{background:#fff;color:#143f5f;border:2px solid #143f5f}.mem-card.matched{background:#d4edda;color:#155724;border:2px solid #28a745;pointer-events:none}@media(max-width:520px){.mole-grid{gap:6px}.hole{height:70px}.memory-grid{gap:6px}.mem-card{height:55px;font-size:1.3rem}.shell .tabs{grid-template-columns:repeat(3,1fr)}.tab{padding:8px 6px;font-size:.9rem}}
+  .token-bar{flex-wrap:wrap}.btn{margin:4px}.stars-field{position:relative;height:300px;overflow:hidden} .star{position:absolute;font-size:1.6rem;cursor:pointer;user-select:none} .hole .mole{display:none} .color-btns{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:300px;margin:0 auto} .color-btn{padding:16px;border-radius:12px;border:2px solid #fff;font-weight:700;font-size:1.1rem;cursor:pointer;color:#fff} .rps-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap} .rps-btn{font-size:2.5rem;padding:12px 18px;border:2px solid #d5e3ec;border-radius:16px;background:#fff;cursor:pointer} .ttt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:240px;margin:0 auto} .ttt-cell{height:70px;border-radius:10px;background:#143f5f;color:#fff;font-size:2rem;font-weight:700;cursor:pointer;display:grid;place-items:center;border:2px solid #fff} .ttt-cell.taken{cursor:default;opacity:.8} .scramble-word{font-size:2rem;letter-spacing:.3rem;font-weight:700;color:#123a58;text-align:center;margin:16px 0} .math-problem{font-size:2.5rem;font-weight:700;color:#123a58;text-align:center;margin:16px 0} .dice-area{text-align:center;font-size:4rem;margin:16px 0} .guess-input{padding:10px 14px;border:1px solid #c8dceb;border-radius:12px;font-size:1.1rem;width:200px;text-align:center} .nh-area{position:relative;height:300px;background:#f0f8ff;border-radius:16px;overflow:hidden} .nh-heart{position:absolute;font-size:2rem;transition:none} .nh-pipe{position:absolute;width:40px;background:#27ae60;border-radius:4px} .canvas-game{display:block;margin:0 auto;border-radius:12px;background:#87ceeb;width:min(100%,560px);height:auto} .ttt-grid{max-width:300px} .ttt-cell{height:80px;font-size:2rem}</style>
 </head>
 <body>
   <div class="top-bar"><a class="button" href="index.html">← Back to hub</a></div>
   <header class="hero"><p class="eyebrow">Play &amp; earn</p><h1>Games</h1><p>All fifteen games in one place. Every token you earn here unlocks new looks and feels for the fidget balls on the hub page — spawning balls themselves is free and endless.</p></header>
   <main class="shell">
-    <div class="token-bar">🪙 Tokens: <span id="tokenCount">0</span> &nbsp;|&nbsp; <span id="livePresence"></span> &nbsp;|&nbsp; <a href="color-tap.html" style="color:#73591f;text-decoration:underline">🎨 Color Tap</a> &nbsp;|&nbsp; <a href="hangman.html" style="color:#73591f;text-decoration:underline">💌 Save the heart</a> &nbsp;|&nbsp; <a href="bubble-pop.html" style="color:#73591f;text-decoration:underline">🫧 Bubble Pop</a> &nbsp;|&nbsp; <a href="date-spinner.html" style="color:#73591f;text-decoration:underline">🎡 Date spinner</a> &nbsp;|&nbsp; <a href="ball-course.html" style="color:#73591f;text-decoration:underline">🎢 Ball course</a> &nbsp;|&nbsp; <a href="four-in-a-row.html" style="color:#73591f;text-decoration:underline">🔴 Four in a row</a> &nbsp;|&nbsp; <a href="our-word.html" style="color:#73591f;text-decoration:underline">🔤 Our Word</a> &nbsp;|&nbsp; <a href="would-you-rather.html" style="color:#73591f;text-decoration:underline">🤔 Would you rather</a> &nbsp;|&nbsp; <a href="play.html" style="color:#73591f;text-decoration:underline">🎲 Truth or dare</a> &nbsp;|&nbsp; <a href="index.html" style="color:#73591f;text-decoration:underline">Back to hub (fidget balls)</a></div>
+    <div class="token-bar"><span>🪙 Tokens: <span id="tokenCount">0</span></span><span id="livePresence"></span><span class="token-links"><span class="token-links-label">More games:</span><a href="color-tap.html">🎨 Color Tap</a><a href="hangman.html">💌 Save the heart</a><a href="bubble-pop.html">🫧 Bubble Pop</a><a href="date-spinner.html">🎡 Date spinner</a><a href="ball-course.html">🎢 Ball course</a><a href="four-in-a-row.html">🔴 Four in a row</a><a href="our-word.html">🔤 Our Word</a><a href="would-you-rather.html">🤔 Would you rather</a><a href="play.html">🎲 Truth or dare</a></span></div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" data-tab="catch">Catch hearts</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="memory">Memory match</button>
@@ -41,7 +41,7 @@
     <section class="panel active" id="panel-catch">
       <h2>Catch the hearts 🩷</h2>
       <p class="intro">Tap the falling hearts before they hit the ground. 3 misses and the round ends. Each catch = 1 token.</p>
-      <div class="game-area"><div class="hearts-field" id="heartsField"></div></div>
+      <div class="game-area"><div class="game-idle"><span class="idle-emoji">🩷🩷🩷</span><span>Tap Start to play</span></div><div class="hearts-field" id="heartsField"></div></div>
       <div class="status" id="catchStatus">Tap Start to play.</div>
       <button class="btn" id="catchStart">Start</button>
     </section>
@@ -50,7 +50,7 @@
     <section class="panel" id="panel-memory">
       <h2>Memory match 🃏</h2>
       <p class="intro">Flip cards to find matching pairs. Match all pairs to earn 5 bonus tokens (1 per match).</p>
-      <div class="game-area"><div class="memory-grid" id="memGrid"></div></div>
+      <div class="game-area"><div class="game-idle"><span class="idle-emoji">🃏🩷💙</span><span>Tap Start to play</span></div><div class="memory-grid" id="memGrid"></div></div>
       <div class="status" id="memStatus">Tap Start to play.</div>
       <button class="btn" id="memStart">Start</button>
     </section>
@@ -68,7 +68,7 @@
     <section class="panel" id="panel-reaction">
       <h2>Reaction tap ⚡</h2>
       <p class="intro">A target appears somewhere. Tap it before it vanishes (1.5s). 3 misses = game over. Each hit = 1 token.</p>
-      <div class="game-area"><div class="reaction-area" id="reactArea"></div></div>
+      <div class="game-area"><div class="game-idle"><span class="idle-emoji">🎯</span><span>Tap Start to play</span></div><div class="reaction-area" id="reactArea"></div></div>
       <div class="status" id="reactStatus">Tap Start to play.</div>
       <button class="btn" id="reactStart">Start</button>
     </section>
@@ -85,7 +85,7 @@
     <section class="panel" id="panel-stars">
       <h2>Catch the stars ⭐</h2>
       <p class="intro">Tap falling stars before they hit the ground. 3 misses = game over. Each catch = 1 token.</p>
-      <div class="game-area"><div class="stars-field" id="starsField"></div></div>
+      <div class="game-area"><div class="game-idle"><span class="idle-emoji">⭐⭐⭐</span><span>Tap Start to play</span></div><div class="stars-field" id="starsField"></div></div>
       <div class="status" id="starsStatus">Tap Start to play.</div>
       <button class="btn" id="starsStart">Start</button>
     </section>
@@ -94,7 +94,7 @@
     <section class="panel" id="panel-color">
       <h2>Color tap 🎨</h2>
       <p class="intro">A color word appears in a different color. Tap the button matching the WORD (not the color). 10 rounds. 1 token per correct. <a href="color-tap.html" style="color:#73591f;text-decoration:underline;font-weight:700;">Play on its own page →</a></p>
-      <div class="game-area">
+      <div class="game-area compact">
         <div id="colorWord" style="font-size:2.5rem;font-weight:700;text-align:center;margin:20px 0;">Ready?</div>
         <div class="color-btns" id="colorBtns"></div>
       </div>
@@ -106,10 +106,10 @@
     <section class="panel" id="panel-guess">
       <h2>Number guess 🔢</h2>
       <p class="intro">I pick a number 1–100. You guess. I'll say higher or lower. Win in 7 tries or fewer = 3 tokens.</p>
-      <div class="game-area">
+      <div class="game-area compact">
         <div id="guessHint" style="font-size:1.2rem;text-align:center;margin:16px 0;color:#123a58;font-weight:700;">Tap Start to play.</div>
         <div style="text-align:center;margin:12px 0;">
-          <input type="number" class="guess-input" id="guessInput" min="1" max="100" placeholder="?">
+          <input type="number" class="guess-input" id="guessInput" min="1" max="100" placeholder="1–100">
           <button class="btn" id="guessSubmit">Guess</button>
         </div>
         <div id="guessHistory" style="text-align:center;color:#5c7c93;font-size:.9rem;margin-top:8px;"></div>
@@ -122,7 +122,7 @@
     <section class="panel" id="panel-rps">
       <h2>Rock paper scissors ✊✋✌️</h2>
       <p class="intro">Pick your move. Win = 1 token. Best of 5 rounds.</p>
-      <div class="game-area">
+      <div class="game-area compact">
         <div style="text-align:center;font-size:1.2rem;margin:12px 0;" id="rpsResult">Tap a move to start!</div>
         <div class="rps-btns">
           <button class="rps-btn" data-move="rock">✊</button>
@@ -138,7 +138,7 @@
     <section class="panel" id="panel-ttt">
       <h2>Tic-tac-toe ❌⭕</h2>
       <p class="intro">You are ❌, computer is ⭕. Win = 3 tokens, tie = 1 token.</p>
-      <div class="game-area">
+      <div class="game-area compact">
         <div class="ttt-grid" id="tttGrid"></div>
       </div>
       <div class="status" id="tttStatus">Tap Start to play.</div>
@@ -149,7 +149,7 @@
     <section class="panel" id="panel-dice">
       <h2>Dice roll 🎲</h2>
       <p class="intro">Roll 2 dice. If the sum is 7 or 11, you earn 2 tokens! 10 rolls per round.</p>
-      <div class="game-area">
+      <div class="game-area compact">
         <div class="dice-area" id="diceArea">🎲 🎲</div>
         <div style="text-align:center;" id="diceResult"></div>
       </div>
@@ -161,7 +161,7 @@
     <section class="panel" id="panel-scramble">
       <h2>Word scramble 🔤</h2>
       <p class="intro">Unscramble the word. 5 words per round. 1 token per correct answer.</p>
-      <div class="game-area">
+      <div class="game-area compact">
         <div class="scramble-word" id="scrambleWord">READY?</div>
         <div style="text-align:center;"><input type="text" class="guess-input" id="scrambleInput" placeholder="type here" style="width:180px;"></div>
         <div style="text-align:center;margin-top:8px;"><button class="btn" id="scrambleSubmit">Check</button></div>
@@ -174,7 +174,7 @@
     <section class="panel" id="panel-math">
       <h2>Math blitz ➕</h2>
       <p class="intro">Solve 10 addition/subtraction problems. 1 token per correct, 2 if you're fast (under 3s).</p>
-      <div class="game-area">
+      <div class="game-area compact">
         <div class="math-problem" id="mathProblem">Ready?</div>
         <div style="text-align:center;"><input type="number" class="guess-input" id="mathInput" placeholder="?"></div>
         <div style="text-align:center;margin-top:8px;"><button class="btn" id="mathSubmit">Check</button></div>
@@ -201,7 +201,7 @@
       <button class="btn" id="whackstarStart">Start</button>
     </section>
   </main>
-  <script defer src="assets/js/dialog.js?v=2"></script><script src="assets/js/avatar.js?v=2"></script>
+  <script defer src="assets/js/dialog.js?v=2"></script><script src="assets/js/avatar.js?v=3"></script>
   <script>
   (function(){
     const user = localStorage.getItem('charlotte-user') || 'Unknown';
@@ -289,6 +289,19 @@
       });
     });
 
+    // Idle previews: a play area that is empty before the first start
+    // shows what the game is, so a blank box never reads as a failed
+    // load. Any button in a panel hides that panel's preview; the
+    // games that empty their field again bring it back on game over.
+    document.querySelectorAll('.panel').forEach(function(panel){
+      panel.addEventListener('click', function(e){
+        if (e.target.closest('.btn')) {
+          const area = panel.querySelector('.game-area');
+          if (area) area.classList.add('playing');
+        }
+      });
+    });
+
     // ===== CATCH HEARTS =====
     (function(){
       const field = document.getElementById('heartsField');
@@ -332,6 +345,7 @@
         clearInterval(spawnTimer);
         status.textContent = `Game over! You caught ${score} hearts = ${score} tokens. Tap Start to play again.`;
         startBtn.disabled=false;
+        field.parentElement.classList.remove('playing');
       }
       startBtn.addEventListener('click',()=>{
         // cleanup
@@ -444,7 +458,7 @@
         t.addEventListener('click',()=>{ if(!running||!target) return; score++; addTokens(1); target.remove(); target=null; status.textContent=`Score: ${score}  Misses: ${misses}/3`; });
         timer=setTimeout(()=>{ if(target){ target.remove(); target=null; misses++; status.textContent=`Score: ${score}  Misses: ${misses}/3`; if(misses>=3){ endGame(); } else { showTarget(); } } }, 1500);
       }
-      function endGame(){ running=false; clearTimeout(timer); if(target){target.remove();target=null;} status.textContent=`Game over! ${score} hits = ${score} tokens. Tap Start to play again.`; startBtn.disabled=false; }
+      function endGame(){ running=false; clearTimeout(timer); if(target){target.remove();target=null;} status.textContent=`Game over! ${score} hits = ${score} tokens. Tap Start to play again.`; startBtn.disabled=false; area.parentElement.classList.remove('playing'); }
       startBtn.addEventListener('click',()=>{ if(target){target.remove();target=null;} score=0; misses=0; running=true; startBtn.disabled=true; status.textContent='Hit the target!'; showTarget(); });
     })();
 
@@ -582,7 +596,7 @@
         }
         if(running) requestAnimationFrame(tick);
       }
-      function endGame(){ running=false; clearInterval(spawnTimer); status.textContent=`Game over! ${score} stars = ${score} tokens. Tap Start to play again.`; startBtn.disabled=false; }
+      function endGame(){ running=false; clearInterval(spawnTimer); status.textContent=`Game over! ${score} stars = ${score} tokens. Tap Start to play again.`; startBtn.disabled=false; field.parentElement.classList.remove('playing'); }
       startBtn.addEventListener('click',()=>{
         stars.forEach(s=>s.el.remove()); stars=[];
         score=0; misses=0;
@@ -1057,9 +1071,9 @@
       const ctx = canvas.getContext('2d');
       const status = document.getElementById('flappyStatus');
       const startBtn = document.getElementById('flappyStart');
-      let running=false, score=0, bird={y:150,vy:0}, pipes=[], frame=0;
+      let running=false, score=0, bird={x:60,y:150,vy:0}, pipes=[], frame=0;
       const GRAVITY=0.4, FLAP=-7, PIPE_GAP=100, PIPE_W=40, PIPE_SPEED=2;
-      function reset(){ bird={y:150,vy:0}; pipes=[]; frame=0; score=0; }
+      function reset(){ bird={x:60,y:150,vy:0}; pipes=[]; frame=0; score=0; }
       function update(){
         bird.vy += GRAVITY;
         bird.y += bird.vy;
@@ -1104,6 +1118,9 @@
       canvas.addEventListener('click',()=>{ if(running) bird.vy=FLAP; });
       document.addEventListener('keydown', e=>{ if(running && (e.key===' '||e.key==='ArrowUp')){ bird.vy=FLAP; e.preventDefault(); } });
       startBtn.addEventListener('click',()=>{ reset(); running=true; startBtn.disabled=true; status.textContent='Tap/click or press Space to fly!'; bird.x=60; requestAnimationFrame(loop); });
+      // Show the sky, ground and bird before the first start, so the
+      // canvas never looks like an empty blue box.
+      draw();
     })();
 
     // ===== 10. WHACK-A-STAR =====

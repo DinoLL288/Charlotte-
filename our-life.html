@@ -31,7 +31,7 @@
     <section class="panel maker-panel"><div class="panel-title"><span class="panel-icon" aria-hidden="true">🧩</span><div><h2>Our shared project</h2><p class="intro">A little record of something we’re making or learning together.</p></div></div><form class="composer" data-type="projects"><input name="title" maxlength="120" placeholder="What are we making or learning?" required><textarea name="body" maxlength="1000" placeholder="Our idea, next little step, or notes" required></textarea><button class="button">Start a project</button></form><div class="entries" id="list-projects"></div></section>
     <p class="page-status" id="pageStatus" role="status"></p>
   </main>
-  <script defer src="assets/js/dialog.js?v=2"></script><script src="assets/js/avatar.js?v=2"></script>
+  <script defer src="assets/js/dialog.js?v=2"></script><script src="assets/js/avatar.js?v=3"></script>
   <script>
     const user=localStorage.getItem('charlotte-user')||'Unknown';const data={recipes:[],shelf:[],awards:[],projects:[]};let busy=false;const status=document.getElementById('pageStatus');
     function esc(s){const e=document.createElement('span');e.textContent=s||'';return e.innerHTML;}

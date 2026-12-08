@@ -5,7 +5,7 @@
 
   const style = document.createElement('style');
   style.textContent = `
-    #shared-presence { position:fixed; top:58px; right:19px; z-index:30; box-sizing:border-box; max-width:230px; min-height:26px; padding:5px 12px 5px 9px; overflow:hidden; white-space:nowrap; border:1px solid #dbe4ea; border-radius:999px; background:#fff; color:#52697b; box-shadow:0 1px 2px #1c385012; font:600 12px/1.2 var(--font-body,system-ui,sans-serif); cursor:pointer; transition:max-width .55s cubic-bezier(.22,1,.36,1), padding .55s cubic-bezier(.22,1,.36,1), color .3s ease; }
+    #shared-presence { position:fixed; top:70px; right:19px; z-index:30; box-sizing:border-box; max-width:230px; min-height:26px; padding:5px 12px 5px 9px; overflow:hidden; white-space:nowrap; border:1px solid #dbe4ea; border-radius:999px; background:#fff; color:#52697b; box-shadow:0 1px 2px #1c385012; font:600 12px/1.2 var(--font-body,system-ui,sans-serif); cursor:pointer; transition:max-width .55s cubic-bezier(.22,1,.36,1), padding .55s cubic-bezier(.22,1,.36,1), color .3s ease; }
     #shared-presence.is-compact { max-width:26px; padding-right:0; color:transparent; }
     #shared-presence::before { content:""; display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:#a7b6bf; vertical-align:middle; }
     #shared-presence.is-online::before { background:#3f9a68; box-shadow:0 0 0 3px #3f9a6824; }

@@ -105,7 +105,7 @@
     document.head.appendChild(theme);
   }
 
-  ['special-dates.js', 'site-theme.js?v=2', 'site-reminders.js', 'reactions.js?v=2', 'motion.js', 'surprises.js', 'request-cache.js'].forEach(src => {
+  ['special-dates.js', 'site-theme.js?v=2', 'site-reminders.js', 'reactions.js?v=2', 'motion.js', 'surprises.js?v=2', 'request-cache.js'].forEach(src => {
     if (document.querySelector(`script[data-site-helper="${src}"]`)) return;
     const helper = document.createElement('script');
     helper.src = '/assets/js/' + src;
@@ -115,6 +115,6 @@
   });
 
   const helperScript = document.createElement('script');
-  helperScript.src = window.top === window.self ? '/assets/js/presence.js' : '/assets/js/site-frame.js';
+  helperScript.src = window.top === window.self ? '/assets/js/presence.js?v=2' : '/assets/js/site-frame.js';
   document.body.appendChild(helperScript);
 })();

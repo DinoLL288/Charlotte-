@@ -13,7 +13,7 @@
     if (!document.querySelector('link[data-surprises]')) {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.href = '/assets/css/surprises.css';
+      link.href = '/assets/css/surprises.css?v=2';
       link.dataset.surprises = 'true';
       document.head.appendChild(link);
     }
@@ -187,12 +187,18 @@
     setTimeout(function () { t.remove(); }, 1000);
   }
 
+  // One balance, shown in two places: the page's own count
+  // (id="tokenCount") and this badge's count (id="tokenBadgeCount").
+  // The badge used to reuse the id "tokenCount", so getElementById
+  // always found the page's span first and the badge's own span was
+  // never updated, leaving it stuck at 0 forever.
   function updateTokenBadge(state) {
-    const el = document.getElementById('tokenCount');
-    if (el && state && state.tokens) {
-      const u = user || 'Luke';
-      el.textContent = state.tokens[u] || 0;
-    }
+    if (!state || !state.tokens) return;
+    const value = state.tokens[user || 'Luke'] || 0;
+    const badgeEl = document.getElementById('tokenBadgeCount');
+    if (badgeEl) badgeEl.textContent = value;
+    const pageEl = document.getElementById('tokenCount');
+    if (pageEl) pageEl.textContent = value;
   }
 
   function ensureTokenBadge() {
@@ -201,7 +207,7 @@
     badge.id = 'tokenBadge';
     badge.className = 'token-badge';
     badge.href = 'discoveries.html';
-    badge.innerHTML = 'Tokens: <span id="tokenCount">0</span>';
+    badge.innerHTML = 'Tokens: <span id="tokenBadgeCount">0</span>';
     document.body.appendChild(badge);
     if (user) {
       fetch('/api/question-room?view=playful-state', { cache: 'no-store' })
