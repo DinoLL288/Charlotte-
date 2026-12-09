@@ -29,7 +29,6 @@ var PRECACHE_ASSETS = [
   '/assets/css/site-bundle.css?v=3',
   '/assets/css/gallery-media.css',
   '/assets/css/surprises.css?v=2',
-  '/assets/css/playful.css',
   '/assets/js/avatar.js?v=5',
   '/assets/js/together.js?v=1',
   '/assets/js/last-known.js?v=2',
@@ -51,7 +50,7 @@ var PRECACHE_ASSETS = [
   '/assets/js/google-photos.js?v=1',
   '/assets/js/gallery-videos.js',
   '/assets/js/vault.js',
-  '/assets/js/stickers-overlay.js?v=3',
+  '/assets/js/stickers-overlay.js?v=4',
   '/assets/js/rules.js?v=1'
 ];
 

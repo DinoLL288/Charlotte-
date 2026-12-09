@@ -26,8 +26,8 @@ test('clear-all on a page also clears the legacy .html form of that page', () =>
   assert.match(src, /sticker-clear-page', user, page: pageKey \+ '\.html'/, 'clearPage should also clear the legacy .html page key');
 });
 
-test('every page loads stickers-overlay.js?v=3 and the service worker precaches it', () => {
-  assert.match(sw, /\/assets\/js\/stickers-overlay\.js\?v=3/, 'sw precache should list stickers-overlay.js?v=3');
+test('every page loads stickers-overlay.js?v=4 and the service worker precaches it', () => {
+  assert.match(sw, /\/assets\/js\/stickers-overlay\.js\?v=4/, 'sw precache should list stickers-overlay.js?v=4');
   assert.match(sw, /CACHE_NAME = 'charlotte-v39'/, 'service worker cache should be bumped to v39');
   const stale = [];
   for (const file of fs.readdirSync(root)) {
