@@ -79,15 +79,9 @@
         --ocean: #2a78a8;
         --ice: #f2ecfa;
         --cream: #fdf8ee;
-        --couple-page: linear-gradient(180deg,#cdb7e6 0%,#deebf5 38%,#f1ede3 100%);
-        --couple-panel: #faf7ff;
-        --couple-wash: #f1ebf8;
-        --couple-accent: #6b4d9e;
       }
       html[data-quiet-days="on"],
-      html[data-quiet-days="on"] body,
-      html[data-quiet-days="on"][data-couple-theme],
-      html[data-quiet-days="on"][data-couple-theme] body {
+      html[data-quiet-days="on"] body {
         background: linear-gradient(180deg,#cdb7e6 0%,#deebf5 38%,#f1ede3 100%)!important;
         background-color: #e2d8f0!important;
         background-image: radial-gradient(900px 420px at 12% -6%, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 60%), linear-gradient(180deg,#cdb7e6 0%,#deebf5 38%,#f1ede3 100%)!important;

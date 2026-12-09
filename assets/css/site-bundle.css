@@ -663,7 +663,7 @@ html body #reaction-picker button { background: var(--surface-soft); }
   Display preferences only.
 
   One theme, one look: there are no theme presets here any more (the old
-  blue / midnight / lavender / sage / sunset picker is gone), and no dark mode.
+  blue / midnight / lavender / sage / sunset picker is gone).
   This file holds only the display choices a reader can still make in
   Settings, applied as attributes on <html> by site-theme.js:
 

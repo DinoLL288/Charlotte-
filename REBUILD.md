@@ -71,7 +71,7 @@ duplicating the code.
 | # | Slice | Status |
 |---|-------|--------|
 | 0 | Contract freeze | in progress — parity sheet below; endpoint→store map open |
-| 1 | Foundation core | **in progress — this run** |
+| 1 | Foundation core | **in progress — this run; code + tests done, preview check left** |
 | 2 | Foundation components + single stylesheet | pending |
 | 3 | Entry and hub shell | pending |
 | 4 | Notes, letters and words | pending |
@@ -371,6 +371,15 @@ result into `parity-sheet.md` — the sheet stays the single canonical list.
   persist (GitHub API commits, not deployed-folder writes). Next: version
   bumps, test updates, `tests/foundation.test.mjs`, full suite, preview
   check.
+- 2026-12-09 ~22:20 AWST: Slice 1 WIP commit 5 — version bumps landed
+  (`last-known.js` v2 in `index.html`/`games.html`/`avatar.js`,
+  `site-theme.js` v3 in `avatar.js`); CSS verified rule-for-rule against
+  main (theme.css differs only in the `--accent` token, site-polish.css
+  identical, site-theme.css lost only the theme rules, bundle is exactly
+  its four sources); guard's quiet-days CSS dropped the dead
+  `--couple-*` tokens and theme selectors; test pins updated to v38/v14/v2;
+  `tests/foundation.test.mjs` added (7 tests); full suite **638 pass,
+  0 fail** (baseline 631). Remaining for Slice 1: preview check via curl.
 - 2026-12-09 ~22:16 AWST: Slice 1 WIP commit 4 — `backup-restore-checklist.md`
   copied onto the branch and referenced from Slice 0, with adaptations
   (staging = branch preview; cutover = Slice 14) and the DO dump-route

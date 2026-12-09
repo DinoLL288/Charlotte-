@@ -232,7 +232,7 @@ test('the token badge shows the saved balance and caches awards', () => {
   assert.ok(src.includes('tokenOfflineNote'), 'badge has no offline note');
   const games = read('games.html');
   assert.ok(games.includes('id="tokenOfflineNote"'), 'games page has no token offline note');
-  assert.ok(games.includes('last-known.js?v=1'), 'games page does not load the helper before its token script');
+  assert.ok(games.includes('last-known.js?v=2'), 'games page does not load the helper before its token script');
 });
 
 // ---------- The hub never shows "Loading…" where a value will land ----------
@@ -250,21 +250,21 @@ test('the hub shows skeleton bars, not "Loading…" text, in its live slots', ()
   for (const id of ['plantOfflineNote', 'weekOfflineNote', 'nextUpOfflineNote', 'wyrOfflineNote']) {
     assert.ok(html.includes(`id="${id}"`), `hub is missing offline note ${id}`);
   }
-  assert.ok(html.includes('last-known.js?v=1'), 'hub does not load the last-known helper');
+  assert.ok(html.includes('last-known.js?v=2'), 'hub does not load the last-known helper');
 });
 
 // ---------- Version bumps: changed files are actually fetched fresh ----------
 
 test('every changed script is version-bumped in its page and the precache', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v37'"), 'service worker cache was not bumped to v37');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v38'"), 'service worker cache was not bumped to v38');
   for (const entry of [
-    '/assets/js/site-shell.js?v=13', '/assets/js/together.js?v=1',
-    '/assets/js/surprises.js?v=3', '/assets/js/avatar.js?v=4', '/assets/js/last-known.js?v=1'
+    '/assets/js/site-shell.js?v=14', '/assets/js/together.js?v=1',
+    '/assets/js/surprises.js?v=3', '/assets/js/avatar.js?v=4', '/assets/js/last-known.js?v=2'
   ]) {
     assert.ok(sw.includes(`'${entry}'`), `precache is missing ${entry}`);
   }
-  assert.ok(read('app-shell.html').includes('site-shell.js?v=13'), 'shell still loads the old site-shell.js');
+  assert.ok(read('app-shell.html').includes('site-shell.js?v=14'), 'shell still loads the old site-shell.js');
   const hub = read('index.html');
   for (const ref of [
     'together.js?v=1', 'next-up.js?v=6', 'photo-of-the-day.js?v=2', 'on-this-day.js?v=3',
@@ -272,6 +272,6 @@ test('every changed script is version-bumped in its page and the precache', () =
   ]) {
     assert.ok(hub.includes(ref), `hub still loads the old ${ref}`);
   }
-  assert.ok(read('assets/js/avatar.js').includes('last-known.js?v=1'), 'avatar does not load the helper');
+  assert.ok(read('assets/js/avatar.js').includes('last-known.js?v=2'), 'avatar does not load the helper');
   assert.ok(read('assets/js/avatar.js').includes('surprises.js?v=3'), 'avatar still loads the old surprises.js');
 });

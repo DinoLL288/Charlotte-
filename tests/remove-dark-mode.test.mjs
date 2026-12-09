@@ -6,12 +6,14 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// Dark mode was removed (it only ever styled a handful of elements, so
-// half the site stayed light while the rest went dark). Nothing may offer
-// it, store it or apply it any more. The only allowed mentions are the
-// two cleanup lines that drop the old flag for anyone who had it on:
-// site-theme.js clears data-dark-mode and deletes the saved field, and
-// the question-room worker drops it from stored preferences.
+// Dark mode is gone for good. The rebuild (branch rebuild/site-v2, Slice 1)
+// has a single light theme: no dark theme, no toggle, no dark colour
+// variables, no theme-switching logic anywhere in the rebuilt foundation.
+// The rebuild never reads stored theme fields and never mentions dark mode
+// in any page, script or stylesheet. One mention is allowed, and only one:
+// the question-room worker's cleanup line, which only deletes the old flag
+// for anyone who had it on. The worker is not rebuilt in this slice, so
+// that line stays until the worker slice removes it.
 
 function collectFiles(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -26,12 +28,12 @@ function collectFiles(dir, out = []) {
   return out;
 }
 
-// A line that only clears the leftover flag, never sets or offers it.
-function isCleanupLine(line) {
+// The worker's cleanup line only deletes the leftover flag, never sets or
+// offers it. It stays until the worker slice; everything else is a violation.
+function isWorkerCleanupLine(file, line) {
   return (
-    /removeAttribute\('data-dark-mode'\)/.test(line) ||
-    /delete [\w.]*darkMode/.test(line) ||
-    /was removed/.test(line)
+    file.endsWith(path.join('question-room-worker', 'index.js')) &&
+    /delete stored\.darkMode/.test(line)
   );
 }
 
@@ -46,7 +48,7 @@ function findDarkMode() {
   for (const file of files) {
     const source = fs.readFileSync(file, 'utf8');
     source.split('\n').forEach((line, index) => {
-      if (/darkMode|dark-mode|Dark mode/i.test(line) && !isCleanupLine(line)) {
+      if (/darkMode|dark-mode|Dark mode/i.test(line) && !isWorkerCleanupLine(file, line)) {
         violations.push(`${path.relative(root, file)}:${index + 1}: ${line.trim()}`);
       }
     });
