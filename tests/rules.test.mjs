@@ -139,5 +139,5 @@ test('rules.html keeps the add buttons wired per section and the back-to-hub lin
 
 test('service worker precaches rules.js and the cache name is bumped', () => {
   assert.match(sw, /\/assets\/js\/rules\.js\?v=1/, 'sw precache should include rules.js?v=1');
-  assert.match(sw, /CACHE_NAME = 'charlotte-v39'/, 'cache should be bumped to v39 for the new precache entry');
+  assert.match(sw, /CACHE_NAME = 'charlotte-v40'/, 'cache should be bumped to v39 for the new precache entry');
 });

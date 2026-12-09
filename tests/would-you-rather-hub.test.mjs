@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+// Slice 3 moved the hub styles out of index.html into the bundle.
+const bundle = fs.readFileSync(path.join(root, 'assets', 'css', 'site-bundle.css'), 'utf8');
 
 test('the hub has a Would you rather side panel on the left, and a normal row so phones can still reach it', () => {
   assert.ok(html.includes('<aside class="wyr-side"'), 'hub has no Would you rather side panel');
@@ -27,17 +29,17 @@ test('the hub loads the Would you rather script so the side panel works', () => 
 });
 
 test('the Would you rather panel is desktop only and sits in a left rail on wide screens', () => {
-  assert.ok(html.includes('.wyr-side { display: none;'), 'panel is not hidden by default (phones)');
+  assert.ok(bundle.includes('.page-hub .wyr-side { display: none;'), 'panel is not hidden by default (phones)');
   assert.ok(
-    html.includes('grid-template-columns: 280px minmax(0, 1fr) 300px'),
+    bundle.includes('grid-template-columns: 280px minmax(0, 1fr) 300px'),
     'hub has no three-column wide-screen layout'
   );
   assert.ok(
-    html.includes('.wyr-side { grid-column: 1;'),
+    bundle.includes('.page-hub .wyr-side { grid-column: 1;'),
     'panel is not placed in the left column'
   );
   assert.ok(
-    html.includes('.hub-side { grid-column: 3;'),
+    bundle.includes('.page-hub .hub-side { grid-column: 3;'),
     'plant + week panels are not in the right column on wide screens'
   );
   assert.ok(

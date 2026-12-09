@@ -113,6 +113,8 @@ test('the hub has a week panel beside the plant panel', async () => {
   const { dirname, join } = await import('node:path');
   const root = dirname(fileURLToPath(import.meta.url)).replace(/\/tests$/, '');
   const html = readFileSync(join(root, 'index.html'), 'utf8');
+  // Slice 3 moved the hub styles out of index.html into the bundle.
+  const bundle = readFileSync(join(root, 'assets', 'css', 'site-bundle.css'), 'utf8');
   assert.ok(html.includes('<aside class="week-side"'), 'hub has no week side panel');
   assert.ok(html.includes('id="weekList"'), 'week panel has no list element');
   assert.ok(html.includes('assets/js/calendar-hub.js?v=3'), 'hub does not load calendar-hub.js');
@@ -125,9 +127,9 @@ test('the hub has a week panel beside the plant panel', async () => {
     html.indexOf('<aside class="week-side"') > html.indexOf('<aside class="plant-side"'),
     'week panel is not stacked under the plant panel'
   );
-  assert.ok(html.includes('.calm-wrap { order: 1; }'), 'sections do not come first on phones');
+  assert.ok(bundle.includes('.page-hub .calm-wrap { order: 1; }'), 'sections do not come first on phones');
   assert.ok(
-    html.includes('.hub-side { display: grid; gap: 24px; align-content: start; order: 2; }'),
+    bundle.includes('.page-hub .hub-side { display: grid; gap: 24px; align-content: start; order: 2; }'),
     'side panels do not sit below the sections on phones'
   );
 });

@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+// Slice 3 moved the hub styles out of index.html into the bundle.
+const bundle = fs.readFileSync(path.join(root, 'assets', 'css', 'site-bundle.css'), 'utf8');
 
 test('the plant has its own side section on the hub, not a row in Us', () => {
   assert.ok(html.includes('<aside class="plant-side"'), 'hub has no plant side section');
@@ -27,13 +29,13 @@ test('the hub loads the plant script so the side panel shows live state', () => 
 });
 
 test('the plant panel sits beside the sections on wide screens', () => {
-  assert.ok(html.includes('.calm-layout'), 'hub has no calm-layout grid');
+  assert.ok(bundle.includes('.page-hub .calm-layout'), 'bundle has no calm-layout grid');
   assert.ok(
-    html.includes('grid-template-columns: minmax(0, 1fr) 300px'),
+    bundle.includes('grid-template-columns: minmax(0, 1fr) 300px'),
     'side panel has no wide-screen column'
   );
   assert.ok(
-    html.includes('.hub-side { grid-column: 2;'),
+    bundle.includes('.page-hub .hub-side { grid-column: 2;'),
     'side column is not placed beside the sections'
   );
   assert.ok(
@@ -42,7 +44,8 @@ test('the plant panel sits beside the sections on wide screens', () => {
   );
 });
 
-test('the doors home still links to the plant', () => {
-  const doors = html.slice(html.indexOf('id="main-doors"'));
-  assert.ok(doors.includes('href="plant.html"'), 'doors home has no plant link');
+test('the hub links to the plant (the doors home that used to is gone)', () => {
+  // Slice 3 removed the doors home; the one calm layout keeps the plant link.
+  assert.ok(!html.includes('main-doors'), 'hub still has a doors home');
+  assert.ok(html.includes('href="plant.html"'), 'hub has no plant link');
 });

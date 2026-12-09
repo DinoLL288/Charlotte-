@@ -103,20 +103,20 @@ test('shell, guard and frame keep their contract', () => {
   assert.ok(!frame.includes('setTimeout'), 'site-frame.js must not delay with setTimeout');
 
   const appShell = read('app-shell.html');
-  assert.ok(appShell.includes('site-shell.js?v=15'), 'app-shell still loads the old site-shell.js');
+  assert.ok(appShell.includes('site-shell.js?v=16'), 'app-shell still loads the old site-shell.js');
   assert.ok(appShell.includes('site-theme.js?v=4'), 'app-shell still loads the old site-theme.js');
 });
 
 test('service worker precache agrees with the pages', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v39'"), 'service worker cache is not v39');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v40'"), 'service worker cache is not v39');
   const pairs = [
-    ['app-shell.html', 'site-shell.js?v=15', '/assets/js/site-shell.js?v=15'],
+    ['app-shell.html', 'site-shell.js?v=16', '/assets/js/site-shell.js?v=16'],
     ['app-shell.html', 'site-theme.js?v=4', '/assets/js/site-theme.js?v=4'],
-    ['index.html', 'last-known.js?v=2', '/assets/js/last-known.js?v=2'],
-    ['games.html', 'last-known.js?v=2', '/assets/js/last-known.js?v=2'],
+    ['index.html', 'last-known.js?v=3', '/assets/js/last-known.js?v=3'],
+    ['games.html', 'last-known.js?v=3', '/assets/js/last-known.js?v=3'],
     ['assets/js/avatar.js', 'site-theme.js?v=4', '/assets/js/site-theme.js?v=4'],
-    ['assets/js/avatar.js', 'last-known.js?v=2', '/assets/js/last-known.js?v=2'],
+    ['assets/js/avatar.js', 'last-known.js?v=3', '/assets/js/last-known.js?v=3'],
   ];
   for (const [page, ref, precache] of pairs) {
     assert.ok(read(page).includes(ref), `${page} does not load ${ref}`);
