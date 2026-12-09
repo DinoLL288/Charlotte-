@@ -1,19 +1,25 @@
-// Request cache & deduplication module
-// Usage: import or include this script, then use window.requestCache.fetch(url, options)
-
-(function() {
+// Request cache — one shared GET cache and in-flight dedupe for API
+// calls, so two widgets asking for the same endpoint only cost one
+// network call and a repeat visit inside the TTL costs none.
+//
+// Usage: include this script, then use window.requestCache.fetch(url,
+// options) exactly like fetch. POSTs, auth and vault calls are never
+// cached. Responses are cloned, so callers can each read the body.
+(function () {
   'use strict';
 
-  const cache = new Map();       // url -> { data, timestamp, ttl }
-  const inflight = new Map();     // url -> Promise
+  var cache = new Map();   // cacheKey -> { data, timestamp, ttl }
+  var inflight = new Map(); // cacheKey -> Promise
 
-  const TTL = {
-    profile: 5 * 60 * 1000,     // 5 minutes
-    bathroom: 30 * 1000,         // 30 seconds
-    preferences: 5 * 60 * 1000, // 5 minutes
-    calendar: 2 * 60 * 1000,     // 2 minutes
-    notes: 1 * 60 * 1000,        // 1 minute
-    default: 30 * 1000           // 30 seconds default
+  // How long each endpoint stays fresh. Live rooms change fast, so
+  // their TTLs are short; profile and preferences barely change.
+  var TTL = {
+    profile: 5 * 60 * 1000,      // 5 minutes
+    bathroom: 30 * 1000,          // 30 seconds
+    preferences: 5 * 60 * 1000,   // 5 minutes
+    calendar: 2 * 60 * 1000,      // 2 minutes
+    notes: 1 * 60 * 1000,         // 1 minute
+    default: 30 * 1000            // 30 seconds default
   };
 
   function getTTL(url) {
@@ -32,27 +38,31 @@
     return url.includes('/api/');
   }
 
-  async function cachedFetch(url, options = {}) {
-    const method = (options.method || 'GET').toUpperCase();
-    const cacheKey = url + (options.body ? ':' + options.body : '');
+  function cacheKeyFor(url, options) {
+    return url + (options.body ? ':' + options.body : '');
+  }
 
-    // Check cache first
+  async function cachedFetch(url, options) {
+    options = options || {};
+    var method = (options.method || 'GET').toUpperCase();
+    var cacheKey = cacheKeyFor(url, options);
+
+    // Fresh entry: serve the saved response, no network.
     if (isCacheable(url, method)) {
-      const entry = cache.get(cacheKey);
+      var entry = cache.get(cacheKey);
       if (entry && (Date.now() - entry.timestamp < entry.ttl)) {
         return entry.data.clone();
       }
     }
 
-    // Dedupe in-flight requests
+    // Same request already in flight: share its promise.
     if (inflight.has(cacheKey)) {
-      return inflight.get(cacheKey).then(r => r.clone());
+      return inflight.get(cacheKey).then(function (response) { return response.clone(); });
     }
 
-    // Make the request
-    const promise = fetch(url, options).then(response => {
+    var promise = fetch(url, options).then(function (response) {
       if (response.ok && isCacheable(url, method)) {
-        response.clone().json().then(data => {
+        response.clone().json().then(function (data) {
           cache.set(cacheKey, {
             data: new Response(JSON.stringify(data), {
               status: response.status,
@@ -61,28 +71,28 @@
             timestamp: Date.now(),
             ttl: getTTL(url)
           });
-        }).catch(() => {});
+        }).catch(function () {});
       }
       return response;
-    }).finally(() => {
+    }).finally(function () {
       inflight.delete(cacheKey);
     });
 
     inflight.set(cacheKey, promise);
-    return promise.then(r => r.clone());
+    return promise.then(function (response) { return response.clone(); });
   }
 
-  // Invalidate cache entries matching a pattern
+  // Drop every cached entry whose key contains the pattern.
   function invalidate(pattern) {
-    for (const key of cache.keys()) {
+    for (var key of cache.keys()) {
       if (key.includes(pattern)) cache.delete(key);
     }
   }
 
-  // Clear all cache
+  // Drop the whole cache.
   function clear() {
     cache.clear();
   }
 
-  window.requestCache = { fetch: cachedFetch, invalidate, clear };
+  window.requestCache = { fetch: cachedFetch, invalidate: invalidate, clear: clear };
 })();

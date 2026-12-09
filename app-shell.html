@@ -1,22 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Charlotte &amp; Luke</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Charlotte &amp; Luke</title>
   <link rel="manifest" href="/site.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0d2c44">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Charlotte">
-<link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
   <script>
     // Preview-only login bypass (same gate as assets/js/site-shell-guard.js):
     // on Cloudflare Pages preview hostnames other than the live
     // charlotte-3ts.pages.dev, sign in locally as Luke so the preview can be
     // reviewed without login secrets. Live site behaviour is unchanged.
-    (function () { try { var h = location.hostname || ''; if (h !== 'charlotte-3ts.pages.dev' && h.endsWith('.pages.dev') && !localStorage.getItem('charlotte-user')) localStorage.setItem('charlotte-user', 'Luke'); } catch (e) {} })();
+    (function () {
+      try {
+        var h = location.hostname || '';
+        if (h !== 'charlotte-3ts.pages.dev' && h.endsWith('.pages.dev') && !localStorage.getItem('charlotte-user')) {
+          localStorage.setItem('charlotte-user', 'Luke');
+        }
+      } catch (e) {}
+    })();
     if (!localStorage.getItem('charlotte-user')) location.replace('login.html');
   </script>
-  <link rel="stylesheet" href="assets/css/theme.css?v=2" media="print" onload="this.media='all'"><link rel="stylesheet" href="assets/css/site-polish.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="assets/css/site-theme.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="assets/css/motion.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="assets/css/install-prompt.css" media="print" onload="this.media='all'">
+  <!-- Stylesheets load non-blocking (media=print until loaded) so the
+       shell paints before any of them arrive. -->
+  <link rel="stylesheet" href="assets/css/theme.css?v=2" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="assets/css/site-polish.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="assets/css/site-theme.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="assets/css/motion.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="assets/css/install-prompt.css" media="print" onload="this.media='all'">
   <script>
     // Register the service worker from the top-level shell. (The guard
     // inside framed pages deliberately skips registration — a worker
@@ -78,7 +93,9 @@
   </div>
   <div id="navProgress" aria-hidden="true"></div>
   <iframe id="siteFrame" title="Charlotte and Luke website" allow="autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture"></iframe>
-  <script src="assets/js/site-theme.js?v=2"></script><script src="assets/js/site-shell.js?v=13"></script><script defer src="assets/js/presence.js"></script>
-<script defer src="assets/js/install-prompt.js?v=2"></script>
+  <script src="assets/js/site-theme.js?v=3"></script>
+  <script src="assets/js/site-shell.js?v=14"></script>
+  <script defer src="assets/js/presence.js"></script>
+  <script defer src="assets/js/install-prompt.js?v=2"></script>
 </body>
 </html>

@@ -1,13 +1,21 @@
-// Preview-only login bypass — never applies on the live site.
-// Cloudflare Pages preview deployments do not get the production login
-// secrets (GALLERY_SESSION_SECRET / GALLERY_INTERNAL_SECRET / login
-// passwords), so /api/auth/login always answers 503 "Secure login has not
-// been configured yet." on preview. On preview hostnames only — any
-// *.pages.dev hostname EXCEPT the live charlotte-3ts.pages.dev — sign in
-// locally as Luke so the preview hub can be reviewed without a password.
-// This only sets the client-side localStorage flag the pages check; it
-// does not issue a server session, touch the login API, or change anything
-// on main / the live site.
+// Site shell guard — runs on every content page, loaded in <head>.
+//
+// Five small jobs, each independent, each safe to skip when it cannot run:
+//
+//   1. Preview-only login bypass (preview hostnames only, never live).
+//   2. Quiet Days: the calm site-wide mode, fetched from /api/apart.
+//   3. Favicon, for pages that do not link one themselves.
+//   4. Top-level redirect: a bare page load bounces into the app shell.
+//   5. Service worker registration (top-level loads only).
+
+// ---------- 1. Preview-only login bypass ----------
+// Preview deployments do not get the production login secrets, so
+// /api/auth/login always answers 503 there. On preview hostnames only
+// — any *.pages.dev hostname EXCEPT the live charlotte-3ts.pages.dev —
+// sign in locally as Luke so the preview can be reviewed without a
+// password. This only sets the client-side flag the pages check; it
+// does not issue a server session, touch the login API, or change
+// anything on main / the live site.
 (function () {
   try {
     var host = location.hostname || '';
@@ -19,30 +27,36 @@
   } catch (error) { /* Keep the site working if storage is unavailable. */ }
 })();
 
+// ---------- 2. Quiet Days ----------
+// A calm site-wide mode for a stretch of days (see /api/apart): a soft
+// lavender look, a banner at the top, and nothing alarming. The mode is
+// re-checked once a minute; if the check fails, the current look stays.
 (function () {
-  const styleId = 'quiet-days-global-style';
-  const bannerId = 'quiet-days-global-banner';
+  var styleId = 'quiet-days-global-style';
+  var bannerId = 'quiet-days-global-banner';
 
   function todayString() {
-    const now = new Date();
-    const pad = value => String(value).padStart(2, '0');
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    var now = new Date();
+    var pad = function (value) { return String(value).padStart(2, '0'); };
+    return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
   }
 
   function longDate(value) {
-    const parts = String(value || '').split('-').map(Number);
+    var parts = String(value || '').split('-').map(Number);
     if (parts.length !== 3 || parts.some(Number.isNaN)) return value || '';
     return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(undefined, {
       weekday: 'long', day: 'numeric', month: 'long'
     });
   }
 
+  // The whole Quiet Days look, injected once. Same rules as before, only
+  // the organisation changed: tokens, surfaces, headers, inputs, banner.
   function ensureStyles() {
     if (document.getElementById(styleId)) return;
-    const style = document.createElement('style');
+    var style = document.createElement('style');
     style.id = styleId;
     style.textContent = `
-      /* Whole-site Quiet Days: calm, gentle, clearly noticeable — never dark or alarming. */
+      /* Whole-site Quiet Days: calm, gentle, clearly noticeable — never alarming. */
       html[data-quiet-days="on"] {
         color-scheme: light;
         --bg: #e2d8f0;
@@ -103,7 +117,7 @@
         border-color: #d9cde9!important;
         box-shadow: none!important;
       }
-      /* Calm headers/heroes without going dark. */
+      /* Calm headers/heroes, still light. */
       html[data-quiet-days="on"] body :is(header,.hero,.gallery-hero,.hub-hero,.page-hero,.top-hero,[class*="hero"]) {
         color: #f7f4fb;
         border-color: rgba(255,255,255,.28)!important;
@@ -157,41 +171,41 @@
   }
 
   function setQuietDays(activeEntry) {
-    const active = Boolean(activeEntry);
+    var active = Boolean(activeEntry);
     if (!document.documentElement) return;
     document.documentElement.dataset.quietDays = active ? 'on' : 'off';
-    const oldBanner = document.getElementById(bannerId);
+    var oldBanner = document.getElementById(bannerId);
     if (!active) {
-      oldBanner?.remove();
+      if (oldBanner) oldBanner.remove();
       return;
     }
     ensureStyles();
     if (!document.body) {
-      document.addEventListener('DOMContentLoaded', () => setQuietDays(activeEntry), { once: true });
+      document.addEventListener('DOMContentLoaded', function () { setQuietDays(activeEntry); }, { once: true });
       return;
     }
-    let banner = document.getElementById(bannerId);
+    var banner = document.getElementById(bannerId);
     if (!banner) {
       banner = document.createElement('aside');
       banner.id = bannerId;
       banner.setAttribute('role', 'status');
       banner.setAttribute('aria-live', 'polite');
-      banner.innerHTML = '<span class="quiet-days-global-moon" aria-hidden="true">☾</span><span>QUIET DAYS MODE</span><span class="quiet-days-global-pill">ON</span><span class="quiet-days-global-detail"></span>';
+      banner.innerHTML = '<span class="quiet-days-global-moon" aria-hidden="true">\u263e</span><span>QUIET DAYS MODE</span><span class="quiet-days-global-pill">ON</span><span class="quiet-days-global-detail"></span>';
       document.body.appendChild(banner);
     }
-    const detail = banner.querySelector('.quiet-days-global-detail');
-    if (detail) detail.textContent = `A little breathing room until ${longDate(activeEntry.until)}.`;
+    var detail = banner.querySelector('.quiet-days-global-detail');
+    if (detail) detail.textContent = 'A little breathing room until ' + longDate(activeEntry.until) + '.';
   }
 
   async function refreshQuietDays() {
     try {
-      const response = await fetch('/api/apart', { cache: 'no-store' });
+      var response = await fetch('/api/apart', { cache: 'no-store' });
       if (!response.ok) return;
-      const data = await response.json();
-      const today = todayString();
-      const active = Array.isArray(data.entries)
-        ? data.entries.filter(entry => entry && entry.from <= today && today <= entry.until)
-            .sort((a, b) => String(a.until).localeCompare(String(b.until)))[0]
+      var data = await response.json();
+      var today = todayString();
+      var active = Array.isArray(data.entries)
+        ? data.entries.filter(function (entry) { return entry && entry.from <= today && today <= entry.until; })
+            .sort(function (a, b) { return String(a.until).localeCompare(String(b.until)); })[0]
         : null;
       setQuietDays(active || null);
     } catch (error) {
@@ -203,30 +217,39 @@
   window.setInterval(refreshQuietDays, 60 * 1000);
 })();
 
+// ---------- 3. Favicon ----------
 (function () {
   if (!document.querySelector('link[rel~="icon"]')) {
-    const fav = document.createElement('link');
+    var fav = document.createElement('link');
     fav.rel = 'icon';
     fav.href = '/assets/images/favicon.svg';
     fav.type = 'image/svg+xml';
     document.head.appendChild(fav);
   }
-  if (window.top !== window.self) return;
-  const rawName = location.pathname.split('/').filter(Boolean).pop() || 'index';
-  const name = rawName.replace(/\.html$/i, '') || 'index';
-  if (name === 'app-shell' || name === 'login') return;
-  const page = `${name}${location.search}${location.hash}`;
-  // Clean URL — no .html, so no 308 hop to the extensionless form.
-  location.replace(`/app-shell?page=${encodeURIComponent(page)}`);
 })();
 
-// Register the service worker for caching and offline support.
+// ---------- 4. Top-level redirect into the shell ----------
+// A content page opened on its own (not inside the shell iframe) sends
+// the browser to the shell on the clean URL — no .html, so no 308 hop
+// to the extensionless form. The shell and login pages are left alone.
+(function () {
+  if (window.top !== window.self) return;
+  var rawName = location.pathname.split('/').filter(Boolean).pop() || 'index';
+  var name = rawName.replace(/\.html$/i, '') || 'index';
+  if (name === 'app-shell' || name === 'login') return;
+  var page = name + location.search + location.hash;
+  location.replace('/app-shell?page=' + encodeURIComponent(page));
+})();
+
+// ---------- 5. Service worker ----------
 // Registered once, with no version query — the worker updates itself
 // whenever sw.js bytes change, and the cache name is bumped when the
 // precache list changes. Never unregister here: tearing the worker
-// down on every shell load forces a full precache reinstall each time.
+// down on every load forces a full precache reinstall each time.
+// (The shell registers it immediately; the guard registers on load for
+// top-level page loads that reach here first.)
 if ('serviceWorker' in navigator && window.top === window.self) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('/sw.js').catch(function () {});
   });
 }

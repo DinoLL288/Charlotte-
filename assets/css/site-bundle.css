@@ -1,10 +1,27 @@
 /*
+  site-bundle.css — the shared stylesheet, built from four sources.
+
+  This file is a concatenation, in this order:
+    1. theme.css        tokens + base elements + shared components
+    2. site-polish.css  calm layer for every inner page
+    3. site-theme.css   display preferences only (text size, compact layout,
+                        reactions, presence, reduced motion)
+    4. motion.css       keyframes and page-arrival motion
+
+  It exists so the pages that load one stylesheet (12 of them) get the whole
+  shared look in a single fetch. The sources are the truth: if a rule changes
+  in theme.css, site-polish.css, site-theme.css or motion.css, regenerate this
+  file the same way (each source LF-normalised, trailing blank lines stripped,
+  one blank line between parts) and check tests/foundation.test.mjs still
+  passes. Moving every page onto this one file is Slice 2 (see REBUILD.md).
+*/
+/*
   Shared look for the whole site: the calm base.
 
   Why it looks like this
   - One soft background, one accent colour, very little decoration, so there is
     only ever one thing asking for attention on a screen.
-  - Text is dark on light with plenty of room around it. No white-on-pale text.
+  - Text is ink on light with plenty of room around it. No white-on-pale text.
   - Nothing moves on its own. Motion (see motion.css) only happens when
     something arrives or when it is touched, and it settles quickly.
 
@@ -25,8 +42,8 @@
   --ink-soft: #52697b;
   --ink-faint: #6b8090;
 
-  /* Accent: follows the colour chosen in Settings when there is one */
-  --accent: var(--couple-accent, #2c6e92);
+  /* Accent: the single site accent. One theme, one look; nothing in Settings changes this. */
+  --accent: #2c6e92;
   --accent-ink: #1f5778;
   --accent-soft: #e4eff5;
   --gold: #b48a2e;
@@ -544,7 +561,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* Headings that sat directly on the page background used to be white. */
 .group > h2, .screen > h2, .screen > h3, .section-heading { color: var(--ink) !important; text-shadow: none !important; }
 
-/* Timeline entries without a photo: a soft date plate instead of a dark gradient block. */
+/* Timeline entries without a photo: a soft date plate instead of a heavy gradient block. */
 .moment-photo.no-photo { color: var(--ink); background: var(--accent-soft) !important; background-image: none !important; }
 .moment-photo.no-photo .big-date { color: var(--ink) !important; text-shadow: none !important; }
 .moment-photo.no-photo .big-sub { color: var(--ink-soft) !important; }
@@ -641,30 +658,23 @@ html body #reaction-picker button { background: var(--surface-soft); }
 }
 
 /* Gallery lightbox and photo tiles keep their own overlay styling. */
-:root[data-couple-theme="blue"] { --couple-page: linear-gradient(150deg,#e8eef2 0%,#ccd9e1 52%,#b1c4d0 100%); --couple-panel:#f5f7f7; --couple-wash:#e8eff2; }
-:root[data-couple-theme="midnight"] { --couple-page: linear-gradient(150deg,#d9e1e8 0%,#becbd5 52%,#aabac7 100%); --couple-panel:#edf1f3; --couple-wash:#dce5eb; }
-:root[data-couple-theme="lavender"] { --couple-page: linear-gradient(150deg,#f0edf6 0%,#ddd6eb 52%,#c8bfdc 100%); --couple-panel:#faf8fc; --couple-wash:#eee9f5; }
-:root[data-couple-theme="sage"] { --couple-page: linear-gradient(150deg,#edf1e9 0%,#d6e0ce 52%,#bdcdb5 100%); --couple-panel:#f8faf5; --couple-wash:#e8eee3; }
-:root[data-couple-theme="sunset"] { --couple-page: linear-gradient(150deg,#f5eee5 0%,#ead9c7 52%,#ddc1a8 100%); --couple-panel:#fcf8f3; --couple-wash:#f4e9dd; }
-:root[data-couple-theme] { --couple-accent:#347fa3; }
-:root[data-couple-theme] body { background:var(--couple-page)!important; }
-:root[data-couple-theme] .panel,
-:root[data-couple-theme] .card,
-:root[data-couple-theme] .upload-card,
-:root[data-couple-theme] .gallery-toolbar,
-:root[data-couple-theme] .quiet-banner,
-:root[data-couple-theme] .td-current,
-:root[data-couple-theme] .td-rules,
-:root[data-couple-theme] .td-custom,
-:root[data-couple-theme] .td-history,
-:root[data-couple-theme] .person,
-:root[data-couple-theme] .calendar-card,
-:root[data-couple-theme] .month-card { background:var(--couple-panel)!important; }
-:root[data-couple-theme] .composer,
-:root[data-couple-theme] .revealed-clue,
-:root[data-couple-theme] .event,
-:root[data-couple-theme] .td-history-item { background:var(--couple-wash)!important; }
-:root[data-couple-theme] .event.special-date { border-color:var(--couple-accent)!important; }
+
+/*
+  Display preferences only.
+
+  One theme, one look: there are no theme presets here any more (the old
+  blue / midnight / lavender / sage / sunset picker is gone), and no dark mode.
+  This file holds only the display choices a reader can still make in
+  Settings, applied as attributes on <html> by site-theme.js:
+
+    data-text-size        normal | large
+    data-compact-layout   true | (absent)
+    data-show-reactions   false | (absent)
+    data-show-presence    false | (absent)
+    data-reduced-motion   true | (absent)
+
+  It is also concatenated into site-bundle.css (see that file's header).
+*/
 :root[data-text-size="large"] { font-size:18px; }
 :root[data-text-size="normal"] { font-size:16px; }
 :root[data-compact-layout="true"] .panel,
@@ -676,11 +686,7 @@ html body #reaction-picker button { background: var(--surface-soft); }
 :root[data-reduced-motion="true"] *,
 :root[data-reduced-motion="true"] *::before,
 :root[data-reduced-motion="true"] *::after { animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important; }
-:root[data-couple-theme] button.button:not(.top-bar .button),
-:root[data-couple-theme] .small:not(.danger),
-:root[data-couple-theme] .tab[aria-selected="true"],
-:root[data-couple-theme] .album-filter[aria-pressed="true"] { background:var(--couple-accent)!important; border-color:var(--couple-accent)!important; color:#fff!important; }
-:root[data-couple-theme] .couple-accent { color:var(--couple-accent)!important; border-color:var(--couple-accent)!important; }
+
 /*
   Motion for the whole site.
 

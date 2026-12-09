@@ -301,7 +301,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* Headings that sat directly on the page background used to be white. */
 .group > h2, .screen > h2, .screen > h3, .section-heading { color: var(--ink) !important; text-shadow: none !important; }
 
-/* Timeline entries without a photo: a soft date plate instead of a dark gradient block. */
+/* Timeline entries without a photo: a soft date plate instead of a heavy gradient block. */
 .moment-photo.no-photo { color: var(--ink); background: var(--accent-soft) !important; background-image: none !important; }
 .moment-photo.no-photo .big-date { color: var(--ink) !important; text-shadow: none !important; }
 .moment-photo.no-photo .big-sub { color: var(--ink-soft) !important; }

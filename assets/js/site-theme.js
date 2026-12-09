@@ -1,42 +1,60 @@
-(() => {
-  const user = localStorage.getItem('charlotte-user');
+// Site theme — one single default look for the whole site.
+//
+// There is one theme and one homepage layout, by decision: no theme
+// presets, no accent picker, no alternate home layouts. This file only
+// carries the display preferences (text size, reduced motion, compact
+// layout, reactions and presence visibility) — those are accessibility
+// choices, not a look. They live in localStorage per user and sync
+// through the question-room server so both browsers agree; the shell
+// is told through a postMessage so the frame and the shell stay in
+// step. Stored preferences may still carry the old theme fields; they
+// are ignored, never read and never deleted.
+//
+// Loaded on every page (via the shell and the avatar bootstrap).
+(function () {
+  var user = localStorage.getItem('charlotte-user');
   if (!user) return;
-  const key = `charlotte-preferences-${user}`;
-  const presets = new Set(['blue', 'midnight', 'lavender', 'sage', 'sunset']);
 
-  // Keep the default and blue site backgrounds consistent with original-heart.html.
-  const skyBackground = document.createElement('style');
-  skyBackground.textContent = `
-    :root:not([data-quiet-days="on"]):not([data-couple-theme]) body,
-    :root:not([data-quiet-days="on"])[data-couple-theme="blue"] body {
-      background-color: #a4deff !important;
-      background-image: linear-gradient(145deg, #c8edff 0%, #a4deff 55%, #8ccfff 100%) !important;
-    }
-  `;
+  var STORAGE_KEY = 'charlotte-preferences-' + user;
+
+  // The default page background: the same soft sky everywhere.
+  var skyBackground = document.createElement('style');
+  skyBackground.textContent = [
+    ':root:not([data-quiet-days="on"]) body {',
+    '  background-color: #a4deff !important;',
+    '  background-image: linear-gradient(145deg, #c8edff 0%, #a4deff 55%, #8ccfff 100%) !important;',
+    '}'
+  ].join('\n');
   document.head.appendChild(skyBackground);
 
+  // Apply one set of display preferences to this page, save it, and
+  // tell the shell so the frame and the shell agree.
   function apply(preferences) {
-    if (!preferences || !presets.has(preferences.theme)) return;
-    const root = document.documentElement;
-    root.dataset.coupleTheme = preferences.theme;
-    if (/^#[0-9a-f]{6}$/i.test(preferences.accent || '')) root.style.setProperty('--couple-accent', preferences.accent);
+    if (!preferences || typeof preferences !== 'object') return;
+    var root = document.documentElement;
     root.dataset.textSize = preferences.textSize === 'large' ? 'large' : 'normal';
     root.dataset.reducedMotion = String(Boolean(preferences.reducedMotion));
     root.dataset.compactLayout = String(Boolean(preferences.compactLayout));
     root.dataset.showReactions = String(preferences.showReactions !== false);
     root.dataset.showPresence = String(preferences.showPresence !== false);
-    root.dataset.homeLayout = preferences.homeLayout === 'doors' ? 'doors' : 'calm';
-    // Dark mode was removed: clear the flag if an older visit left it behind,
-    // so nobody stays stuck on the dark colours.
-    root.removeAttribute('data-dark-mode');
-    delete preferences.darkMode;
-    try { localStorage.setItem(key, JSON.stringify(preferences)); } catch {}
-    if (window.parent !== window) window.parent.postMessage({ type: 'charlotte-theme', preferences }, location.origin);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences)); } catch (error) {}
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'charlotte-theme', preferences: preferences }, location.origin);
+    }
   }
-  try { apply(JSON.parse(localStorage.getItem(key) || 'null')); } catch {}
+
+  // Saved preferences first (instant), then the shared copy from the
+  // server in the background.
+  try { apply(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')); } catch (error) {}
   fetch('/api/question-room?view=preferences&user=' + encodeURIComponent(user), { cache: 'no-store' })
-    .then(response => response.json()).then(apply).catch(() => {});
-  window.addEventListener('message', event => {
-    if (event.origin === location.origin && event.data?.type === 'charlotte-theme') apply(event.data.preferences);
+    .then(function (response) { return response.json(); })
+    .then(apply)
+    .catch(function () {});
+
+  // A preference change made on the other side (shell or another page) lands here.
+  window.addEventListener('message', function (event) {
+    if (event.origin === location.origin && event.data && event.data.type === 'charlotte-theme') {
+      apply(event.data.preferences);
+    }
   });
 })();
