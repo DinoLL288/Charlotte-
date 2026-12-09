@@ -1,3 +1,11 @@
 {
-  "moods": []
+  "moods": [
+    {
+      "id": "e17ad730-3eb9-4aaa-9955-17aa13af6228",
+      "emoji": "🎭",
+      "name": "Betrayed",
+      "author": "Luke",
+      "createdAt": "2026-12-09T12:12:07.988Z"
+    }
+  ]
 }
