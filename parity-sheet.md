@@ -1,0 +1,148 @@
+# Slice 0: Parity Sheet
+
+**How to read this sheet**
+- Every page and every script in the inventory has one row. Tick the box in the last column only when the new version behaves the same as the old one on a **copy** of the real data.
+- **(assumed)** = inferred from the file name or the rebuild plan. **verify in code** = the inventory does not tell us; read the old source and fill the cell in before the slice starts.
+- Store names (`apart`, `journal`, etc.) refer to the data files and APIs in the inventory. Where a feature probably uses D1 or the Durable Object instead, the cell says so.
+- Foundation-owned items (app shell, shared styles, routing) are listed only so nothing is dropped. They are verified against the foundation developer's work, not rebuilt here.
+
+**Check method shorthand**
+- **Round-trip** = write in the new build, read in the old build, then write in the old build and read in the new. The stored shape must be identical.
+- **Fixture** = replay the recorded Slice 0 request and compare responses.
+- **Two devices** = two browsers or phones signed in as the two partners.
+
+---
+
+## Part 1: Pages
+
+| Page | What it does | Data it reads | Data it writes | API endpoints it calls | How to check it behaves the same |
+|---|---|---|---|---|---|
+| about | Static info page about the site or the couple (assumed) | None expected (verify in code) | None | None expected | ☐ Text, images and links match the old page. No console errors. |
+| achievements | Shows earned achievements or badges (assumed) | verify in code (likely derived from journal, timeline, plant, etc.) | None expected (verify in code) | verify in code | ☐ On the same data copy, the same badges show as earned and locked. |
+| advent | Advent calendar with daily unlocking (assumed) | Current date; verify in code where opened-door state lives | Opened-door state if it is saved (verify in code) | verify in code | ☐ Override the date: the same doors unlock on the same days. Opened state survives a reload. |
+| apart | Tracks time apart and countdowns to being together (assumed) | `apart` | `apart` | `apart` | ☐ Counters match the old page on the same data. Edit, then round-trip. Fixture for the endpoint. |
+| app-shell | Foundation: app frame and navigation | n/a | n/a | n/a | ☐ Out of scope here. Confirm every page mounts inside the new shell with the right nav state. |
+| ball-course | Ball course game (script `ball-course`) | verify in code (levels, saved best scores?) | verify in code | verify in code | ☐ Play every course start to finish. Levels, controls and any saved scores match. |
+| bathroom | Bathroom-related tracker or log (assumed to use `trackers`) | `trackers` (assumed) | `trackers` (assumed) | `trackers` (assumed) | ☐ Add and view entries. Old entries display. Round-trip. |
+| bubble-pop | Bubble pop game. No matching script in the inventory, so logic is probably inline (verify in code) | verify in code | verify in code (scores?) | verify in code | ☐ Play a full round. Scoring and end state match. |
+| bucket-list | Shared bucket list | Bucket-list store (D1 or JSON, verify in code) | Same store | `bucket-list` | ☐ Add, edit, tick off, untick, delete. Existing items and order match. Round-trip. |
+| calendar | Shared calendar of events and special dates | `calendar-events` | `calendar-events` | `calendar`, `calendar-sync`, `calendar-feed.ics` | ☐ Same events in month and list views, including recurring events. Add, edit, delete round-trip. Fixture for `calendar`. |
+| color-tap | Colour tap game. No matching script (inline, verify in code) | verify in code | verify in code (scores?) | verify in code | ☐ Play a full round. Rules and scoring match. |
+| date-spinner | Spinner that picks a date idea (script `date-spinner`) | Option list; verify in code where it comes from (possibly wishlist or bucket list) | verify in code | verify in code | ☐ The same options appear on the wheel. A result is picked and shown. |
+| discoveries | Shows discoveries or unlocked extras (assumed) | verify in code | verify in code | verify in code | ☐ Same discoveries listed and locked on the same data. |
+| four-in-a-row | Two-player Connect Four (script `four-in-a-row`) | Game state; verify in code (likely Durable Object via `question-room`, or local only) | Moves and result (verify in code) | verify in code (possibly `question-room`) | ☐ Two devices: moves sync, win and draw detected, reconnect resumes the same board. Old-to-new game continuation if state is stored. |
+| gallery | Photo gallery with upload, Google Photos and stickers | Photo records and files (D1 or storage, verify in code) | Uploads and sticker placement | `gallery`, `gallery-auth`, `upload`, `google-auth`, `sticker-photo` | ☐ Same photos in the same order. Upload works. Google connect works. Fixture for each endpoint. |
+| games | Games listing page | None expected (verify in code) | None expected | None expected | ☐ Every game card is present and links to the right page. |
+| hangman | Hangman game (script `hangman`) | Word list (verify in code); any shared state | verify in code (solo or live?) | verify in code | ☐ Full game win and loss. Same word source. If it syncs between players, test on two devices. |
+| index | Hub homepage with pins, next-up, on-this-day, photo of the day | `profiles`; widget data from other stores (verify in code) | Pins (verify in code where stored) | `profile`; others (verify in code) | ☐ One layout. Every widget shows the same content on the same data. Every link works. |
+| journal | Shared journal | `journal` | `journal` | `journal` | ☐ Existing entries identical. New entry round-trips. Fixture. |
+| login | Sign-in page | Session | Session cookie or token | `auth` | ☐ Both partners can log in. Wrong password is rejected. Session persists across reload. Fixture. |
+| love-store | A "love store" page (purpose unclear, verify in code) | verify in code | verify in code | verify in code | ☐ Items, prices or points (if any) and purchase behaviour match. |
+| love | Love page (messages, kisses or hearts, verify in code) | `heart` (assumed) | `heart` (assumed) | `heart`, `kiss-permission` (assumed) | ☐ Same content and actions as old. Round-trip. |
+| messages | Messages or notes between the couple (assumed to use `notes`) | `notes` (assumed) | `notes` (assumed) | `notes` (assumed) | ☐ Existing messages identical. New message round-trips. |
+| milestones | Relationship milestones (script `milestones`) | verify in code (likely dates plus `timeline`) | verify in code | verify in code | ☐ Same milestones with the same computed dates and counts. |
+| mood | Daily mood check-in with custom moods | `custom-moods` | `custom-moods` (and mood history, verify in code) | `custom-moods` | ☐ Built-in and custom moods list. Saving a mood works. Partner's mood shows. Fixture. |
+| more-games | Extra games listing | None expected (verify in code) | None expected | None expected | ☐ All listed games present and link correctly. |
+| offline | Fallback page when offline | None | None | None | ☐ Turn the network off: the page appears and the retry link works. |
+| open-when | "Open when..." letters | `open-when` | `open-when` (opened state, verify in code) | `open-when` | ☐ Letters, locks and opened states match. Round-trip. |
+| original-heart | Original heart page, likely the heart animation or counter (assumed) | `heart` (assumed) | `heart` (assumed) | `heart` | ☐ Same display and the same stored counter behaviour. |
+| our-life | Summary of the couple's life together (assumed, likely from `timeline` and `apart`) | verify in code | verify in code | verify in code | ☐ Same sections and same figures on the same data. |
+| our-word | "Our word" feature (script `our-word`) | verify in code | verify in code | verify in code | ☐ Today's word or phrase and any saved entries match. |
+| plant | Shared virtual plant | `plant` | `plant` | `plant` | ☐ Growth, watering and cooldowns match on the same state. Fixture. |
+| play | Play hub or game launcher (verify in code) | verify in code | verify in code | verify in code | ☐ Every route and launch works. |
+| privacy | Static privacy policy | None | None | None | ☐ Text matches the old page. |
+| profile | View and edit each partner's profile | `profiles` | `profiles` | `profile`, `shared-accounts` | ☐ Edit name, avatar etc. Stored shape unchanged. Round-trip. Fixture. |
+| question-night | Live question game (Durable Object) | Room state | Room state | `question-room` | ☐ Two devices: join, answer, reveal, next question stay in sync. Reload resumes. Fixture. |
+| rules | Couple's rules list | `rules` | `rules` | `rules` | ☐ Rules list matches. Add, edit, delete round-trip. |
+| secrets | Private secrets area (script `secrets`) | verify in code (store unknown) | verify in code | verify in code | ☐ Existing secrets open as before. Lock and reveal behaviour matches. Nothing readable by the wrong user. |
+| stats | Statistics about the site and couple (assumed) | verify in code (many stores) | None expected | verify in code | ☐ Same numbers as the old page on the same data. |
+| stickers | Sticker collection and placement | verify in code | Placements (verify in code) | `sticker-photo` (assumed) | ☐ Same stickers available. Placement saves and shows. |
+| story | Story feature (script `story`; shared or solo, verify in code) | verify in code | verify in code | verify in code | ☐ Same story content and turn flow. Two devices if shared. |
+| terms | Static terms page | None | None | None | ☐ Text matches the old page. |
+| tiktok | TikTok plans list | `tiktok-plans` | `tiktok-plans` | `tiktok` | ☐ Plans list identical. Add, edit, complete round-trip. Fixture. |
+| timeline | Relationship timeline | `timeline` | `timeline` | `timeline` | ☐ Same events in the same order. Add, edit, delete round-trip. Fixture. |
+| vault | Private vault | Vault store (verify in code) | Vault store | `vault` | ☐ Lock and unlock work. Existing contents open. Wrong code is rejected. Fixture. |
+| videos | Video list from YouTube | YouTube config and video list | None expected | `youtube-config`, `youtube-videos` | ☐ Same videos load. Playback works. Fixtures. |
+| watch | Watch-together page | `watch-queue` | `watch-queue` | `watch-together` | ☐ Two devices: queue and playback stay in sync. Fixture. |
+| whiteboard | Shared drawing whiteboard | Whiteboard store (verify in code) | Whiteboard store | `whiteboard` | ☐ Two devices: strokes and shapes appear on both. Reload keeps content. Fixture. |
+| widgets | Widgets page, likely small cards for phone home screen or hub (verify in code) | verify in code | None expected | verify in code | ☐ Each widget shows the same data as the old one. |
+| wishlist | Shared wishlist | `wishlist` | `wishlist` | `wishlist` | ☐ Items identical. Add, claim, tick, delete round-trip. Fixture. |
+| would-you-rather | Would-you-rather game | `would-you-rather` | `would-you-rather` (answers) | `would-you-rather` | ☐ Same questions. Answers save and show the partner's answer. Round-trip. Fixture. |
+
+---
+
+## Part 2: Scripts (`assets/js`)
+
+Scripts the foundation owner probably covers are marked **(foundation?)**. Confirm with them and move any they do not cover into Slice 1.
+
+| Script | What it does | Data it reads | Data it writes | API endpoints it calls | How to check it behaves the same |
+|---|---|---|---|---|---|
+| advent | Logic for the advent calendar page | Current date; verify in code | Opened-door state (verify in code) | verify in code | ☐ Same behaviour as the `advent` page row. |
+| avatar (foundation?) | Renders profile pictures or initials | Profile data | None | verify in code | ☐ The same avatar shows for each partner everywhere it is used. |
+| back-to-top (foundation?) | Scroll-to-top button | None | None | None | ☐ Button appears after scrolling and returns to the top. |
+| ball-course | Ball course game engine | verify in code | verify in code | verify in code | ☐ Same as the `ball-course` page row. |
+| bathroom | Bathroom page logic | `trackers` (assumed) | `trackers` (assumed) | `trackers` (assumed) | ☐ Same as the `bathroom` page row. |
+| bucket-list | Bucket list page logic | Bucket-list store | Bucket-list store | `bucket-list` | ☐ Same as the `bucket-list` page row. |
+| calendar-hub | Calendar summary used by the hub or calendar page (assumed) | `calendar-events` | None expected | `calendar` | ☐ Hub calendar summary shows the same upcoming items. |
+| date-spinner | Spinner animation and selection | Option list | verify in code | verify in code | ☐ Same as the `date-spinner` page row. |
+| dialog (foundation?) | Shared modal and confirm dialogs | None | None | None | ☐ Open, close, confirm and cancel work. Keyboard Esc closes. |
+| emoji-rain | Emoji rain celebration effect | None | None | None | ☐ Triggers on the same events. Cleans up and does not hang the page. |
+| format-time (foundation?) | Date and time formatting helpers | None | None | None | ☐ Same output strings for the same timestamps, including time zones. |
+| four-in-a-row | Connect Four game logic | Game state; verify in code | Moves (verify in code) | verify in code | ☐ Same as the `four-in-a-row` page row. |
+| gallery-load | Loads gallery photos in batches (assumed) | Photo list | None | `gallery` | ☐ Same photos in the same order. Lazy loading works. |
+| gallery-videos | Video items within the gallery (assumed) | Gallery video records | None expected | `gallery`, `youtube-videos` (assumed) | ☐ Videos show in the gallery and play. |
+| gallery | Gallery page logic: view, upload, delete | Photo records | Uploads, deletions | `gallery`, `upload`, `gallery-auth` | ☐ Same as the `gallery` page row. |
+| google-photos-token | Gets or refreshes the Google Photos token | Stored token | Refreshed token | `google-auth` | ☐ Fresh connect works. An expired token refreshes without asking again. |
+| google-photos | Imports or browses Google Photos | Google Photos library | Imported photos (verify in code) | `google-auth`, `gallery`, `upload` (assumed) | ☐ Browse and import a photo. It lands in the gallery. |
+| hangman | Hangman logic | Word list | verify in code | verify in code | ☐ Same as the `hangman` page row. |
+| hub-pins | Pinned shortcuts on the hub | Pins (verify in code where stored) | Pins | verify in code | ☐ Existing pins show. Pin and unpin persist. |
+| install-prompt (foundation?) | "Add to home screen" prompt | Install state | Dismissal flag (local, verify in code) | None | ☐ Prompt shows once on a supported browser and stays dismissed. |
+| journey | Journey progress display (assumed, likely a hub widget or `our-life`) | verify in code | None expected | verify in code | ☐ Same progress figures on the same data. |
+| last-known | Shows last-known status or location of the partner (assumed) | verify in code | verify in code | verify in code | ☐ Value shown matches the old one and updates the same way. |
+| milestones | Milestone calculations and display | verify in code | verify in code | verify in code | ☐ Same as the `milestones` page row. |
+| motion (foundation?) | Animation helpers and reduced-motion handling | None | None | None | ☐ Animations run. They are off when reduced motion is set. |
+| next-up | Hub widget for the next upcoming event (assumed) | `calendar-events`, special dates | None | `calendar` (assumed) | ☐ Same next item as the old widget, including edge cases (today, none upcoming). |
+| on-this-day | Hub widget for memories from this date (assumed) | `journal`, `timeline`, gallery (verify in code) | None | verify in code | ☐ Same items for the same date. Test a date with no results. |
+| open-when-letters | Open-when letter list and open logic | `open-when` | `open-when` | `open-when` | ☐ Same as the `open-when` page row. |
+| our-word | Our-word logic | verify in code | verify in code | verify in code | ☐ Same as the `our-word` page row. |
+| photo-of-the-day | Chooses and shows a photo of the day | Gallery photos | verify in code (chosen photo may be cached) | `gallery` (assumed) | ☐ The same photo is picked for the same date. Same fallback with no photos. |
+| photo-stickers | Places stickers on photos | Sticker records | Sticker placement | `sticker-photo` | ☐ Place, move, remove. Placement persists and shows in the overlay. |
+| plant | Plant page logic | `plant` | `plant` | `plant` | ☐ Same as the `plant` page row. |
+| playful | Shared playful effects or interactions (assumed) | None | None | None | ☐ Effects trigger in the same places. |
+| presence | Online or active status of each partner | Presence state (verify in code: DO or API) | Heartbeat | verify in code | ☐ Two devices: online and offline status flips within the same time as before. |
+| reactions | Emoji reactions on items (assumed) | Reaction data (verify in code) | Reaction data | verify in code | ☐ Add and remove a reaction. It persists and shows for the partner. |
+| request-cache (foundation?) | Caches API requests | Cache | Cache | Any | ☐ Cached responses are served fast. Stale data refreshes after writes. |
+| roster-scan-ui | UI for the roster scan feature (purpose unclear, verify in code) | verify in code | verify in code | verify in code | ☐ Same flow and results as the old UI. |
+| roster-scan | Roster scan logic (purpose unclear, verify in code) | verify in code | verify in code | verify in code | ☐ Same input produces the same output. |
+| rules | Rules page logic | `rules` | `rules` | `rules` | ☐ Same as the `rules` page row. |
+| secrets | Secrets page logic | verify in code | verify in code | verify in code | ☐ Same as the `secrets` page row. |
+| site-frame (foundation?) | Page frame and layout wiring | None | None | None | ☐ Verified by the foundation owner. |
+| site-reminders | Reminder notifications for dates and events (assumed) | `calendar-events`, special dates | Reminder state (verify in code) | `calendar` (assumed) | ☐ Same reminders fire at the same times. Dismiss persists. |
+| site-shell-guard (foundation?) | Redirects unauthenticated users | Session | None | `auth` (assumed) | ☐ Logged-out visits go to login. Logged-in visits are not redirected. |
+| site-shell (foundation?) | App shell logic: nav, header, footer | Profile | None | `profile` (assumed) | ☐ Verified by the foundation owner. |
+| site-theme (foundation?) | Theme handling | None | Theme flag (to be removed with dark mode) | None | ☐ One theme only. No toggle and no stored dark flag read. |
+| special-dates | Computes special dates such as anniversaries (assumed) | `calendar-events`, `profiles` (verify in code) | None | verify in code | ☐ Same dates and counts for the same inputs, including leap years. |
+| stickers-overlay | Draws stickers over photos or pages | Sticker records | None | `sticker-photo` (assumed) | ☐ Same stickers at the same positions. |
+| story | Story page logic | verify in code | verify in code | verify in code | ☐ Same as the `story` page row. |
+| surprises | Surprise reveals or hidden messages (assumed) | verify in code | Revealed state (verify in code) | verify in code | ☐ Surprises unlock on the same triggers and stay revealed. |
+| together | Together counter, such as time together (assumed) | `profiles` or `apart` (verify in code) | None | verify in code | ☐ Same duration shown at the same moment. |
+| ui-bouncy-balls | Bouncing balls UI effect | None | None | None | ☐ Same visual behaviour. No performance drop on a phone. |
+| vault | Vault page logic | Vault store | Vault store | `vault` | ☐ Same as the `vault` page row. |
+| watch-together | Watch-together sync logic | `watch-queue` | `watch-queue` | `watch-together` | ☐ Same as the `watch` page row. |
+| whiteboard-shapes | Shape drawing tools for the whiteboard | Whiteboard store | Whiteboard store | `whiteboard` | ☐ Every shape tool draws and syncs. |
+| whiteboard | Whiteboard canvas logic | Whiteboard store | Whiteboard store | `whiteboard` | ☐ Same as the `whiteboard` page row. |
+| wishlist | Wishlist page logic | `wishlist` | `wishlist` | `wishlist` | ☐ Same as the `wishlist` page row. |
+| would-you-rather | Would-you-rather page logic | `would-you-rather` | `would-you-rather` | `would-you-rather` | ☐ Same as the `would-you-rather` page row. |
+
+---
+
+## Part 3: Cross-cutting checks (run at the end of every slice)
+
+- ☐ No console errors or failed network requests on any page in the slice.
+- ☐ No request to an endpoint that is not in the inventory.
+- ☐ Every endpoint in the slice passes its recorded Slice 0 fixture.
+- ☐ A write made in the new build is visible in the old build, and the reverse.
+- ☐ No data file, D1 table or Durable Object key was renamed, dropped or reshaped.
+- ☐ Page weight and load time are no worse than the old page.
+- ☐ No dark-mode code, theme toggle or alternate homepage layout left behind.
+- ☐ Works on the phone and on desktop, and when logged out it redirects to login.

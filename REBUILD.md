@@ -22,7 +22,49 @@ is no separate staging Pages project.
 - Done, for every slice: (1) each page loads with no console errors, (2) every
   action that writes data was tested and the stored shape is unchanged, (3) old
   and new give the same result for the same input, (4) page weight does not
-  grow versus the old one, (5) the slice's parity rows below are ticked.
+  grow versus the old one, (5) the slice's parity rows in `parity-sheet.md`
+  are ticked.
+- Built for easy expansion (Luke, 2026-12-09). Adding a feature later should
+  be quick and clean: one clear pattern for a new page (see "How to add a
+  feature" below), not a bolt-on. The foundation's job is to keep that pattern
+  to one place each — one shell, one stylesheet, one dialog, one fetch cache,
+  one last-known helper — so a new feature touches one file per layer and
+  nothing else.
+
+## How to add a feature (the one pattern)
+
+Every new feature follows the same six steps. If a step needs a second place,
+the foundation is missing something — fix the foundation instead of
+duplicating the code.
+
+1. **Route — one page.** Add `<name>.html` at the repo root, with
+   `<script src="assets/js/site-shell-guard.js"></script>` in `<head>` like
+   every other page. The guard redirects a top-level visit into the app shell
+   (`/app-shell?page=<name>`), so never deep-link the page from outside the
+   frame; test the tap route from the hub or games page instead.
+2. **Script — one file.** Add `assets/js/<name>.js`, one file per feature.
+   Load it from the page (`<script src="assets/js/<name>.js?v=1">`) or, for a
+   shared helper, from the `avatar.js` injection list. If it uses `export`,
+   load it with `type="module"`. Bump the `?v=N` query whenever the file
+   changes (`/assets/*` is HTTP-cached for 7 days). Reuse the foundation
+   helpers instead of re-implementing them: `window.siteDialog` for prompts,
+   `window.CharlotteLastKnown` for last-saved values, `window.requestCache`
+   for fetches, `formatTime12h`/`formatDateTime12h` for dates.
+3. **Data / API — same shapes.** If it stores anything, add
+   `functions/api/<name>.js` and, if JSON-backed, `data/<name>.json`. New
+   endpoints follow the frozen contract conventions (same path, methods,
+   request and response shapes as the existing ones). Never rename or migrate
+   an existing store. If the feature is live/shared between the two partners,
+   it goes through the question-room Durable Object client-side; the worker
+   itself is unchanged unless a fix is truly needed.
+4. **Nav entry — one place.** Add a link on the hub (`index.html`) or the
+   games page (`games.html`), as fits. One hub layout, no new layouts.
+5. **Parity row — one row.** Add a page row and a script row to
+   `parity-sheet.md`, with the check method (round-trip, fixture, or two
+   devices) and the data/API it touches.
+6. **Test — one test.** Add or extend a test in `tests/` (`node:test`, run
+   with `npm test`). If the page's scripts join the SW precache, bump the
+   cache name in `sw.js` and update the cache pins in the tests.
 
 ## Slices
 
@@ -55,7 +97,9 @@ is no separate staging Pages project.
   project: the branch preview is the staging.
 - Depends on: everything, read-only.
 - Done when: every endpoint has a fixture, the endpoint→store map is
-  complete, and every parity row below exists.
+  complete, and every parity row exists in `parity-sheet.md`. (The sheet
+  itself landed on the branch 2026-12-09: `parity-sheet.md`, 51 pages and 57
+  scripts, guesses marked, foundation scripts flagged.)
 
 ### Slice 1 — Foundation core (this run)
 
@@ -233,138 +277,25 @@ is no separate staging Pages project.
 
 ## Parity sheet
 
-One row per page and script. Tick a row when the slice that rebuilt it has
-verified it behaves the same as the old build (same input → same result, same
-stored shape). Claude also produced a Slice 0 parity sheet on 2026-12-09 (it
-lives in the parent conversation, not in this repo yet) — reconcile it with
-this sheet on the next run.
+The canonical sheet is `parity-sheet.md` (Slice 0, produced by Claude
+2026-12-09): 51 pages and 57 scripts, one row each, with the data read and
+written, the API endpoints called, the check method (round-trip / fixture /
+two devices), and a tick box. Guesses are marked "(assumed)" or "verify in
+code". Tick a row only when the new version behaves the same as the old one
+on a copy of the real data.
 
-### Pages
+Flags from the sheet — read the old code hardest here:
+- `bubble-pop` and `color-tap` have no matching script; their logic is
+  probably inline in the page (verify in code).
+- `love-store`, `roster-scan`, `secrets`, `story`, `last-known`, `journey`,
+  `widgets` and `our-word` need the most reading from the old code — their
+  stores and endpoints are unknown or guessed.
 
-| Page | Status |
-|------|--------|
-| `about.html` | pending |
-| `achievements.html` | pending |
-| `advent.html` | pending |
-| `apart.html` | pending |
-| `app-shell.html` | rebuilt — Slice 1 |
-| `ball-course.html` | pending |
-| `bathroom.html` | pending |
-| `bubble-pop.html` | pending |
-| `bucket-list.html` | pending |
-| `calendar.html` | pending |
-| `color-tap.html` | pending |
-| `date-spinner.html` | pending |
-| `discoveries.html` | pending |
-| `four-in-a-row.html` | pending |
-| `gallery.html` | pending |
-| `games.html` | pending |
-| `googledb8f094e7c8fd3fa.html` | pending |
-| `hangman.html` | pending |
-| `index.html` | pending |
-| `journal.html` | pending |
-| `login.html` | pending |
-| `love-store.html` | pending |
-| `love.html` | pending |
-| `messages.html` | pending |
-| `milestones.html` | pending |
-| `mood.html` | pending |
-| `more-games.html` | pending |
-| `offline.html` | pending |
-| `open-when.html` | pending |
-| `original-heart.html` | pending |
-| `our-life.html` | pending |
-| `our-word.html` | pending |
-| `plant.html` | pending |
-| `play.html` | pending |
-| `privacy.html` | pending |
-| `profile.html` | pending |
-| `question-night.html` | pending |
-| `rules.html` | pending |
-| `secrets.html` | pending |
-| `stats.html` | pending |
-| `stickers.html` | pending |
-| `story.html` | pending |
-| `terms.html` | pending |
-| `tiktok.html` | pending |
-| `timeline.html` | pending |
-| `vault.html` | pending |
-| `videos.html` | pending |
-| `watch.html` | pending |
-| `whiteboard.html` | pending |
-| `widgets.html` | pending |
-| `wishlist.html` | pending |
-| `would-you-rather.html` | pending |
-
-### Shared styles
-
-| File | Status |
-|------|--------|
-| `site-bundle.css` | rebuilt — Slice 1 |
-| `site-polish.css` | rebuilt — Slice 1 |
-| `site-theme.css` | rebuilt — Slice 1 |
-| `theme.css` | rebuilt — Slice 1 |
-
-### Scripts
-
-| Script | Status |
-|--------|--------|
-| `advent.js` | pending |
-| `avatar.js` | pending |
-| `back-to-top.js` | pending |
-| `ball-course.js` | pending |
-| `bathroom.js` | pending |
-| `bucket-list.js` | pending |
-| `calendar-hub.js` | pending |
-| `date-spinner.js` | pending |
-| `dialog.js` | rebuilt — Slice 1 |
-| `emoji-rain.js` | pending |
-| `format-time.js` | rebuilt — Slice 1 |
-| `four-in-a-row.js` | pending |
-| `gallery-load.js` | pending |
-| `gallery-videos.js` | pending |
-| `gallery.js` | pending |
-| `google-photos-token.js` | pending |
-| `google-photos.js` | pending |
-| `hangman.js` | pending |
-| `hub-pins.js` | pending |
-| `install-prompt.js` | pending |
-| `journey.js` | pending |
-| `last-known.js` | rebuilt — Slice 1 |
-| `milestones.js` | pending |
-| `motion.js` | pending |
-| `next-up.js` | pending |
-| `on-this-day.js` | pending |
-| `open-when-letters.js` | pending |
-| `our-word.js` | pending |
-| `photo-of-the-day.js` | pending |
-| `photo-stickers.js` | pending |
-| `plant.js` | pending |
-| `playful.js` | pending |
-| `presence.js` | pending |
-| `reactions.js` | pending |
-| `request-cache.js` | rebuilt — Slice 1 |
-| `roster-scan-ui.js` | pending |
-| `roster-scan.js` | pending |
-| `rules.js` | pending |
-| `secrets.js` | pending |
-| `site-frame.js` | rebuilt — Slice 1 |
-| `site-reminders.js` | pending |
-| `site-shell-guard.js` | rebuilt — Slice 1 |
-| `site-shell.js` | rebuilt — Slice 1 |
-| `site-theme.js` | rebuilt — Slice 1 |
-| `special-dates.js` | pending |
-| `stickers-overlay.js` | pending |
-| `story.js` | pending |
-| `surprises.js` | pending |
-| `together.js` | pending |
-| `ui-bouncy-balls.js` | pending |
-| `vault.js` | pending |
-| `watch-together.js` | pending |
-| `whiteboard-shapes.js` | pending |
-| `whiteboard.js` | pending |
-| `wishlist.js` | pending |
-| `would-you-rather.js` | pending |
+Reconciliation note: a fresh inventory of this worktree counts 52 pages and
+56 scripts, one page more and one script fewer than the sheet's 51 and 57.
+The next run should reconcile the two counts (likely a page or script the
+sheet missed, or one it counted that is not a real page/script) and fold the
+result into `parity-sheet.md` — the sheet stays the single canonical list.
 
 ## Open questions (settle in Slice 0, or as the slice that needs them arrives)
 
@@ -384,3 +315,9 @@ this sheet on the next run.
   not yet updated; suite expected red on version pins until the test updates
   land. Next: version bumps in `avatar.js`/`index.html`/`games.html`, test
   updates, `tests/foundation.test.mjs`, full suite, preview check.
+- 2026-12-09 ~22:11 AWST: Slice 1 WIP commit 2 — `parity-sheet.md` copied
+  onto the branch (Claude's Slice 0 sheet); REBUILD.md now points at it as
+  the canonical parity sheet, and records the easy-expansion design goal plus
+  the six-step "How to add a feature" pattern. Next: version bumps in
+  `avatar.js`/`index.html`/`games.html`, test updates,
+  `tests/foundation.test.mjs`, full suite, preview check.
