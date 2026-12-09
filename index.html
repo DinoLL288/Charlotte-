@@ -12,11 +12,9 @@
   <meta name="apple-mobile-web-app-title" content="Charlotte">
   <title>Charlotte &amp; Luke</title>
   <script>
-    if (!localStorage.getItem('charlotte-user')) {
-      window.location.href = 'login.html';
-    }
-  </script>
-  <script>
+    /* Runs before first paint, so a signed-out user never sees the hub flash. */
+    if (!localStorage.getItem('charlotte-user')) { window.location.href = 'login.html'; }
+
     /* Lets the page arrive gently. If scripts or motion are off, everything is simply visible. */
     (function () {
       var root = document.documentElement;
@@ -27,360 +25,23 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="assets/css/site-bundle.css?v=3" data-site-polish="true" data-site-theme="true">
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <link rel="preload" href="assets/images/holding-hands.avif" as="image" type="image/avif" media="(min-width: 701px)" fetchpriority="high">
   <link rel="preload" href="assets/images/holding-hands-mobile.webp" as="image" type="image/webp" media="(max-width: 700px)" fetchpriority="high">
   <link rel="preconnect" href="https://ui-avatars.com" crossorigin>
   <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
   <link rel="dns-prefetch" href="https://ui-avatars.com">
-  <style>
-    /* ---------- Hero: one photo, one title, one number ---------- */
-    .hub-hero {
-      position: relative;
-      display: grid;
-      place-items: center;
-      min-height: 460px;
-      padding: 96px 22px 64px;
-      overflow: hidden;
-      color: #ffffff;
-      text-align: center;
-      background: #16324a;
-    }
-
-    .hub-hero-photo {
-      position: absolute;
-      inset: 0;
-      background: image-set(url("assets/images/holding-hands.avif") type("image/avif"), url("assets/images/holding-hands.webp") type("image/webp"), url("assets/images/holding-hands.jpg") type("image/jpeg")) center 35% / cover no-repeat;
-    }
-
-    @media (max-width: 700px) {
-      .hub-hero-photo { background-image: image-set(url("assets/images/holding-hands-mobile.webp") type("image/webp"), url("assets/images/holding-hands-mobile.jpg") type("image/jpeg")); }
-      .hero-doors { background: linear-gradient(180deg, rgba(18,40,58,.55), rgba(18,40,58,.82)), image-set(url("assets/images/holding-hands-mobile.webp") type("image/webp"), url("assets/images/holding-hands-mobile.jpg") type("image/jpeg")) center 35% / cover no-repeat; }
-    }
-
-    .hub-hero-photo::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(18, 40, 58, 0.55) 0%, rgba(18, 40, 58, 0.62) 55%, rgba(18, 40, 58, 0.82) 100%);
-    }
-
-    .hub-hero-inner { position: relative; width: min(560px, 100%); }
-
-    .hub-hero .eyebrow { color: #ecd7a0; font-size: 1rem; font-family: var(--font-display); font-style: italic; font-weight: 400; }
-
-    .hub-hero h1 {
-      margin: 10px 0 14px;
-      color: #ffffff;
-      font-size: clamp(2.5rem, 9vw, 4.2rem);
-      line-height: 1.08;
-    }
-
-    .hub-hero .word { display: inline-block; }
-
-    .hub-hero-sub {
-      max-width: 34ch;
-      margin: 0 auto 30px;
-      color: rgba(255, 255, 255, 0.9);
-      font-size: 1.05rem;
-      line-height: 1.6;
-    }
-
-    .together-since { margin: 16px 0 0; color: rgba(255, 255, 255, 0.78); font-size: 0.9rem; }
-
-    /* ---------- Quiet days notice ---------- */
-    .quiet-banner {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      width: min(1040px, calc(100% - 40px));
-      margin: 22px auto 0;
-      padding: 18px 22px;
-      border: 2px solid #b89fd4;
-      border-radius: var(--r-md);
-      color: #35284f;
-      background: linear-gradient(100deg, #e8dcf5, #dccced 50%, #e4d8f2);
-      box-shadow: 0 10px 28px rgba(90,70,130,.18);
-      text-decoration: none;
-    }
-    .quiet-banner .quiet-icon { font-size: 1.8rem; color: #6f52a0; }
-    .quiet-banner .quiet-label { font-weight: 800; font-size: 1.05rem; }
-    .quiet-banner .quiet-arrow { color: #6f52a0; font-weight: 700; opacity: 0.95; font-size: 1.1rem; }
-    .quiet-banner[hidden] { display: none; }
-    .reminder-banner { position:relative; z-index:3; width:min(680px,calc(100% - 40px)); margin:12px auto 0; display:flex; align-items:center; gap:14px; padding:14px 18px; border-radius:20px; text-decoration:none; color:#123a58; background:rgba(255,253,247,.97); border:1px solid rgba(201,162,74,.55); box-shadow:0 14px 34px rgba(20,63,95,.18); text-align:left; transition:transform .22s ease, box-shadow .22s ease; }
-    .reminder-banner[hidden] { display:none; }
-    .reminder-banner:hover,.reminder-banner:focus-visible { transform:translateY(-2px); box-shadow:0 18px 40px rgba(20,63,95,.24); }
-    .reminder-close { margin-left:auto; flex:none; border:0; background:transparent; color:#8a6d2b; font-size:1.3rem; line-height:1; cursor:pointer; padding:4px 8px; border-radius:8px; }
-    .reminder-close:hover { background:rgba(201,162,74,.15); }
-    .quiet-text { display: grid; flex: 1; gap: 2px; }
-    .quiet-label { font-weight: 700; }
-    .quiet-detail { font-size: 0.92rem; opacity: 0.85; }
-    .quiet-arrow { opacity: 0.7; }
-
-    /* ---------- Rooms ---------- */
-    .explore { width: min(1040px, calc(100% - 40px)); margin: 0 auto; padding: 44px 0 24px; }
-
-    .explore-head { margin: 0 0 26px; text-align: center; }
-    .explore-head h2 { margin: 0 0 6px; font-size: clamp(1.7rem, 5vw, 2.2rem); font-weight: 400; }
-    .explore-head p { margin: 0; color: var(--ink-soft); }
-
-    .groups { display: grid; gap: 28px; }
-
-    .group-title {
-      margin: 0 0 10px 6px;
-      color: var(--ink-soft);
-      font-family: var(--font-body);
-      font-size: 0.95rem;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-    }
-
-    .group-card {
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: var(--r-lg);
-      background: var(--surface);
-      box-shadow: var(--shadow);
-    }
-
-    .hub-row {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      min-height: 68px;
-      padding: 12px 16px;
-      color: var(--ink);
-      text-decoration: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .hub-row + .hub-row { border-top: 1px solid var(--line); }
-    .hub-row:hover { background: var(--accent-soft); }
-
-    .row-icon {
-      display: grid;
-      flex: 0 0 auto;
-      place-items: center;
-      width: 44px;
-      height: 44px;
-      border-radius: 14px;
-      background: var(--surface-soft);
-      font-size: 1.4rem;
-      line-height: 1;
-    }
-
-    .row-text { display: grid; flex: 1; gap: 1px; min-width: 0; }
-    .row-title { font-weight: 700; font-size: 1.05rem; line-height: 1.3; }
-    .row-sub { color: var(--ink-soft); font-size: 0.92rem; line-height: 1.4; }
-
-    .row-chev {
-      color: var(--ink-faint);
-      font-size: 1.5rem;
-      line-height: 1;
-      transition: transform 0.35s var(--ease-out), color 0.2s ease;
-    }
-    .hub-row:hover .row-chev { color: var(--accent-ink); transform: translateX(4px); }
-
-    /* ---------- Footer ---------- */
-    footer {
-      width: min(620px, calc(100% - 40px));
-      margin: 0 auto;
-      padding: 28px 0 calc(110px + env(safe-area-inset-bottom, 0px));
-      color: var(--ink-soft);
-      font-size: 0.88rem;
-      line-height: 1.6;
-      text-align: center;
-    }
-    footer p { margin: 0 0 12px; }
-    footer a { color: var(--ink-soft); }
-    .footer-links { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 4px; }
-
-    @media (min-width: 860px) {
-      .groups { grid-template-columns: 1fr 1fr; align-items: start; gap: 28px 32px; }
-      .hub-hero { min-height: 520px; }
-    }
-
-    /* ---------- Arrival (runs once) ---------- */
-    @keyframes photo-settle { from { transform: scale(1.08); } to { transform: scale(1); } }
-
-    @media (prefers-reduced-motion: no-preference) {
-      .hub-hero-photo { animation: photo-settle 0.8s var(--ease-out) both;
-    .hero-paused .hub-hero-photo, .hero-paused .hub-hero .eyebrow, .hero-paused .hub-hero .word, .hero-paused .hub-hero-sub, .hero-paused .hub-hero .together, .hero-paused .together-since { animation-play-state: paused !important; } }
-      .hub-hero .eyebrow { animation: focus-in 0.35s var(--ease-out) 0s backwards; }
-      .hub-hero .word { animation: focus-in 0.35s var(--ease-out) backwards; animation-delay: calc(var(--i) * 40ms); }
-      .hub-hero-sub { animation: focus-in 0.35s var(--ease-out) 0.08s backwards; }
-      .hub-hero .together { animation: focus-in 0.35s var(--ease-out) 0.12s backwards; }
-      .together-since { animation: focus-in 0.35s var(--ease-out) 0.16s backwards; }
-    }
-  /* ---------- Calm list home (default) ---------- */
-  .calm-home { width: min(620px, calc(100% - 32px)); margin: 0 auto 60px; }
-  .calm-section { margin-top: 36px; }
-  .calm-section + .calm-section { margin-top: 34px; }
-  .calm-section-title { margin: 0 0 10px; font-family: var(--font-display); font-size: 1.05rem; color: #8a6d2b; letter-spacing: .08em; text-transform: uppercase; }
-  .calm-row { display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 8px; border-radius: 16px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); text-decoration: none; color: #123a58; transition: background .15s, transform .15s; }
-  .calm-row:hover { background: rgba(255,255,255,.92); transform: translateX(2px); }
-  .calm-row.is-pinned { background: linear-gradient(120deg, #fff7df, #eaf4fb); border-color: #e9d9b4; }
-  /* Pinning: each row is wrapped so its pin button sits beside the
-     link, not inside it — a button inside a link still follows the
-     link when tapped. The wrapper carries the row's spacing. */
-  .calm-row-wrap { position: relative; margin-bottom: 8px; }
-  .calm-row-wrap > .calm-row { margin-bottom: 0; }
-  .calm-row.has-pin { padding-right: 52px; }
-  .pin-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; display: grid; place-items: center; border: none; border-radius: 50%; background: transparent; padding: 0; font-size: 1rem; line-height: 1; opacity: .45; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .pin-btn:hover, .pin-btn:focus-visible { opacity: 1; background: rgba(255,255,255,.85); outline: none; }
-  .pin-btn[aria-pressed="true"] { opacity: 1; }
-  .calm-row.next-up { background: linear-gradient(120deg, #fff7df, #eaf4fb); border-color: #e9d9b4; }
-  .calm-row.next-up:hover { background: linear-gradient(120deg, #fff3cf, #dceefb); }
-  .next-up-eyebrow { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; margin-bottom: 2px; }
-  .calm-row.next-up .calm-title { font-size: 1.2rem; }
-  .calm-icon { flex: none; font-size: 1.35rem; width: 34px; text-align: center; }
-  .calm-body { flex: 1; min-width: 0; }
-  .calm-title { font-weight: 700; font-size: 1rem; line-height: 1.2; display: block; }
-  .calm-sub { color: #5c7c93; font-size: .82rem; line-height: 1.4; display: block; margin-top: 2px; }
-  .calm-arrow { color: #8a6d2b; opacity: .5; font-size: 1.1rem; }
-  @media (max-width: 480px) { .calm-row { padding: 14px 14px; } .calm-title { font-size: .95rem; } .calm-sub { font-size: .78rem; } }
-
-  /* ---------- Plant side panel ---------- */
-  .calm-layout { display: grid; gap: 24px; }
-  /* On phones the sections come first — the side panels sit below them,
-     so the hub's links are right there instead of a screen of panels. */
-  .calm-wrap { order: 1; }
-  .hub-side { display: grid; gap: 24px; align-content: start; order: 2; }
-  .plant-side, .week-side { padding: 20px; border-radius: 18px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 8px 24px rgba(29,90,128,.1); }
-  .plant-side-eyebrow { margin: 0 0 8px; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; }
-  .plant-side-emoji { font-size: 3rem; line-height: 1; margin-bottom: 6px; }
-  .plant-side-name { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: #123a58; }
-  .plant-side-stage { margin: 2px 0 10px; font-weight: 700; color: #123a58; }
-  .plant-side-progress-track { height: 8px; border-radius: 999px; background: #dbe8ef; overflow: hidden; }
-  .plant-side-progress-track span { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #7fb069, #2a78a8); transition: width .4s ease; }
-  .plant-side-progress-label { margin: 6px 0 0; color: #5c7c93; font-size: .82rem; }
-  .plant-side-watered { margin: 12px 0; color: #4a7291; font-size: .9rem; line-height: 1.5; }
-  .plant-side-water { width: 100%; padding: 12px 16px; border: 0; border-radius: 999px; background: #2a78a8; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-  .plant-side-water:hover:not(:disabled) { background: #1f6390; }
-  .plant-side-water:disabled { opacity: .6; cursor: default; }
-  .plant-side-stats { margin: 12px 0 0; color: #5c7c93; font-size: .82rem; }
-  .plant-side-link { display: inline-block; margin-top: 10px; color: #2a78a8; font-weight: 700; font-size: .9rem; text-decoration: none; }
-  /* ---------- This week side panel ---------- */
-  .week-day { margin-top: 14px; }
-  .week-day:first-child { margin-top: 12px; }
-  .week-day-title { margin: 0 0 2px; font-weight: 700; font-size: .85rem; color: #123a58; }
-  .week-event { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: .9rem; line-height: 1.4; }
-  .week-event-title { color: #123a58; }
-  .week-event-time { flex: none; color: #5c7c93; font-size: .82rem; white-space: nowrap; }
-  .week-empty { margin: 12px 0 0; color: #4a7291; font-size: .9rem; line-height: 1.5; }
-  @media (min-width: 860px) {
-    .calm-home { width: min(1020px, calc(100% - 32px)); }
-    .calm-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
-    .calm-wrap { grid-column: 1; grid-row: 1; min-width: 0; }
-    .hub-side { grid-column: 2; grid-row: 1; position: sticky; top: 20px; }
-  }
-
-  /* ---------- Would you rather side panel (desktop only, left) ---------- */
-  /* Hidden on phones entirely — it never stacks above or below the
-     sections there. On wide desktops it sits in a left rail, so the
-     hub's links stay in the middle and the plant stays on the right. */
-  .wyr-side { display: none; padding: 20px; border-radius: 18px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 8px 24px rgba(29,90,128,.1); }
-  .wyr-side-eyebrow { margin: 0 0 8px; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8a6d2b; }
-  .wyr-side-title { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: #123a58; }
-  .wyr-side-date { margin: 2px 0 12px; color: #7a97a9; font-size: .85rem; font-weight: 600; }
-  .wyr-side-options { display: grid; gap: 8px; }
-  .wyr-side .wyr-option { display: block; width: 100%; padding: 12px 14px; border: 2px solid #fff; border-radius: 16px; color: #174866; background: linear-gradient(135deg, #e8f6fb, #fffefa); text-align: left; font: inherit; box-shadow: 0 6px 16px rgba(23,72,102,.1); cursor: pointer; }
-  .wyr-side .wyr-option:hover:not(:disabled) { transform: translateY(-2px); }
-  .wyr-side .wyr-option:disabled { cursor: default; opacity: .55; }
-  .wyr-side .wyr-option.picked { border-color: #d9a521; background: linear-gradient(135deg, #fff0c5, #fffefa); opacity: 1; }
-  .wyr-side .wyr-option.revealed-match { border-color: #2e9e5b; background: linear-gradient(135deg, #dff5e6, #fffefa); opacity: 1; }
-  .wyr-side .wyr-option-text { font: 700 .95rem/1.4 var(--font-body); }
-  .wyr-side-or { margin: 0; color: #8a6d2b; font: 700 .8rem var(--font-body); letter-spacing: .2em; text-align: center; }
-  .wyr-side-status { margin: 12px 0 0; color: #73591f; font-weight: 700; font-size: .88rem; line-height: 1.5; }
-  .wyr-side-link { display: inline-block; margin-top: 10px; color: #2a78a8; font-weight: 700; font-size: .9rem; text-decoration: none; }
-  @media (min-width: 1200px) {
-    .calm-home { width: min(1260px, calc(100% - 32px)); }
-    .calm-layout { grid-template-columns: 280px minmax(0, 1fr) 300px; }
-    .wyr-side { grid-column: 1; grid-row: 1; display: block; position: sticky; top: 20px; }
-    .calm-wrap { grid-column: 2; }
-    .hub-side { grid-column: 3; }
-  }
-
-  /* ---------- Loading shimmer for data that arrives after the page ---------- */
-  @keyframes hub-shimmer { 0% { opacity: .45; } 50% { opacity: 1; } 100% { opacity: .45; } }
-  [data-together].is-loading, .calm-row.next-up.is-loading .calm-title { animation: hub-shimmer 1.4s ease-in-out infinite; }
-  /* Skeleton bars: grey bars where a live value will land, instead of
-     "Loading…" text. Each widget's render wipes the bar and the
-     is-loading class the moment it paints — cached or live. */
-  .skel-bar { display: block; height: .9em; border-radius: 6px; margin: 2px auto; background: linear-gradient(90deg, #dbe8ef, #eef5f9, #dbe8ef); background-size: 200% 100%; animation: skel-slide 1.4s ease-in-out infinite; }
-  .calm-row .skel-bar, .plant-side .skel-bar, .week-side .skel-bar, .wyr-side .skel-bar, .photo-day-card .skel-bar { margin-left: 0; margin-right: auto; }
-  @keyframes skel-slide { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-  @media (prefers-reduced-motion: reduce) { .skel-bar { animation: none; } }
-  /* Small note shown when a panel is displaying last-saved values
-     because the live refresh could not reach the site. */
-  .last-known-note { margin: 8px 0 0; color: #8a6d2b; font-size: .8rem; line-height: 1.4; }
-  @media (prefers-reduced-motion: reduce) { [data-together].is-loading, .calm-row.next-up.is-loading .calm-title { animation: none; opacity: .75; } }
-
-  /* ---------- Three doors home (Option A) ---------- */
-  .hero-doors { padding: 72px 20px 36px; text-align: center; color: #fff; background: linear-gradient(180deg, rgba(18,40,58,.55), rgba(18,40,58,.82)), image-set(url("assets/images/holding-hands.avif") type("image/avif"), url("assets/images/holding-hands.webp") type("image/webp"), url("assets/images/holding-hands.jpg") type("image/jpeg")) center 35% / cover no-repeat; }
-  .hero-doors-inner { width: min(560px, 100%); margin: 0 auto; }
-  .hero-doors h1 { margin: 10px 0 14px; font-size: clamp(2.2rem, 6vw, 3.6rem); font-weight: 400; }
-  .hero-doors p { margin: 0 auto 18px; max-width: 44ch; color: #eaf6ff; line-height: 1.6; }
-  .doors-home { width: min(980px, 100%); margin: 40px auto 60px; padding: 0 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .door { position: relative; padding: 26px 22px; border-radius: 26px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 18px 42px rgba(29,90,128,.13); backdrop-filter: blur(10px); overflow: hidden; }
-  .door-icon { font-size: 2rem; line-height: 1; margin-bottom: 10px; }
-  .door h2 { margin: 0 0 4px; font-family: var(--font-display); font-size: 1.5rem; color: #123a58; }
-  .door p { margin: 0 0 16px; color: #4a7291; font-size: .92rem; line-height: 1.5; }
-  .door-links { display: flex; flex-wrap: wrap; gap: 8px; }
-  .door-links a { padding: 8px 14px; border-radius: 999px; background: #fff; border: 1px solid #dbe8ef; color: #123a58; text-decoration: none; font-size: .84rem; font-weight: 700; }
-  .door-links a:hover { background: #edf7fd; transform: translateY(-1px); }
-  .door:before { content: ""; position: absolute; right: -24px; bottom: -30px; width: 90px; height: 90px; border-radius: 50%; background: rgba(255,255,255,.45); border: 1px solid #d7e6ec; }
-  @media (max-width: 760px) { .doors-home { grid-template-columns: 1fr; gap: 14px; } .door { padding: 20px 18px; } }
-  @media (max-width: 480px) { .door h2 { font-size: 1.3rem; } }
-
-    /* ---------- Emoji of the day + emoji rain ---------- */
-    .emoji-day-card{display:flex;align-items:center;gap:16px;width:min(1040px,calc(100% - 40px));margin:22px auto 0;padding:16px 22px;border:1px solid #c8dceb;border-radius:var(--r-md);background:linear-gradient(100deg,#fff7df,#eaf4fb);box-shadow:0 10px 28px rgba(29,90,128,.12)}
-    .emoji-day-emoji{font-size:2.2rem;line-height:1}
-    .emoji-day-text{display:flex;flex-direction:column;gap:2px;min-width:0}
-    .emoji-day-label{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7a6a2f}
-    .emoji-day-message{font-size:1rem;color:#123a58}
-    .emoji-rain-button{margin-left:auto;flex:none;padding:10px 18px;border:0;border-radius:999px;background:#123a58;color:#fff;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;box-shadow:0 6px 16px rgba(18,58,88,.25);transition:transform .15s ease}
-    .emoji-rain-button:hover{transform:translateY(-2px)}
-    .emoji-rain-button:disabled{opacity:.6;cursor:default;transform:none}
-    #emoji-rain-layer{position:fixed;inset:0;z-index:120;overflow:hidden;pointer-events:none}
-    .emoji-rain-drop{position:absolute;top:-8vh;left:var(--x);font-size:var(--size);animation:emoji-rain-fall var(--dur) cubic-bezier(.45,0,.55,1) forwards;filter:drop-shadow(0 2px 4px rgba(20,63,95,.25))}
-    @keyframes emoji-rain-fall{0%{opacity:0;transform:translate(0,0) rotate(0deg)}10%{opacity:1}100%{opacity:.9;transform:translate(var(--drift),112vh) rotate(var(--spin))}}
-    @media(max-width:640px){.emoji-day-card{flex-wrap:wrap;gap:10px}.emoji-rain-button{margin-left:0;width:100%}}
-    @media(prefers-reduced-motion:reduce){.emoji-rain-drop{animation-duration:1ms!important}}
-
-    /* ---------- Photo of the day ---------- */
-    .photo-day-card{display:block;width:100%;margin:0 0 8px;border-radius:18px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.85);box-shadow:0 8px 24px rgba(29,90,128,.1);text-decoration:none;color:#123a58;overflow:hidden;transition:background .15s}
-    .photo-day-card:hover{background:rgba(255,255,255,.92)}
-    .photo-day-media{position:relative;display:block;aspect-ratio:4/3;background:linear-gradient(135deg,#eaf4fb,#fff7df)}
-    .photo-day-media img{display:block;width:100%;height:100%;object-fit:cover}
-    .photo-day-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:3rem}
-    .photo-day-body{display:block;padding:14px 16px 16px}
-    .photo-day-label{display:block;font-size:.68rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#8a6d2b;margin-bottom:4px}
-    .photo-day-caption{display:block;font-weight:700;font-size:1rem;line-height:1.3}
-    .photo-day-date{display:block;color:#5c7c93;font-size:.82rem;margin-top:2px}
-  [hidden] { display: none !important; }
-  </style>
   <script src="assets/js/motion.js" defer></script>
 </head>
 
-<body>
+<body class="page-hub">
   <header id="hero-calm" class="hub-hero">
     <div class="hub-hero-photo" aria-hidden="true"></div>
     <div class="hub-hero-inner">
       <p class="eyebrow">Charlotte &amp; Luke</p>
-      <h1><span class="word" style="--i:0">Our</span> <span class="word" style="--i:1">little</span> <span class="word" style="--i:2">universe</span></h1>
+      <h1><span class="word">Our</span> <span class="word">little</span> <span class="word">universe</span></h1>
       <p class="hub-hero-sub">Every note, photo, plan and promise — kept in one quiet corner of the internet.</p>
-      <div class="together is-loading" data-together role="timer" aria-label="Time we have been together"><span class="skel-bar" style="width:220px;max-width:70%"></span></div>
-      <p class="together-since">Together since 26 October 2026 · 5:46 pm</p>
-    </div>
-  </header>
-
-  <header id="hero-doors" class="hero-doors" hidden>
-    <div class="hero-doors-inner">
-      <p class="eyebrow" style="color:#ecd7a0">Charlotte &amp; Luke</p>
-      <h1>Our little universe</h1>
-      <p>Every note, photo, plan and promise — kept in one quiet corner.</p>
-      <div class="together is-loading" data-together role="timer" aria-label="Time we have been together"><span class="skel-bar" style="width:220px;max-width:70%"></span></div>
+      <div class="together is-loading" data-together role="timer" aria-label="Time we have been together"><span class="skel-bar skel-together"></span></div>
       <p class="together-since">Together since 26 October 2026 · 5:46 pm</p>
     </div>
   </header>
@@ -398,7 +59,7 @@
     <span class="emoji-day-emoji" aria-hidden="true">🕰️</span>
     <span class="emoji-day-text">
       <span class="emoji-day-label">On this day</span>
-      <span class="emoji-day-message is-loading" id="onThisDayBody"><span class="skel-bar" style="width:65%"></span></span>
+      <span class="emoji-day-message is-loading" id="onThisDayBody"><span class="skel-bar skel-w65"></span></span>
     </span>
   </section>
 
@@ -411,26 +72,17 @@
     <span class="quiet-arrow" aria-hidden="true">→</span>
   </a>
 
-  <a class="reminder-banner" id="euReminder" href="calendar.html" hidden>
-    <span class="quiet-icon" aria-hidden="true">⏳</span>
-    <span class="quiet-text">
-      <span class="quiet-label">Domain reminder</span>
-      <span class="quiet-detail" id="euReminderDetail"></span>
-    </span>
-    <button class="reminder-close" id="euReminderClose" type="button" aria-label="Dismiss reminder">&times;</button>
-  </a>
-
   <main id="main-calm" class="calm-home">
-    <section class="stickers-special" style="width:min(900px,100%);margin:0 auto 24px;padding:0 18px;">
-      <a href="stickers.html" style="display:block;padding:18px;border-radius:18px;background:linear-gradient(135deg,#eaf4fb,#fff7df);border:1px solid #c8dceb;box-shadow:0 8px 24px rgba(29,90,128,.1);text-decoration:none;color:#123a58;">
-        <div style="display:flex;align-items:center;gap:14px;">
-          <span style="font-size:2.4rem;">🎨</span>
-          <div>
-            <div style="font-family:var(--font-display);font-size:1.3rem;font-weight:700;">Stickers</div>
-            <div style="font-size:.9rem;color:#4a7291;">Our own sticker tab — collect, import WhatsApp stickers, and place them anywhere on the site. They stay where you put them.</div>
-          </div>
-          <span style="margin-left:auto;font-size:1.4rem;color:#7aa8c4;">→</span>
-        </div>
+    <section class="stickers-special">
+      <a class="stickers-link" href="stickers.html">
+        <span class="stickers-link-row">
+          <span class="stickers-icon">🎨</span>
+          <span>
+            <span class="stickers-title">Stickers</span>
+            <span class="stickers-desc">Our own sticker tab — collect, import WhatsApp stickers, and place them anywhere on the site. They stay where you put them.</span>
+          </span>
+          <span class="stickers-arrow">→</span>
+        </span>
       </a>
     </section>
     <div class="calm-layout">
@@ -443,7 +95,7 @@
           <p class="wyr-side-or">— OR —</p>
           <button class="wyr-option" id="wyrOptionB" type="button"><span class="wyr-option-text"></span></button>
         </div>
-        <p class="wyr-side-status is-loading" id="wyrStatus"><span class="skel-bar" style="width:70%"></span></p>
+        <p class="wyr-side-status is-loading" id="wyrStatus"><span class="skel-bar skel-w70"></span></p>
         <p class="last-known-note" id="wyrOfflineNote" hidden>Showing today's question as last saved — couldn't reach the site.</p>
         <a class="wyr-side-link" href="would-you-rather.html">See today's question →</a>
       </aside>
@@ -454,8 +106,8 @@
         <p class="plant-side-name" id="plantName">Our little plant</p>
         <p class="plant-side-stage" id="plantStage">A tiny seed</p>
         <div class="plant-side-progress-track"><span id="plantProgress"></span></div>
-        <p class="plant-side-progress-label is-loading" id="plantProgressLabel"><span class="skel-bar" style="width:70%"></span></p>
-        <p class="plant-side-watered is-loading" id="wateredLine"><span class="skel-bar" style="width:85%"></span></p>
+        <p class="plant-side-progress-label is-loading" id="plantProgressLabel"><span class="skel-bar skel-w70"></span></p>
+        <p class="plant-side-watered is-loading" id="wateredLine"><span class="skel-bar skel-w85"></span></p>
         <button class="plant-side-water" id="waterBtn" type="button">💧 Water the plant</button>
         <p class="plant-side-stats" id="plantStats"></p>
         <p class="last-known-note" id="plantOfflineNote" hidden>Showing our plant as last saved — couldn't reach the site.</p>
@@ -463,7 +115,7 @@
       </aside>
       <aside class="week-side" aria-label="This week ahead">
         <p class="plant-side-eyebrow">This week</p>
-        <div id="weekList"><p class="week-empty"><span class="skel-bar" style="width:60%"></span><span class="skel-bar" style="width:80%"></span></p></div>
+        <div id="weekList"><p class="week-empty"><span class="skel-bar skel-w60"></span><span class="skel-bar skel-w80"></span></p></div>
         <p class="last-known-note" id="weekOfflineNote" hidden>Showing this week as last saved — couldn't reach the site.</p>
         <a class="plant-side-link" href="calendar.html">See the calendar →</a>
       </aside>
@@ -485,13 +137,13 @@
       </div>
       <div class="calm-section">
         <h2 class="calm-section-title">Plans &amp; dates</h2>
-        <a class="calm-row next-up is-loading" data-next-up="card" data-pin-id="next-up" href="calendar.html"><span class="calm-icon">⏳</span><span class="calm-body"><span class="next-up-eyebrow">Next up together</span><span class="calm-title"><span class="skel-bar" style="width:55%"></span></span><span class="calm-sub"><span class="skel-bar" style="width:80%"></span></span></span><span class="calm-arrow">→</span></a>
+        <a class="calm-row next-up is-loading" data-next-up="card" data-pin-id="next-up" href="calendar.html"><span class="calm-icon">⏳</span><span class="calm-body"><span class="next-up-eyebrow">Next up together</span><span class="calm-title"><span class="skel-bar skel-w55"></span></span><span class="calm-sub"><span class="skel-bar skel-w80"></span></span></span><span class="calm-arrow">→</span></a>
         <p class="last-known-note" id="nextUpOfflineNote" hidden>Showing next up as last saved — couldn't reach the site.</p>
         <a class="calm-row" href="calendar.html"><span class="calm-icon">📅</span><span class="calm-body"><span class="calm-title">Calendar</span><span class="calm-sub">Dates, plans and countdowns</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="question-night.html"><span class="calm-icon">💬</span><span class="calm-body"><span class="calm-title">Question night</span><span class="calm-sub">A shared room that opens when we’re both ready</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="tiktok.html"><span class="calm-icon">🎵</span><span class="calm-body"><span class="calm-title">TikTok plans</span><span class="calm-sub">Videos we want to dance to</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="watch.html"><span class="calm-icon">🎬</span><span class="calm-body"><span class="calm-title">Watch together</span><span class="calm-sub">YouTube videos we queue up and watch together</span></span><span class="calm-arrow">→</span></a>
-        <a class="calm-row" href="date-spinner.html"><span class="calm-icon">🎡</span><span class="calm-body"><span class="calm-title">Date spinner</span><span class="calm-sub">Can&rsquo;t decide what to do? Spin the wheel</span></span><span class="calm-arrow">→</span></a>
+        <a class="calm-row" href="date-spinner.html"><span class="calm-icon">🎡</span><span class="calm-body"><span class="calm-title">Date spinner</span><span class="calm-sub">Can’t decide what to do? Spin the wheel</span></span><span class="calm-arrow">→</span></a>
         <a class="calm-row" href="bucket-list.html"><span class="calm-icon">🪣</span><span class="calm-body"><span class="calm-title">Bucket list</span><span class="calm-sub">Things we want to do together, ticked off as we live them</span></span><span class="calm-arrow">→</span></a>
       </div>
       <div class="calm-section">
@@ -503,7 +155,7 @@
           </span>
           <span class="photo-day-body">
             <span class="photo-day-label">Photo of the day</span>
-            <span class="photo-day-caption is-loading" id="photoDayCaption"><span class="skel-bar" style="width:75%"></span></span>
+            <span class="photo-day-caption is-loading" id="photoDayCaption"><span class="skel-bar skel-w75"></span></span>
             <span class="photo-day-date" id="photoDayDate"></span>
           </span>
         </a>
@@ -541,199 +193,27 @@
     </div>
   </main>
 
-  <main id="main-doors" class="doors-home" hidden>
-      <section class="door">
-        <div class="door-icon">💛</div>
-        <h2>Us two</h2>
-        <p>The things that are just about us.</p>
-        <nav class="door-links">
-          <a href="love.html">Our love</a>
-          <a href="messages.html">Notes</a>
-          <a href="open-when.html">Open when…</a>
-          <a href="plant.html">Our plant</a>
-          <a href="timeline.html">Timeline</a>
-          <a href="story.html">Our story</a>
-          <a href="our-life.html">Things we make</a>
-        </nav>
-      </section>
-      <section class="door">
-        <div class="door-icon">📅</div>
-        <h2>Plans &amp; days</h2>
-        <p>What we're doing, when, and where.</p>
-        <nav class="door-links">
-          <a href="calendar.html">Calendar</a>
-          <a href="stats.html">Our stats</a>
-          <a href="milestones.html">Milestones</a>
-          <a href="tiktok.html">TikTok plans</a>
-          <a href="watch.html">Watch together</a>
-          <a href="question-night.html">Question night</a>
-          <a href="gallery.html">Photos &amp; videos</a>
-        </nav>
-      </section>
-      <section class="door">
-        <div class="door-icon">🌙</div>
-        <h2>Care &amp; quiet</h2>
-        <p>Rest, space, and the small check-ins.</p>
-        <nav class="door-links">
-          <a href="apart.html">Quiet days</a>
-          <a href="rules.html">Rules &amp; boundaries</a>
-          <a href="bathroom.html">Bathroom check-ins</a>
-          <a href="play.html">Play &amp; ask</a>
-        </nav>
-      </section>
-  </main>
-
   <footer>
     <p>Our video shelf lets us upload videos to YouTube as Unlisted so we can watch them together here. Google access is requested only when we choose to upload or confirm a video. <a href="privacy.html">How our data is used</a>.</p>
     <p>Charlotte &amp; Luke · made with care</p>
     <span class="footer-links"><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="discoveries.html">Discoveries</a><a href="bubble-pop.html">Bubble popping</a><a href="love-store.html">Love store</a><a href="original-heart.html">My first heart page</a><a href="vault.html" target="_top">Our little safe</a></span>
   </footer>
 
-  <script>
-    (function () {
-      const banner = document.getElementById('quietBanner');
-      const label = document.getElementById('quietLabel');
-      const detail = document.getElementById('quietDetail');
-      if (!banner || !label || !detail) return;
-
-      function pad(value) {
-        return value < 10 ? '0' + value : String(value);
-      }
-
-      function todayString() {
-        const now = new Date();
-        return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-      }
-
-      function toDate(value) {
-        const parts = String(value || '').split('-').map(Number);
-        return new Date(parts[0], parts[1] - 1, parts[2]);
-      }
-
-      function longDate(value) {
-        return toDate(value).toLocaleDateString(undefined, {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long'
-        });
-      }
-
-      fetch('/api/apart')
-        .then(function (res) { return res.ok ? res.json() : null; })
-        .then(function (json) {
-          if (!json || !Array.isArray(json.entries) || !json.entries.length) return;
-
-          const today = todayString();
-          const active = json.entries
-            .filter(function (entry) {
-              return entry.from <= today && today <= entry.until;
-            })
-            .sort(function (a, b) { return a.until.localeCompare(b.until); })[0];
-          const upcoming = json.entries
-            .filter(function (entry) { return entry.from > today; })
-            .sort(function (a, b) { return a.from.localeCompare(b.from); })[0];
-
-          if (active) {
-            label.textContent = 'Quiet days are on';
-            detail.textContent = 'No visits until ' + longDate(active.until);
-          } else if (upcoming) {
-            const who = upcoming.author && upcoming.author !== 'Unknown' ? upcoming.author : 'Someone';
-            label.textContent = 'Quiet days ahead';
-            detail.textContent = who + "'s quiet days start " + longDate(upcoming.from);
-          } else {
-            return;
-          }
-
-          banner.hidden = false;
-        })
-        .catch(function () {
-          // No API yet — leave the banner hidden.
-        });
-    })();
-  </script>
-  <script>
-    (function () {
-      // Prefetch pages on hover for instant navigation
-      document.addEventListener('mouseover', function (e) {
-        const link = e.target.closest('a[href]');
-        if (!link) return;
-        const href = link.getAttribute('href');
-        if (!href || href.startsWith('#') || href.startsWith('http') || href.startsWith('mailto')) return;
-        if (link.dataset.prefetched) return;
-        link.dataset.prefetched = '1';
-        const prefetch = document.createElement('link');
-        prefetch.rel = 'prefetch';
-        prefetch.href = href;
-        document.head.appendChild(prefetch);
-      }, { passive: true });
-
-      // Prefetch pages when their links scroll into view
-      if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver(function (entries) {
-          entries.forEach(function (entry) {
-            if (!entry.isIntersecting) return;
-            const link = entry.target;
-            if (link.dataset.prefetched) return;
-            link.dataset.prefetched = '1';
-            const prefetch = document.createElement('link');
-            prefetch.rel = 'prefetch';
-            prefetch.href = link.getAttribute('href');
-            document.head.appendChild(prefetch);
-          });
-        }, { rootMargin: '200px' });
-        document.querySelectorAll('a[href]').forEach(function (link) {
-          const href = link.getAttribute('href');
-          if (href && !href.startsWith('#') && !href.startsWith('http') && !href.startsWith('mailto')) {
-            observer.observe(link);
-          }
-        });
-      }
-    })();
-  </script>
-  <script>
-    (function () {
-      var banner = document.getElementById('euReminder');
-      var detail = document.getElementById('euReminderDetail');
-      var close = document.getElementById('euReminderClose');
-      if (!banner || !detail || !close) return;
-      var target = new Date('2026-11-27T00:00:00');
-      var today = new Date();
-      today.setHours(0, 0, 0, 0);
-      var days = Math.ceil((target - today) / 86400000);
-      if (days < 0) return;
-      detail.textContent = days === 0
-        ? 'Check whether eu.org approved your domain today.'
-        : days === 1
-          ? 'Check whether eu.org approved your domain tomorrow.'
-          : 'Check whether eu.org approved your domain in ' + days + ' days (around 27 Nov).';
-      banner.hidden = false;
-      close.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        banner.hidden = true;
-      });
-    })();
-  </script>
-  <script src="assets/js/together.js?v=1"></script>
+  <script src="assets/js/hub-shell.js?v=1"></script>
+  <script src="assets/js/together.js?v=2"></script>
   <script src="assets/js/special-dates.js"></script>
-  <script src="assets/js/last-known.js?v=2" data-site-helper="last-known.js?v=2"></script>
+  <script src="assets/js/last-known.js?v=3" data-site-helper="last-known.js?v=3"></script>
   <script type="module" src="assets/js/next-up.js?v=6"></script>
   <script src="assets/js/photo-of-the-day.js?v=2"></script>
   <script type="module" src="assets/js/on-this-day.js?v=3"></script>
   <script src="assets/js/avatar.js?v=5"></script>
   <script src="assets/js/emoji-rain.js"></script>
-  <script>
-    // Pause hero animation when tab is hidden to save GPU on mobile/old devices
-    document.addEventListener('visibilitychange', function () {
-      document.documentElement.classList.toggle('hero-paused', document.hidden);
-    });
-  </script>
-<script type="module" src="assets/js/back-to-top.js?v=1"></script>
-<script type="module" src="assets/js/journey.js?v=2"></script>
-<script type="module" src="assets/js/plant.js?v=2"></script>
-<script type="module" src="assets/js/calendar-hub.js?v=3"></script>
-<script type="module" src="assets/js/would-you-rather.js?v=3"></script>
-<script type="module" src="assets/js/hub-pins.js?v=3"></script>
-<script defer src="assets/js/stickers-overlay.js?v=4"></script>
+  <script type="module" src="assets/js/back-to-top.js?v=1"></script>
+  <script type="module" src="assets/js/journey.js?v=2"></script>
+  <script type="module" src="assets/js/plant.js?v=2"></script>
+  <script type="module" src="assets/js/calendar-hub.js?v=3"></script>
+  <script type="module" src="assets/js/would-you-rather.js?v=3"></script>
+  <script type="module" src="assets/js/hub-pins.js?v=4"></script>
+  <script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
 </html>

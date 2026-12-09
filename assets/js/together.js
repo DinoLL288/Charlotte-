@@ -1,64 +1,82 @@
-/*
-  Live counter for our anniversary.
-  26 October 2026, 5:46 pm (local time).
+/* Live "together" counter: days, hours, minutes and seconds since
+   26 October 2026, 5:46 pm (local time).
+   The cells are built once and their text is updated every second. */
 
-  It shows days, hours, minutes and seconds and updates every second.
-  It counts up once when the page opens. To go back to minutes only,
-  set SHOW_SECONDS to false.
-*/
 (function () {
-  var SHOW_SECONDS = true;
+  'use strict';
+
+  var SHOW_SECONDS = true; // Set to false to go back to minutes only.
   var START = new Date(2026, 9, 26, 17, 46, 0); // month is 0-based: 9 = October
+
   var targets = document.querySelectorAll('[data-together]');
   if (!targets.length) return;
+
+  // The units in display order: days, hours, minutes, and seconds unless
+  // SHOW_SECONDS is false.
+  var UNITS = [
+    { key: 'days', ms: 86400000, pad: false },
+    { key: 'hours', ms: 3600000, pad: true },
+    { key: 'minutes', ms: 60000, pad: true },
+    { key: 'seconds', ms: 1000, pad: true }
+  ].slice(0, SHOW_SECONDS ? 4 : 3);
 
   function pad(value) {
     return value < 10 ? '0' + value : String(value);
   }
 
-  function values() {
-    var diff = Math.max(0, Date.now() - START.getTime());
-    return [
-      { key: 'days', value: Math.floor(diff / 86400000), pad: false },
-      { key: 'hours', value: Math.floor(diff / 3600000) % 24, pad: true },
-      { key: 'minutes', value: Math.floor(diff / 60000) % 60, pad: true },
-      { key: 'seconds', value: Math.floor(diff / 1000) % 60, pad: true }
-    ].slice(0, SHOW_SECONDS ? 4 : 3);
+  // time is the elapsed milliseconds, so each unit is a column of it.
+  function timeFor(unit, time) {
+    return unit.key === 'days'
+      ? Math.floor(time / unit.ms)
+      : Math.floor(time / unit.ms) % (unit.key === 'hours' ? 24 : 60);
   }
 
-  function labelFor(item) {
-    return item.key === 'days' && item.value === 1 ? 'day' : item.key;
+  function labelFor(unit, value) {
+    return unit.key === 'days' && value === 1 ? 'day' : unit.key;
   }
 
-  function show(item, number) {
-    return item.pad ? pad(number) : String(number);
+  function format(unit, value) {
+    return unit.pad ? pad(value) : String(value);
   }
 
-  function build() {
+  // Build the cells once, then keep them and update only their text.
+  // The structure (span.unit[data-unit] > span.num + span.label) is the
+  // same as the page has always had.
+  function build(target) {
+    target.classList.remove('is-loading');
+    var cells = {};
+    UNITS.forEach(function (unit) {
+      var cell = document.createElement('span');
+      cell.className = 'unit';
+      cell.dataset.unit = unit.key;
+      var num = document.createElement('span');
+      num.className = 'num';
+      var label = document.createElement('span');
+      label.className = 'label';
+      cell.append(num, label);
+      target.appendChild(cell);
+      cells[unit.key] = { num: num, label: label };
+    });
+    return cells;
+  }
+
+  var views = Array.from(targets).map(function (target) {
+    return build(target);
+  });
+
+  function render() {
     // Render the real values straight away: the old count-up from zero
     // took 1.4s to settle on the true number, so the first thing the
     // user read was wrong. The seconds still tick every second below.
-    var html = values().map(function (item) {
-      return '<span class="unit" data-unit="' + item.key + '"><span class="num">' + show(item, item.value) +
-        '</span><span class="label">' + labelFor(item) + '</span></span>';
-    }).join('');
-    targets.forEach(function (target) { target.classList.remove('is-loading'); target.innerHTML = html; });
-  }
-
-  function update(progress) {
-    var items = values();
-    targets.forEach(function (target) {
-      items.forEach(function (item) {
-        var unit = target.querySelector('[data-unit="' + item.key + '"]');
-        if (!unit) return;
-        unit.querySelector('.num').textContent = show(item, Math.round(item.value * progress));
-        unit.querySelector('.label').textContent = labelFor(item);
+    var time = Math.max(0, Date.now() - START.getTime());
+    views.forEach(function (cells) {
+      UNITS.forEach(function (unit) {
+        cells[unit.key].num.textContent = format(unit, timeFor(unit, time));
+        cells[unit.key].label.textContent = labelFor(unit, timeFor(unit, time));
       });
     });
   }
 
-  build();
-
-
-  setInterval(function () { update(1); }, SHOW_SECONDS ? 1000 : 30000);
+  render();
+  setInterval(render, SHOW_SECONDS ? 1000 : 30000);
 })();

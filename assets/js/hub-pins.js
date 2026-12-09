@@ -1,39 +1,37 @@
-// Pin hub rows to the top — a little 📌 on every hub row. Tapping it
-// moves that row into a Pinned section at the top of the hub; tapping
-// again sends it back home, to its original spot in its section.
+// Pin hub rows to the top. Each row gets a 📌 button; pinning moves the row into
+// the Pinned section at the top of the hub, and unpinning sends it back home.
 //
-// Pins are per device, in localStorage: they are about how one person
-// arranges their own hub, so pinning on your phone never rearranges
-// the hub on the other person's phone. Pure helpers are exported so
-// tests can check the pin maths without a DOM.
+// Pins are per device, in localStorage. They describe how one person arranges
+// their own hub, so pinning on one phone never rearranges the hub on the other
+// person's phone. The pure helpers are exported so tests can check the pin
+// maths without a DOM.
 //
-// The pin button is NOT inside the row's link: each row is wrapped in
-// a div and the button sits beside the link in that wrapper. A button
-// inside a link still follows the link when tapped (the click bubbles
-// to the anchor), so the wrapper is what makes a pin tap stay on the
-// hub. It also keeps the button safe when a row rewrites its own
+// The pin button is NOT inside the row's link: each row is wrapped in a div
+// and the button sits beside the link in that wrapper. A button inside a link
+// still follows the link when tapped, because the click bubbles to the anchor.
+// The wrapper is also what keeps the button safe when a row rewrites its own
 // content — the Next up card replaces its innerHTML on every update.
 
 // The localStorage key holding the pinned row keys, in pin order.
 export const PIN_STORAGE_KEY = 'charlotte-pinned-rows';
 
-// Read the pinned keys: anything that is not a JSON array of
-// non-empty strings is treated as no pins, so a corrupt or
-// hand-edited value never breaks the hub.
+// Read the pinned keys. Anything that is not a JSON array of non-empty
+// strings is treated as no pins, so a corrupt or hand-edited value never
+// breaks the hub.
 export function readPins(storage) {
   try {
     const raw = storage.getItem(PIN_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(item => typeof item === 'string' && item.length > 0);
+    return parsed.filter((item) => typeof item === 'string' && item.length > 0);
   } catch {
     return [];
   }
 }
 
-// Save the pinned keys. A storage failure (private mode, full) just
-// means the pins do not stick — the row still moves for this visit.
+// Save the pinned keys. A storage failure (private mode, full) just means
+// the pins do not stick — the row still moves for this visit.
 export function savePins(storage, pins) {
   try {
     storage.setItem(PIN_STORAGE_KEY, JSON.stringify(pins));
@@ -42,19 +40,19 @@ export function savePins(storage, pins) {
   }
 }
 
-// Toggle one key: pinning appends it (first pinned stays first),
-// unpinning drops it and leaves the rest in order.
+// Toggle one key: pinning appends it (first pinned stays first), unpinning
+// drops it and leaves the rest in order.
 export function togglePin(pins, key) {
   const at = pins.indexOf(key);
   if (at === -1) return [...pins, key];
   return pins.filter((_, index) => index !== at);
 }
 
-// Drop pinned keys for rows that no longer exist on the hub, so a
-// removed page never leaves a phantom pin behind.
+// Drop pinned keys for rows that no longer exist on the hub, so a removed
+// page never leaves a phantom pin behind.
 export function prunePins(pins, knownKeys) {
   const known = new Set(knownKeys);
-  return pins.filter(key => known.has(key));
+  return pins.filter((key) => known.has(key));
 }
 
 // --- Browser wiring: pin buttons, the Pinned section, move rows. ---
@@ -73,23 +71,24 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       return row.dataset.pinId || row.getAttribute('href') || '';
     }
     function rowTitle(row) {
-      // The Next up card's title is the live countdown text, which
-      // changes as it loads — its pin label uses the steady name.
+      // The Next up card's title is the live countdown text, which changes
+      // as it loads — its pin label uses the steady name.
       if (row.dataset.pinId === 'next-up') return 'Next up together';
       const title = row.querySelector('.calm-title');
       return (title ? title.textContent : row.getAttribute('href') || 'this row').trim();
     }
 
-    // Wrap each row so its pin button sits beside the link, not
-    // inside it, and remember where each wrapper lives when it is
-    // not pinned — unpinning puts it back in its original spot, in
-    // the original order, no matter how many rows were pinned or
-    // unpinned in between.
+    // Wrap each row so its pin button sits beside the link, not inside it,
+    // and remember where each wrapper lives when it is not pinned —
+    // unpinning puts it back in its original spot, in the original order,
+    // no matter how many rows were pinned or unpinned in between.
     const home = new Map();
     const wrappers = new Map();
-    rows.forEach(row => {
+    rows.forEach((row) => {
       const key = rowKey(row);
-      if (!key) return;
+      // If two rows ever share a key, the second is skipped: pinning by key
+      // could not tell them apart, so a second pin button would be broken.
+      if (!key || wrappers.has(key)) return;
       const holder = document.createElement('div');
       holder.className = 'calm-row-wrap';
       holder.dataset.pinKey = key;
@@ -103,7 +102,7 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       const place = home.get(holder);
       if (!place) return;
       const siblings = Array.from(place.parent.querySelectorAll('.calm-row-wrap'));
-      const after = siblings.find(other => (home.get(other)?.index ?? 0) > place.index);
+      const after = siblings.find((other) => (home.get(other)?.index ?? 0) > place.index);
       if (after) place.parent.insertBefore(holder, after);
       else place.parent.appendChild(holder);
     }
@@ -135,7 +134,7 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       refreshSection();
     }
 
-    rows.forEach(row => {
+    rows.forEach((row) => {
       const key = rowKey(row);
       const holder = wrappers.get(key);
       if (!key || !holder) return;
@@ -151,9 +150,9 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       holder.appendChild(button);
       setPinned(row, holder, pins.includes(key));
     });
-    // Apply the saved pins in pin order, so the pinned section lists
-    // them the way they were pinned, not in page order.
-    pins.forEach(key => moveRow(key, true));
+    // Apply the saved pins in pin order, so the pinned section lists them
+    // the way they were pinned, not in page order.
+    pins.forEach((key) => moveRow(key, true));
     refreshSection();
   })();
 }
