@@ -202,9 +202,27 @@ duplicating the code.
     were not touched — no fix needed them.
   - Versions: avatar v5, site-theme v4, site-shell v15, presence v3,
     stickers-overlay v4, bundle v3, cache v39.
-  Outstanding (needs a browser, not curl): visual check that the hub still
-  looks right at phone width, Settings shows no theme picker, and a
-  click-through from the hub into a page.
+  Browser check 2026-12-10 ~00:25 AWST (preview, no login attempted):
+  hub renders fully styled (hero, together-timer 44 days ticking, emoji of
+  the day, on-this-day, plant, all grouped links); login page renders clean
+  at desktop width; all named assets 200; no visible errors (no console
+  transcript available in that browser, so console errors are not fully
+  verified). Reaction button and presence pill confirmed absent; ♫ music
+  control present. Two notes: (1) the hub rendered without a fresh login —
+  the browser profile already carried a saved session ("LU" avatar), so
+  that is the profile's stored login, not a slice defect. (2) Known blemish
+  found, pre-existing, not caused by this slice: the "● Fidget balls: OFF"
+  pill is partly overlapped by the circular ♫ music button at the
+  bottom-right, so "OFF" is cut off. Cause: the shell document's music
+  button (presence.js, right:16px bottom:16px) overlays the framed page's
+  balls stub toggle (site-shell.js, right:18px bottom:18px) across the
+  frame boundary; both positions predate the rebuild. Fix belongs with the
+  shell/hub work (Slice 3), not silently in this slice.
+  Still outstanding: phone-width check (~390px) — the check browser has a
+  fixed 1920px viewport, so the login page at phone width and the hub at
+  phone width remain unverified; needs Luke's phone or a narrow-viewport
+  check. Settings page visual and hub click-through also still untested
+  in a browser.
 
 ### Slice 3 — Entry and hub shell
 
