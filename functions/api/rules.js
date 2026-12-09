@@ -137,7 +137,10 @@ export async function onRequestPost(context) {
       id: Date.now().toString() + '-' + Math.random().toString(36).slice(2),
       text,
       author: (item && item.author) || currentUser || 'Unknown',
-      date: new Date().toLocaleString()
+      // Day-first Australian dates in Perth time. Cloudflare's servers
+      // default to the US locale and UTC, so a bare toLocaleString()
+      // stamped every rule "12/8/2026" (month first) — pin en-AU.
+      date: new Date().toLocaleString('en-AU', { timeZone: 'Australia/Perth' })
     };
     data[section].push(entry);
 

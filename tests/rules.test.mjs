@@ -61,7 +61,7 @@ test('character counter shows used over max', () => {
 });
 
 test('meta line shows author and date, author only when there is no date', () => {
-  assert.equal(formatMeta({ author: 'Luke', date: '10/31/2026, 9:13:17 AM' }), 'By Luke • 10/31/2026, 9:13:17 AM');
+  assert.equal(formatMeta({ author: 'Luke', date: '31/10/2026, 5:13:17 pm' }), 'By Luke • 31/10/2026, 5:13:17 pm');
   assert.equal(formatMeta({ author: 'Charlotte' }), 'By Charlotte');
   assert.equal(formatMeta({}), 'By Unknown');
 });
@@ -69,11 +69,11 @@ test('meta line shows author and date, author only when there is no date', () =>
 /* ---------------- Item rendering ---------------- */
 
 test('item HTML escapes text and author, numbers the item, and keeps delete for allowed users', () => {
-  const html = itemHtml({ id: '1', text: '<b>no</b> secrets & lies', author: 'Luke', date: '10/31/2026' }, 'Luke', 2);
+  const html = itemHtml({ id: '1', text: '<b>no</b> secrets & lies', author: 'Luke', date: '31/10/2026' }, 'Luke', 2);
   assert.doesNotMatch(html, /<b>no<\/b>/, 'item text must be escaped');
   assert.match(html, /&lt;b&gt;no&lt;\/b&gt; secrets &amp; lies/);
   assert.match(html, /<span class="item-num"[^>]*>2<\/span>/, 'item should carry its number badge');
-  assert.match(html, /By Luke • 10\/31\/2026/);
+  assert.match(html, /By Luke • 31\/10\/2026/);
   assert.match(html, /Delete/, 'own item should offer delete');
 });
 
