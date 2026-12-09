@@ -178,7 +178,10 @@ export async function onRequestPost(context) {
 
       target.title = typeof changes?.title === 'string' ? changes.title.trim() : (target.title || '');
       target.body = newBody;
-      target.editedAt = new Date().toLocaleString();
+      // Day-first Australian dates in Perth time. Cloudflare's servers
+      // default to the US locale and UTC, so a bare toLocaleString()
+      // stamped edits "10/31/2026" (month first) — pin en-AU.
+      target.editedAt = new Date().toLocaleString('en-AU', { timeZone: 'Australia/Perth' });
 
       const newSha = await saveNotes(env, notes, sha || currentSha, `Edit note ${id}`);
       return new Response(JSON.stringify({ ok: true, sha: newSha, note: target }), {
@@ -221,7 +224,8 @@ export async function onRequestPost(context) {
 
         target.locked = true;
         target.lockedBy = currentUser || 'Unknown';
-        target.lockedAt = new Date().toLocaleString();
+        // Day-first Australian dates in Perth time — see the edit stamp above.
+        target.lockedAt = new Date().toLocaleString('en-AU', { timeZone: 'Australia/Perth' });
       } else {
         if (!target.locked) {
           return new Response(JSON.stringify({ error: 'This note is not protected' }), {
