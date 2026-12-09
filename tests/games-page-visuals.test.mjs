@@ -43,15 +43,13 @@ test('the token bar has no dangling separators and no duplicate back-to-hub link
 
 /* ---------------- Top-right rail: nothing overlaps ---------------- */
 
-test('the top-right rail stacks without overlap: profile, presence, badge, spinner', () => {
+test('the top-right rail stacks without overlap: profile, badge, spinner', () => {
+  // Slice 2: the presence pill is gone (no live presence line in the
+  // rebuild), so the rail is profile picture, token badge, spinner.
   // Profile picture: fixed top:16, 48px tall, so it ends at 64px.
-  const presence = presenceJs.match(/#shared-presence\s*{[^}]*}/s)[0];
-  const presenceTop = px(presence, 'top');
-  assert.equal(presenceTop, 70, 'presence pill should sit just below the profile picture');
-  // Presence pill is about 38px tall (min-height 26 + padding + border).
   const badge = surprisesCss.match(/\.token-badge\s*{[^}]*}/s)[0];
   const badgeTop = px(badge, 'top');
-  assert.ok(badgeTop >= presenceTop + 38, `badge top ${badgeTop}px overlaps the presence pill`);
+  assert.ok(badgeTop >= 70, `badge top ${badgeTop}px overlaps the profile picture`);
   // Badge is about 33px tall (padding + one line of text).
   const spinner = surprisesCss.match(/\.fidget-spinner\s*{[^}]*}/s)[0];
   const spinnerTop = px(spinner, 'top');
@@ -124,8 +122,8 @@ test('intro, status and eyebrow text are darker and larger', () => {
 test('every changed script and style is version-bumped at its load site and in the service worker', () => {
   assert.match(surprisesJs, /surprises\.css\?v=2/, 'surprises.js should load the versioned surprises.css');
   assert.match(avatarJs, /'surprises\.js\?v=3'/, 'avatar.js should load the versioned surprises.js');
-  assert.match(avatarJs, /\/assets\/js\/presence\.js\?v=2/, 'avatar.js should load the versioned presence.js');
-  assert.match(sw, /\/assets\/js\/presence\.js\?v=2/, 'sw precache should list the versioned presence.js');
+  assert.match(avatarJs, /\/assets\/js\/presence\.js\?v=3/, 'avatar.js should load the versioned presence.js');
+  assert.match(sw, /\/assets\/js\/presence\.js\?v=3/, 'sw precache should list the versioned presence.js');
   assert.match(sw, /\/assets\/js\/surprises\.js\?v=3/, 'sw precache should list the versioned surprises.js');
   assert.match(sw, /\/assets\/css\/surprises\.css\?v=2/, 'sw precache should list the versioned surprises.css');
   assert.match(sw, /\/assets\/js\/avatar\.js\?v=5/, 'sw precache should list the versioned avatar.js');
