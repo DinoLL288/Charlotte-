@@ -99,7 +99,10 @@ duplicating the code.
 - Done when: every endpoint has a fixture, the endpoint→store map is
   complete, and every parity row exists in `parity-sheet.md`. (The sheet
   itself landed on the branch 2026-12-09: `parity-sheet.md`, 51 pages and 57
-  scripts, guesses marked, foundation scripts flagged.)
+  scripts, guesses marked, foundation scripts flagged. The endpoint→store
+  map landed the same night: `endpoint-store-map.md` — all 15 data files map
+  to an endpoint; 9 endpoints have no matching data file and are marked
+  "verify in code".)
 
 ### Slice 1 — Foundation core (this run)
 
@@ -299,8 +302,27 @@ result into `parity-sheet.md` — the sheet stays the single canonical list.
 
 ## Open questions (settle in Slice 0, or as the slice that needs them arrives)
 
-- Which endpoints use D1 versus JSON versus the Durable Object (especially
-  bucket-list, trackers, vault, whiteboard, gallery, shared-accounts)?
+- How do JSON writes persist in production? **Settled 2026-12-09** (see the
+  addendum in `endpoint-store-map.md`): Pages Functions never write to the
+  deployed `data/` folder — JSON-backed endpoints commit back to the repo
+  through the GitHub contents API (`PUT` with message, base64 content and
+  file SHA, `env.GITHUB_REPO` / `env.GITHUB_TOKEN` / `env.GITHUB_BRANCH`),
+  and reads fetch from GitHub at the branch ref. Evidence:
+  `functions/api/journal.js` (`getStore` / `saveStore`) and
+  `functions/api/rules.js`. JSON-backed slices keep this exact pattern.
+- Which endpoints use D1 versus JSON versus the Durable Object? See
+  `endpoint-store-map.md`. Still "verify in code" for 9 endpoints with no
+  matching data file: auth, bucket-list, calendar-sync, gallery,
+  kiss-permission, shared-accounts, sticker-photo, trackers, vault.
+- The D1 schema: list every table, which endpoint owns it, and which hold
+  encrypted data (the Google token). Dump it before the rebuild.
+- Which DO classes exist? Confirm whether `sticker-photo` and any presence
+  or game state use the same worker as `question-room`.
+- Where do gallery and upload records live, and how do B2 object keys map to
+  them?
+- Secrets and bindings: list every env variable and binding each endpoint
+  needs (Google, B2, YouTube, encryption key) so the branch preview can be
+  verified against them.
 - Which scripts does the foundation cover? Answered: Slice 1 covers the shell,
   routing, SW and core helpers listed above; Slice 2 covers the remaining
   shared components.
@@ -321,3 +343,12 @@ result into `parity-sheet.md` — the sheet stays the single canonical list.
   the six-step "How to add a feature" pattern. Next: version bumps in
   `avatar.js`/`index.html`/`games.html`, test updates,
   `tests/foundation.test.mjs`, full suite, preview check.
+- 2026-12-09 ~22:14 AWST: Slice 1 WIP commit 3 — `how-to-add-a-feature.md`
+  copied onto the branch with the (confirm) placeholders filled in from the
+  real foundation conventions (route = the file, no router config; no shared
+  data helper — copy the GitHub-contents pattern from `journal.js`; no
+  per-endpoint session check; branch preview is the staging), and
+  `endpoint-store-map.md` copied with an addendum settling how JSON writes
+  persist (GitHub API commits, not deployed-folder writes). Next: version
+  bumps, test updates, `tests/foundation.test.mjs`, full suite, preview
+  check.
