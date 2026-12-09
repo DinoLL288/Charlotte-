@@ -102,7 +102,26 @@ duplicating the code.
   scripts, guesses marked, foundation scripts flagged. The endpoint→store
   map landed the same night: `endpoint-store-map.md` — all 15 data files map
   to an endpoint; 9 endpoints have no matching data file and are marked
-  "verify in code".)
+  "verify in code". The backup checklist landed the same night too:
+  `backup-restore-checklist.md` — JSON files, D1, the Durable Object worker
+  and B2, with a "backup done" checklist to tick before any slice starts and
+  to repeat before cutover.)
+- Adaptations to the checklist: "staging project" means the branch preview
+  (there is no separate staging project); "Slice 12" in the checklist is
+  Slice 14 here. The checklist's JSON section asks where the live data is
+  written — settled (see the addendum in `endpoint-store-map.md`): writes
+  commit to the repo branch via the GitHub API, so the live source of truth
+  is the repo at that branch and the checklist's git-tag + bundle step
+  covers it.
+- **Decision point, not yet taken:** the checklist's DO backup needs a
+  temporary read-only dump route in the worker, and wrangler has no export
+  for Durable Object storage. That route is a worker change, and the ground
+  rules allow worker changes only when a fix is truly needed — backing up
+  live game state before the live slices (Slice 13) is the case where it is
+  truly needed. When that time comes: secret-gated, read-only, deployed to
+  a separate copy of the worker if possible, removed or disabled right after
+  the backup, and never a restore against production. Do not implement it in
+  Slice 1.
 
 ### Slice 1 — Foundation core (this run)
 
@@ -352,3 +371,9 @@ result into `parity-sheet.md` — the sheet stays the single canonical list.
   persist (GitHub API commits, not deployed-folder writes). Next: version
   bumps, test updates, `tests/foundation.test.mjs`, full suite, preview
   check.
+- 2026-12-09 ~22:16 AWST: Slice 1 WIP commit 4 — `backup-restore-checklist.md`
+  copied onto the branch and referenced from Slice 0, with adaptations
+  (staging = branch preview; cutover = Slice 14) and the DO dump-route
+  decision flagged for Slice 13, not Slice 1. Next: version bumps (done in
+  the worktree, uncommitted), test updates, `tests/foundation.test.mjs`,
+  full suite, preview check.
