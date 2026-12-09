@@ -128,8 +128,8 @@ test('every changed script and style is version-bumped at its load site and in t
   assert.match(sw, /\/assets\/js\/presence\.js\?v=2/, 'sw precache should list the versioned presence.js');
   assert.match(sw, /\/assets\/js\/surprises\.js\?v=3/, 'sw precache should list the versioned surprises.js');
   assert.match(sw, /\/assets\/css\/surprises\.css\?v=2/, 'sw precache should list the versioned surprises.css');
-  assert.match(sw, /\/assets\/js\/avatar\.js\?v=4/, 'sw precache should list the versioned avatar.js');
-  assert.match(sw, /CACHE_NAME = 'charlotte-v38'/, 'service worker cache should be bumped to v38');
+  assert.match(sw, /\/assets\/js\/avatar\.js\?v=5/, 'sw precache should list the versioned avatar.js');
+  assert.match(sw, /CACHE_NAME = 'charlotte-v39'/, 'service worker cache should be bumped to v39');
   const stalePages = [];
   for (const file of readdirSync(root)) {
     if (!file.endsWith('.html')) continue;

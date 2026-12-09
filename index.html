@@ -27,7 +27,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="assets/css/site-bundle.css?v=2" data-site-polish="true" data-site-theme="true">
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=3" data-site-polish="true" data-site-theme="true">
   <link rel="preload" href="assets/images/holding-hands.avif" as="image" type="image/avif" media="(min-width: 701px)" fetchpriority="high">
   <link rel="preload" href="assets/images/holding-hands-mobile.webp" as="image" type="image/webp" media="(max-width: 700px)" fetchpriority="high">
   <link rel="preconnect" href="https://ui-avatars.com" crossorigin>
@@ -692,43 +692,6 @@
   </script>
   <script>
     (function () {
-      const user = localStorage.getItem('charlotte-user');
-      const key = user ? 'charlotte-preferences-' + user : null;
-      function layoutFromPrefs(prefs) { return (prefs && prefs.homeLayout) || 'calm'; }
-      function apply(layout) {
-        // Redirect to dyslexia layout pages
-        const dyslexiaLayouts = ['dyslexia-a','dyslexia-b','dyslexia-c','dyslexia-d','dyslexia-e'];
-        if (dyslexiaLayouts.includes(layout)) {
-          window.location.href = layout + '.html';
-          return;
-        }
-        const calmHero = document.getElementById('hero-calm');
-        const calmMain = document.getElementById('main-calm');
-        const doorsHero = document.getElementById('hero-doors');
-        const doorsMain = document.getElementById('main-doors');
-        const doors = layout === 'doors';
-        if (calmHero) calmHero.hidden = doors;
-        if (calmMain) calmMain.hidden = doors;
-        if (doorsHero) doorsHero.hidden = !doors;
-        if (doorsMain) doorsMain.hidden = !doors;
-      }
-      try { apply(layoutFromPrefs(JSON.parse(key ? localStorage.getItem(key) : 'null'))); } catch (e) { apply('calm'); }
-      if (user) {
-        fetch('/api/question-room?view=preferences&user=' + encodeURIComponent(user), { cache: 'no-store' })
-          .then(function (res) { return res.json(); })
-          .then(function (prefs) { apply(layoutFromPrefs(prefs)); })
-          .catch(function () {});
-      }
-      window.addEventListener('charlotte-preferences', function (event) { apply(layoutFromPrefs(event.detail)); });
-      window.addEventListener('storage', function (event) {
-        if (key && event.key === key) {
-          try { apply(layoutFromPrefs(JSON.parse(event.newValue))); } catch (e) {}
-        }
-      });
-    })();
-  </script>
-  <script>
-    (function () {
       var banner = document.getElementById('euReminder');
       var detail = document.getElementById('euReminderDetail');
       var close = document.getElementById('euReminderClose');
@@ -757,7 +720,7 @@
   <script type="module" src="assets/js/next-up.js?v=6"></script>
   <script src="assets/js/photo-of-the-day.js?v=2"></script>
   <script type="module" src="assets/js/on-this-day.js?v=3"></script>
-  <script src="assets/js/avatar.js?v=4"></script>
+  <script src="assets/js/avatar.js?v=5"></script>
   <script src="assets/js/emoji-rain.js"></script>
   <script>
     // Pause hero animation when tab is hidden to save GPU on mobile/old devices

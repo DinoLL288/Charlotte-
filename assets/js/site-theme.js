@@ -1,14 +1,15 @@
 // Site theme — one single default look for the whole site.
 //
 // There is one theme and one homepage layout, by decision: no theme
-// presets, no accent picker, no alternate home layouts. This file only
-// carries the display preferences (text size, reduced motion, compact
-// layout, reactions and presence visibility) — those are accessibility
-// choices, not a look. They live in localStorage per user and sync
-// through the question-room server so both browsers agree; the shell
-// is told through a postMessage so the frame and the shell stay in
-// step. Stored preferences may still carry the old theme fields; they
-// are ignored, never read and never deleted.
+// presets, no accent picker, no alternate home layouts, no reaction
+// line and no presence line (Luke, 2026-12-09). This file only carries
+// the display preferences (text size, reduced motion, compact layout)
+// — those are accessibility choices, not a look. They live in
+// localStorage per user and sync through the question-room server so
+// both browsers agree; the shell is told through a postMessage so the
+// frame and the shell stay in step. Stored preferences may still carry
+// the old theme / home-layout / reaction / presence fields; they are
+// ignored, never read and never deleted.
 //
 // Loaded on every page (via the shell and the avatar bootstrap).
 (function () {
@@ -35,8 +36,6 @@
     root.dataset.textSize = preferences.textSize === 'large' ? 'large' : 'normal';
     root.dataset.reducedMotion = String(Boolean(preferences.reducedMotion));
     root.dataset.compactLayout = String(Boolean(preferences.compactLayout));
-    root.dataset.showReactions = String(preferences.showReactions !== false);
-    root.dataset.showPresence = String(preferences.showPresence !== false);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences)); } catch (error) {}
     if (window.parent !== window) {
       window.parent.postMessage({ type: 'charlotte-theme', preferences: preferences }, location.origin);

@@ -1,3 +1,15 @@
+// Avatar bootstrap — runs on every page.
+//
+// It mounts the profile-picture button (top right, links to Settings),
+// keeps the picture fresh from /api/profile, and loads the shared
+// helpers every page needs. Pages link the single shared stylesheet
+// (assets/css/site-bundle.css) themselves; this file injects no
+// stylesheets any more.
+//
+// Helper list (Slice 2): the reaction line is gone — reactions.js was
+// deleted, and presence.js is now shared music only (see that file).
+// site-theme.js carries display preferences only: one theme, no presets,
+// no home layout, no reaction/presence visibility.
 (function () {
   const user = localStorage.getItem('charlotte-user');
   if (!user) return;
@@ -81,14 +93,6 @@
       .catch(() => {});
   }
 
-  if (!document.querySelector('link[data-site-polish]')) {
-    const polish = document.createElement('link');
-    polish.rel = 'stylesheet';
-    polish.href = '/assets/css/site-polish.css';
-    polish.dataset.sitePolish = 'true';
-    document.head.appendChild(polish);
-  }
-
   if (!document.querySelector('link[rel~="icon"]')) {
     const fav = document.createElement('link');
     fav.rel = 'icon';
@@ -97,15 +101,7 @@
     document.head.appendChild(fav);
   }
 
-  if (!document.querySelector('link[data-site-theme]')) {
-    const theme = document.createElement('link');
-    theme.rel = 'stylesheet';
-    theme.href = '/assets/css/site-theme.css';
-    theme.dataset.siteTheme = 'true';
-    document.head.appendChild(theme);
-  }
-
-  ['special-dates.js', 'site-theme.js?v=3', 'site-reminders.js', 'reactions.js?v=2', 'motion.js', 'last-known.js?v=2', 'surprises.js?v=3', 'request-cache.js'].forEach(src => {
+  ['special-dates.js', 'site-theme.js?v=4', 'site-reminders.js', 'motion.js', 'last-known.js?v=2', 'surprises.js?v=3', 'request-cache.js'].forEach(src => {
     if (document.querySelector(`script[data-site-helper="${src}"]`)) return;
     const helper = document.createElement('script');
     helper.src = '/assets/js/' + src;
@@ -115,6 +111,6 @@
   });
 
   const helperScript = document.createElement('script');
-  helperScript.src = window.top === window.self ? '/assets/js/presence.js?v=2' : '/assets/js/site-frame.js';
+  helperScript.src = window.top === window.self ? '/assets/js/presence.js?v=3' : '/assets/js/site-frame.js';
   document.body.appendChild(helperScript);
 })();

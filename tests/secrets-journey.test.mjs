@@ -215,16 +215,16 @@ test('the service worker precaches the new secrets and journey scripts', () => {
   assert.match(sw, /CACHE_NAME = 'charlotte-v\d+'/);
 });
 
-test('the journey key floats above the reactions and stickers buttons', () => {
-  // The reactions button (48px at bottom:18px) and the draggable
-  // stickers button both live in the bottom-left corner. The key used
-  // to sit there too, underneath them, so tapping it did nothing.
+test('the journey key floats above the stickers button', () => {
+  // The draggable stickers button (52px at bottom:16px) lives in the
+  // bottom-left corner. The key used to sit there too, underneath it,
+  // so tapping it did nothing. (The old reactions button that used to
+  // share the corner is gone since Slice 2.)
   const src = read('assets/js/journey.js');
   const rule = src.match(/\.journey-marker\{[^}]*\}/);
   assert.ok(rule, 'journey marker style missing');
   const bottom = Number(rule[0].match(/bottom:(\d+)px/)?.[1]);
-  // 18px + 48px button + the reaction toast above it: the key must
-  // start clear of all of that.
-  assert.ok(bottom >= 90, 'journey key bottom is ' + bottom + 'px, inside the reactions corner');
+  // 16px + 52px button, plus room: the key must start clear of it.
+  assert.ok(bottom >= 90, 'journey key bottom is ' + bottom + 'px, inside the stickers corner');
   assert.ok(rule[0].includes('left:14px'), 'journey key should stay on the left');
 });

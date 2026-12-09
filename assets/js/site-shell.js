@@ -3,7 +3,7 @@
 // The shell is a fixed full-screen iframe plus a first-paint skeleton
 // behind it. It owns: clean-URL routing (the address bar shows the
 // extensionless page), the back button, the fidget-balls toggle, the
-// theme-preference sync with framed pages, and the login watch. Pages
+// display-preference sync with framed pages, and the login watch. Pages
 // themselves never reload the shell; they ask it to navigate.
 //
 // Message protocol (framed page -> shell):
@@ -154,15 +154,13 @@
 
   // ---------- Display preferences ----------
   // One theme only: this applies the display preferences (text size,
-  // reduced motion, compact layout, reactions and presence visibility)
-  // and nothing else — no theme preset, no accent, no home layout.
+  // reduced motion, compact layout) and nothing else — no theme preset,
+  // no accent, no home layout, no reaction or presence visibility.
   function applyDisplayPreferences(preferences) {
     var root = document.documentElement;
     root.dataset.textSize = preferences.textSize === 'large' ? 'large' : 'normal';
     root.dataset.reducedMotion = String(Boolean(preferences.reducedMotion));
     root.dataset.compactLayout = String(Boolean(preferences.compactLayout));
-    root.dataset.showReactions = String(preferences.showReactions !== false);
-    root.dataset.showPresence = String(preferences.showPresence !== false);
   }
 
   // ---------- Messages from the framed page ----------

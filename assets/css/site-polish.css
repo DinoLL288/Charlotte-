@@ -362,7 +362,6 @@ html body .profile-pfp {
   box-shadow: var(--shadow-sm);
 }
 
-html body #reaction-toggle,
 html body #shared-music-toggle {
   width: 44px;
   height: 44px;
@@ -377,11 +376,8 @@ html body #shared-music-toggle {
 
 html body #shared-music-toggle { font-size: 1.1rem; }
 
-html body #couple-reactions { left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 html body #shared-music { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 
-html body #reaction-picker,
-html body #reaction-status,
 html body #special-date-reminder,
 html body #shared-music-panel {
   border: 1px solid var(--line);
@@ -391,7 +387,6 @@ html body #shared-music-panel {
 
 html body #shared-music-panel { border-radius: var(--r-md); }
 html body #special-date-reminder { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
-html body #reaction-picker button { background: var(--surface-soft); }
 
 @media (max-width: 520px) {
   html body #special-date-reminder { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }

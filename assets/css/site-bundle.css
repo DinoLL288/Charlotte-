@@ -5,7 +5,7 @@
     1. theme.css        tokens + base elements + shared components
     2. site-polish.css  calm layer for every inner page
     3. site-theme.css   display preferences only (text size, compact layout,
-                        reactions, presence, reduced motion)
+                        reduced motion)
     4. motion.css       keyframes and page-arrival motion
 
   It exists so the pages that load one stylesheet (12 of them) get the whole
@@ -622,7 +622,6 @@ html body .profile-pfp {
   box-shadow: var(--shadow-sm);
 }
 
-html body #reaction-toggle,
 html body #shared-music-toggle {
   width: 44px;
   height: 44px;
@@ -637,11 +636,8 @@ html body #shared-music-toggle {
 
 html body #shared-music-toggle { font-size: 1.1rem; }
 
-html body #couple-reactions { left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 html body #shared-music { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 
-html body #reaction-picker,
-html body #reaction-status,
 html body #special-date-reminder,
 html body #shared-music-panel {
   border: 1px solid var(--line);
@@ -651,7 +647,6 @@ html body #shared-music-panel {
 
 html body #shared-music-panel { border-radius: var(--r-md); }
 html body #special-date-reminder { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
-html body #reaction-picker button { background: var(--surface-soft); }
 
 @media (max-width: 520px) {
   html body #special-date-reminder { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
@@ -669,8 +664,6 @@ html body #reaction-picker button { background: var(--surface-soft); }
 
     data-text-size        normal | large
     data-compact-layout   true | (absent)
-    data-show-reactions   false | (absent)
-    data-show-presence    false | (absent)
     data-reduced-motion   true | (absent)
 
   It is also concatenated into site-bundle.css (see that file's header).
@@ -681,8 +674,6 @@ html body #reaction-picker button { background: var(--surface-soft); }
 :root[data-compact-layout="true"] .card,
 :root[data-compact-layout="true"] .person,
 :root[data-compact-layout="true"] .upload-card { padding:clamp(14px,2.8vw,22px)!important; }
-:root[data-show-reactions="false"] #couple-reactions { display:none!important; }
-:root[data-show-presence="false"] #shared-presence { display:none!important; }
 :root[data-reduced-motion="true"] *,
 :root[data-reduced-motion="true"] *::before,
 :root[data-reduced-motion="true"] *::after { animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important; }
@@ -798,13 +789,11 @@ html body #reaction-picker button { background: var(--surface-soft); }
 
   /* ---------- Floating buttons step aside while you scroll ---------- */
 
-  html body #couple-reactions,
   html body #shared-music,
   html body #special-date-reminder {
     transition: transform 0.5s var(--ease-out), opacity 0.35s ease;
   }
 
-  html.dock-away body #couple-reactions,
   html.dock-away body #shared-music:not(:has(#shared-music-panel:not([hidden]))) {
     transform: translateY(calc(100% + 28px));
     opacity: 0;

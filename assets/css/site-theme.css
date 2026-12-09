@@ -8,8 +8,6 @@
 
     data-text-size        normal | large
     data-compact-layout   true | (absent)
-    data-show-reactions   false | (absent)
-    data-show-presence    false | (absent)
     data-reduced-motion   true | (absent)
 
   It is also concatenated into site-bundle.css (see that file's header).
@@ -20,8 +18,6 @@
 :root[data-compact-layout="true"] .card,
 :root[data-compact-layout="true"] .person,
 :root[data-compact-layout="true"] .upload-card { padding:clamp(14px,2.8vw,22px)!important; }
-:root[data-show-reactions="false"] #couple-reactions { display:none!important; }
-:root[data-show-presence="false"] #shared-presence { display:none!important; }
 :root[data-reduced-motion="true"] *,
 :root[data-reduced-motion="true"] *::before,
 :root[data-reduced-motion="true"] *::after { animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important; }

@@ -70,8 +70,13 @@ test('foundation files have no dark mode, no theme presets, no home layouts', ()
 
 test('site-theme.js is display preferences only', () => {
   const source = read('assets/js/site-theme.js');
-  for (const pref of ['textSize', 'reducedMotion', 'compactLayout', 'showReactions', 'showPresence']) {
+  for (const pref of ['textSize', 'reducedMotion', 'compactLayout']) {
     assert.ok(source.includes(pref), `site-theme.js lost the ${pref} preference`);
+  }
+  // Slice 2: the reaction line and the presence line are gone, so the
+  // visibility flags they used must not be set any more.
+  for (const gone of ['showReactions', 'showPresence']) {
+    assert.ok(!source.includes(gone), `site-theme.js still sets ${gone}`);
   }
   for (const gone of ['preferences.theme', 'preferences.accent', 'preferences.homeLayout', 'preferences.darkMode']) {
     assert.ok(!source.includes(gone), `site-theme.js still reads ${gone}`);
@@ -98,19 +103,19 @@ test('shell, guard and frame keep their contract', () => {
   assert.ok(!frame.includes('setTimeout'), 'site-frame.js must not delay with setTimeout');
 
   const appShell = read('app-shell.html');
-  assert.ok(appShell.includes('site-shell.js?v=14'), 'app-shell still loads the old site-shell.js');
-  assert.ok(appShell.includes('site-theme.js?v=3'), 'app-shell still loads the old site-theme.js');
+  assert.ok(appShell.includes('site-shell.js?v=15'), 'app-shell still loads the old site-shell.js');
+  assert.ok(appShell.includes('site-theme.js?v=4'), 'app-shell still loads the old site-theme.js');
 });
 
 test('service worker precache agrees with the pages', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v38'"), 'service worker cache is not v38');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v39'"), 'service worker cache is not v39');
   const pairs = [
-    ['app-shell.html', 'site-shell.js?v=14', '/assets/js/site-shell.js?v=14'],
-    ['app-shell.html', 'site-theme.js?v=3', '/assets/js/site-theme.js?v=3'],
+    ['app-shell.html', 'site-shell.js?v=15', '/assets/js/site-shell.js?v=15'],
+    ['app-shell.html', 'site-theme.js?v=4', '/assets/js/site-theme.js?v=4'],
     ['index.html', 'last-known.js?v=2', '/assets/js/last-known.js?v=2'],
     ['games.html', 'last-known.js?v=2', '/assets/js/last-known.js?v=2'],
-    ['assets/js/avatar.js', 'site-theme.js?v=3', '/assets/js/site-theme.js?v=3'],
+    ['assets/js/avatar.js', 'site-theme.js?v=4', '/assets/js/site-theme.js?v=4'],
     ['assets/js/avatar.js', 'last-known.js?v=2', '/assets/js/last-known.js?v=2'],
   ];
   for (const [page, ref, precache] of pairs) {

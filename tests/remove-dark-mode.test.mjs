@@ -88,7 +88,10 @@ test('changed assets are versioned the same in pages and the service worker', ()
   // reaches browsers when its URL changes. Pages and the precache list
   // must agree on the version, or one of them keeps serving the old file.
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  for (const asset of ['assets/js/avatar.js', 'assets/js/site-theme.js', 'assets/css/theme.css', 'assets/css/site-bundle.css']) {
+  // theme.css is a bundle source now, not a file any page loads (the
+  // prototypes still link it, but the precache does not carry it), so it
+  // is not in this list any more.
+  for (const asset of ['assets/js/avatar.js', 'assets/js/site-theme.js', 'assets/css/site-bundle.css']) {
     const pageVersion = new RegExp(`${asset.replace(/\//g, '\\/')}\\?v=(\\d+)`);
     const swVersion = new RegExp(`/${asset.replace(/\//g, '\\/')}\\?v=(\\d+)`);
     const pages = collectFiles(root).filter((f) => f.endsWith('.html'));
