@@ -44,6 +44,9 @@
   // same as the page has always had.
   function build(target) {
     target.classList.remove('is-loading');
+    // Clear the skeleton placeholder the page shipped with, so it does
+    // not sit next to the cells (the old build replaced the whole target).
+    target.replaceChildren();
     var cells = {};
     UNITS.forEach(function (unit) {
       var cell = document.createElement('span');

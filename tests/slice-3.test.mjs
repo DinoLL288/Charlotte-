@@ -12,7 +12,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 test('the slice pages load the new scripts and the v5 bundle', () => {
   const hub = read('index.html');
   assert.ok(hub.includes('assets/js/hub-shell.js?v=1'), 'hub does not load hub-shell.js?v=1');
-  assert.ok(hub.includes('assets/js/together.js?v=2'), 'hub does not load together.js?v=2');
+  assert.ok(hub.includes('assets/js/together.js?v=3'), 'hub does not load together.js?v=3');
   assert.ok(hub.includes('assets/js/hub-pins.js?v=4'), 'hub does not load hub-pins.js?v=4');
   assert.ok(hub.includes('assets/css/site-bundle.css?v=5'), 'hub does not load the v5 bundle');
   assert.ok(read('login.html').includes('assets/js/login.js?v=1'), 'login does not load login.js?v=1');
@@ -24,12 +24,12 @@ test('the slice pages load the new scripts and the v5 bundle', () => {
   }
 });
 
-test('the service worker precaches the new slice files on cache v40', () => {
+test('the service worker precaches the new slice files on cache v41', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v40'"), 'service worker cache is not v40');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v41'"), 'service worker cache is not v40');
   for (const entry of ['/assets/js/hub-shell.js?v=1', '/assets/js/login.js?v=1',
     '/assets/js/settings.js?v=1', '/assets/js/site-reminders.js?v=1',
-    '/assets/js/together.js?v=2', '/assets/js/last-known.js?v=3',
+    '/assets/js/together.js?v=3', '/assets/js/last-known.js?v=3',
     '/assets/js/avatar.js?v=6', '/assets/js/site-shell.js?v=16',
     '/assets/css/site-bundle.css?v=5']) {
     assert.ok(sw.includes(`'${entry}'`), `precache is missing ${entry}`);
@@ -193,10 +193,13 @@ function runTogether() {
     className: '', dataset: {}, textContent: '', children: [],
     append(...kids) { kids.forEach((k) => this.children.push(k)); },
   });
+  // The hub ships a skeleton bar inside the target; the build must clear it.
+  children.push({ className: 'skel-bar skel-together', dataset: {}, textContent: '', children: [] });
   const target = {
     classList: { remove() {} },
     children,
     appendChild(child) { children.push(child); },
+    replaceChildren() { children.length = 0; },
   };
   const fakeDocument = {
     querySelectorAll: () => [target],
@@ -210,6 +213,8 @@ function runTogether() {
 test('together.js builds its cells once and updates only their text', () => {
   const { intervals, children } = runTogether();
   assert.equal(children.length, 4, 'together.js did not build four unit cells');
+  assert.ok(!children.some((c) => c.className.includes('skel-bar')),
+    'together.js left the skeleton bar in the counter');
   assert.deepEqual(children.map((c) => c.dataset.unit), ['days', 'hours', 'minutes', 'seconds']);
   for (const cell of children) {
     assert.equal(cell.children.length, 2, 'a together cell is missing its num/label spans');
