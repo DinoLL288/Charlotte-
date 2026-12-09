@@ -102,7 +102,7 @@ test('escapeHtml neutralises markup', () => {
 /* ---------------- Page wiring (file-level) ---------------- */
 
 test('rules.html loads the extracted rules script and keeps the login guard', () => {
-  assert.match(rulesHtml, /<script type="module" src="assets\/js\/rules\.js\?v=1"><\/script>/, 'page should load rules.js?v=1 as a module (rules.js uses export, so a classic script tag throws and nothing runs)');
+  assert.match(rulesHtml, /<script type="module" src="assets\/js\/rules\.js\?v=2"><\/script>/, 'page should load rules.js?v=2 as a module (rules.js uses export, so a classic script tag throws and nothing runs)');
   assert.match(rulesHtml, /localStorage\.getItem\('charlotte-user'\)/, 'login guard must stay');
   assert.doesNotMatch(rulesHtml, /fetch\('\/api\/rules'\)/, 'page logic should live in rules.js, not inline');
   assert.match(rulesJs, /fetch\('\/api\/rules'\)/, 'rules.js should fetch the rules API');
@@ -138,6 +138,6 @@ test('rules.html keeps the add buttons wired per section and the back-to-hub lin
 /* ---------------- Service worker ---------------- */
 
 test('service worker precaches rules.js and the cache name is bumped', () => {
-  assert.match(sw, /\/assets\/js\/rules\.js\?v=1/, 'sw precache should include rules.js?v=1');
-  assert.match(sw, /CACHE_NAME = 'charlotte-v41'/, 'cache should be bumped to v39 for the new precache entry');
+  assert.match(sw, /\/assets\/js\/rules\.js\?v=2/, 'sw precache should include rules.js?v=2');
+  assert.match(sw, /CACHE_NAME = 'charlotte-v42'/, 'cache should be bumped to v39 for the new precache entry');
 });

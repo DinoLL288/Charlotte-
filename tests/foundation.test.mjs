@@ -109,7 +109,7 @@ test('shell, guard and frame keep their contract', () => {
 
 test('service worker precache agrees with the pages', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v41'"), 'service worker cache is not v39');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v42'"), 'service worker cache is not v39');
   const pairs = [
     ['app-shell.html', 'site-shell.js?v=16', '/assets/js/site-shell.js?v=16'],
     ['app-shell.html', 'site-theme.js?v=4', '/assets/js/site-theme.js?v=4'],

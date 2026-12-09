@@ -26,7 +26,7 @@ test('the slice pages load the new scripts and the v5 bundle', () => {
 
 test('the service worker precaches the new slice files on cache v41', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v41'"), 'service worker cache is not v40');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v42'"), 'service worker cache is not v40');
   for (const entry of ['/assets/js/hub-shell.js?v=1', '/assets/js/login.js?v=1',
     '/assets/js/settings.js?v=1', '/assets/js/site-reminders.js?v=1',
     '/assets/js/together.js?v=3', '/assets/js/last-known.js?v=3',

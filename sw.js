@@ -9,7 +9,7 @@
 // Cache version: bump CACHE_NAME whenever the precache list changes,
 // so every browser installs the new set instead of serving the old one.
 
-var CACHE_NAME = 'charlotte-v41';
+var CACHE_NAME = 'charlotte-v42';
 var OFFLINE_URL = '/offline.html';
 
 // Static assets to precache — keep in sync with what pages actually
@@ -54,7 +54,7 @@ var PRECACHE_ASSETS = [
   '/assets/js/gallery-videos.js',
   '/assets/js/vault.js',
   '/assets/js/stickers-overlay.js?v=4',
-  '/assets/js/rules.js?v=1'
+  '/assets/js/rules.js?v=2'
 ];
 
 // Install: precache static assets. Each asset is added on its own so
