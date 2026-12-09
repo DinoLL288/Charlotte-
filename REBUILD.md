@@ -71,7 +71,7 @@ duplicating the code.
 | # | Slice | Status |
 |---|-------|--------|
 | 0 | Contract freeze | in progress — parity sheet below; endpoint→store map open |
-| 1 | Foundation core | **in progress — this run; code + tests done, preview check left** |
+| 1 | Foundation core | **done 2026-12-09** — see progress log |
 | 2 | Foundation components + single stylesheet | pending |
 | 3 | Entry and hub shell | pending |
 | 4 | Notes, letters and words | pending |
@@ -138,6 +138,13 @@ duplicating the code.
 - Done when: the full test suite passes (including `tests/foundation.test.mjs`),
   the branch preview serves the new shell files, and hub/pages/games still
   work unchanged on the branch.
+- **Done 2026-12-09 ~22:25 AWST.** Full suite 638 pass, 0 fail. Preview
+  verified by curl: root 200, `site-shell.js?v=14` serves the new code
+  (`scheduleBouncyBallsPreload`), `sw.js` serves cache `charlotte-v38`,
+  `site-theme.css` has no `couple-theme`, `site-theme.js?v=3` carries the
+  display prefs. Outstanding (not checkable from this subagent — needs the
+  parent's browser): visual check that the hub still looks right and the
+  phone-width layout, plus click-through from the hub into a page.
 
 ### Slice 2 — Foundation components + single stylesheet
 
@@ -386,3 +393,10 @@ result into `parity-sheet.md` — the sheet stays the single canonical list.
   decision flagged for Slice 13, not Slice 1. Next: version bumps (done in
   the worktree, uncommitted), test updates, `tests/foundation.test.mjs`,
   full suite, preview check.
+- 2026-12-09 ~22:25 AWST: Slice 1 **done** — preview verified by curl (see
+  Slice 1 above). Commits on `rebuild/site-v2`: `dea3613` (shell/CSS/SW +
+  REBUILD.md), `b8ed00e` (parity sheet + expansion pattern), `b801a20`
+  (feature guide + endpoint-store map), `f5632bc` (backup checklist),
+  `f4ce641` (version bumps, CSS verification, foundation tests). Next run:
+  Slice 2 (foundation components + single stylesheet) or the parent's
+  visual check first.
