@@ -38,9 +38,11 @@ test('balls spawn just above the top of the screen you can see', () => {
   assert.match(src, /let y = scrollY \+ random\(-120, -radius\);/, 'balls spawn just above the visible top');
 });
 
-test('the balls script only loads when the user first turns balls on', () => {
+test('the balls script only executes when the user first turns balls on', () => {
   // The shell puts a stub toggle on the page; the full script (and its
-  // saved-state fetch) loads on the first tap, not on every page load.
+  // saved-state fetch) runs on the first tap, not on every page load.
+  // The file itself is preloaded once the browser is idle (see below),
+  // so the tap serves it from cache — but nothing executes before the tap.
   const shell = readFileSync(join(root, 'assets/js/site-shell.js'), 'utf8');
   assert.match(shell, /fidget-balls-toggle/, 'the shell creates a stub toggle');
   assert.match(shell, /__bouncyBallsAutoEnable = true/, 'the tap that loads the script means "on"');
@@ -49,4 +51,22 @@ test('the balls script only loads when the user first turns balls on', () => {
   // The balls script adopts the stub toggle instead of making a second one.
   assert.match(src, /document\.getElementById\("fidget-balls-toggle"\)/, 'the script adopts an existing stub toggle');
   assert.match(src, /__bouncyBallsAutoEnable/, 'the script auto-enables when loaded from the stub tap');
+});
+
+test('the balls script is preloaded last, after the page is idle', () => {
+  // Last-priority load: the file is fetched once the browser is idle so
+  // the first tap is instant, but it is fetch-only — the script still
+  // executes on tap, so nothing turns on by itself and nobody who never
+  // taps pays for the state fetch or the live socket.
+  const shell = readFileSync(join(root, 'assets/js/site-shell.js'), 'utf8');
+  assert.match(shell, /link\.rel = 'preload'/, 'the shell preloads the balls script');
+  assert.match(shell, /link\.as = 'script'/, 'the preload is for a script');
+  assert.match(shell, /ui-bouncy-balls-preload/, 'the preload link is added once');
+  assert.match(shell, /fetchpriority', 'low'/, 'the preload is low priority');
+  assert.match(shell, /requestIdleCallback/, 'the preload waits until the browser is idle');
+  assert.match(shell, /scheduleBouncyBallsPreload\(\)/, 'the preload is scheduled on page load');
+  assert.equal((shell.match(/__bouncyBallsAutoEnable = true/g) || []).length, 1,
+    'only the tap that loads the script may mean "on"');
+  assert.equal((shell.match(/createElement\('script'\)/g) || []).length, 1,
+    'only the tap may inject the script tag');
 });

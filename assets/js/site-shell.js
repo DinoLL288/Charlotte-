@@ -83,8 +83,46 @@
   }
 }
 
+  // Last-priority preload of the balls script: fetch the file once the
+  // browser is idle so the first tap serves it from cache instead of
+  // paying a download. Fetch only — the script still executes on tap, so
+  // nobody who never turns balls on pays for the saved-state fetch or
+  // the live socket, and nothing turns on by itself.
+  function preloadBouncyBalls() {
+    try {
+      const pageDocument = frame.contentDocument;
+      const pageWindow = frame.contentWindow;
+      if (!pageDocument || !pageWindow) return;
+      if (pageDocument.getElementById('ui-bouncy-balls-script')) return;
+      if (pageDocument.getElementById('ui-bouncy-balls-preload')) return;
+      if (pageWindow.__bouncyBallsLoaded || pageWindow.__bouncyBallsLoading) return;
+
+      const link = pageDocument.createElement('link');
+      link.id = 'ui-bouncy-balls-preload';
+      link.rel = 'preload';
+      link.as = 'script';
+      link.href = '/assets/js/ui-bouncy-balls.js?v=3';
+      link.setAttribute('fetchpriority', 'low');
+      (pageDocument.head || pageDocument.documentElement).appendChild(link);
+    } catch (error) {
+      // Preload is a best-effort speed-up; a failed preload changes nothing.
+    }
+  }
+
+  // Schedule the preload for when the browser is idle, so it loads after
+  // everything the page itself needs. Fall back to a short delay where
+  // requestIdleCallback is not available.
+  function scheduleBouncyBallsPreload() {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => preloadBouncyBalls(), { timeout: 5000 });
+    } else {
+      setTimeout(preloadBouncyBalls, 2000);
+    }
+  }
+
 frame.addEventListener('load', () => {
   installBouncyBalls();
+  scheduleBouncyBallsPreload();
 
   document.body.classList.remove('is-navigating');
   // The framed page has painted: the shell skeleton behind it is done.
