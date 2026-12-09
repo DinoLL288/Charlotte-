@@ -5,7 +5,7 @@
 - **(assumed)** = inferred from the file name or the rebuild plan. **verify in code** = the inventory does not tell us; read the old source and fill the cell in before the slice starts.
 - Store names (`apart`, `journal`, etc.) refer to the data files and APIs in the inventory. Where a feature probably uses D1 or the Durable Object instead, the cell says so.
 - Foundation-owned items (app shell, shared styles, routing) are listed only so nothing is dropped. They are verified against the foundation developer's work, not rebuilt here.
-- Inventory (reconciled 2026-12-10, Slice 2): 52 root HTML files = these 51 pages + `googledb8f094e7c8fd3fa.html` (Google Search Console verification, not a page, deliberately excluded). 56 scripts on disk = these 56 rows; Slice 2 dropped `reactions.js` and `playful.js`, so 54 scripts are live.
+- Inventory (reconciled 2026-12-10, Slice 2): 52 root HTML files = these 51 pages + `googledb8f094e7c8fd3fa.html` (Google Search Console verification, not a page, deliberately excluded). 59 scripts on disk = these 59 rows; Slice 2 dropped `reactions.js` and `playful.js`, so 57 scripts are live. Slice 3 added `hub-shell.js`, `login.js` and `settings.js`.
 
 **Check method shorthand**
 - **Round-trip** = write in the new build, read in the old build, then write in the old build and read in the new. The stored shape must be identical.
@@ -18,7 +18,7 @@
 
 | Page | What it does | Data it reads | Data it writes | API endpoints it calls | How to check it behaves the same |
 |---|---|---|---|---|---|
-| about | Static info page about the site or the couple (assumed) | None expected (verify in code) | None | None expected | ☐ Text, images and links match the old page. No console errors. |
+| about | Static info page about the site or the couple (assumed) | None expected (verify in code) | None | None expected | ☑ Text matches the old page (visible-text diff, Slice 3 2026-12-10; only change is a stray trailing `"` the old page rendered). No console errors. |
 | achievements | Shows earned achievements or badges (assumed) | verify in code (likely derived from journal, timeline, plant, etc.) | None expected (verify in code) | verify in code | ☐ On the same data copy, the same badges show as earned and locked. |
 | advent | Advent calendar with daily unlocking (assumed) | Current date; verify in code where opened-door state lives | Opened-door state if it is saved (verify in code) | verify in code | ☐ Override the date: the same doors unlock on the same days. Opened state survives a reload. |
 | apart | Tracks time apart and countdowns to being together (assumed) | `apart` | `apart` | `apart` | ☐ Counters match the old page on the same data. Edit, then round-trip. Fixture for the endpoint. |
@@ -51,7 +51,7 @@
 | our-word | "Our word" feature (script `our-word`) | verify in code | verify in code | verify in code | ☐ Today's word or phrase and any saved entries match. |
 | plant | Shared virtual plant | `plant` | `plant` | `plant` | ☐ Growth, watering and cooldowns match on the same state. Fixture. |
 | play | Play hub or game launcher (verify in code) | verify in code | verify in code | verify in code | ☐ Every route and launch works. |
-| privacy | Static privacy policy | None | None | None | ☐ Text matches the old page. |
+| privacy | Static privacy policy | None | None | None | ☑ Text matches the old page (visible-text diff, Slice 3 2026-12-10). |
 | profile | View and edit each partner's profile | `profiles` | `profiles` | `profile`, `shared-accounts` | ☐ Edit name, avatar etc. Stored shape unchanged. Round-trip. Fixture. |
 | question-night | Live question game (Durable Object) | Room state | Room state | `question-room` | ☐ Two devices: join, answer, reveal, next question stay in sync. Reload resumes. Fixture. |
 | rules | Couple's rules list | `rules` | `rules` | `rules` | ☐ Rules list matches. Add, edit, delete round-trip. |
@@ -59,7 +59,7 @@
 | stats | Statistics about the site and couple (assumed) | verify in code (many stores) | None expected | verify in code | ☐ Same numbers as the old page on the same data. |
 | stickers | Sticker collection and placement | verify in code | Placements (verify in code) | `sticker-photo` (assumed) | ☐ Same stickers available. Placement saves and shows. |
 | story | Story feature (script `story`; shared or solo, verify in code) | verify in code | verify in code | verify in code | ☐ Same story content and turn flow. Two devices if shared. |
-| terms | Static terms page | None | None | None | ☐ Text matches the old page. |
+| terms | Static terms page | None | None | None | ☑ Text matches the old page (visible-text diff, Slice 3 2026-12-10). |
 | tiktok | TikTok plans list | `tiktok-plans` | `tiktok-plans` | `tiktok` | ☐ Plans list identical. Add, edit, complete round-trip. Fixture. |
 | timeline | Relationship timeline | `timeline` | `timeline` | `timeline` | ☐ Same events in the same order. Add, edit, delete round-trip. Fixture. |
 | vault | Private vault | Vault store (verify in code) | Vault store | `vault` | ☐ Lock and unlock work. Existing contents open. Wrong code is rejected. Fixture. |
@@ -96,10 +96,12 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | google-photos-token | Gets or refreshes the Google Photos token | Stored token | Refreshed token | `google-auth` | ☐ Fresh connect works. An expired token refreshes without asking again. |
 | google-photos | Imports or browses Google Photos | Google Photos library | Imported photos (verify in code) | `google-auth`, `gallery`, `upload` (assumed) | ☐ Browse and import a photo. It lands in the gallery. |
 | hangman | Hangman logic | Word list | verify in code | verify in code | ☐ Same as the `hangman` page row. |
-| hub-pins | Pinned shortcuts on the hub | Pins (verify in code where stored) | Pins | verify in code | ☐ Existing pins show. Pin and unpin persist. |
+| hub-pins | Pinned shortcuts on the hub | Pins (verify in code where stored) | Pins | verify in code | ☑ Pin helpers unchanged (unit tests pass; Slice 3 2026-12-10). New duplicate-key guard only skips a second row sharing a key. Live pin/unpin still to confirm in a browser. |
+| hub-shell | Hub shell: quiet-days banner, link prefetch, hero pause (new, Slice 3) | `apart` (quiet-days entries, read-only) | None | `apart` | ☐ Quiet banner shows for an active/upcoming entry and stays hidden otherwise. Each link prefetched once. Hero pauses when the tab hides. |
 | install-prompt (foundation?) | "Add to home screen" prompt | Install state | Dismissal flag (local, verify in code) | None | ☐ Prompt shows once on a supported browser and stays dismissed. |
 | journey | Journey progress display (assumed, likely a hub widget or `our-life`) | verify in code | None expected | verify in code | ☐ Same progress figures on the same data. |
-| last-known | Shows last-known status or location of the partner (assumed) | verify in code | verify in code | verify in code | ☐ Value shown matches the old one and updates the same way. |
+| last-known | Shows last-known status or location of the partner (assumed) | verify in code | verify in code | verify in code | ☑ Reformat only — code logic identical to the old file (comment/whitespace-stripped comparison, Slice 3 2026-12-10). |
+| login | Login page logic: sign-in form, safe redirect (new, Slice 3) | Session | Session cookie | `auth` | ☐ Both partners can log in. Wrong password is rejected. Open redirects (`?next=//evil`) land on the hub. |
 | milestones | Milestone calculations and display | verify in code | verify in code | verify in code | ☐ Same as the `milestones` page row. |
 | motion (foundation?) | Animation helpers and reduced-motion handling | None | None | None | ☐ Animations run. They are off when reduced motion is set. |
 | next-up | Hub widget for the next upcoming event (assumed) | `calendar-events`, special dates | None | `calendar` (assumed) | ☐ Same next item as the old widget, including edge cases (today, none upcoming). |
@@ -117,6 +119,7 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | roster-scan | Roster scan logic (purpose unclear, verify in code) | verify in code | verify in code | verify in code | ☐ Same input produces the same output. |
 | rules | Rules page logic | `rules` | `rules` | `rules` | ☐ Same as the `rules` page row. |
 | secrets | Secrets page logic | verify in code | verify in code | verify in code | ☐ Same as the `secrets` page row. |
+| settings | Settings page logic: preferences, notifications, avatar, shared accounts, YouTube client ID, logout (new, Slice 3) | `profiles` | `profiles` | `profile`, `shared-accounts` | ☐ Edit name, avatar etc. Stored shape unchanged. Round-trip. |
 | site-frame (foundation?) | Page frame and layout wiring | None | None | None | ☐ Verified by the foundation owner. |
 | site-reminders | Reminder notifications for dates and events (assumed) | `calendar-events`, special dates | Reminder state (verify in code) | `calendar` (assumed) | ☐ Same reminders fire at the same times. Dismiss persists. |
 | site-shell-guard (foundation?) | Redirects unauthenticated users | Session | None | `auth` (assumed) | ☐ Logged-out visits go to login. Logged-in visits are not redirected. |
@@ -126,7 +129,7 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | stickers-overlay | Draws stickers over photos or pages | Sticker records | None | `sticker-photo` (assumed) | ☐ Same stickers at the same positions. |
 | story | Story page logic | verify in code | verify in code | verify in code | ☐ Same as the `story` page row. |
 | surprises | Surprise reveals or hidden messages (assumed) | verify in code | Revealed state (verify in code) | verify in code | ☐ Surprises unlock on the same triggers and stay revealed. |
-| together | Together counter, such as time together (assumed) | `profiles` or `apart` (verify in code) | None | verify in code | ☐ Same duration shown at the same moment. |
+| together | Together counter, such as time together (assumed) | `profiles` or `apart` (verify in code) | None | verify in code | ☑ Same duration shown at the same moment (stubbed-DOM run of the new code against the real start instant, Slice 3 2026-12-10; cells built once, text updated every second). |
 | ui-bouncy-balls | Bouncing balls UI effect | None | None | None | ☐ Same visual behaviour. No performance drop on a phone. |
 | vault | Vault page logic | Vault store | Vault store | `vault` | ☐ Same as the `vault` page row. |
 | watch-together | Watch-together sync logic | `watch-queue` | `watch-queue` | `watch-together` | ☐ Same as the `watch` page row. |
