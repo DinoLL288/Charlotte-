@@ -74,7 +74,7 @@ duplicating the code.
 | 1 | Foundation core | **done 2026-12-09** — see progress log |
 | 2 | Foundation components + single stylesheet | **done 2026-12-10** — see progress log |
 | 3 | Entry and hub shell | **done 2026-12-10** — see progress log |
-| 4 | Notes, letters and words | pending |
+| 4 | Notes, letters and words | **scripts done 2026-12-10** — pages pending |
 | 5 | Lists and ideas | pending |
 | 6 | Time, calendar and countdowns | pending |
 | 7 | Mood, plant and care | pending |
@@ -315,6 +315,43 @@ duplicating the code.
   entries save and show up in the old build too (round-trip check). Open-when
   letters keep their lock and unlock behaviour. The kiss-permission flow works
   both ways.
+- **Scripts done 2026-12-10.** The four Slice 4 scripts were reworked by
+  ChatGPT (see
+  `~/workspace/goals/charlotte-site-fixes/hidden_files/chatgpt-slice-4-rewrites/`)
+  and applied; full suite **674 pass, 0 fail** (baseline 663 + 11 new in
+  `tests/slice-4.test.mjs`). The eight Slice 4 **pages are NOT reworked yet**
+  (journal, messages, open-when, our-word, secrets, rules, love,
+  original-heart) — only the four scripts. The slice's "Done when" criteria
+  (round-trip checks, kiss-permission both ways) are still outstanding, so
+  the slice as a whole is not done.
+  What changed, file by file:
+  - `open-when-letters.js` (?v=1, was an unversioned import): reformat only.
+    Letter texts verified byte-identical to the originals and to
+    `data/open-when.json` (pinned by a new test). Exports/helpers unchanged.
+  - `secrets.js` (?v=2): reformat; `journey.js` import unchanged; small
+    cleanups (`JOURNEY_STOPS.entries()` instead of `indexOf`, `persist()`
+    saves directly). Pure helpers verified identical to the originals.
+  - `rules.js` (?v=2): reformat; API contract unchanged. One transcription
+    slip caught in verification: the `loadRules` error text was restored to
+    'Failed to load'.
+  - `our-word.js` (?v=4): full spliced file, 1068 lines — the original
+    ANSWERS (200 words) and VALID_WORDS (1995 words) kept verbatim, with
+    ChatGPT's reworked logic below them (ChatGPT declined to reproduce the
+    whole file in one block, so it returned the logic only and the lists
+    were spliced back on). Pure functions verified identical; live
+    question-room protocol unchanged (`our-word-guess`, `playful-award`,
+    LIVE_SESSION `2000-01-04`).
+  - Versions: open-when-letters v1, secrets v2, rules v2, our-word v4.
+    Service-worker cache `charlotte-v41` → `charlotte-v42` (needed because
+    `secrets.js` is precached unversioned, so the cache name must move for
+    the new file to reach devices).
+  Preview verified by curl: root 200; all four scripts 200 serving the new
+  code (one new-code marker each); `sw.js` serves cache `charlotte-v42`;
+  all four pages 200 via their clean URLs with the new version tags
+  (the `.html` URLs 308-redirect to the clean URLs).
+  Still outstanding: the eight pages; round-trip checks (new entries
+  visible in the old build); kiss-permission flow both ways; browser
+  checks of the reworked scripts on the pages.
 
 ### Slice 5 — Lists and ideas
 
@@ -556,3 +593,17 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   Next run: Slice 4 (notes, letters and words) or the parent's browser
   check first (hub at phone width, login flow, settings page,
   click-through).
+- 2026-12-10 ~07:19 AWST: Slice 4 **scripts done** (pages pending) —
+  ChatGPT rewrites of open-when-letters, secrets, rules, our-word applied,
+  full suite **674 pass, 0 fail** (baseline 663 + 11 new Slice 4 tests).
+  Commits on `rebuild/site-v2`: `6748306` (rewrites applied),
+  `34ce91d` (version bumps + SW cache v42), `d1a56fc` (tests),
+  plus the REBUILD.md update. Preview verified by curl: root 200, four
+  scripts 200 with new-code markers, `sw.js` serves cache
+  `charlotte-v42`, four pages 200 via clean URLs with the new version
+  tags. Claude was out of free messages until 08:10 AWST, so ChatGPT
+  picked Slice 4 up instead; its Part 1 (open-when-letters.js) is still
+  sitting in the Claude chat. Next run: Slice 4 pages (journal, messages,
+  open-when, our-word, secrets, rules, love, original-heart) + round-trip
+  and kiss-permission checks, or Slice 5 if the pages go with a later
+  pass.
