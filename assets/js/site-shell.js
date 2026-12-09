@@ -72,7 +72,7 @@
       toggle.setAttribute('aria-pressed', 'false');
       Object.assign(toggle.style, {
         position: 'fixed',
-        right: '18px',
+        right: '78px',
         bottom: '18px',
         zIndex: '2147483001',
         padding: '11px 15px',

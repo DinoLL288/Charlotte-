@@ -9,7 +9,7 @@
 // Cache version: bump CACHE_NAME whenever the precache list changes,
 // so every browser installs the new set instead of serving the old one.
 
-var CACHE_NAME = 'charlotte-v39';
+var CACHE_NAME = 'charlotte-v40';
 var OFFLINE_URL = '/offline.html';
 
 // Static assets to precache — keep in sync with what pages actually
@@ -26,18 +26,21 @@ var PRECACHE_ASSETS = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-512-maskable.png',
-  '/assets/css/site-bundle.css?v=3',
+  '/assets/css/site-bundle.css?v=5',
   '/assets/css/gallery-media.css',
   '/assets/css/surprises.css?v=2',
-  '/assets/js/avatar.js?v=5',
-  '/assets/js/together.js?v=1',
-  '/assets/js/last-known.js?v=2',
+  '/assets/js/avatar.js?v=6',
+  '/assets/js/together.js?v=2',
+  '/assets/js/hub-shell.js?v=1',
+  '/assets/js/login.js?v=1',
+  '/assets/js/settings.js?v=1',
+  '/assets/js/last-known.js?v=3',
   '/assets/js/dialog.js',
-  '/assets/js/site-shell.js?v=15',
+  '/assets/js/site-shell.js?v=16',
   '/assets/js/site-shell-guard.js',
   '/assets/js/site-frame.js',
   '/assets/js/site-theme.js?v=4',
-  '/assets/js/site-reminders.js',
+  '/assets/js/site-reminders.js?v=1',
   '/assets/js/presence.js?v=3',
   '/assets/js/motion.js',
   '/assets/js/surprises.js?v=3',

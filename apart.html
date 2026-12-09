@@ -80,7 +80,7 @@
     @media(max-width:560px) { .top-bar { top:12px; left:12px; } .hero { padding:82px 18px 62px; } .form-row { grid-template-columns:1fr; gap:0; } .status-card { margin-top:-26px; } body.quiet-active .hero { padding-top:92px; } body.quiet-active .status-card { min-height:280px; } }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }
   </style>
-  <link rel="stylesheet" href="assets/css/site-bundle.css?v=3" data-site-polish="true" data-site-theme="true">
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <link rel="preconnect" href="https://ui-avatars.com" crossorigin>
   
 </head>
@@ -118,7 +118,7 @@
     form.addEventListener('submit',async e=>{e.preventDefault();const from=fromDate.value,until=untilDate.value;if(!from||!until){formStatus.textContent='Pick both days first';return}if(until<from){formStatus.textContent='The last day must be on or after the first';return}saveApart.disabled=true;formStatus.textContent='Saving…';try{await postApart({entry:{from,until,note:apartNote.value.trim(),author:currentUser},sha:currentSha});await loadProfilePic(currentUser);form.reset();fromDate.value=todayString();untilDate.value=todayString();formStatus.textContent='Saved 🤍';render()}catch(e){formStatus.textContent=e.message}finally{saveApart.disabled=false}});
     fromDate.value=todayString();untilDate.value=todayString();loadEntries();
   </script>
-  <script src="assets/js/avatar.js?v=5"></script><script defer src="assets/js/dialog.js?v=2"></script>
+  <script src="assets/js/avatar.js?v=6"></script><script defer src="assets/js/dialog.js?v=2"></script>
 <script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
 </html>
