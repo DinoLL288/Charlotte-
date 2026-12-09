@@ -5,6 +5,7 @@
 - **(assumed)** = inferred from the file name or the rebuild plan. **verify in code** = the inventory does not tell us; read the old source and fill the cell in before the slice starts.
 - Store names (`apart`, `journal`, etc.) refer to the data files and APIs in the inventory. Where a feature probably uses D1 or the Durable Object instead, the cell says so.
 - Foundation-owned items (app shell, shared styles, routing) are listed only so nothing is dropped. They are verified against the foundation developer's work, not rebuilt here.
+- Inventory (reconciled 2026-12-10, Slice 2): 52 root HTML files = these 51 pages + `googledb8f094e7c8fd3fa.html` (Google Search Console verification, not a page, deliberately excluded). 56 scripts on disk = these 56 rows; Slice 2 dropped `reactions.js` and `playful.js`, so 54 scripts are live.
 
 **Check method shorthand**
 - **Round-trip** = write in the new build, read in the old build, then write in the old build and read in the new. The stored shape must be identical.
@@ -108,9 +109,9 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | photo-of-the-day | Chooses and shows a photo of the day | Gallery photos | verify in code (chosen photo may be cached) | `gallery` (assumed) | ☐ The same photo is picked for the same date. Same fallback with no photos. |
 | photo-stickers | Places stickers on photos | Sticker records | Sticker placement | `sticker-photo` | ☐ Place, move, remove. Placement persists and shows in the overlay. |
 | plant | Plant page logic | `plant` | `plant` | `plant` | ☐ Same as the `plant` page row. |
-| playful | Shared playful effects or interactions (assumed) | None | None | None | ☐ Effects trigger in the same places. |
+| playful | ~~✨ FAB panel (Fidget / Focus / Rewards)~~ — **deliberately dropped, Slice 2 (2026-12-10): no page loaded it (only the SW precache did), so it never ran anywhere.** | — | — | — | — |
 | presence | Online or active status of each partner | Presence state (verify in code: DO or API) | Heartbeat | verify in code | ☐ Two devices: online and offline status flips within the same time as before. |
-| reactions | Emoji reactions on items (assumed) | Reaction data (verify in code) | Reaction data | verify in code | ☐ Add and remove a reaction. It persists and shows for the partner. |
+| reactions | ~~Emoji reactions on items~~ — **deliberately dropped, Slice 2 (2026-12-10): the live reaction line is not in the rebuild (Luke, 2026-12-09). File deleted; nothing loads it.** | — | — | — | — |
 | request-cache (foundation?) | Caches API requests | Cache | Cache | Any | ☐ Cached responses are served fast. Stale data refreshes after writes. |
 | roster-scan-ui | UI for the roster scan feature (purpose unclear, verify in code) | verify in code | verify in code | verify in code | ☐ Same flow and results as the old UI. |
 | roster-scan | Roster scan logic (purpose unclear, verify in code) | verify in code | verify in code | verify in code | ☐ Same input produces the same output. |

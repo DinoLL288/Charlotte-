@@ -72,7 +72,7 @@ duplicating the code.
 |---|-------|--------|
 | 0 | Contract freeze | in progress — parity sheet below; endpoint→store map open |
 | 1 | Foundation core | **done 2026-12-09** — see progress log |
-| 2 | Foundation components + single stylesheet | pending |
+| 2 | Foundation components + single stylesheet | **done 2026-12-10** — see progress log |
 | 3 | Entry and hub shell | pending |
 | 4 | Notes, letters and words | pending |
 | 5 | Lists and ideas | pending |
@@ -98,7 +98,7 @@ duplicating the code.
 - Depends on: everything, read-only.
 - Done when: every endpoint has a fixture, the endpoint→store map is
   complete, and every parity row exists in `parity-sheet.md`. (The sheet
-  itself landed on the branch 2026-12-09: `parity-sheet.md`, 51 pages and 57
+  itself landed on the branch 2026-12-09: `parity-sheet.md`, 51 pages and 56
   scripts, guesses marked, foundation scripts flagged. The endpoint→store
   map landed the same night: `endpoint-store-map.md` — all 15 data files map
   to an endpoint; 9 endpoints have no matching data file and are marked
@@ -160,6 +160,51 @@ duplicating the code.
 - Done when: no page loads more than one shared stylesheet; no
   `data-couple-theme` or `homeLayout` references remain in pages or foundation
   scripts; the suite passes.
+- **Done 2026-12-10.** Full suite 647 pass, 0 fail (baseline 638 + 9 new
+  in `tests/foundation-components.test.mjs`). Preview verified by curl (see
+  progress log). What changed, file by file:
+  - Reaction line removed: `reactions.js` deleted; `presence.js` rewritten
+    as shared Spotify music only (no presence pill, no status notices).
+    Also fixed a latent bug the rewrite found: the old `showJoinPrompt`
+    called `remotePlayback`, which was never defined, so a partner pressing
+    play threw instead of joining playback.
+  - Single stylesheet: all 47 root pages load `site-bundle.css?v=3` only.
+    `app-shell.html` keeps its page-scoped `install-prompt.css` and
+    `gallery.html` its page-scoped `gallery-media.css` alongside the bundle.
+    Five pages load no shared sheet by design (redirects `more-games` /
+    `videos`, self-styled `original-heart` / `story`, the Google verification
+    file). Prototypes keep their single `theme.css` link — they are design
+    previews, not site pages. `avatar.js` no longer injects the separate
+    polish/theme sheets or `reactions.js`.
+  - Settings + hub: `profile.html` lost the theme/accent picker, the
+    home-layout picker and the reaction/presence checkboxes; saved
+    preferences keep only display + reminder keys. `index.html` lost the
+    `layoutFromPrefs` doors-layout read. The doors hero/main markup is still
+    in `index.html`, hidden — Slice 3 removes it when it rebuilds the hub.
+  - CSS: `site-theme.css` / `site-polish.css` / `motion.css` lost the
+    reaction/presence rules; bundle regenerated; cache `charlotte-v39`.
+  - `playful.js` + `playful.css` dropped: no page loaded them (only the SW
+    precache did), so the ✨ FAB panel never ran anywhere.
+  - `stickers-overlay.js` now loads `dialog.js` by absolute path (the
+    relative URL broke on subdirectory pages); bumped to v4.
+  - Verified, not rewritten (already clean, no theme/dark/home-layout refs,
+    contracts pinned by the new tests): `back-to-top.js`, `motion.js`,
+    `install-prompt.js`, `together.js`, `special-dates.js`,
+    `site-reminders.js`, `emoji-rain.js`, `surprises.js`,
+    `ui-bouncy-balls.js`. A from-scratch rewrite of those would be churn
+    with no behaviour change; the rebuild's job for them was the check.
+  - Decisions recorded: the shared Spotify music in `presence.js` stays —
+    it is a music feature, not a presence line. The games page keeps its
+    in-flow `livePresence` text ("Charlotte is here") — it serves the
+    two-player games' waiting state, not the removed global floating pill;
+    Slice 11/13 re-examine it if needed. The worker's preference defaults
+    (`theme` / `accent` / `homeLayout` / `showReactions` / `showPresence`)
+    were not touched — no fix needed them.
+  - Versions: avatar v5, site-theme v4, site-shell v15, presence v3,
+    stickers-overlay v4, bundle v3, cache v39.
+  Outstanding (needs a browser, not curl): visual check that the hub still
+  looks right at phone width, Settings shows no theme picker, and a
+  click-through from the hub into a page.
 
 ### Slice 3 — Entry and hub shell
 
@@ -307,7 +352,7 @@ duplicating the code.
 ## Parity sheet
 
 The canonical sheet is `parity-sheet.md` (Slice 0, produced by Claude
-2026-12-09): 51 pages and 57 scripts, one row each, with the data read and
+2026-12-09): 51 pages and 56 scripts, one row each, with the data read and
 written, the API endpoints called, the check method (round-trip / fixture /
 two devices), and a tick box. Guesses are marked "(assumed)" or "verify in
 code". Tick a row only when the new version behaves the same as the old one
@@ -320,11 +365,14 @@ Flags from the sheet — read the old code hardest here:
   `widgets` and `our-word` need the most reading from the old code — their
   stores and endpoints are unknown or guessed.
 
-Reconciliation note: a fresh inventory of this worktree counts 52 pages and
-56 scripts, one page more and one script fewer than the sheet's 51 and 57.
-The next run should reconcile the two counts (likely a page or script the
-sheet missed, or one it counted that is not a real page/script) and fold the
-result into `parity-sheet.md` — the sheet stays the single canonical list.
+Reconciliation note (settled 2026-12-10, Slice 2): the worktree has 52
+root HTML files and 56 scripts. The sheet's 51 page rows are all real pages;
+the 52nd file is `googledb8f094e7c8fd3fa.html`, the Google Search Console
+verification file — not a page, deliberately excluded from the sheet. The
+sheet's script rows are 56, not 57 as REBUILD.md said earlier — the sets
+match disk exactly. Slice 2 dropped two scripts (`reactions.js`,
+`playful.js`), so 54 scripts are live; the sheet marks both rows as
+deliberately dropped. The sheet stays the single canonical list.
 
 ## Open questions (settle in Slice 0, or as the slice that needs them arrives)
 
@@ -400,3 +448,13 @@ result into `parity-sheet.md` — the sheet stays the single canonical list.
   `f4ce641` (version bumps, CSS verification, foundation tests). Next run:
   Slice 2 (foundation components + single stylesheet) or the parent's
   visual check first.
+- 2026-12-10 ~00:40 AWST: Slice 2 **done** — reaction line removed, single
+  stylesheet, settings + hub cleanup, cache v39, full suite **647 pass,
+  0 fail** (9 new component tests). Commits on `rebuild/site-v2`: `6d5d0e2`
+  (reaction-line removal + stylesheet migration + settings cleanup),
+  plus test-fix and stickers-overlay commits. Preview verified by curl:
+  root 200, `site-bundle.css?v=3` serves the new bundle (no
+  `couple-reactions` / `shared-presence` rules), `sw.js` serves cache
+  `charlotte-v39`, `presence.js?v=3` serves the music-only rewrite.
+  Next run: Slice 3 (entry and hub shell) or the parent's visual check
+  first (hub at phone width, Settings, click-through).
