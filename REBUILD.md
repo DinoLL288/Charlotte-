@@ -73,7 +73,7 @@ duplicating the code.
 | 0 | Contract freeze | in progress — parity sheet below; endpoint→store map open |
 | 1 | Foundation core | **done 2026-12-09** — see progress log |
 | 2 | Foundation components + single stylesheet | **done 2026-12-10** — see progress log |
-| 3 | Entry and hub shell | pending |
+| 3 | Entry and hub shell | **done 2026-12-10** — see progress log |
 | 4 | Notes, letters and words | pending |
 | 5 | Lists and ideas | pending |
 | 6 | Time, calendar and countdowns | pending |
@@ -235,6 +235,73 @@ duplicating the code.
   edits persist to profiles unchanged. The hub renders the single layout with
   working navigation to every page. Not-yet-built pages link to the old
   versions. Offline page and install flow work.
+- **Done 2026-12-10.** Claude's rewrites applied (see
+  `~/workspace/goals/charlotte-site-fixes/hidden_files/claude-slice-3-rewrites/`).
+  Full suite **663 pass, 0 fail** (baseline 647 + 16 new in
+  `tests/slice-3.test.mjs`). Preview verified by curl (see progress log).
+  What changed, file by file:
+  - Pages rebuilt: `index.html` (one calm layout; doors hero/main and the
+    eu.org banner gone; inline `<style>`/`<script>` removed; skeleton bars
+    class-based), `login.html` + new `login.js` (form submit, `safeNext`
+    rejects absolute, protocol-relative, backslash and control-character
+    redirects), `profile.html` + new `settings.js` (preferences,
+    notifications, avatar, shared accounts with `syncAccountsFromDom`,
+    YouTube client ID, logout; sign-in redirect now in settings.js),
+    `about.html` / `privacy.html` / `terms.html` (wording identical, one
+    shared `.page-legal` block, one theme colour `#0d2c44`), `offline.html`
+    (retry is a plain link, no JavaScript).
+  - Scripts rebuilt: `hub-pins.js` (duplicate pin-key guard — a second row
+    sharing a key is skipped; helpers otherwise unchanged),
+    `last-known.js` (reformat only — logic identical to the old file),
+    `together.js` (cells built once, only text updated, no innerHTML, no
+    count-up), `site-reminders.js` (banner styles moved to the bundle, 900px
+    breakpoint, failed preferences request ignored, notification in
+    try/catch). New `hub-shell.js` (quiet-days banner from `/api/apart`,
+    prefetch dedupe, hero pause on tab hide).
+  - CSS: both appendices live in `site-polish.css` (the bundle's documented
+    build is the four-source concatenation; the bundle was regenerated with
+    that recipe, verified byte-identical before and after). Two gaps Claude
+    left were filled: `.back-link` (absolute, top 16px, left 16px, z-index 2,
+    as the old `.top-bar` did) and `.file-label` (button-like, centred);
+    the unused `.top-bar` rule was dropped. The pre-existing
+    `html body #special-date-reminder` overrides in site-polish.css still
+    win on `bottom`/border/background (higher specificity), so below 520px
+    the banner sits at 68px as before, 72px at 521–900px.
+  - Bundle propagation: `site-reminders.js` no longer injects its own
+    `<style>`, so its banner styles live only in bundle v5 — all 47 pages
+    that load the bundle were bumped to `?v=5` (Slice 2 precedent), not just
+    the slice pages, since `avatar.js` injects site-reminders on every page
+    that loads it.
+  - Fidget-ball fix: the balls toggle moved from `right:18px` to
+    `right:78px` (bottom stays 18px) so it clears the music button.
+  - Versions: bundle v5, hub-shell/login/settings v1, together v2,
+    last-known v3, hub-pins v4, site-reminders v1 (first versioned),
+    avatar v6, site-shell v16, cache v40. `games.html` also moved to
+    last-known v3. Prototypes bumped to avatar v6 (the suite's
+    version-agreement test scans them).
+  - Parity rows ticked (verification method noted on each row): about,
+    privacy, terms (visible text identical), together (stubbed-DOM run
+    against the real start instant), last-known (logic-identical code),
+    hub-pins (helpers unchanged, unit tests pass). New script rows added
+    for hub-shell, login, settings. Not ticked — need a browser or live
+    round-trip: index, login, profile, offline, site-reminders.
+  - Corrections to Claude's notes found while applying: `hub-pins.js` and
+    `last-known.js` are reformats (last-known logic-identical); the
+    duplicate-key guard really is new. The offline page keeps its
+    pre-existing `stickers-overlay.js` script tag (it was in the old page
+    too, not added by this slice).
+  Browser check 2026-12-10 (preview, by curl): root 200, new hub serves
+  hub-shell ?v=1 / together ?v=2 / last-known ?v=3 / hub-pins ?v=4 /
+  avatar ?v=6 / bundle ?v=5, no doors/eu.org markup, quiet banner present
+  and hidden; bundle ?v=5 carries `.page-hub`, `.back-link`, `.file-label`;
+  `sw.js` serves `charlotte-v40`; `login.js?v=1` and `settings.js?v=1`
+  return 200; all slice pages 200 on bundle ?v=5; site-shell ?v=16 serves
+  `right: '78px'`.
+  Still outstanding: phone-width check (~390px) — hub at phone width,
+  login flow (both partners, wrong password, session persist, `?next=`
+  redirect), settings page visual + a profile edit round-trip, hub
+  click-through, quiet-days banner with a live entry, pins persist across
+  reload. Needs a browser check or Luke's phone.
 
 ### Slice 4 — Notes, letters and words
 
@@ -384,13 +451,14 @@ Flags from the sheet — read the old code hardest here:
   stores and endpoints are unknown or guessed.
 
 Reconciliation note (settled 2026-12-10, Slice 2): the worktree has 52
-root HTML files and 56 scripts. The sheet's 51 page rows are all real pages;
+root HTML files and 59 scripts. The sheet's 51 page rows are all real pages;
 the 52nd file is `googledb8f094e7c8fd3fa.html`, the Google Search Console
 verification file — not a page, deliberately excluded from the sheet. The
-sheet's script rows are 56, not 57 as REBUILD.md said earlier — the sets
+sheet's script rows are 59, not 57 as REBUILD.md said earlier — the sets
 match disk exactly. Slice 2 dropped two scripts (`reactions.js`,
-`playful.js`), so 54 scripts are live; the sheet marks both rows as
-deliberately dropped. The sheet stays the single canonical list.
+`playful.js`), so 57 scripts are live; the sheet marks both rows as
+deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
+`login.js`, `settings.js`). The sheet stays the single canonical list.
 
 ## Open questions (settle in Slice 0, or as the slice that needs them arrives)
 
@@ -476,3 +544,15 @@ deliberately dropped. The sheet stays the single canonical list.
   `charlotte-v39`, `presence.js?v=3` serves the music-only rewrite.
   Next run: Slice 3 (entry and hub shell) or the parent's visual check
   first (hub at phone width, Settings, click-through).
+- 2026-12-10 ~03:55 AWST: Slice 3 **done** — entry + hub shell rebuilt
+  from Claude's rewrites, full suite **663 pass, 0 fail** (16 new Slice 3
+  tests). Commits on `rebuild/site-v2`: `0d19385` (rewrites applied +
+  CSS into site-polish.css + regenerated bundle), `ef0c270` (version
+  bumps + fidget-ball fix), `6587da3` (tests), `6e5ed7f` (parity sheet).
+  Preview verified by curl: root 200 with the new hub (hub-shell ?v=1,
+  together ?v=2, last-known ?v=3, hub-pins ?v=4, avatar ?v=6, bundle
+  ?v=5), `sw.js` serves cache `charlotte-v40`, `login.js?v=1` and
+  `settings.js?v=1` return 200, all slice pages 200 on bundle ?v=5.
+  Next run: Slice 4 (notes, letters and words) or the parent's browser
+  check first (hub at phone width, login flow, settings page,
+  click-through).
