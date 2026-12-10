@@ -17,6 +17,7 @@
     }
   </script>
   <style>
+    /* ---------- Page base ---------- */
     :root { --sky: #a4deff; --deep-blue: #245b85; }
     * { box-sizing: border-box; }
     body {
@@ -39,6 +40,7 @@
     h1 { margin: 0; color: #fff; font-size: clamp(2rem, 6vw, 3.6rem); text-shadow: 0 3px 14px #428ec080; }
     .subtitle { margin: 0; color: #fff; font-size: clamp(1rem, 3vw, 1.2rem); text-shadow: 0 2px 8px #428ec080; }
     .top-bar { position: fixed; top: 16px; left: 16px; z-index: 5; }
+    .top-bar-right { left: auto; right: 80px; }
     .button {
       border: 0;
       border-radius: 999px;
@@ -51,6 +53,7 @@
       box-shadow: 0 7px 20px #347eac35;
       cursor: pointer;
     }
+    /* ---------- Header, countdown and now-line ---------- */
     .calendar-header {
       display: flex;
       align-items: center;
@@ -79,6 +82,7 @@
       text-align: center;
     }
     .countdown-banner .countdown-when { color: #5c7c93; font-weight: 400; }
+    /* ---------- Month grid ---------- */
     .calendar-grid {
       width: min(980px, 94vw);
       display: grid;
@@ -135,6 +139,7 @@
       font-weight: 700;
       cursor: pointer;
     }
+    /* ---------- Events ---------- */
     .event {
       background: #e8f6ff;
       border-radius: 10px;
@@ -182,6 +187,7 @@
     .event.soon .event-badge { background: #dff0ff; color: #2873a6; }
     .event.done { opacity: 0.6; }
     .event.done .event-badge { background: #eef2f5; color: #7d8a94; }
+    /* ---------- Event modal ---------- */
     .modal {
       position: fixed;
       inset: 0;
@@ -202,6 +208,7 @@
       flex-direction: column;
       gap: 12px;
     }
+    .modal-title { margin: 0; color: #2873a6; }
     .modal-card input, .modal-card select, .modal-card textarea {
       width: 100%;
       border-radius: 10px;
@@ -285,6 +292,7 @@
       line-height: 1.35;
     }
     .modal-hint.visible { display: block; }
+    /* ---------- Tool cards (sync, calls, roster) ---------- */
     .calendar-tools {
       width: min(980px, 94vw);
       display: grid;
@@ -292,11 +300,14 @@
       gap: 14px;
     }
     .tool-card { background: #ffffffed; border-radius: 20px; padding: 18px; box-shadow: 0 10px 24px #347eac25; }
+    .tools-below { margin-top: 14px; }
     .tool-card h2 { margin: 0 0 8px; font-size: 1.15rem; color: #245b85; }
     .tool-card p { margin: 0 0 12px; font-size: .88rem; line-height: 1.5; }
     .tool-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .tool-actions-spaced { margin-top: 10px; }
     .tool-actions .button { padding: 9px 13px; font-size: .85rem; }
     .feed-link { display:none; width:100%; margin-top:10px; padding:9px; border:1px solid #b9dcf5; border-radius:10px; overflow-wrap:anywhere; font-size:.78rem; }
+    .feed-status { margin: 8px 0 0; }
     .feed-link.visible { display:block; }
     .call-fields { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
     .call-fields label { display:flex; flex-direction:column; gap:4px; font-size:.76rem; font-weight:700; }
@@ -327,6 +338,7 @@
     }
     .day.drag-over { background:rgba(40,115,166,.12); outline:2px dashed #2873a6; }
     .event.call-event { background:#fff0f4; color:#8a4561; }
+    /* ---------- Narrow screens ---------- */
     @media(max-width:700px) { .calendar-tools { grid-template-columns:1fr; } }
   </style>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
@@ -336,7 +348,7 @@
   <div class="top-bar">
     <a class="button" href="index.html">← Back to hub</a>
   </div>
-  <div class="top-bar" style="left:auto; right:80px;">
+  <div class="top-bar top-bar-right">
     <a class="button" href="tiktok.html">🎵 TikTok plans</a>
   </div>
   <main class="screen">
@@ -364,7 +376,7 @@
           <button class="button" id="rotateFeed" type="button">Make a new private link</button>
         </div>
         <code class="feed-link" id="feedLink"></code>
-        <p id="feedStatus" role="status" style="margin:8px 0 0;"></p>
+        <p class="feed-status" id="feedStatus" role="status"></p>
       </div>
       <div class="tool-card">
         <h2>Log a WhatsApp call</h2>
@@ -375,12 +387,12 @@
           <label>Type<select id="callType"><option value="voice">Voice call</option><option value="video">Video call</option></select></label>
           <label>Minutes<input id="callDuration" type="number" min="1" max="1440" placeholder="Optional"></label>
         </div>
-        <div class="tool-actions" style="margin-top:10px;"><button class="button" id="saveCall" type="button">Save call</button></div>
+        <div class="tool-actions tool-actions-spaced"><button class="button" id="saveCall" type="button">Save call</button></div>
         <div class="call-history" id="callHistory" aria-label="Recent WhatsApp calls"></div>
       </div>
     </section>
     </details>
-    <section class="calendar-tools" style="margin-top:14px;">
+    <section class="calendar-tools tools-below">
       <div class="tool-card">
         <h2>Add shifts from a screenshot</h2>
         <p>Pick a photo of a roster (like the McDonald’s myJob roster). It’s read on this device only — it’s never uploaded or saved. Check the shifts it finds, then add them to our calendar as your job shifts.</p>
@@ -390,7 +402,7 @@
         </div>
         <p class="roster-status" id="rosterStatus" role="status"></p>
         <div class="roster-preview" id="rosterPreview" hidden></div>
-        <div class="tool-actions" style="margin-top:10px;">
+        <div class="tool-actions tool-actions-spaced">
           <button class="button" id="saveRosterShifts" type="button" hidden>Add to calendar</button>
         </div>
       </div>
@@ -399,7 +411,7 @@
 
   <div class="modal" id="eventModal">
     <div class="modal-card">
-      <h3 style="margin:0; color:#2873a6;" id="eventModalTitle">Add event</h3>
+      <h3 class="modal-title" id="eventModalTitle">Add event</h3>
       <div class="modal-date" id="eventDateLabel"></div>
       <div class="modal-hint" id="eventHint"></div>
       <div class="title-row">

@@ -1,34 +1,53 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="assets/js/site-shell-guard.js"></script>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Milestones · Our big numbers</title>
-  <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
   <link rel="manifest" href="/site.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0d2c44">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Charlotte">
+  <script src="assets/js/site-shell-guard.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Milestones · Our big numbers</title>
+  <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <style>
-    .hero{padding:78px 20px 66px;text-align:center;color:#fff;background:linear-gradient(160deg,#0d2c44,#2a78a8)}.hero .eyebrow{color:var(--gold-soft)}.hero h1{margin:10px 0;font-size:clamp(2.2rem,7vw,3.5rem);font-weight:400}.hero p:last-child{max-width:54ch;margin:0 auto;color:#e6f3fc;line-height:1.6}.top-bar{position:absolute;top:16px;left:16px;z-index:2}.shell{width:min(920px,100%);margin:-30px auto 60px;padding:0 18px;position:relative}
-    .big-card{padding:26px 22px;border-radius:18px;background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.9);text-align:center;box-shadow:0 8px 24px rgba(29,90,128,.1);margin-bottom:14px}
-    .big-card .num{font-family:var(--font-display);font-size:clamp(3rem,12vw,4.5rem);line-height:1;color:#123a58}
-    .big-card .label{font-size:.85rem;color:#5c7c93;margin-top:6px}
-    .big-card .since{font-size:.78rem;color:#8a6d2b;margin-top:4px;font-weight:700}
-    .next-card{padding:20px;border-radius:18px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(29,90,128,.1);margin-bottom:24px;text-align:center}
-    .next-card h3{margin:0 0 6px;font-family:var(--font-display);color:#123a58;font-size:1.15rem}
-    .next-card .when{color:#4a7291;font-size:.9rem}
-    .next-card .when strong{color:#8a6d2b}
-    .progress{margin:14px auto 0;max-width:420px;height:8px;border-radius:4px;background:#e4edf2;overflow:hidden}
-    .progress div{height:100%;border-radius:4px;background:linear-gradient(90deg,#4e99ba,#c9a24a);transition:width .5s}
-    .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px}
-    .stat-card{padding:20px;border-radius:18px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);text-align:center;box-shadow:0 8px 24px rgba(29,90,128,.1)}
-    .stat-card .icon{font-size:1.8rem;margin-bottom:6px}
-    .stat-card .num{font-family:var(--font-display);font-size:2.2rem;color:#123a58}
-    .stat-card .label{font-size:.78rem;color:#5c7c93;margin-top:4px}
-    .note{text-align:center;color:#7b91a0;font-size:.8rem;line-height:1.6;padding:0 12px}
-    .loading{text-align:center;padding:40px;color:#5c7c93}
-    @media(max-width:600px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
-    @media(max-width:400px){.stats-grid{grid-template-columns:1fr}}
+    /* ---------- Hero and shell ---------- */
+    .hero { padding: 78px 20px 66px; text-align: center; color: #fff; background: linear-gradient(160deg, #0d2c44, #2a78a8); }
+    .hero .eyebrow { color: var(--gold-soft); }
+    .hero h1 { margin: 10px 0; font-size: clamp(2.2rem, 7vw, 3.5rem); font-weight: 400; }
+    .hero p:last-child { max-width: 54ch; margin: 0 auto; color: #e6f3fc; line-height: 1.6; }
+    .top-bar { position: absolute; top: 16px; left: 16px; z-index: 2; }
+    .shell { width: min(920px, 100%); margin: -30px auto 60px; padding: 0 18px; position: relative; }
+
+    /* ---------- Big days-together card ---------- */
+    .big-card { padding: 26px 22px; border-radius: 18px; background: rgba(255, 255, 255, .85); border: 1px solid rgba(255, 255, 255, .9); text-align: center; box-shadow: 0 8px 24px rgba(29, 90, 128, .1); margin-bottom: 14px; }
+    .big-card .num { font-family: var(--font-display); font-size: clamp(3rem, 12vw, 4.5rem); line-height: 1; color: #123a58; }
+    .big-card .label { font-size: .85rem; color: #5c7c93; margin-top: 6px; }
+    .big-card .since { font-size: .78rem; color: #8a6d2b; margin-top: 4px; font-weight: 700; }
+
+    /* ---------- Next milestone ---------- */
+    .next-card { padding: 20px; border-radius: 18px; background: rgba(255, 255, 255, .78); border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 8px 24px rgba(29, 90, 128, .1); margin-bottom: 24px; text-align: center; }
+    .next-card h3 { margin: 0 0 6px; font-family: var(--font-display); color: #123a58; font-size: 1.15rem; }
+    .next-card .when { color: #4a7291; font-size: .9rem; }
+    .next-card .when strong { color: #8a6d2b; }
+    .progress { margin: 14px auto 0; max-width: 420px; height: 8px; border-radius: 4px; background: #e4edf2; overflow: hidden; }
+    .progress div { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #4e99ba, #c9a24a); transition: width .5s; }
+
+    /* ---------- Stat cards ---------- */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+    .stat-card { padding: 20px; border-radius: 18px; background: rgba(255, 255, 255, .78); border: 1px solid rgba(255, 255, 255, .9); text-align: center; box-shadow: 0 8px 24px rgba(29, 90, 128, .1); }
+    .stat-card .icon { font-size: 1.8rem; margin-bottom: 6px; }
+    .stat-card .num { font-family: var(--font-display); font-size: 2.2rem; color: #123a58; }
+    .stat-card .label { font-size: .78rem; color: #5c7c93; margin-top: 4px; }
+
+    /* ---------- Footnote and loading ---------- */
+    .note { text-align: center; color: #7b91a0; font-size: .8rem; line-height: 1.6; padding: 0 12px; }
+    .loading { text-align: center; padding: 40px; color: #5c7c93; }
+
+    @media (max-width: 600px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 400px) { .stats-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
