@@ -74,7 +74,7 @@ duplicating the code.
 | 1 | Foundation core | **done 2026-12-09** — see progress log |
 | 2 | Foundation components + single stylesheet | **done 2026-12-10** — see progress log |
 | 3 | Entry and hub shell | **done 2026-12-10** — see progress log |
-| 4 | Notes, letters and words | **scripts done 2026-12-10; 4 of 8 pages done** (journal, our-word, secrets, original-heart) |
+| 4 | Notes, letters and words | **scripts done 2026-12-10; 8 of 8 pages done** (journal, our-word, secrets, original-heart, open-when, rules, messages, love) — "done when" checks still outstanding |
 | 5 | Lists and ideas | pending |
 | 6 | Time, calendar and countdowns | pending |
 | 7 | Mood, plant and care | pending |
@@ -348,10 +348,32 @@ duplicating the code.
     (45px 12px) was restored as a `#photoFallback` CSS rule while
     applying. Standalone keepsake page — no shell guard or bundle CSS,
     by design.
-  Still outstanding: the other four pages (open-when, rules, messages,
-  love); round-trip checks (new entries visible in the old build);
-  kiss-permission flow both ways; browser checks of the reworked
+  Still outstanding: round-trip checks (new entries visible in the old
+  build); kiss-permission flow both ways; browser checks of the reworked
   scripts on the pages.
+- **Pages done 2026-12-10 (8 of 8).** Claude reworked the remaining four
+  pages in a fresh chat (same hidden_files folder), applied; full suite
+  **684 pass, 0 fail** (679 + 5 new page-wiring tests in
+  `tests/slice-4.test.mjs`). Visible text verified identical on all four
+  pages; element IDs identical; API payloads intact. What changed, file
+  by file:
+  - `open-when.html`: `var`/function expressions became `const`/`let`/
+    arrow functions; the never-read `editing` flag is gone; a `$()` helper
+    and a `renderAll()` helper replace the repeated lookups and the
+    grid-plus-count render pairs. Same `/api/open-when` calls and edit
+    payload.
+  - `rules.html`: CSS grouped by area with the short rules on one line;
+    stray blank lines gone. All markup unchanged.
+  - `messages.html`: the two `<style>` blocks merged into one and the
+    shared input styling combined; a `postNotes()` helper replaces the
+    five repeated `fetch('/api/notes')` calls, same payloads; the note
+    heading markup is built once for both the view and edit states.
+  - `love.html`: CSS grouped by area; quote style in the script made
+    consistent; element lookups gathered at the top. Behaviour untouched;
+    still loads untagged `together.js`.
+  Still outstanding (slice not fully done): round-trip checks, open-when
+  lock/unlock behaviour, kiss-permission flow both ways, browser checks
+  of the reworked pages.
   What changed, file by file:
   - `open-when-letters.js` (?v=1, was an unversioned import): reformat only.
     Letter texts verified byte-identical to the originals and to
@@ -645,3 +667,18 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   original-heart `photo.complete`); `sw.js` serves cache `charlotte-v42`.
   Next run: the other four Slice 4 pages (open-when, rules, messages,
   love) + round-trip and kiss-permission checks, or Slice 5.
+- 2026-12-10 ~09:00 AWST: Slice 4 **pages done, 8 of 8** — Claude rewrites
+  of open-when, rules, messages, love applied, full suite **684 pass, 0
+  fail** (679 + 5 new page-wiring tests in `tests/slice-4.test.mjs`).
+  Commit on `rebuild/site-v2`: `2f46366` (rewrites + tests), plus the
+  REBUILD.md update. Visible text and element IDs verified identical on
+  all four pages; API payloads intact (open-when edit, notes
+  delete/edit/lock/unlock/add, love gallery fetch); show/hide starting
+  states pinned by tests. Preview verified by curl: root 200, all four
+  pages 200 via clean URLs with one new-code marker each (open-when
+  `renderAll`, rules `/* Panels */`, messages `postNotes`, love
+  `The photo reel`); `sw.js` serves cache `charlotte-v42`. The slice is
+  still not fully done: round-trip checks (new entries visible in the
+  old build), open-when lock/unlock behaviour, kiss-permission flow both
+  ways, and browser checks of the reworked pages remain outstanding.
+  Next run: those Slice 4 "done when" checks, or Slice 5.
