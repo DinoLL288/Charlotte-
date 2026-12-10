@@ -15,6 +15,7 @@
       window.location.href = 'login.html';
     }
   </script>
+  <link rel="preconnect" href="https://ui-avatars.com" crossorigin>
   <style>
     :root { --sky: #a4deff; --deep-blue: #245b85; }
     * { box-sizing: border-box; }
@@ -25,6 +26,8 @@
       background: linear-gradient(145deg, #c8edff, var(--sky) 55%, #8ccfff);
       color: var(--deep-blue);
     }
+
+    /* Page header */
     .screen {
       width: min(900px, 100%);
       min-height: 100vh;
@@ -38,29 +41,9 @@
     }
     h1 { margin: 0; color: #fff; font-size: clamp(2rem, 6vw, 3.6rem); text-shadow: 0 3px 14px #428ec080; }
     .subtitle { margin: 0; color: #fff; font-size: clamp(1rem, 3vw, 1.2rem); text-shadow: 0 2px 8px #428ec080; }
-    .composer {
-      width: min(720px, 92vw);
-      background: #ffffffee;
-      border-radius: 18px;
-      box-shadow: 0 12px 30px #347eac30;
-      padding: clamp(16px, 4vw, 24px);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      text-align: left;
-    }
-    .composer input, .composer textarea, .composer select {
-      width: 100%;
-      border-radius: 12px;
-      border: 1px solid #b9dcf5;
-      padding: 12px 14px;
-      font-family: inherit;
-      font-size: 1rem;
-    }
-    .composer select { background: #fff; color: var(--deep-blue); }
-    .composer textarea { min-height: 120px; resize: vertical; }
-    .composer-label { font-weight: 700; color: #2873a6; font-size: 0.95rem; }
-    .composer-hint { margin: -4px 0 0; color: #3b7db3; font-size: 0.85rem; }
+    .top-bar { position: fixed; top: 16px; left: 16px; z-index: 5; }
+
+    /* Buttons */
     .button {
       align-self: flex-start;
       border: 0;
@@ -74,12 +57,35 @@
       box-shadow: 0 7px 20px #347eac35;
       cursor: pointer;
     }
-    .notes {
+
+    /* Composer */
+    .composer {
       width: min(720px, 92vw);
+      background: #ffffffee;
+      border-radius: 18px;
+      box-shadow: 0 12px 30px #347eac30;
+      padding: clamp(16px, 4vw, 24px);
       display: flex;
       flex-direction: column;
       gap: 12px;
+      text-align: left;
     }
+    .composer input, .composer textarea, .composer select,
+    .edit-form input, .edit-form textarea {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid #b9dcf5;
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 1rem;
+    }
+    .composer select { background: #fff; color: var(--deep-blue); }
+    .composer textarea { min-height: 120px; resize: vertical; }
+    .composer-label { font-weight: 700; color: #2873a6; font-size: 0.95rem; }
+    .composer-hint { margin: -4px 0 0; color: #3b7db3; font-size: 0.85rem; }
+
+    /* Notes */
+    .notes { width: min(720px, 92vw); display: flex; flex-direction: column; gap: 12px; }
     .note {
       background: #ffffffee;
       border-radius: 16px;
@@ -90,56 +96,29 @@
       flex-direction: column;
       gap: 8px;
     }
-    .note-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-    }
+    .note-card, .note, .moment { content-visibility: auto; contain-intrinsic-size: 0 80px; }
+    .note-header { display: flex; justify-content: space-between; align-items: baseline; }
     .note-title { font-weight: 800; color: #2873a6; font-size: 1.1rem; }
-    .note-meta {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      color: #3b7db3;
-      font-size: 0.9rem;
-    }
+    .note-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #3b7db3; font-size: 0.9rem; }
     .note-lock { color: #2873a6; font-weight: 700; }
-    .note-avatar {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      object-fit: cover;
-      background: #e8f6ff;
-      box-shadow: 0 3px 10px #347eac30;
-      flex: none;
-    }
+    .note-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #e8f6ff; box-shadow: 0 3px 10px #347eac30; flex: none; }
     .note-date { color: #3b7db3; font-size: 0.9rem; }
     .note-body { margin: 0; line-height: 1.7; white-space: pre-wrap; }
     .note-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
     .note-action { padding: 8px 16px; font-size: 0.9rem; }
+
+    /* Editing */
     .edit-form { display: flex; flex-direction: column; gap: 10px; }
-    .edit-form input, .edit-form textarea {
-      width: 100%;
-      border-radius: 12px;
-      border: 1px solid #b9dcf5;
-      padding: 12px 14px;
-      font-family: inherit;
-      font-size: 1rem;
-    }
     .edit-form textarea { min-height: 100px; resize: vertical; }
     .edit-actions { display: flex; gap: 8px; }
-    .top-bar { position: fixed; top: 16px; left: 16px; z-index: 5; }
   </style>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
-  <style>.note-card,.note,.moment{content-visibility:auto;contain-intrinsic-size:0 80px}</style>
-  <link rel="preconnect" href="https://ui-avatars.com" crossorigin>
-  
 </head>
 <body>
   <div class="top-bar">
     <a class="button" href="index.html">← Back to hub</a>
   </div>
+
   <main class="screen">
     <h1>Notes</h1>
     <p class="subtitle">Our messages</p>
@@ -163,19 +142,47 @@
     const noteAuthor = document.getElementById('noteAuthor');
     const addNote = document.getElementById('addNote');
     const notesList = document.getElementById('notesList');
+    const currentUser = localStorage.getItem('charlotte-user') || 'Unknown';
+    const profilePics = {};
     let notes = [];
     let currentSha = null;
     let editingNote = null;
-    const currentUser = localStorage.getItem('charlotte-user') || 'Unknown';
-    const profilePics = {};
 
     if ([...noteAuthor.options].some(option => option.value === currentUser)) {
       noteAuthor.value = currentUser;
     }
 
+    /* ---------- Helpers ---------- */
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function escapeAttr(text) {
+      return String(text == null ? '' : text)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
     function fallbackAvatar(user) {
       return 'https://ui-avatars.com/api/?name=' + encodeURIComponent(user || 'Unknown') + '&background=e8f6ff&color=2873a6&size=64';
     }
+
+    async function postNotes(payload) {
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      return { res, json };
+    }
+
+    /* ---------- Profile pictures ---------- */
 
     async function loadProfilePics(users) {
       await Promise.all([...new Set(users)].map(async user => {
@@ -203,6 +210,8 @@
       }));
     }
 
+    /* ---------- Who can do what ---------- */
+
     function isUnknownAuthor(note) {
       return !note.author || note.author === 'Unknown';
     }
@@ -225,6 +234,8 @@
       return Boolean(note.id) && Boolean(note.locked) && note.lockedBy === currentUser;
     }
 
+    /* ---------- Rendering ---------- */
+
     function render() {
       notesList.innerHTML = '';
       notes.slice().reverse().forEach(note => {
@@ -239,15 +250,16 @@
             ${note.locked ? `<span class="note-lock">🔒 ${note.lockedBy === currentUser ? 'Protected by me' : 'Protected by ' + escapeHtml(note.lockedBy || 'the other person')}</span>` : ''}
           </div>
         `;
+        const heading = `
+          <div>
+            <div class="note-title">${escapeHtml(note.title || 'Untitled')}</div>
+            ${meta}
+          </div>
+        `;
 
         if (editingNote === note) {
           el.innerHTML = `
-            <div class="note-header">
-              <div>
-                <div class="note-title">${escapeHtml(note.title || 'Untitled')}</div>
-                ${meta}
-              </div>
-            </div>
+            <div class="note-header">${heading}</div>
             <div class="edit-form">
               <input class="edit-title" maxlength="120" value="${escapeAttr(note.title || '')}" placeholder="Title">
               <textarea class="edit-body" maxlength="5000" placeholder="Write a note...">${escapeHtml(note.body || '')}</textarea>
@@ -268,10 +280,7 @@
 
         el.innerHTML = `
           <div class="note-header">
-            <div>
-              <div class="note-title">${escapeHtml(note.title || 'Untitled')}</div>
-              ${meta}
-            </div>
+            ${heading}
             <div class="note-actions">
               ${canEdit(note) ? '<button class="button note-action edit-note" type="button">Edit</button>' : ''}
               ${canDelete(note) ? '<button class="button note-action delete-note" type="button">Delete</button>' : ''}
@@ -281,42 +290,22 @@
           </div>
           <p class="note-body">${escapeHtml(note.body)}</p>
         `;
-        const editButton = el.querySelector('.edit-note');
-        if (editButton) {
-          editButton.addEventListener('click', () => {
-            editingNote = note;
-            render();
-          });
-        }
-        const deleteButton = el.querySelector('.delete-note');
-        if (deleteButton) {
-          deleteButton.addEventListener('click', () => deleteNote(note));
-        }
-        const protectButton = el.querySelector('.protect-note');
-        if (protectButton) {
-          protectButton.addEventListener('click', () => setLock(note, true));
-        }
-        const unlockButton = el.querySelector('.unlock-note');
-        if (unlockButton) {
-          unlockButton.addEventListener('click', () => setLock(note, false));
-        }
+        const on = (selector, handler) => {
+          const button = el.querySelector(selector);
+          if (button) button.addEventListener('click', handler);
+        };
+        on('.edit-note', () => {
+          editingNote = note;
+          render();
+        });
+        on('.delete-note', () => deleteNote(note));
+        on('.protect-note', () => setLock(note, true));
+        on('.unlock-note', () => setLock(note, false));
         notesList.appendChild(el);
       });
     }
 
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    }
-
-    function escapeAttr(text) {
-      return String(text == null ? '' : text)
-        .replace(/&/g, '&amp;')
-        .replace(/"/g, '&quot;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-    }
+    /* ---------- Loading and saving ---------- */
 
     async function loadNotes() {
       try {
@@ -336,12 +325,7 @@
     async function deleteNote(note) {
       if (!await siteDialog.confirm('Delete this note?')) return;
       try {
-        const res = await fetch('/api/notes', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: 'delete', id: note.id, note, currentUser, sha: currentSha })
-        });
-        const json = await res.json();
+        const { res, json } = await postNotes({ action: 'delete', id: note.id, note, currentUser, sha: currentSha });
         if (!res.ok) throw new Error(json.error || 'Failed to delete');
         currentSha = json.sha || currentSha;
         const index = notes.indexOf(note);
@@ -364,12 +348,7 @@
       const saveButton = el.querySelector('.save-edit');
       saveButton.disabled = true;
       try {
-        const res = await fetch('/api/notes', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: 'edit', id: note.id, note: { title, body }, currentUser, sha: currentSha })
-        });
-        const json = await res.json();
+        const { res, json } = await postNotes({ action: 'edit', id: note.id, note: { title, body }, currentUser, sha: currentSha });
         if (!res.ok) throw new Error(json.error || 'Failed to save');
         currentSha = json.sha || currentSha;
         note.title = title;
@@ -390,14 +369,8 @@
       if (!await siteDialog.confirm(message)) return;
 
       try {
-        const res = await fetch('/api/notes', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: lock ? 'lock' : 'unlock', id: note.id, currentUser, sha: currentSha })
-        });
-        const json = await res.json();
+        const { res, json } = await postNotes({ action: lock ? 'lock' : 'unlock', id: note.id, currentUser, sha: currentSha });
         if (!res.ok) throw new Error(json.error || 'Failed to update');
-
         currentSha = json.sha || currentSha;
         const updated = json.note || {};
         if (updated.locked) {
@@ -428,12 +401,7 @@
       };
       addNote.disabled = true;
       try {
-        const res = await fetch('/api/notes', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ note, sha: currentSha })
-        });
-        const json = await res.json();
+        const { res, json } = await postNotes({ note, sha: currentSha });
         if (!res.ok) throw new Error(json.error || 'Failed to save');
         currentSha = json.sha || currentSha;
         await loadProfilePics([note.author]);
@@ -453,6 +421,6 @@
   </script>
   <script src="assets/js/avatar.js?v=6"></script>
   <script defer src="assets/js/dialog.js?v=2"></script>
-<script defer src="assets/js/stickers-overlay.js?v=4"></script>
+  <script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
 </html>

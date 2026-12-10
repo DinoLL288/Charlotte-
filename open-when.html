@@ -15,15 +15,22 @@
   <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
   <style>
     body { margin: 0; min-height: 100vh; font-family: var(--font-body); background: linear-gradient(160deg, #eaf7ff, #c3e6fb 42%, #8ecbeb 100%); color: #10344f; }
+
+    /* Top bar and buttons */
     .top-bar { position: fixed; top: 12px; left: 12px; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; }
     .button { padding: 8px 14px; border-radius: 999px; background: #123a58; color: #fff; text-decoration: none; font-weight: 700; font-size: .85rem; border: 0; cursor: pointer; }
     .button.secondary { background: rgba(255,255,255,.85); color: #123a58; }
+
+    /* Hero */
     .hero { padding: 78px 20px 30px; text-align: center; color: #fff; background: linear-gradient(160deg, #0d2c44, #2a78a8); }
     .hero .eyebrow { color: #ecd7a0; font-size: 1rem; font-family: var(--font-display); font-style: italic; }
     .hero h1 { margin: 10px 0 8px; font-size: clamp(2rem, 7vw, 3.2rem); font-weight: 400; }
     .hero p { margin: 0 auto; max-width: 52ch; color: #e6f3fc; line-height: 1.6; }
+
+    /* Envelopes */
     .shell { width: min(680px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 80px; }
     .count-banner { margin: 0 0 18px; padding: 12px 16px; border-radius: 14px; background: #fff7df; border: 1px solid #e9d9b4; color: #73591f; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+
     .envelope-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
     @media (max-width: 420px) { .envelope-grid { gap: 10px; } }
     .envelope { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px 16px; border: 1px solid #e3d9c2; border-radius: 14px; background: #fffdf7; box-shadow: 0 10px 26px rgba(20,63,95,.12); font: inherit; color: #123a58; cursor: pointer; overflow: hidden; text-align: center; }
@@ -37,6 +44,10 @@
     .envelope.opened .opened-mark { display: inline-block; }
     .envelope.opened .seal { background: radial-gradient(circle at 35% 30%, #9db3c0, #6b8090 70%); }
     .fine-print { margin: 20px 0 0; text-align: center; color: #5c7c93; font-size: .9rem; line-height: 1.5; }
+    .luke-note { display: none; margin: 14px 0 0; text-align: center; color: #7a5d1a; font-size: .9rem; line-height: 1.5; }
+    .luke-note.show { display: block; }
+
+    /* Letter reader */
     .overlay { position: fixed; inset: 0; z-index: 20; display: none; align-items: flex-start; justify-content: center; padding: 24px 16px; background: rgba(13, 44, 68, .72); overflow-y: auto; }
     .overlay.open { display: flex; }
     .letter { width: min(560px, 100%); margin: auto 0; padding: clamp(22px, 5vw, 34px); border-radius: 18px; background: #fffdf7; color: #22303c; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
@@ -49,22 +60,24 @@
     .letter .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
     .btn { border: 1px solid #143f5f; border-radius: 999px; padding: 11px 22px; color: #fff; background: #143f5f; font: inherit; font-weight: 700; font-size: .95rem; cursor: pointer; }
     .btn.secondary { color: #315d78; background: #eef7fb; border-color: #cddfe8; }
+
+    /* Editing (Luke only) */
     .edit-area { display: none; margin-top: 6px; }
     .edit-area.open { display: block; }
     .edit-area textarea { width: 100%; min-height: 220px; box-sizing: border-box; padding: 14px; border-radius: 12px; border: 1px solid #cddfe8; background: #fff; color: #22303c; font: inherit; font-size: 1rem; line-height: 1.6; resize: vertical; }
     .edit-hint { margin: 8px 0 0; font-size: .85rem; color: #5c7c93; line-height: 1.5; }
     .edit-status { min-height: 1.3em; margin: 10px 0 0; font-size: .9rem; font-weight: 700; color: #73591f; }
-    .luke-note { display: none; margin: 14px 0 0; text-align: center; color: #7a5d1a; font-size: .9rem; line-height: 1.5; }
-    .luke-note.show { display: block; }
   </style>
 </head>
 <body>
   <div class="top-bar"><a class="button" href="index.html">← Back to hub</a></div>
+
   <header class="hero">
     <p class="eyebrow">For Charlotte, whenever you need it</p>
     <h1>Open when…</h1>
     <p>Eight little letters, sealed up for the moments I&rsquo;m not right there. Tap one when the moment comes &mdash; and only then.</p>
   </header>
+
   <main class="shell">
     <div class="count-banner" id="countBanner">💌 No letters opened yet</div>
     <div class="envelope-grid" id="envelopeGrid"></div>
@@ -99,57 +112,56 @@
   <script type="module">
     import { OPEN_WHEN_LETTERS, loadOpened, saveOpened, markOpened, unmarkOpened, shouldMarkOpened, openedCount, formatOpenedDate, escapeHtml } from './assets/js/open-when-letters.js?v=1';
 
-    var user = localStorage.getItem('charlotte-user') || 'guest';
-    var isLuke = user === 'Luke';
-    var opened = loadOpened(localStorage, user);
-    var grid = document.getElementById('envelopeGrid');
-    var banner = document.getElementById('countBanner');
-    var overlay = document.getElementById('overlay');
-    var editBtn = document.getElementById('editBtn');
-    var editArea = document.getElementById('editArea');
-    var editText = document.getElementById('editText');
-    var editStatus = document.getElementById('editStatus');
-    var currentId = null;
-    var editing = false;
+    const user = localStorage.getItem('charlotte-user') || 'guest';
+    const isLuke = user === 'Luke';
+    const $ = (id) => document.getElementById(id);
+
+    const grid = $('envelopeGrid');
+    const banner = $('countBanner');
+    const overlay = $('overlay');
+    const letterBody = $('letterBody');
+    const sealBtn = $('sealBtn');
+    const editBtn = $('editBtn');
+    const editArea = $('editArea');
+    const editText = $('editText');
+    const editStatus = $('editStatus');
+
+    let opened = loadOpened(localStorage, user);
+    let currentId = null;
 
     // The letters live in data/open-when.json via /api/open-when, so Luke's
     // own words reach Charlotte's phone. When the API is unavailable
     // (previews have no GitHub secrets), the built-in letters stand in.
-    var letters = OPEN_WHEN_LETTERS;
-    if (isLuke) document.getElementById('lukeNote').classList.add('show');
+    let letters = OPEN_WHEN_LETTERS;
+    if (isLuke) $('lukeNote').classList.add('show');
 
-    function findLetter(id) {
-      return letters.find(function (l) { return l.id === id; });
-    }
+    const findLetter = (id) => letters.find((l) => l.id === id);
 
     function renderLetterBody(letter) {
-      document.getElementById('letterEmoji').textContent = letter.emoji;
-      document.getElementById('letterTitle').textContent = letter.title;
-      document.getElementById('letterBody').innerHTML = letter.body.map(function (p) {
-        return '<p>' + escapeHtml(p) + '</p>';
-      }).join('');
-      var writtenEl = document.getElementById('letterWritten');
+      $('letterEmoji').textContent = letter.emoji;
+      $('letterTitle').textContent = letter.title;
+      letterBody.innerHTML = letter.body.map((p) => '<p>' + escapeHtml(p) + '</p>').join('');
+      const written = $('letterWritten');
       if (letter.written) {
-        writtenEl.textContent = 'Written ' + letter.written;
-        writtenEl.style.display = '';
+        written.textContent = 'Written ' + letter.written;
+        written.style.display = '';
       } else {
-        writtenEl.textContent = '';
-        writtenEl.style.display = 'none';
+        written.textContent = '';
+        written.style.display = 'none';
       }
     }
 
     function renderCount() {
-      var n = openedCount(opened);
-      var total = letters.length;
+      const n = openedCount(opened);
       banner.textContent = n === 0
         ? '💌 No letters opened yet'
-        : '💌 ' + n + ' of ' + total + ' letters opened';
+        : '💌 ' + n + ' of ' + letters.length + ' letters opened';
     }
 
     function renderGrid() {
-      grid.innerHTML = letters.map(function (letter) {
-        var isOpened = Boolean(opened[letter.id]);
-        var mark = isOpened
+      grid.innerHTML = letters.map((letter) => {
+        const isOpened = Boolean(opened[letter.id]);
+        const mark = isOpened
           ? '<span class="opened-mark">Opened ✓ ' + escapeHtml(formatOpenedDate(opened[letter.id])) + '</span>'
           : '<span class="env-hint">Tap to open</span>';
         return '<button type="button" class="envelope' + (isOpened ? ' opened' : '') + '" data-id="' + escapeHtml(letter.id) + '" aria-label="' + escapeHtml(letter.title) + '">' +
@@ -161,8 +173,13 @@
       }).join('');
     }
 
+    function renderAll() {
+      renderGrid();
+      renderCount();
+    }
+
     function openLetter(id) {
-      var letter = findLetter(id);
+      const letter = findLetter(id);
       if (!letter) return;
       currentId = id;
       renderLetterBody(letter);
@@ -176,10 +193,9 @@
       if (!opened[id] && shouldMarkOpened(user)) {
         opened = markOpened(opened, id, new Date());
         saveOpened(localStorage, user, opened);
-        renderGrid();
-        renderCount();
+        renderAll();
       }
-      document.getElementById('sealBtn').focus();
+      sealBtn.focus();
     }
 
     function closeLetter() {
@@ -189,41 +205,37 @@
       exitEditMode();
     }
 
-    // "Seal it back up" means it: remove this letter's opened mark, so
-    // the envelope looks sealed again, then close the reader. This is
-    // also how Luke reseals the one he already opened.
+    // "Seal it back up" means it: remove this letter's opened mark so the
+    // envelope looks sealed again, then close the reader. This is also how
+    // Luke reseals the one he already opened.
     function sealLetter() {
       if (currentId && opened[currentId]) {
         opened = unmarkOpened(opened, currentId);
         saveOpened(localStorage, user, opened);
-        renderGrid();
-        renderCount();
+        renderAll();
       }
       closeLetter();
     }
 
     function enterEditMode() {
-      var letter = findLetter(currentId);
+      const letter = findLetter(currentId);
       if (!letter || !isLuke) return;
-      editing = true;
       editText.value = letter.body.join('\n\n');
       editStatus.textContent = '';
-      document.getElementById('letterBody').style.display = 'none';
+      letterBody.style.display = 'none';
       editArea.classList.add('open');
       editBtn.style.display = 'none';
       editText.focus();
     }
 
     function exitEditMode() {
-      editing = false;
       editArea.classList.remove('open');
-      document.getElementById('letterBody').style.display = '';
+      letterBody.style.display = '';
       editStatus.textContent = '';
     }
 
     function saveEdit() {
-      var text = editText.value;
-      if (!text.trim()) {
+      if (!editText.value.trim()) {
         editStatus.textContent = 'Write something first — an empty letter stays sealed.';
         return;
       }
@@ -231,60 +243,58 @@
       fetch('/api/open-when', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'edit', id: currentId, body: text, user: user })
+        body: JSON.stringify({ action: 'edit', id: currentId, body: editText.value, user: user })
       })
-        .then(function (r) { return r.json().then(function (j) { return { status: r.status, json: j }; }); })
-        .then(function (result) {
+        .then((r) => r.json().then((j) => ({ status: r.status, json: j })))
+        .then((result) => {
           if (result.status !== 200 || !result.json.ok) {
             throw new Error((result.json && result.json.error) || 'Save failed');
           }
           if (Array.isArray(result.json.letters) && result.json.letters.length) {
             letters = result.json.letters;
           }
-          var letter = findLetter(currentId);
+          const letter = findLetter(currentId);
           if (letter) renderLetterBody(letter);
           renderGrid();
           editStatus.textContent = 'Saved — that one is in your words now.';
-          setTimeout(function () { exitEditMode(); }, 1600);
+          setTimeout(exitEditMode, 1600);
         })
-        .catch(function (e) {
-          var message = (e && e.message) || 'Save failed';
+        .catch((e) => {
+          const message = (e && e.message) || 'Save failed';
           editStatus.textContent = /GitHub/i.test(message)
             ? 'Couldn\u2019t save — previews can\u2019t save letters yet. It\u2019ll work once this is live.'
             : 'Couldn\u2019t save that: ' + message;
         });
     }
 
-    grid.addEventListener('click', function (event) {
-      var btn = event.target.closest('.envelope');
+    grid.addEventListener('click', (event) => {
+      const btn = event.target.closest('.envelope');
       if (btn) openLetter(btn.getAttribute('data-id'));
     });
-    document.getElementById('sealBtn').addEventListener('click', sealLetter);
+    sealBtn.addEventListener('click', sealLetter);
     editBtn.addEventListener('click', enterEditMode);
-    document.getElementById('saveEditBtn').addEventListener('click', saveEdit);
-    document.getElementById('cancelEditBtn').addEventListener('click', exitEditMode);
-    overlay.addEventListener('click', function (event) {
+    $('saveEditBtn').addEventListener('click', saveEdit);
+    $('cancelEditBtn').addEventListener('click', exitEditMode);
+    overlay.addEventListener('click', (event) => {
       if (event.target === overlay) closeLetter();
     });
-    document.addEventListener('keydown', function (event) {
+    document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && overlay.classList.contains('open')) closeLetter();
     });
 
     // Load Luke's saved words; keep the built-in letters when the API
     // cannot be reached (preview) or has nothing saved yet.
     fetch('/api/open-when', { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
+      .then((r) => r.json())
+      .then((j) => {
         if (j && Array.isArray(j.letters) && j.letters.length) {
           letters = j.letters;
-          renderGrid();
-          renderCount();
+          renderAll();
         }
       })
-      .catch(function () { /* Built-in letters stand in. */ });
+      .catch(() => { /* Built-in letters stand in. */ });
 
-    renderGrid();
-    renderCount();
+    renderAll();
   </script>
   <script src="assets/js/avatar.js?v=6"></script>
   <script defer src="assets/js/stickers-overlay.js?v=4"></script>

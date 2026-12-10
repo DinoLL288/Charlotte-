@@ -165,3 +165,66 @@ test('none of the four rewritten pages reintroduces dark mode, themes or the rea
     assert.doesNotMatch(html, /setPresence|shared-presence|reaction-line/i, `${page} mentions the removed presence/reaction line`);
   }
 });
+
+// ---------- Slice 4 pages, part 2: open-when, rules, messages, love ----------
+
+test('open-when.html carries the IDs its inline script needs', () => {
+  assertIds('open-when.html', ['countBanner', 'envelopeGrid', 'lukeNote', 'overlay', 'letterEmoji', 'letterTitle', 'letterBody', 'letterWritten', 'editArea', 'editText', 'editStatus', 'saveEditBtn', 'cancelEditBtn', 'editBtn', 'sealBtn']);
+  const html = read('open-when.html');
+  assert.ok(html.includes("from './assets/js/open-when-letters.js?v=1'"), 'open-when does not import open-when-letters.js?v=1');
+  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'open-when does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'open-when does not load stickers-overlay.js?v=4');
+  assert.ok(html.includes('function renderAll()'), 'open-when lost its renderAll helper');
+  assert.ok(html.includes("fetch('/api/open-when'"), 'open-when lost its letters fetch');
+  assert.ok(html.includes("action: 'edit'"), 'open-when lost its letter edit action');
+  assert.ok(html.includes('id="editBtn" type="button" style="display:none"'), 'editBtn must start hidden until a letter is opened by Luke');
+  assert.ok(!html.includes('id="overlay" class="overlay open"'), 'the letter overlay must start closed');
+});
+
+test('rules.html carries the IDs rules.js needs', () => {
+  assertIds('rules.html', ['rulesChip', 'boundariesChip', 'rulesHeading', 'rulesCount', 'rulesInput', 'rulesCounter', 'rulesList', 'boundariesHeading', 'boundariesCount', 'boundariesInput', 'boundariesCounter', 'boundariesList']);
+  const html = read('rules.html');
+  assert.ok(html.includes('assets/js/rules.js?v=2'), 'rules does not load rules.js?v=2');
+  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'rules does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/dialog.js?v=2'), 'rules does not load dialog.js?v=2');
+  assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'rules does not load stickers-overlay.js?v=4');
+  assert.ok(html.includes('/* Panels */'), 'rules lost its Panels CSS section');
+  assert.ok(html.includes('data-section="rules"'), 'rules lost its rules add button');
+  assert.ok(html.includes('data-section="boundaries"'), 'rules lost its boundaries add button');
+});
+
+test('messages.html carries the IDs its inline notes script needs', () => {
+  assertIds('messages.html', ['noteAuthor', 'noteTitle', 'noteBody', 'addNote', 'notesList']);
+  const html = read('messages.html');
+  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'messages does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/dialog.js?v=2'), 'messages does not load dialog.js?v=2');
+  assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'messages does not load stickers-overlay.js?v=4');
+  assert.ok(html.includes('async function postNotes(payload)'), 'messages lost its postNotes helper');
+  assert.ok(html.includes("fetch('/api/notes')"), 'messages lost its notes load');
+  assert.ok(html.includes("action: 'delete'"), 'messages lost its delete action');
+  assert.ok(html.includes("action: 'edit'"), 'messages lost its edit action');
+  assert.ok(html.includes("action: lock ? 'lock' : 'unlock'"), 'messages lost its lock/unlock action');
+  assert.ok(html.includes("fetch('/api/profile?user='"), 'messages lost its profile picture fetch');
+  assert.ok(html.includes("'charlotte-avatar-'"), 'messages lost its avatar cache key');
+});
+
+test('love.html keeps its screens, heart and photo reel', () => {
+  assertIds('love.html', ['opening', 'heading', 'heart', 'heartSvg', 'heartFill', 'heartText', 'tapHint', 'revealButton', 'memory', 'reelWrap', 'reelBackdrop', 'reelPhoto', 'reelCount', 'reelCaption', 'reelEmpty', 'nextMemory', 'backButton']);
+  const html = read('love.html');
+  assert.ok(html.includes('assets/js/together.js'), 'love does not load together.js');
+  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'love does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'love does not load stickers-overlay.js?v=4');
+  assert.ok(html.includes('/* ---------- The photo reel ---------- */'), 'love lost its photo reel section');
+  assert.ok(html.includes('class="screen memory hidden"'), 'the memory screen must start hidden until revealed');
+  assert.ok(html.includes('id="reelEmpty" hidden'), 'reelEmpty must start hidden until the gallery is empty');
+  assert.ok(html.includes("fetch('/api/gallery')"), 'love lost its gallery fetch');
+  assert.ok(html.includes('data-together'), 'love lost its together timer');
+});
+
+test('none of the four part 2 pages reintroduces dark mode, themes or the reaction line', () => {
+  for (const page of ['open-when.html', 'rules.html', 'messages.html', 'love.html']) {
+    const html = read(page);
+    assert.doesNotMatch(html, /dark-?mode|data-theme|theme-toggle|couple-theme/i, `${page} mentions dark mode or themes`);
+    assert.doesNotMatch(html, /setPresence|shared-presence|reaction-line/i, `${page} mentions the removed presence/reaction line`);
+  }
+});

@@ -27,9 +27,9 @@
     .backdrop-photo::after { content: ""; position: absolute; inset: 0; background: rgba(18, 40, 58, 0.72); }
 
     .top-bar { position: fixed; top: 12px; left: 12px; z-index: 25; }
-
     main { width: min(560px, 100%); margin: 0 auto; }
 
+    /* Screens */
     .screen {
       box-sizing: border-box;
       display: grid;
@@ -41,14 +41,13 @@
       text-align: center;
     }
     .screen.hidden { display: none; }
-
     .screen .eyebrow { color: #ecd7a0; font-family: var(--font-display); font-style: italic; font-weight: 400; font-size: 1rem; }
     .screen h1 { margin: 0; color: #ffffff; font-size: clamp(2.4rem, 9vw, 3.6rem); line-height: 1.1; text-shadow: none; }
     .screen .subtitle { margin: 0; color: rgba(255, 255, 255, 0.88) !important; font-size: 1.05rem; }
     .memory-sub { margin: 0; color: rgba(255, 255, 255, 0.85); }
     .word { display: inline-block; }
 
-    /* ---------- The heart ---------- */
+    /* The heart */
     .heart-button {
       position: relative;
       display: block;
@@ -77,12 +76,12 @@
     .heart-text.is-swapping { opacity: 0; }
     .tap-hint { margin: 0; min-height: 1.4em; color: rgba(255, 255, 255, 0.7); font-size: 0.9rem; transition: opacity 0.5s ease; }
     .tap-hint.is-gone { opacity: 0; }
-
     .spark { position: absolute; left: 50%; top: 42%; z-index: 2; pointer-events: none; line-height: 1; }
 
     .together-since { margin: 0; color: rgba(255, 255, 255, 0.75); font-size: 0.9rem; }
     .together-block { display: grid; gap: 14px; margin-top: 10px; color: #ffffff; }
 
+    /* Pills */
     .pill {
       display: inline-flex; align-items: center; justify-content: center;
       min-height: 46px; padding: 0.65rem 1.4rem;
@@ -96,7 +95,7 @@
     .pill[hidden] { display: none; }
     .reveal-button { margin-top: 12px; }
 
-    /* ---------- Photo reel ---------- */
+    /* Photo reel */
     .reel { position: relative; width: min(460px, 100%); aspect-ratio: 4 / 3; margin: 14px auto 4px; overflow: hidden; border-radius: var(--r-lg); background: #0f2538; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35); }
     .reel.is-empty { display: none; }
     .reel-backdrop { position: absolute; inset: -24px; background: center / cover no-repeat; filter: blur(22px) brightness(0.7); }
@@ -106,7 +105,7 @@
     .reel-empty { margin: 0; color: rgba(255, 255, 255, 0.85); }
     .reel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
 
-    /* ---------- Motion: each thing arrives once, then rests ---------- */
+    /* Motion: each thing arrives once, then rests */
     @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
     @keyframes fill-in { from { opacity: 0; } to { opacity: 1; } }
     @keyframes beat { 0% { transform: scale(1); } 18% { transform: scale(1.07); } 34% { transform: scale(1); } 52% { transform: scale(1.045); } 72%, 100% { transform: scale(1); } }
@@ -140,11 +139,9 @@
       .pill { transition: transform 0.35s var(--ease-spring), background-color 0.2s ease; }
       .pill:active { transform: scale(0.97); transition-duration: 0.08s; }
     }
-
     @media (prefers-reduced-motion: reduce) { .spark { display: none; } }
   </style>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
-  
 </head>
 
 <body>
@@ -204,83 +201,86 @@
     const reduceMotion = () =>
       window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.reducedMotion === 'true';
 
+    const heartButton = document.getElementById('heart');
+    const heartSvg = document.getElementById('heartSvg');
+    const heartText = document.getElementById('heartText');
+    const tapHint = document.getElementById('tapHint');
+    const opening = document.getElementById('opening');
+    const memory = document.getElementById('memory');
+    const reelWrap = document.getElementById('reelWrap');
+    const reelBackdrop = document.getElementById('reelBackdrop');
+    const reelPhoto = document.getElementById('reelPhoto');
+    const reelCount = document.getElementById('reelCount');
+    const reelCaption = document.getElementById('reelCaption');
+    const reelEmpty = document.getElementById('reelEmpty');
+    const nextMemory = document.getElementById('nextMemory');
+
     /* ---------- The heart: tap for a pulse, a few small hearts, and a new line ---------- */
-    const heartButton = document.getElementById("heart");
-    const heartSvg = document.getElementById("heartSvg");
-    const heartText = document.getElementById("heartText");
-    const tapHint = document.getElementById("tapHint");
-    const phrases = ["Us, always", "Our love 🤍", "I love you", "Us, always"];
+
+    const phrases = ['Us, always', 'Our love 🤍', 'I love you', 'Us, always'];
     let phraseIndex = 0;
 
     function sparks() {
       if (reduceMotion()) return;
-      const live = heartButton.querySelectorAll(".spark").length;
+      const live = heartButton.querySelectorAll('.spark').length;
       const count = Math.min(7, 24 - live);
       for (let i = 0; i < count; i++) {
-        const spark = document.createElement("span");
-        spark.className = "spark";
-        spark.textContent = "🤍";
-        spark.style.fontSize = 14 + Math.random() * 14 + "px";
-        spark.style.setProperty("--dx", (Math.random() * 150 - 75).toFixed(0) + "px");
-        spark.style.setProperty("--dy", (-90 - Math.random() * 110).toFixed(0) + "px");
-        spark.style.setProperty("--r", (Math.random() * 50 - 25).toFixed(0) + "deg");
-        spark.style.setProperty("--t", (1.4 + Math.random() * 0.7).toFixed(2) + "s");
-        spark.style.animationDelay = (i * 55) + "ms";
-        spark.addEventListener("animationend", () => spark.remove());
+        const spark = document.createElement('span');
+        spark.className = 'spark';
+        spark.textContent = '🤍';
+        spark.style.fontSize = 14 + Math.random() * 14 + 'px';
+        spark.style.setProperty('--dx', (Math.random() * 150 - 75).toFixed(0) + 'px');
+        spark.style.setProperty('--dy', (-90 - Math.random() * 110).toFixed(0) + 'px');
+        spark.style.setProperty('--r', (Math.random() * 50 - 25).toFixed(0) + 'deg');
+        spark.style.setProperty('--t', (1.4 + Math.random() * 0.7).toFixed(2) + 's');
+        spark.style.animationDelay = (i * 55) + 'ms';
+        spark.addEventListener('animationend', () => spark.remove());
         heartButton.appendChild(spark);
       }
     }
 
-    heartButton.addEventListener("click", () => {
-      heartSvg.classList.remove("is-beating");
+    heartButton.addEventListener('click', () => {
+      heartSvg.classList.remove('is-beating');
       void heartSvg.getBoundingClientRect();
-      heartSvg.classList.add("is-beating");
+      heartSvg.classList.add('is-beating');
       sparks();
 
       phraseIndex = (phraseIndex + 1) % phrases.length;
-      heartText.classList.add("is-swapping");
+      heartText.classList.add('is-swapping');
       setTimeout(() => {
         heartText.textContent = phrases[phraseIndex];
-        heartText.classList.remove("is-swapping");
+        heartText.classList.remove('is-swapping');
       }, 260);
 
-      tapHint.classList.add("is-gone");
+      tapHint.classList.add('is-gone');
     });
 
     /* ---------- Moving between the two screens ---------- */
 
     function swapScreens(from, to, done) {
       const enter = () => {
-        from.classList.add("hidden");
-        from.classList.remove("is-leaving");
-        to.classList.remove("hidden");
+        from.classList.add('hidden');
+        from.classList.remove('is-leaving');
+        to.classList.remove('hidden');
         window.scrollTo(0, 0);
         if (!reduceMotion()) {
-          to.classList.add("is-entering");
-          setTimeout(() => to.classList.remove("is-entering"), 800);
+          to.classList.add('is-entering');
+          setTimeout(() => to.classList.remove('is-entering'), 800);
         }
         if (done) done();
       };
       if (reduceMotion()) { enter(); return; }
-      from.classList.add("is-leaving");
+      from.classList.add('is-leaving');
       setTimeout(enter, 260);
     }
 
-    const opening = document.getElementById("opening");
-    const memory = document.getElementById("memory");
-    const reelWrap = document.getElementById("reelWrap");
-    const reelBackdrop = document.getElementById("reelBackdrop");
-    const reelPhoto = document.getElementById("reelPhoto");
-    const reelCount = document.getElementById("reelCount");
-    const reelCaption = document.getElementById("reelCaption");
-    const reelEmpty = document.getElementById("reelEmpty");
-    const nextMemory = document.getElementById("nextMemory");
+    /* ---------- The photo reel ---------- */
 
     let reelPhotos = [];
     let reelIndex = 0;
     let reelLoaded = false;
 
-    // Shuffle a copy in place so every visit starts somewhere new.
+    // Shuffle in place so every visit starts somewhere new.
     function shuffleReel(avoidFirst) {
       for (let i = reelPhotos.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -305,16 +305,16 @@
 
       reelPhoto.src = photo.url;
       reelPhoto.alt = photo.uploadedBy
-        ? "A photo of us, added by " + photo.uploadedBy
-        : "A photo of us from the gallery";
+        ? 'A photo of us, added by ' + photo.uploadedBy
+        : 'A photo of us from the gallery';
       reelBackdrop.style.backgroundImage = 'url("' + photo.url.replace(/"/g, '\\"') + '")';
-      reelCount.textContent = (reelIndex + 1) + " / " + reelPhotos.length;
-      reelCaption.textContent = "A little more us.";
+      reelCount.textContent = (reelIndex + 1) + ' / ' + reelPhotos.length;
+      reelCaption.textContent = 'A little more us.';
 
       [reelPhoto, reelBackdrop].forEach(el => {
-        el.classList.remove("reel-fade");
+        el.classList.remove('reel-fade');
         void el.offsetWidth;
-        el.classList.add("reel-fade");
+        el.classList.add('reel-fade');
       });
 
       // Preload the next one so "Another one" feels instant.
@@ -361,9 +361,7 @@
           return true;
         });
 
-        if (!reelPhotos.length) {
-          throw new Error('empty');
-        }
+        if (!reelPhotos.length) throw new Error('empty');
 
         reelWrap.classList.remove('is-empty');
         reelEmpty.hidden = true;
@@ -380,7 +378,7 @@
       }
     }
 
-    document.getElementById("revealButton").addEventListener("click", () => {
+    document.getElementById('revealButton').addEventListener('click', () => {
       swapScreens(opening, memory, () => {
         // Every time the reel is opened it gets a fresh random order.
         if (reelLoaded && reelPhotos.length) {
@@ -393,11 +391,11 @@
       });
     });
 
-    document.getElementById("backButton").addEventListener("click", () => {
+    document.getElementById('backButton').addEventListener('click', () => {
       swapScreens(memory, opening);
     });
 
-    nextMemory.addEventListener("click", () => {
+    nextMemory.addEventListener('click', () => {
       if (reelPhotos.length < 2) return;
       const current = reelPhotos[reelIndex];
       reelIndex += 1;
@@ -413,6 +411,6 @@
   </script>
   <script src="assets/js/together.js"></script>
   <script src="assets/js/avatar.js?v=6"></script>
-<script defer src="assets/js/stickers-overlay.js?v=4"></script>
+  <script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
 </html>
