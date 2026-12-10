@@ -1,4 +1,4 @@
-// Shared bucket list — things Luke and Charlotte want to do together.
+// Shared bucket list — things to do together.
 // Pure helpers are exported so tests can check the ordering without a DOM.
 
 // Undone items first, in the order they were added; done items after,
@@ -40,6 +40,20 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
 
     let items = [];
 
+    function itemRow(item) {
+      const doneOn = item.done && item.doneAt ? `done on ${escapeHtml(formatDoneDate(item.doneAt))}` : '';
+      const doneBy = item.done && item.doneBy && item.doneBy !== 'Unknown' ? ` · by ${escapeHtml(item.doneBy)}` : '';
+      const addedBy = item.addedBy && item.addedBy !== 'Unknown' ? ` · added by ${escapeHtml(item.addedBy)}` : '';
+      return `<div class="bucket-item${item.done ? ' done' : ''}">
+          <button class="bucket-tick" type="button" data-toggle="${escapeHtml(item.id)}" aria-label="${item.done ? 'Untick' : 'Tick off'} ${escapeHtml(item.text)}">${item.done ? '✓' : ''}</button>
+          <div class="bucket-info">
+            <strong>${escapeHtml(item.text)}</strong>
+            <span>${item.done ? `${doneOn}${doneBy}` : `added${addedBy}`}</span>
+          </div>
+          <button class="button danger small" type="button" data-remove="${escapeHtml(item.id)}">Remove</button>
+        </div>`;
+    }
+
     function render() {
       const done = items.filter(item => item.done).length;
       const total = items.length;
@@ -51,19 +65,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
         listEl.innerHTML = '<span style="color:#6a8292;font-size:.9rem">Add the first thing you want to do together — a place, a trip, a silly little dream.</span>';
         return;
       }
-      listEl.innerHTML = sortBucketItems(items).map(item => {
-        const doneOn = item.done && item.doneAt ? `done on ${escapeHtml(formatDoneDate(item.doneAt))}` : '';
-        const doneBy = item.done && item.doneBy && item.doneBy !== 'Unknown' ? ` · by ${escapeHtml(item.doneBy)}` : '';
-        const addedBy = item.addedBy && item.addedBy !== 'Unknown' ? ` · added by ${escapeHtml(item.addedBy)}` : '';
-        return `<div class="bucket-item${item.done ? ' done' : ''}">
-          <button class="bucket-tick" type="button" data-toggle="${escapeHtml(item.id)}" aria-label="${item.done ? 'Untick' : 'Tick off'} ${escapeHtml(item.text)}">${item.done ? '✓' : ''}</button>
-          <div class="bucket-info">
-            <strong>${escapeHtml(item.text)}</strong>
-            <span>${item.done ? `${doneOn}${doneBy}` : `added${addedBy}`}</span>
-          </div>
-          <button class="button danger small" type="button" data-remove="${escapeHtml(item.id)}">Remove</button>
-        </div>`;
-      }).join('');
+      listEl.innerHTML = sortBucketItems(items).map(itemRow).join('');
       listEl.querySelectorAll('[data-toggle]').forEach(btn => btn.addEventListener('click', () => toggleItem(btn.dataset.toggle)));
       listEl.querySelectorAll('[data-remove]').forEach(btn => btn.addEventListener('click', () => removeItem(btn.dataset.remove)));
     }
@@ -126,7 +128,13 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
     async function removeItem(id) {
       const item = items.find(v => v && v.id === id);
       if (!item) return;
-      if (!await window.siteDialog.confirm(`Remove “${item.text}” from the bucket list?`, { title: 'Remove from the bucket list?', confirmText: 'Remove it', cancelText: 'Keep it', danger: true })) return;
+      const confirmed = await window.siteDialog.confirm(`Remove “${item.text}” from the bucket list?`, {
+        title: 'Remove from the bucket list?',
+        confirmText: 'Remove it',
+        cancelText: 'Keep it',
+        danger: true
+      });
+      if (!confirmed) return;
       try {
         await post({ action: 'remove', id });
       } catch (e) {
