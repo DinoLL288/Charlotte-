@@ -14,11 +14,13 @@
   <script>
     if (!localStorage.getItem('charlotte-user')) {
       window.location.href = 'login.html';
+
     }
   </script>
   <style>
     :root { --sky: #a4deff; --deep-blue: #245b85; }
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       min-height: 100vh;
@@ -26,8 +28,10 @@
       background: linear-gradient(145deg, #c8edff, var(--sky) 55%, #8ccfff);
       color: var(--deep-blue);
     }
+
     .screen {
       width: min(1100px, 100%);
+
       min-height: 100vh;
       margin: 0 auto;
       padding: 80px 18px 40px;
@@ -36,12 +40,15 @@
       align-items: center;
       gap: 18px;
     }
+
     h1 { margin: 0; color: #fff; font-size: clamp(2rem, 6vw, 3.6rem); text-shadow: 0 3px 14px #428ec080; }
     .subtitle { margin: 0; color: #fff; font-size: clamp(1rem, 3vw, 1.2rem); text-shadow: 0 2px 8px #428ec080; }
     .top-bar { position: fixed; top: 16px; left: 16px; z-index: 5; }
+
     .button {
       border: 0;
       border-radius: 999px;
+
       padding: 12px 22px;
       background: white;
       color: #2873a6;
@@ -52,11 +59,13 @@
       cursor: pointer;
     }
     .button:disabled { opacity: 0.6; cursor: not-allowed; }
+
     .card {
       width: min(760px, 94vw);
       background: #ffffffee;
       border-radius: 18px;
       box-shadow: 0 12px 30px #347eac30;
+
       padding: clamp(16px, 4vw, 24px);
       display: flex;
       flex-direction: column;
@@ -73,17 +82,16 @@
       font-size: 0.98rem;
       background: #fff;
       color: var(--deep-blue);
+
     }
     .card textarea { resize: vertical; }
+
     .row { display: flex; gap: 10px; flex-wrap: wrap; }
     .row > * { flex: 1 1 170px; }
     .hint { color: #3b7db3; font-size: 0.88rem; }
-    .status {
-      color: #2873a6;
-      font-size: 0.95rem;
-      min-height: 1.2rem;
-    }
+    .status { color: #2873a6; font-size: 0.95rem; min-height: 1.2rem; }
     .status.error { color: #c0392b; }
+
     .plans { width: min(1100px, 94vw); display: flex; flex-direction: column; gap: 18px; }
     .group h2 {
       margin: 0 0 10px;
@@ -91,6 +99,7 @@
       text-align: left;
       font-size: clamp(1.2rem, 3vw, 1.5rem);
       text-shadow: 0 2px 8px #428ec080;
+
     }
     .plan-grid {
       display: grid;
@@ -107,6 +116,7 @@
       flex-direction: column;
       gap: 8px;
       text-align: left;
+
     }
     .plan-head { display: flex; align-items: flex-start; gap: 8px; }
     .plan-title { margin: 0; color: #245b85; font-size: 1.05rem; overflow-wrap: anywhere; }
@@ -123,6 +133,7 @@
       font-weight: 700;
       text-decoration: none;
     }
+
     .plan-when.unplanned { background: #f2f2f2; color: #7d8a94; }
     .plan-link {
       color: #2873a6;
@@ -134,10 +145,12 @@
     .plan-link:hover { text-decoration: underline; }
     .plan-note { margin: 0; color: #3b7db3; font-size: 0.92rem; white-space: pre-wrap; overflow-wrap: anywhere; }
     .plan-by { color: #7fa9c6; font-size: 0.8rem; }
+
     .plan-controls {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
+
       align-items: center;
       border-top: 1px solid #e3f2fc;
       padding-top: 10px;
@@ -154,6 +167,7 @@
       background: #fff;
     }
     .mini {
+
       border: 0;
       border-radius: 999px;
       padding: 8px 13px;
@@ -166,25 +180,28 @@
       cursor: pointer;
     }
     .mini.danger { background: #ffe9e9; color: #b53b3b; }
+
     .empty {
       color: #fff;
       text-shadow: 0 1px 6px #428ec080;
+
       text-align: center;
       padding: 10px;
     }
   </style>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
-  
 </head>
 <body>
   <div class="top-bar">
     <a class="button" href="index.html">← Back to hub</a>
   </div>
+
   <main class="screen">
     <h1>TikTok Plans</h1>
     <p class="subtitle">Videos we want to dance to</p>
 
     <section class="card">
+
       <strong>Save a TikTok</strong>
       <form id="planForm">
         <div style="display:flex; flex-direction:column; gap:10px;">
@@ -201,6 +218,7 @@
           </div>
         </div>
       </form>
+
       <div class="status" id="planStatus"></div>
     </section>
 
@@ -220,8 +238,10 @@
 
     let plans = [];
     let saveQueue = Promise.resolve();
+    const patchTimers = new Map();
 
     function currentUser() {
+
       return localStorage.getItem('charlotte-user') || 'Unknown';
     }
 
@@ -238,6 +258,7 @@
 
     function todayKey() {
       const now = new Date();
+
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
@@ -254,6 +275,7 @@
     }
 
     function displayUrl(url) {
+
       const clean = String(url || '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
       return clean.length > 48 ? clean.slice(0, 45) + '...' : clean;
     }
@@ -270,6 +292,7 @@
         body: JSON.stringify(payload)
       });
       const json = await res.json();
+
       if (!res.ok) throw new Error(json.error || 'Could not save');
       plans = Array.isArray(json.plans) ? json.plans : plans;
       render();
@@ -286,6 +309,7 @@
         empty.className = 'empty';
         empty.textContent = 'No TikTok plans saved yet. Paste a link above to start one.';
         plansView.appendChild(empty);
+
         return;
       }
 
@@ -302,6 +326,7 @@
         section.className = 'group';
         const heading = document.createElement('h2');
         heading.textContent = `${group.title} (${group.items.length})`;
+
         section.appendChild(heading);
         const grid = document.createElement('div');
         grid.className = 'plan-grid';
@@ -318,6 +343,7 @@
       const head = document.createElement('div');
       head.className = 'plan-head';
       head.innerHTML = `<h3 class="plan-title">🎵 ${escapeHtml(plan.title || 'TikTok dance')}</h3>`;
+
       card.appendChild(head);
 
       const when = document.createElement(plan.date ? 'a' : 'span');
@@ -334,6 +360,7 @@
 
       const link = document.createElement('a');
       link.className = 'plan-link';
+
       link.href = plan.url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
@@ -350,6 +377,7 @@
       const by = document.createElement('div');
       by.className = 'plan-by';
       by.textContent = 'Added by ' + (plan.author || 'Unknown');
+
       card.appendChild(by);
 
       const controls = document.createElement('div');
@@ -366,6 +394,7 @@
       timeField.type = 'time';
       timeField.value = plan.time || '';
       timeField.title = 'Dance time';
+
       timeField.addEventListener('change', () => queuePatch(plan.id, { time: timeField.value }));
       controls.appendChild(timeField);
 
@@ -382,13 +411,13 @@
       del.type = 'button';
       del.textContent = 'Delete';
       del.addEventListener('click', () => deletePlan(plan));
+
       controls.appendChild(del);
 
       card.appendChild(controls);
       return card;
     }
 
-    const patchTimers = new Map();
     function queuePatch(id, patch) {
       const plan = plans.find(p => p.id === id);
       if (!plan) return;
@@ -399,6 +428,7 @@
         enqueue(async () => {
           setStatus('Saving...');
           try {
+
             const json = await requestSave({ action: 'save', plan });
             if (json.calendarSynced !== false) {
               setStatus(plan.date ? 'Saved and added to the calendar for ' + formatDate(plan.date) : 'Saved - not on the calendar yet');
@@ -415,6 +445,7 @@
       enqueue(async () => {
         setStatus('Deleting...');
         try {
+
           const json = await requestSave({ action: 'delete', id: plan.id });
           if (json.calendarSynced !== false) setStatus('Deleted');
         } catch (e) {
@@ -431,6 +462,7 @@
         return;
       }
       const plan = {
+
         url,
         title: titleInput.value.trim(),
         date: dateInput.value,
@@ -438,7 +470,6 @@
         note: noteInput.value,
         author: currentUser()
       };
-
       saveBtn.disabled = true;
       setStatus('Saving...');
       enqueue(async () => {
@@ -448,6 +479,7 @@
           if (json.calendarSynced === false) {
             setStatus('Saved, but the calendar did not update: ' + (json.calendarWarning || 'unknown error'), true);
           } else {
+
             const saved = json.plan || plan;
             setStatus(saved.date ? 'Saved and added to the calendar for ' + formatDate(saved.date) : 'Saved as an idea - add a date to put it on the calendar');
           }
@@ -464,6 +496,7 @@
         const res = await fetch('/api/tiktok');
         const json = await res.json();
         plans = Array.isArray(json.plans) ? json.plans : [];
+
         if (json.error) setStatus('Could not load plans: ' + json.error, true);
       } catch (e) {
         plans = [];
@@ -476,6 +509,6 @@
   </script>
   <script src="assets/js/avatar.js?v=6"></script>
   <script defer src="assets/js/dialog.js?v=2"></script>
-<script defer src="assets/js/stickers-overlay.js?v=4"></script>
+  <script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
 </html>
