@@ -396,6 +396,15 @@
         "endTime": "",
         "editedBy": "Luke",
         "editedAt": "2026-11-27T08:50:41.030Z"
+      },
+      {
+        "title": "Luke's job shift",
+        "startTime": "17:00",
+        "endTime": "21:00",
+        "time": "",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "d58489c4-caa4-46a1-bb99-5cd8e11978ce"
       }
     ],
     "2026-12-12": [
