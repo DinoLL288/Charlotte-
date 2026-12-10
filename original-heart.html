@@ -121,6 +121,7 @@
       font-size: clamp(1.1rem, 4vw, 1.6rem);
       text-shadow: 0 2px 9px #428ec080;
     }
+    #photoFallback { padding: 45px 12px; }
     .back-button { margin-top: 18px; background: #ffffffb8; }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -144,8 +145,8 @@
     <section class="screen hidden" id="memory">
       <h1>A little memory</h1>
       <div class="photo-frame">
-        <picture><source srcset="assets/images/holding-hands.avif" type="image/avif"><source srcset="assets/images/holding-hands.webp" type="image/webp"><img id="memoryPhoto" src="assets/images/holding-hands.jpg" alt="A favourite memory together" loading="lazy" decoding="async" onerror="this.onerror=null; this.style.display='none'; document.getElementById('photoFallback').style.display='block';"></picture>
-        <div id="photoFallback" style="display:none; padding:45px 12px; color:#245b85;">
+        <picture><source srcset="assets/images/holding-hands.avif" type="image/avif"><source srcset="assets/images/holding-hands.webp" type="image/webp"><img id="memoryPhoto" src="assets/images/holding-hands.jpg" alt="A favourite memory together" loading="lazy" decoding="async"></picture>
+        <div id="photoFallback" hidden>
           <strong>Your photo goes here</strong>
           <p>Put the photo in the same folder as index.html and name it <code>holding-hands.jpg</code>.</p>
         </div>
@@ -171,7 +172,7 @@
     heartPositions.forEach(([x, y], index) => {
       const word = document.createElement("span");
       word.className = "love-word";
-      word.textContent = index % 4 === 0 ? "Love you" : "Love you";
+      word.textContent = "Love you";
       word.style.left = x + "%";
       word.style.top = y + "%";
       heart.appendChild(word);
@@ -191,6 +192,15 @@
       opening.classList.remove("hidden");
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
+
+    const photo = document.getElementById("memoryPhoto");
+    const fallback = document.getElementById("photoFallback");
+
+    // If the photo is missing, swap it for the "your photo goes here" note.
+    // The check covers an image that fails to load, and one that loads but has no size.
+    function showFallback() { photo.hidden = true; fallback.hidden = false; }
+    photo.addEventListener("error", showFallback);
+    if (photo.complete && photo.naturalWidth === 0) showFallback();
   </script>
   <script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>

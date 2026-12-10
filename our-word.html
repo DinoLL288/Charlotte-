@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Our Word</title>
   <link rel="manifest" href="/site.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0d2c44">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Charlotte">
   <script src="assets/js/site-shell-guard.js"></script>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Our Word</title>
+  <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
-  <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
   <style>
     body { margin: 0; min-height: 100vh; font-family: var(--font-body); background: linear-gradient(160deg, #eaf7ff, #c3e6fb 42%, #8ecbeb 100%); color: #10344f; }
     .top-bar { position: fixed; top: 12px; left: 12px; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; }
@@ -25,6 +25,8 @@
     .shell { width: min(560px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 80px; }
     .hud { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 18px; }
     .hud .pill { padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,.9); color: #123a58; font-weight: 700; font-size: .95rem; box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+
+    /* Game panel */
     .panel { position: relative; padding: clamp(20px, 5vw, 28px); border-radius: 22px; background: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 50px rgba(20,63,95,.13); text-align: center; overflow: hidden; }
     .panel h2 { margin: 0; color: #123a58; font-size: 1.5rem; }
     .intro { margin: 8px 0 18px; color: #5c7c93; line-height: 1.5; }
@@ -52,8 +54,14 @@
     .word-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
     .word-confetti span { position: absolute; top: -8%; animation: word-confetti-fall linear forwards; }
     @keyframes word-confetti-fall { to { transform: translateY(100vh) rotate(540deg); opacity: .9; } }
+
+    /* How-to key */
     .howto { margin-top: 18px; color: #5c7c93; font-size: .9rem; line-height: 1.6; text-align: left; }
     .howto .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; }
+    .swatch-correct { background: #2e9e5b; }
+    .swatch-present { background: #d9a521; }
+    .swatch-absent { background: #8a9ba8; }
+
     @media (max-width: 480px) {
       .word-key { min-height: 48px; font-size: .85rem; }
       .word-key.wide { font-size: .7rem; }
@@ -86,10 +94,10 @@
       <div class="word-keyboard" id="wordKeyboard"></div>
       <div class="status" id="wordStatus">Type or tap a letter to start — you have 6 guesses.</div>
       <button class="btn secondary" id="wordShare" style="display:none">📋 Share my grid</button>
-      <p class="howto"><span class="swatch" style="background:#2e9e5b"></span> Green — right letter, right spot<br><span class="swatch" style="background:#d9a521"></span> Yellow — in the word, wrong spot<br><span class="swatch" style="background:#8a9ba8"></span> Grey — not in the word at all<br>Your guesses save for both of you, so you can see each other's progress live — and pick up where you left off.</p>
+      <p class="howto"><span class="swatch swatch-correct"></span> Green — right letter, right spot<br><span class="swatch swatch-present"></span> Yellow — in the word, wrong spot<br><span class="swatch swatch-absent"></span> Grey — not in the word at all<br>Your guesses save for both of you, so you can see each other's progress live — and pick up where you left off.</p>
     </div>
   </main>
-  <script src="assets/js/avatar.js"></script>
+  <script src="assets/js/avatar.js?v=6"></script>
   <script type="module" src="assets/js/our-word.js?v=4"></script>
   <script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
