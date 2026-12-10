@@ -301,3 +301,78 @@ test('none of the three slice pages reintroduces dark mode, themes or the reacti
     assert.doesNotMatch(html, /setPresence|shared-presence|reaction-line/i, `${page} mentions the removed presence/reaction line`);
   }
 });
+
+// ---------- Slice 5 pages: shell guard, login, bundle, wiring ----------
+
+test('all five slice pages load the shell guard, the login redirect and the shared bundle', () => {
+  for (const page of ['wishlist.html', 'bucket-list.html', 'date-spinner.html', 'tiktok.html', 'love-store.html']) {
+    const html = read(page);
+    assert.ok(html.includes('assets/js/site-shell-guard.js'), `${page} does not load the shell guard`);
+    assert.ok(html.includes("localStorage.getItem('charlotte-user')"), `${page} lost its login redirect`);
+    assert.ok(html.includes('assets/css/site-bundle.css?v=5'), `${page} does not load site-bundle.css?v=5`);
+  }
+});
+
+test('wishlist and bucket-list scripts still load as modules', () => {
+  assert.ok(read('wishlist.html').includes('<script type="module" src="assets/js/wishlist.js?v=3">'), 'wishlist.js must load with type="module" — it uses export');
+  assert.ok(read('bucket-list.html').includes('<script type="module" src="assets/js/bucket-list.js?v=3">'), 'bucket-list.js must load with type="module" — it uses export');
+});
+
+test('tiktok.html carries the IDs its inline script needs and its API calls', () => {
+  assertIds('tiktok.html', ['planForm', 'planUrl', 'planTitle', 'planDate', 'planTime', 'planNote', 'savePlanBtn', 'planStatus', 'plansView']);
+  const html = read('tiktok.html');
+  assert.ok(html.includes("fetch('/api/tiktok')"), 'tiktok.html lost its GET /api/tiktok call');
+  assert.ok(html.includes("fetch('/api/tiktok', {"), 'tiktok.html lost its POST /api/tiktok call');
+  assert.ok(html.includes('formatTime12h'), 'tiktok.html lost its 12-hour time formatting');
+  assert.ok(html.includes('calendarSynced'), 'tiktok.html lost its calendar-sync handling');
+  assert.ok(html.includes('assets/js/format-time.js?v=1'), 'tiktok does not load format-time.js?v=1');
+  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'tiktok does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/dialog.js?v=2'), 'tiktok does not load dialog.js?v=2');
+  assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'tiktok does not load stickers-overlay.js?v=4');
+});
+
+test('love-store.html carries the IDs its inline script needs', () => {
+  assertIds('love-store.html', ['kissBanner', 'kissBannerTitle', 'kissBannerText', 'kissUpdate', 'charlotteControls', 'kissToggle', 'kissStatus', 'balance', 'items', 'itemSelect', 'dueDate', 'dueTime', 'note', 'buyBtn', 'status', 'tasks', 'empty']);
+  const html = read('love-store.html');
+  assert.ok(html.includes('assets/js/format-time.js?v=1'), 'love-store does not load format-time.js?v=1');
+  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'love-store does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'love-store does not load stickers-overlay.js?v=4');
+});
+
+test('love-store keeps all ten items and costs', () => {
+  const html = read('love-store.html');
+  for (const [id, cost] of [['wakeupcall', 5], ['goodnightcall', 5], ['hug', 6], ['holdhands', 6], ['walk', 7], ['lunch', 8], ['fullday', 15], ['compliment', 5], ['voice', 4], ['song', 4]]) {
+    assert.ok(html.includes(`{ id: '${id}'`), `love-store lost item ${id}`);
+    assert.ok(html.includes(`cost: ${cost}`), `love-store lost the cost for ${id}`);
+  }
+});
+
+test('love-store keeps the kiss-permission banner behaviour', () => {
+  const html = read('love-store.html');
+  assert.ok(html.includes("fetch('/api/kiss-permission?user='"), 'love-store lost its kiss-permission GET');
+  assert.ok(html.includes("fetch('/api/kiss-permission', {"), 'love-store lost its kiss-permission POST');
+  assert.ok(html.includes("'charlotte-kiss-welcome-seen-'"), 'love-store lost its kiss-banner seen key');
+  assert.ok(html.includes('Kisses are welcome again'), 'love-store lost its kiss-banner wording');
+  assert.ok(html.includes('general expression of welcome, not pressure or a promise'), 'love-store lost its kiss-banner wording');
+  assert.ok(html.includes("user !== 'Charlotte'"), 'love-store lost its Charlotte-only controls gate');
+  assert.ok(html.includes('formatDateTime12h'), 'love-store lost its updated-at formatting');
+  assert.ok(html.includes('id="kissBanner" aria-live="polite" hidden'), 'the kiss banner must start hidden until the state loads');
+  assert.ok(html.includes('id="charlotteControls" hidden'), 'the Charlotte controls must start hidden until Charlotte is signed in');
+});
+
+test('love-store keeps its token and promise calls', () => {
+  const html = read('love-store.html');
+  assert.ok(html.includes("fetch('/api/question-room?view=playful-state'"), 'love-store lost its token-balance fetch');
+  assert.ok(html.includes("fetch('/api/question-room?view=love-tasks'"), 'love-store lost its love-tasks fetch');
+  assert.ok(html.includes("action: 'love-buy'"), 'love-store lost its love-buy action');
+  assert.ok(html.includes("action: 'love-complete'"), 'love-store lost its love-complete action');
+  assert.ok(html.includes("fetch('/api/calendar'"), 'love-store lost its calendar add on purchase');
+});
+
+test('tiktok and love-store do not reintroduce dark mode, themes or the reaction line', () => {
+  for (const page of ['tiktok.html', 'love-store.html']) {
+    const html = read(page);
+    assert.doesNotMatch(html, /dark-?mode|data-theme|theme-toggle|couple-theme/i, `${page} mentions dark mode or themes`);
+    assert.doesNotMatch(html, /setPresence|shared-presence|reaction-line/i, `${page} mentions the removed presence/reaction line`);
+  }
+});
