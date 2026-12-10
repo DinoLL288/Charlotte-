@@ -75,7 +75,7 @@ duplicating the code.
 | 2 | Foundation components + single stylesheet | **done 2026-12-10** — see progress log |
 | 3 | Entry and hub shell | **done 2026-12-10** — see progress log |
 | 4 | Notes, letters and words | **scripts done 2026-12-10; 8 of 8 pages done** (journal, our-word, secrets, original-heart, open-when, rules, messages, love) — "done when" checks still outstanding |
-| 5 | Lists and ideas | pending |
+| 5 | Lists and ideas | **scripts done 2026-12-10 — pages pending** (wishlist, bucket-list, date-spinner) — "done when" checks still outstanding |
 | 6 | Time, calendar and countdowns | pending |
 | 7 | Mood, plant and care | pending |
 | 8 | Photos and stickers | pending |
@@ -410,6 +410,31 @@ duplicating the code.
   list. The spinner draws from the same option sources. TikTok plans read and
   write the same shape. Love store behaves as before — check what backs it,
   since it is not in the endpoint list.
+- **Scripts done 2026-12-10.** Claude's rewrites applied (see
+  `~/workspace/goals/charlotte-site-fixes/hidden_files/claude-slice-5-rewrites/`);
+  full suite **710 pass, 0 fail** (baseline 684 + 26 new in
+  `tests/slice-5.test.mjs`). What changed, file by file:
+  - `wishlist.js` (?v=3): reformat; a `byId` helper replaces the repeated
+    `document.getElementById` lookups. Pure helpers (`parsePrice`,
+    `formatPrice`, `boughtCount`) verified identical to the originals.
+  - `bucket-list.js` (?v=3): reformat; an `itemRow` helper replaces the
+    inline row template inside `render()`. `sortBucketItems` verified
+    identical to the original, including non-mutation.
+  - `date-spinner.js` (?v=1 — was an untagged load, now tagged): reformat;
+    an `allIdeas` helper replaces the inline `DEFAULT_IDEAS.concat(...)`.
+    Constants (`CATEGORIES`, `DEFAULT_IDEAS`, `MAX_IDEAS`, `CUSTOM_KEY`,
+    `PLAN_KEY`) and all pure helpers verified identical to the originals.
+  - No service-worker cache bump: none of the three scripts is precached,
+    so the cache stays `charlotte-v42`.
+  - **Bumped tags to keep:** wishlist `?v=3`, bucket-list `?v=3`,
+    date-spinner `?v=1`. The Slice 5 pages batch is with Claude separately;
+    when those pages land, the page apply must keep these bumped tags, not
+    regress them to the older ones.
+  Still outstanding: the five pages (wishlist, bucket-list, date-spinner,
+  tiktok, love-store); the "done when" behaviour checks (wishlist and
+  bucket-list add/edit/tick/delete round-trip, spinner draws from the same
+  sources, TikTok plans read/write the same shape, love store behaves as
+  before).
 
 ### Slice 6 — Time, calendar and countdowns
 
@@ -682,3 +707,15 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   old build), open-when lock/unlock behaviour, kiss-permission flow both
   ways, and browser checks of the reworked pages remain outstanding.
   Next run: those Slice 4 "done when" checks, or Slice 5.
+- 2026-12-10 ~20:10 AWST: Slice 5 **scripts done** (pages pending) —
+  Claude rewrites of wishlist, bucket-list, date-spinner applied, full suite
+  **710 pass, 0 fail** (baseline 684 + 26 new Slice 5 tests). Commits on
+  `rebuild/site-v2`: `3db06c6` (rewrites applied), `81c6da3` (version bumps:
+  wishlist ?v=3, bucket-list ?v=3, date-spinner ?v=1 — date-spinner was an
+  untagged module load), `1ec5fe4` (tests), plus the REBUILD.md update. No
+  SW cache bump: none of the three scripts is precached, so the cache stays
+  `charlotte-v42`. Pure helpers verified identical to the originals before
+  applying (parent's /tmp/s5-verify.mjs: ALL CHECKS PASSED). Next run: the
+  five Slice 5 pages (with Claude) + the "done when" behaviour checks. The
+  page apply must keep the bumped tags (wishlist ?v=3, bucket-list ?v=3,
+  date-spinner ?v=1), not regress them.
