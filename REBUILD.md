@@ -410,7 +410,7 @@ duplicating the code.
   list. The spinner draws from the same option sources. TikTok plans read and
   write the same shape. Love store behaves as before — check what backs it,
   since it is not in the endpoint list.
-- **Scripts done 2026-12-10.** Claude's rewrites applied (see
+- **Scripts done 2026-12-10; pages done 2026-12-10.** Claude's rewrites applied (see
   `~/workspace/goals/charlotte-site-fixes/hidden_files/claude-slice-5-rewrites/`);
   full suite **710 pass, 0 fail** (baseline 684 + 26 new in
   `tests/slice-5.test.mjs`). What changed, file by file:
@@ -427,14 +427,37 @@ duplicating the code.
   - No service-worker cache bump: none of the three scripts is precached,
     so the cache stays `charlotte-v42`.
   - **Bumped tags to keep:** wishlist `?v=3`, bucket-list `?v=3`,
-    date-spinner `?v=1`. The Slice 5 pages batch is with Claude separately;
-    when those pages land, the page apply must keep these bumped tags, not
-    regress them to the older ones.
-  Still outstanding: the five pages (wishlist, bucket-list, date-spinner,
-  tiktok, love-store); the "done when" behaviour checks (wishlist and
+    date-spinner `?v=1`. The Slice 5 pages batch was with Claude separately;
+    the page apply kept these bumped tags (Claude's rewrites carried the old
+    `?v=2` / untagged loads and were corrected on apply).
+  - **Pages done 2026-12-10.** Claude's rewrites of all five pages applied
+    (see `~/workspace/goals/charlotte-site-fixes/hidden_files/claude-slice-5-pages-rewrites/`);
+    full suite **718 pass, 0 fail** (710 + 8 new page-wiring tests in
+    `tests/slice-5.test.mjs`). What changed, page by page:
+    - `wishlist.html`: reformat; `wishlist.js?v=3` (module load kept). All
+      ten IDs the script needs present; bought section still starts hidden.
+    - `bucket-list.html`: reformat; `bucket-list.js?v=3` (module load kept).
+      All six IDs present.
+    - `date-spinner.html`: reformat; `date-spinner.js?v=1` (module load
+      kept). All fifteen IDs present; tonight-plan banner, spin-again button
+      and result still start hidden.
+    - `tiktok.html`: reformat; inline script only tidied (`patchTimers`
+      moved to the top of the script — same behaviour). `/api/tiktok`
+      save/delete/patch calls, calendar-sync messages and `formatTime12h`
+      intact; all nine IDs present.
+    - `love-store.html`: reformat; inline script expanded from minified
+      form plus section comments. All ten store items and costs unchanged;
+      kiss-permission banner wording, GET/POST, Charlotte-only controls and
+      the `charlotte-kiss-welcome-seen-` localStorage key intact; love-buy /
+      love-complete / calendar calls intact; all seventeen IDs present.
+    - No service-worker cache bump: no page or Slice 5 script is precached,
+      so the cache stays `charlotte-v42`.
+  Still outstanding: the "done when" behaviour checks (wishlist and
   bucket-list add/edit/tick/delete round-trip, spinner draws from the same
   sources, TikTok plans read/write the same shape, love store behaves as
-  before).
+  before). These may be blocked by the preview's missing GitHub
+  configuration, same as Slice 4's round-trip and kiss-permission checks —
+  record the outcome plainly rather than claiming them done.
 
 ### Slice 6 — Time, calendar and countdowns
 
@@ -719,3 +742,17 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   five Slice 5 pages (with Claude) + the "done when" behaviour checks. The
   page apply must keep the bumped tags (wishlist ?v=3, bucket-list ?v=3,
   date-spinner ?v=1), not regress them.
+- 2026-12-10 ~20:16 AWST: Slice 5 **pages done** — Claude rewrites of all
+  five pages applied, full suite **718 pass, 0 fail** (710 + 8 new
+  page-wiring tests). Commits on `rebuild/site-v2`: `4f7026f` (pages applied
+  + tag fixes: Claude's rewrites carried the old ?v=2 / untagged loads and
+  were corrected to wishlist ?v=3, bucket-list ?v=3, date-spinner ?v=1),
+  `c30c76d` (tests), plus the REBUILD.md update. No SW cache bump: no page
+  or Slice 5 script is precached, so the cache stays `charlotte-v42`. Pages
+  verified identical to the originals before applying (visible text, IDs,
+  attrs; love-store items/costs and kiss-permission behaviour; tiktok
+  /api/tiktok + calendar-sync). Slice 5 is not fully done: the "done when"
+  behaviour checks (wishlist/bucket-list round-trip, spinner sources,
+  TikTok plan shape, love store behaviour) remain outstanding and may be
+  blocked by the preview's missing GitHub configuration, same as Slice 4's.
+  Next run: those Slice 5 (and Slice 4) behaviour checks, or Slice 6.
