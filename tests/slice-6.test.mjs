@@ -96,8 +96,8 @@ test('advent page loads its slice script and tags its shared scripts', () => {
   const html = read('advent.html');
   assert.ok(html.includes('<script type="module" src="assets/js/advent.js?v=2">'),
     'advent should load advent.js?v=2 as a module');
-  assert.ok(html.includes('<script src="assets/js/avatar.js?v=7">'),
-    'advent should load the tagged avatar.js?v=7 like every other page');
+  assert.ok(html.includes('<script src="assets/js/avatar.js?v=8">'),
+    'advent should load the tagged avatar.js?v=8 like every other page');
   assert.ok(html.includes('<script src="assets/js/dialog.js?v=2">'),
     'advent should load the tagged dialog.js?v=2 like every other page');
   for (const id of ['adventGrid', 'adventOpened', 'adventTokens', 'adventDate', 'adventStatus']) {
@@ -201,4 +201,19 @@ test('our-life page keeps one style block and its four lists', () => {
   assert.ok(hidden !== -1 && star !== -1 && hidden < star,
     'our-life card :before override order changed');
   assert.ok(html.includes("fetch('/api/heart'"), 'our-life should still talk to /api/heart');
+});
+
+test('surprises.js v4 is wired in and shares one drag handler', () => {
+  const avatarJs = read('assets/js/avatar.js');
+  assert.ok(avatarJs.includes("'surprises.js?v=4'"), 'avatar.js should inject surprises.js?v=4');
+  const sw = read('sw.js');
+  assert.ok(sw.includes("'/assets/js/surprises.js?v=4'"), 'sw precache should list surprises.js?v=4');
+  const js = read('assets/js/surprises.js');
+  assert.equal((js.match(/function enableDrag/g) || []).length, 1,
+    'surprises should define enableDrag once, shared by spinner and stress ball');
+  assert.ok(js.includes("enableDrag(sp, {"), 'spinner should use the shared drag handler');
+  assert.ok(js.includes("enableDrag(ball, {"), 'stress ball should use the shared drag handler');
+  assert.ok(js.includes("sessionDate=2000-01-06"), 'surprises should keep its live-sync session date');
+  assert.ok(js.includes("const sp = document.getElementById('fidgetSpinner');"),
+    'surprises live sync should look up the spinner before moving it');
 });

@@ -30,7 +30,7 @@ test('the service worker precaches the new slice files on cache v41', () => {
   for (const entry of ['/assets/js/hub-shell.js?v=1', '/assets/js/login.js?v=1',
     '/assets/js/settings.js?v=1', '/assets/js/site-reminders.js?v=2',
     '/assets/js/together.js?v=3', '/assets/js/last-known.js?v=3',
-    '/assets/js/avatar.js?v=7', '/assets/js/site-shell.js?v=16',
+    '/assets/js/avatar.js?v=8', '/assets/js/site-shell.js?v=16',
     '/assets/css/site-bundle.css?v=5']) {
     assert.ok(sw.includes(`'${entry}'`), `precache is missing ${entry}`);
   }

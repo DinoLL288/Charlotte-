@@ -262,7 +262,7 @@ test('every changed script is version-bumped in its page and the precache', () =
   assert.ok(sw.includes("CACHE_NAME = 'charlotte-v43'"), 'service worker cache was not bumped to v39');
   for (const entry of [
     '/assets/js/site-shell.js?v=16', '/assets/js/together.js?v=3',
-    '/assets/js/surprises.js?v=3', '/assets/js/avatar.js?v=7', '/assets/js/last-known.js?v=3'
+    '/assets/js/surprises.js?v=4', '/assets/js/avatar.js?v=8', '/assets/js/last-known.js?v=3'
   ]) {
     assert.ok(sw.includes(`'${entry}'`), `precache is missing ${entry}`);
   }
@@ -270,10 +270,10 @@ test('every changed script is version-bumped in its page and the precache', () =
   const hub = read('index.html');
   for (const ref of [
     'together.js?v=3', 'next-up.js?v=6', 'photo-of-the-day.js?v=2', 'on-this-day.js?v=3',
-    'plant.js?v=2', 'calendar-hub.js?v=4', 'would-you-rather.js?v=3', 'avatar.js?v=7'
+    'plant.js?v=2', 'calendar-hub.js?v=4', 'would-you-rather.js?v=3', 'avatar.js?v=8'
   ]) {
     assert.ok(hub.includes(ref), `hub still loads the old ${ref}`);
   }
   assert.ok(read('assets/js/avatar.js').includes('last-known.js?v=3'), 'avatar does not load the helper');
-  assert.ok(read('assets/js/avatar.js').includes('surprises.js?v=3'), 'avatar still loads the old surprises.js');
+  assert.ok(read('assets/js/avatar.js').includes('surprises.js?v=4'), 'avatar does not load surprises.js?v=4');
 });

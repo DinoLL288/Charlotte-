@@ -272,7 +272,7 @@ test('wishlist.html carries the IDs wishlist.js needs', () => {
   assertIds('wishlist.html', ['wishCount', 'wishingAs', 'wishNameInput', 'wishLinkInput', 'wishPriceInput', 'wishAddButton', 'wishAddStatus', 'wishOpen', 'wishBought', 'wishBoughtSection']);
   const html = read('wishlist.html');
   assert.ok(html.includes('assets/js/dialog.js?v=2'), 'wishlist does not load dialog.js?v=2');
-  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'wishlist does not load avatar.js?v=7');
+  assert.ok(html.includes('assets/js/avatar.js?v=8'), 'wishlist does not load avatar.js?v=8');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'wishlist does not load stickers-overlay.js?v=4');
 });
 
@@ -280,14 +280,14 @@ test('bucket-list.html carries the IDs bucket-list.js needs', () => {
   assertIds('bucket-list.html', ['bucketCount', 'bucketProgress', 'bucketList', 'bucketAddInput', 'bucketAddButton', 'bucketAddStatus']);
   const html = read('bucket-list.html');
   assert.ok(html.includes('assets/js/dialog.js?v=2'), 'bucket-list does not load dialog.js?v=2');
-  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'bucket-list does not load avatar.js?v=7');
+  assert.ok(html.includes('assets/js/avatar.js?v=8'), 'bucket-list does not load avatar.js?v=8');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'bucket-list does not load stickers-overlay.js?v=4');
 });
 
 test('date-spinner.html carries the IDs date-spinner.js needs', () => {
   assertIds('date-spinner.html', ['tonightsPlan', 'planText', 'planClear', 'categoryChips', 'wheelWrap', 'dateWheel', 'ideaCount', 'spinStatus', 'spinBtn', 'againBtn', 'spinResult', 'customIdeaInput', 'customIdeaCategory', 'addIdeaBtn', 'customIdeas']);
   const html = read('date-spinner.html');
-  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'date-spinner does not load avatar.js?v=7');
+  assert.ok(html.includes('assets/js/avatar.js?v=8'), 'date-spinner does not load avatar.js?v=8');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'date-spinner does not load stickers-overlay.js?v=4');
   assert.ok(html.includes('id="tonightsPlan" hidden'), 'the tonight plan banner must start hidden until a plan is saved');
   assert.ok(html.includes('id="againBtn" type="button" hidden'), 'the spin-again button must start hidden until a spin lands');
@@ -326,7 +326,7 @@ test('tiktok.html carries the IDs its inline script needs and its API calls', ()
   assert.ok(html.includes('formatTime12h'), 'tiktok.html lost its 12-hour time formatting');
   assert.ok(html.includes('calendarSynced'), 'tiktok.html lost its calendar-sync handling');
   assert.ok(html.includes('assets/js/format-time.js?v=1'), 'tiktok does not load format-time.js?v=1');
-  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'tiktok does not load avatar.js?v=7');
+  assert.ok(html.includes('assets/js/avatar.js?v=8'), 'tiktok does not load avatar.js?v=8');
   assert.ok(html.includes('assets/js/dialog.js?v=2'), 'tiktok does not load dialog.js?v=2');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'tiktok does not load stickers-overlay.js?v=4');
 });
@@ -335,7 +335,7 @@ test('love-store.html carries the IDs its inline script needs', () => {
   assertIds('love-store.html', ['kissBanner', 'kissBannerTitle', 'kissBannerText', 'kissUpdate', 'charlotteControls', 'kissToggle', 'kissStatus', 'balance', 'items', 'itemSelect', 'dueDate', 'dueTime', 'note', 'buyBtn', 'status', 'tasks', 'empty']);
   const html = read('love-store.html');
   assert.ok(html.includes('assets/js/format-time.js?v=1'), 'love-store does not load format-time.js?v=1');
-  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'love-store does not load avatar.js?v=7');
+  assert.ok(html.includes('assets/js/avatar.js?v=8'), 'love-store does not load avatar.js?v=8');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'love-store does not load stickers-overlay.js?v=4');
 });
 

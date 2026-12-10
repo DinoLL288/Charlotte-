@@ -181,7 +181,7 @@ test('the service worker precache matches the Slice 2 file set', () => {
     '/assets/css/site-theme.css', '/assets/css/motion.css']) {
     assert.ok(!sw.includes(gone), `precache still lists ${gone}`);
   }
-  for (const kept of ['/assets/css/site-bundle.css?v=5', '/assets/js/avatar.js?v=7',
+  for (const kept of ['/assets/css/site-bundle.css?v=5', '/assets/js/avatar.js?v=8',
     '/assets/js/site-shell.js?v=16', '/assets/js/site-theme.js?v=4',
     '/assets/js/presence.js?v=3', '/assets/js/stickers-overlay.js?v=4']) {
     assert.ok(sw.includes(`'${kept}'`), `precache is missing ${kept}`);
