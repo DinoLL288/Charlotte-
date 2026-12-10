@@ -498,15 +498,31 @@ duplicating the code.
   - `our-life.html`: the three `<style>` blocks merged into one in the same
     cascade order (card `:before` override order pinned by a test); minified
     inline script expanded (tokens + string literals verified identical).
-  - No service-worker cache bump: no page is precached and no script version
-    changed, so the cache stays `charlotte-v42`.
-  - Scripts still to do: `calendar-hub`, `milestones`, `advent`,
-    `special-dates`, `surprises`, `site-reminders` (full behaviour) — with
-    Claude in a fresh chat; the pages were done first so the script apply
-    can set the `?v=` tags in one pass. Note for the apply step:
-    `site-reminders.js?v=1`, `surprises.js?v=3` and `special-dates.js`
-    (unversioned) are in the SW precache, so changing any of them needs a
-    cache bump (v42 → v43) and test-pin updates.
+  - **Scripts done 2026-12-11.** `calendar-hub`, `milestones`, `advent`,
+    `site-reminders` reworked by Claude in a fresh chat (reformat/tidy;
+    site-reminders pure helpers extracted and exposed as
+    `window.SiteReminders`); `surprises` reworked by ChatGPT after Claude
+    ran out of free messages (shared `enableDrag()` for spinner + stress
+    ball, fetch helpers). `special-dates` confirmed byte-identical, no
+    change, stays untagged. All five rewrites verified against the
+    originals before applying (pure helpers/constants identical;
+    surprises POOLS/RARE/COLORS/SHAPES and all 233 code string literals
+    identical; one transcription fix: restored the `const sp` lookup in
+    the surprises WebSocket handler). Full suite **731 pass, 0 fail**
+    (725 + 5 site-reminders helper tests + 1 surprises wiring test).
+    Tags: calendar-hub ?v=3→?v=4, milestones ?v=1→?v=2, advent
+    ?v=1→?v=2, site-reminders ?v=1→?v=2, surprises ?v=3→?v=4;
+    avatar.js ?v=6→?v=7 (site-reminders in its injection list) then
+    ?v=7→?v=8 (surprises in its injection list). Service-worker cache
+    `charlotte-v42` → `charlotte-v43`. Commits: `0404615` (four Claude
+    rewrites + tags + SW v43), `a001869` (tests), `6dce3a3` (surprises +
+    avatar ?v=8 cascade). Two apply fixes worth noting: a stale
+    avatar ?v=6 pin in the games-page visuals test, and the Slice 6
+    test file's our-life test header, displaced by the site-reminders
+    test insert (the file did not parse until it was restored).
+    Preview verified after the deploy went live: root + all six Slice 6
+    pages 200, all five scripts at their new tags 200 with new-code
+    markers, `sw.js` serving `charlotte-v43`.
   Still outstanding: the "done when" behaviour checks (calendar round-trip
   incl. recurring, `.ics` byte-identical apart from timestamps, calendar
   sync, advent door dates, apart counters, reminders firing) — likely
@@ -795,6 +811,22 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   behaviour). Next run: apply the Claude script rewrites (watch the SW
   precache: site-reminders ?v=1, surprises ?v=3, special-dates unversioned)
   + the "done when" behaviour checks, or Slice 7.
+- 2026-12-11 ~01:00 AWST: Slice 6 **scripts done** — all six scripts on the
+  branch: calendar-hub, milestones, advent, site-reminders (Claude),
+  surprises (ChatGPT; Claude ran out of free messages before it), and
+  special-dates confirmed unchanged. Full suite **731 pass, 0 fail**
+  (725 + 6 new tests). Commits on `rebuild/site-v2`: `0404615` (four Claude
+  rewrites + tags + SW v43), `a001869` (tests), `6dce3a3` (surprises +
+  avatar ?v=8 cascade), plus the REBUILD.md/parity-sheet update. Preview
+  verified after the deploy went live: root + six pages 200, five scripts
+  at new tags 200 with new-code markers, `sw.js` serving `charlotte-v43`.
+  The overnight run had applied the four Claude rewrites in the worktree
+  but never committed them; the apply found and fixed two leftovers (a
+  stale avatar pin, a displaced our-life test header that broke parsing).
+  Slice 6 is not fully done: the "done when" behaviour checks remain
+  outstanding and are likely blocked by the preview's missing GitHub
+  configuration, same as Slices 4 and 5. Next run: those behaviour checks,
+  or Slice 7.
 - 2026-12-10 ~20:16 AWST: Slice 5 **pages done** — Claude rewrites of all
   five pages applied, full suite **718 pass, 0 fail** (710 + 8 new
   page-wiring tests). Commits on `rebuild/site-v2`: `4f7026f` (pages applied

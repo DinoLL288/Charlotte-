@@ -78,13 +78,13 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 
 | Script | What it does | Data it reads | Data it writes | API endpoints it calls | How to check it behaves the same |
 |---|---|---|---|---|---|
-| advent | Logic for the advent calendar page | Current date; verify in code | Opened-door state (verify in code) | verify in code | ☐ Same behaviour as the `advent` page row. |
+| advent | Logic for the advent calendar page | Current date; verify in code | Opened-door state (verify in code) | verify in code | ☐ Same behaviour as the `advent` page row. (Code 2026-12-11: SURPRISES/GRID_ORDER/TOKEN_CAP/STORAGE_KEY + pure helpers identical; behaviour check open.) |
 | avatar (foundation?) | Renders profile pictures or initials | Profile data | None | verify in code | ☐ The same avatar shows for each partner everywhere it is used. |
 | back-to-top (foundation?) | Scroll-to-top button | None | None | None | ☐ Button appears after scrolling and returns to the top. |
 | ball-course | Ball course game engine | verify in code | verify in code | verify in code | ☐ Same as the `ball-course` page row. |
 | bathroom | Bathroom page logic | `trackers` (assumed) | `trackers` (assumed) | `trackers` (assumed) | ☐ Same as the `bathroom` page row. |
 | bucket-list | Bucket list page logic | Bucket-list store | Bucket-list store | `bucket-list` | ☐ Same as the `bucket-list` page row. |
-| calendar-hub | Calendar summary used by the hub or calendar page (assumed) | `calendar-events` | None expected | `calendar` | ☐ Hub calendar summary shows the same upcoming items. |
+| calendar-hub | Calendar summary used by the hub or calendar page (assumed) | `calendar-events` | None expected | `calendar` | ☐ Hub calendar summary shows the same upcoming items. (Code 2026-12-11: all 7 pure helpers identical; behaviour check open.) |
 | date-spinner | Spinner animation and selection | Option list | verify in code | verify in code | ☐ Same as the `date-spinner` page row. |
 | dialog (foundation?) | Shared modal and confirm dialogs | None | None | None | ☐ Open, close, confirm and cancel work. Keyboard Esc closes. |
 | emoji-rain | Emoji rain celebration effect | None | None | None | ☐ Triggers on the same events. Cleans up and does not hang the page. |
@@ -102,7 +102,7 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | journey | Journey progress display (assumed, likely a hub widget or `our-life`) | verify in code | None expected | verify in code | ☐ Same progress figures on the same data. |
 | last-known | Shows last-known status or location of the partner (assumed) | verify in code | verify in code | verify in code | ☑ Reformat only — code logic identical to the old file (comment/whitespace-stripped comparison, Slice 3 2026-12-10). |
 | login | Login page logic: sign-in form, safe redirect (new, Slice 3) | Session | Session cookie | `auth` | ☐ Both partners can log in. Wrong password is rejected. Open redirects (`?next=//evil`) land on the hub. |
-| milestones | Milestone calculations and display | verify in code | verify in code | verify in code | ☐ Same as the `milestones` page row. |
+| milestones | Milestone calculations and display | verify in code | verify in code | verify in code | ☐ Same as the `milestones` page row. (Code 2026-12-11: window.Milestones 11 members + 10 pure helpers identical; behaviour check open.) |
 | motion (foundation?) | Animation helpers and reduced-motion handling | None | None | None | ☐ Animations run. They are off when reduced motion is set. |
 | next-up | Hub widget for the next upcoming event (assumed) | `calendar-events`, special dates | None | `calendar` (assumed) | ☐ Same next item as the old widget, including edge cases (today, none upcoming). |
 | on-this-day | Hub widget for memories from this date (assumed) | `journal`, `timeline`, gallery (verify in code) | None | verify in code | ☐ Same items for the same date. Test a date with no results. |
@@ -121,14 +121,14 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | secrets | Secrets page logic | verify in code | verify in code | verify in code | ☐ Same as the `secrets` page row. |
 | settings | Settings page logic: preferences, notifications, avatar, shared accounts, YouTube client ID, logout (new, Slice 3) | `profiles` | `profiles` | `profile`, `shared-accounts` | ☐ Edit name, avatar etc. Stored shape unchanged. Round-trip. |
 | site-frame (foundation?) | Page frame and layout wiring | None | None | None | ☐ Verified by the foundation owner. |
-| site-reminders | Reminder notifications for dates and events (assumed) | `calendar-events`, special dates | Reminder state (verify in code) | `calendar` (assumed) | ☐ Same reminders fire at the same times. Dismiss persists. |
+| site-reminders | Reminder notifications for dates and events (assumed) | `calendar-events`, special dates | Reminder state (verify in code) | `calendar` (assumed) | ☐ Same reminders fire at the same times. Dismiss persists. (Code 2026-12-11: all 15 helpers identical incl. keys/URLs; behaviour check open.) |
 | site-shell-guard (foundation?) | Redirects unauthenticated users | Session | None | `auth` (assumed) | ☐ Logged-out visits go to login. Logged-in visits are not redirected. |
 | site-shell (foundation?) | App shell logic: nav, header, footer | Profile | None | `profile` (assumed) | ☐ Verified by the foundation owner. |
 | site-theme (foundation?) | Theme handling | None | Theme flag (to be removed with dark mode) | None | ☐ One theme only. No toggle and no stored dark flag read. |
-| special-dates | Computes special dates such as anniversaries (assumed) | `calendar-events`, `profiles` (verify in code) | None | verify in code | ☐ Same dates and counts for the same inputs, including leap years. |
+| special-dates | Computes special dates such as anniversaries (assumed) | `calendar-events`, `profiles` (verify in code) | None | verify in code | ☐ Same dates and counts for the same inputs, including leap years. (Code 2026-12-11: confirmed byte-identical, unchanged; behaviour check open.) |
 | stickers-overlay | Draws stickers over photos or pages | Sticker records | None | `sticker-photo` (assumed) | ☐ Same stickers at the same positions. |
 | story | Story page logic | verify in code | verify in code | verify in code | ☐ Same as the `story` page row. |
-| surprises | Surprise reveals or hidden messages (assumed) | verify in code | Revealed state (verify in code) | verify in code | ☐ Surprises unlock on the same triggers and stay revealed. |
+| surprises | Surprise reveals or hidden messages (assumed) | verify in code | Revealed state (verify in code) | verify in code | ☐ Surprises unlock on the same triggers and stay revealed. (Code 2026-12-11: POOLS/RARE/COLORS/SHAPES + 233 string literals identical; behaviour check open.) |
 | together | Together counter, such as time together (assumed) | `profiles` or `apart` (verify in code) | None | verify in code | ☑ Same duration shown at the same moment (stubbed-DOM run of the new code against the real start instant, Slice 3 2026-12-10; cells built once, text updated every second). |
 | ui-bouncy-balls | Bouncing balls UI effect | None | None | None | ☐ Same visual behaviour. No performance drop on a phone. |
 | vault | Vault page logic | Vault store | Vault store | `vault` | ☐ Same as the `vault` page row. |
