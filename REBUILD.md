@@ -639,6 +639,9 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   (rewrites applied; photoFallback padding restored as a CSS rule),
   `81e88a9` (tests), plus the REBUILD.md update. Visible text and
   element IDs verified identical on all four pages; show/hide starting
-  states pinned by tests. Preview check still to run at this log entry.
+  states pinned by tests. Preview verified by curl: root 200, all four
+  pages 200 via clean URLs with one new-code marker each (journal
+  `postJson`, our-word `swatch-correct`, secrets `at-w1`,
+  original-heart `photo.complete`); `sw.js` serves cache `charlotte-v42`.
   Next run: the other four Slice 4 pages (open-when, rules, messages,
   love) + round-trip and kiss-permission checks, or Slice 5.
