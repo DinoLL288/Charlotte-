@@ -473,6 +473,15 @@
         "date": "09/12/2026, 06:18:27",
         "id": "8ccc76aa-173b-4349-8c13-c746b22ef294",
         "repeatId": "dfdbdfe9-8190-4232-8c96-e2948b2e194f"
+      },
+      {
+        "title": "Luke's job shift",
+        "startTime": "15:00",
+        "endTime": "21:00",
+        "time": "Break 5:00 PM - 5:30 PM",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "7da223ed-04eb-4e5f-8ec3-e28180b1f8c6"
       }
     ],
     "2026-12-22": [
