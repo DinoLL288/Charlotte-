@@ -4,6 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// ---------- Slice 6 scripts: site-reminders pure helpers ----------
+
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+require('../assets/js/site-reminders.js');
+const SR = globalThis.SiteReminders;
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
@@ -74,7 +82,7 @@ test('timeline page keeps one style block and its ids', () => {
 
 test('milestones page loads milestones.js and keeps its ids', () => {
   const html = read('milestones.html');
-  assert.ok(html.includes('<script src="assets/js/milestones.js?v=1">'), 'milestones should load milestones.js?v=1');
+  assert.ok(html.includes('<script src="assets/js/milestones.js?v=2">'), 'milestones should load milestones.js?v=2');
   assert.ok(html.includes('assets/js/journey.js?v=2'), 'milestones should load journey.js?v=2');
   for (const id of ['daysTogether', 'nextMilestone', 'nextMilestoneText', 'nextMilestoneBar',
     'nextMilestoneFill', 'statsGrid']) {
@@ -86,10 +94,10 @@ test('milestones page loads milestones.js and keeps its ids', () => {
 
 test('advent page loads its slice script and tags its shared scripts', () => {
   const html = read('advent.html');
-  assert.ok(html.includes('<script type="module" src="assets/js/advent.js?v=1">'),
-    'advent should load advent.js?v=1 as a module');
-  assert.ok(html.includes('<script src="assets/js/avatar.js?v=6">'),
-    'advent should load the tagged avatar.js?v=6 like every other page');
+  assert.ok(html.includes('<script type="module" src="assets/js/advent.js?v=2">'),
+    'advent should load advent.js?v=2 as a module');
+  assert.ok(html.includes('<script src="assets/js/avatar.js?v=7">'),
+    'advent should load the tagged avatar.js?v=7 like every other page');
   assert.ok(html.includes('<script src="assets/js/dialog.js?v=2">'),
     'advent should load the tagged dialog.js?v=2 like every other page');
   for (const id of ['adventGrid', 'adventOpened', 'adventTokens', 'adventDate', 'adventStatus']) {
@@ -109,6 +117,76 @@ test('apart page keeps its quiet-days ids and calm theme', () => {
   assert.ok(html.includes("fetch('/api/profile?user='"), 'apart should still load author avatars');
 });
 
+const DATES = [
+  { id: 'anniversary', title: 'Our anniversary', date: '10-26', icon: '💛' },
+  { id: 'charlotte-birthday', title: 'Charlotte’s birthday', date: '03-09', icon: '🎂' },
+];
+
+test('site-reminders rolls dates to next year and counts whole days', () => {
+  const upcoming = SR.upcomingDates(DATES, new Date(2026, 9, 20));
+  assert.deepEqual(upcoming.map((d) => [d.id, d.days]),
+    [['anniversary', 6], ['charlotte-birthday', 140]]);
+  const rolled = SR.upcomingDates(DATES, new Date(2026, 9, 27));
+  assert.deepEqual(rolled.map((d) => [d.id, d.days]),
+    [['charlotte-birthday', 133], ['anniversary', 364]]);
+  assert.equal(SR.upcomingDates(DATES, new Date(2026, 2, 9))[0].days, 0,
+    'a special day today is zero days away');
+});
+
+test('site-reminders banner shows within a week or the heads-up lead', () => {
+  assert.equal(SR.shouldShowBanner({ days: 6 }, 1), true);
+  assert.equal(SR.shouldShowBanner({ days: 8 }, 1), false);
+  assert.equal(SR.shouldShowBanner({ days: 10 }, 14), true);
+  assert.equal(SR.shouldShowBanner(null, 1), false);
+  assert.equal(SR.bannerWhen(0), 'Today is our special day');
+  assert.equal(SR.bannerWhen(1), 'Tomorrow is our special day');
+  assert.equal(SR.bannerWhen(5), 'Our special day is in 5 days');
+  assert.equal(SR.bannerHeadline({ days: 0, title: 'Our anniversary' }),
+    'Today is our special day: Our anniversary');
+  assert.equal(SR.bannerHref({ target: new Date(2026, 9, 26) }), 'calendar.html#2026-10-26');
+});
+
+test('site-reminders notification keys and timing match the original', () => {
+  assert.equal(SR.dateKeyOf(new Date(2026, 9, 26)), '2026-10-26');
+  assert.equal(SR.minutesOfTime('09:00'), 540);
+  assert.equal(SR.minutesOfTime(undefined), 540);
+  assert.equal(SR.isBeforeReminderTime(new Date(2026, 9, 20, 8, 30), '09:00'), true);
+  assert.equal(SR.isBeforeReminderTime(new Date(2026, 9, 20, 9, 30), '09:00'), false);
+  assert.deepEqual(SR.reminderOffsets(1), [0, 1]);
+  assert.deepEqual(SR.reminderOffsets(0), [0]);
+  assert.equal(
+    SR.reminderKey('Luke', { id: 'anniversary', target: new Date(2026, 9, 26), days: 0 }),
+    'charlotte-reminder-shown-Luke-anniversary-2026-0');
+  assert.equal(SR.reminderDescription({ days: 0, title: 'Our anniversary' }),
+    'Our anniversary is today');
+  assert.equal(SR.reminderDescription({ days: 3, title: 'Our anniversary' }),
+    'Our anniversary is in 3 days');
+  assert.equal(SR.reminderTitle({ icon: '💛', days: 0, title: 'Our anniversary' }),
+    '💛 Our anniversary is today');
+  assert.equal(SR.CHECK_EVERY_MS, 60 * 1000);
+  assert.equal(SR.BANNER_MIN_DAYS, 7);
+  assert.equal(SR.leadDaysOf({ reminderLeadDays: 3 }), 3);
+  assert.equal(SR.leadDaysOf({}), 0);
+});
+
+test('site-reminders keeps its banner id, keys and API path', () => {
+  const js = read('assets/js/site-reminders.js');
+  assert.match(js, /special-date-reminder/, 'site-reminders lost its banner id');
+  assert.match(js, /charlotte-reminder-shown-/, 'site-reminders lost its shown-key format');
+  assert.match(js, /\/api\/question-room\?view=preferences/, 'site-reminders lost its preferences fetch');
+  assert.match(js, /CHARLOTTE_LUKE_SPECIAL_DATES/, 'site-reminders lost its special-dates read');
+  assert.match(js, /Our reminder is here whenever we open the site\./, 'site-reminders lost its banner line');
+  assert.ok(!js.includes("createElement('style')"), 'site-reminders still injects a <style> block');
+});
+
+test('slice 6 rewrites carry no dark-mode, theme or reaction code', () => {
+  for (const file of ['assets/js/calendar-hub.js', 'assets/js/milestones.js',
+    'assets/js/advent.js', 'assets/js/site-reminders.js']) {
+    const js = read(file);
+    assert.ok(!/dark|couple-theme|homeLayout|reaction|presence/i.test(js),
+      `${file} must not contain dark/theme/reaction/presence code`);
+  }
+});
 test('our-life page keeps one style block and its four lists', () => {
   const html = read('our-life.html');
   assert.equal((html.match(/<style>/g) || []).length, 1,

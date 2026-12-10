@@ -35,7 +35,7 @@ test('the four slice pages load the rewritten scripts at their new versions', ()
 
 test('the service worker precaches the rewritten scripts on cache v42', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v42'"), 'service worker cache is not v42');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v43'"), 'service worker cache is not v42');
   assert.ok(sw.includes("'/assets/js/rules.js?v=2'"), 'precache is missing rules.js?v=2');
   assert.ok(sw.includes("'/assets/js/secrets.js'"), 'precache is missing secrets.js');
 });
@@ -126,7 +126,7 @@ test('journal.html carries the IDs its inline script needs', () => {
   const html = read('journal.html');
   assert.ok(html.includes('assets/js/format-time.js?v=1'), 'journal does not load format-time.js?v=1');
   assert.ok(html.includes('assets/js/dialog.js?v=2'), 'journal does not load dialog.js?v=2');
-  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'journal does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'journal does not load avatar.js?v=7');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'journal does not load stickers-overlay.js?v=4');
   assert.ok(html.includes('async function postJson'), 'journal lost its postJson helper');
   assert.ok(html.includes('[hidden] { display: none !important; }'), 'journal lost its [hidden] rule for the empty state');
@@ -135,7 +135,7 @@ test('journal.html carries the IDs its inline script needs', () => {
 test('our-word.html carries the IDs our-word.js needs', () => {
   assertIds('our-word.html', ['wordBoard', 'wordKeyboard', 'wordStatus', 'tokenCount', 'streakCount', 'bestStreak', 'wordShare', 'wordDate', 'wordConfetti', 'wordTheirProgress']);
   const html = read('our-word.html');
-  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'our-word does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'our-word does not load avatar.js?v=7');
   assert.ok(html.includes('.swatch-correct'), 'our-word lost its swatch-correct class');
   assert.ok(html.includes('id="wordShare" style="display:none"'), 'wordShare must start hidden until the script reveals it');
 });
@@ -172,7 +172,7 @@ test('open-when.html carries the IDs its inline script needs', () => {
   assertIds('open-when.html', ['countBanner', 'envelopeGrid', 'lukeNote', 'overlay', 'letterEmoji', 'letterTitle', 'letterBody', 'letterWritten', 'editArea', 'editText', 'editStatus', 'saveEditBtn', 'cancelEditBtn', 'editBtn', 'sealBtn']);
   const html = read('open-when.html');
   assert.ok(html.includes("from './assets/js/open-when-letters.js?v=1'"), 'open-when does not import open-when-letters.js?v=1');
-  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'open-when does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'open-when does not load avatar.js?v=7');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'open-when does not load stickers-overlay.js?v=4');
   assert.ok(html.includes('function renderAll()'), 'open-when lost its renderAll helper');
   assert.ok(html.includes("fetch('/api/open-when'"), 'open-when lost its letters fetch');
@@ -185,7 +185,7 @@ test('rules.html carries the IDs rules.js needs', () => {
   assertIds('rules.html', ['rulesChip', 'boundariesChip', 'rulesHeading', 'rulesCount', 'rulesInput', 'rulesCounter', 'rulesList', 'boundariesHeading', 'boundariesCount', 'boundariesInput', 'boundariesCounter', 'boundariesList']);
   const html = read('rules.html');
   assert.ok(html.includes('assets/js/rules.js?v=2'), 'rules does not load rules.js?v=2');
-  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'rules does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'rules does not load avatar.js?v=7');
   assert.ok(html.includes('assets/js/dialog.js?v=2'), 'rules does not load dialog.js?v=2');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'rules does not load stickers-overlay.js?v=4');
   assert.ok(html.includes('/* Panels */'), 'rules lost its Panels CSS section');
@@ -196,7 +196,7 @@ test('rules.html carries the IDs rules.js needs', () => {
 test('messages.html carries the IDs its inline notes script needs', () => {
   assertIds('messages.html', ['noteAuthor', 'noteTitle', 'noteBody', 'addNote', 'notesList']);
   const html = read('messages.html');
-  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'messages does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'messages does not load avatar.js?v=7');
   assert.ok(html.includes('assets/js/dialog.js?v=2'), 'messages does not load dialog.js?v=2');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'messages does not load stickers-overlay.js?v=4');
   assert.ok(html.includes('async function postNotes(payload)'), 'messages lost its postNotes helper');
@@ -212,7 +212,7 @@ test('love.html keeps its screens, heart and photo reel', () => {
   assertIds('love.html', ['opening', 'heading', 'heart', 'heartSvg', 'heartFill', 'heartText', 'tapHint', 'revealButton', 'memory', 'reelWrap', 'reelBackdrop', 'reelPhoto', 'reelCount', 'reelCaption', 'reelEmpty', 'nextMemory', 'backButton']);
   const html = read('love.html');
   assert.ok(html.includes('assets/js/together.js'), 'love does not load together.js');
-  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'love does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/avatar.js?v=7'), 'love does not load avatar.js?v=7');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'love does not load stickers-overlay.js?v=4');
   assert.ok(html.includes('/* ---------- The photo reel ---------- */'), 'love lost its photo reel section');
   assert.ok(html.includes('class="screen memory hidden"'), 'the memory screen must start hidden until revealed');
