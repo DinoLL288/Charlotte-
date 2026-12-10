@@ -74,7 +74,7 @@ duplicating the code.
 | 1 | Foundation core | **done 2026-12-09** — see progress log |
 | 2 | Foundation components + single stylesheet | **done 2026-12-10** — see progress log |
 | 3 | Entry and hub shell | **done 2026-12-10** — see progress log |
-| 4 | Notes, letters and words | **scripts done 2026-12-10** — pages pending |
+| 4 | Notes, letters and words | **scripts done 2026-12-10; 4 of 8 pages done** (journal, our-word, secrets, original-heart) |
 | 5 | Lists and ideas | pending |
 | 6 | Time, calendar and countdowns | pending |
 | 7 | Mood, plant and care | pending |
@@ -319,11 +319,39 @@ duplicating the code.
   ChatGPT (see
   `~/workspace/goals/charlotte-site-fixes/hidden_files/chatgpt-slice-4-rewrites/`)
   and applied; full suite **674 pass, 0 fail** (baseline 663 + 11 new in
-  `tests/slice-4.test.mjs`). The eight Slice 4 **pages are NOT reworked yet**
-  (journal, messages, open-when, our-word, secrets, rules, love,
-  original-heart) — only the four scripts. The slice's "Done when" criteria
+  `tests/slice-4.test.mjs`). The slice's "Done when" criteria
   (round-trip checks, kiss-permission both ways) are still outstanding, so
   the slice as a whole is not done.
+- **Pages done 2026-12-10 (4 of 8).** Claude reworked journal, our-word,
+  secrets and original-heart (see
+  `~/workspace/goals/charlotte-site-fixes/hidden_files/claude-slice-4-pages-rewrites/`),
+  applied; full suite **679 pass, 0 fail** (674 + 5 new page-wiring tests
+  in `tests/slice-4.test.mjs`). Visible text verified identical on all
+  four pages; element IDs identical. What changed, file by file:
+  - `journal.html`: CSS expanded with comments; title input's inline
+    flex style became a `.title` class; empty state uses the `hidden`
+    attribute (plus a `[hidden]` rule) instead of inline display styles;
+    inline script gains a `postJson` helper and event delegation for the
+    delete buttons. Same API calls, same messages.
+  - `our-word.html`: head tags put in the same order as the other pages;
+    swatch colours moved from inline styles to `.swatch-correct` /
+    `.swatch-present` / `.swatch-absent` classes; `avatar.js` now tagged
+    `?v=6` to match the version used elsewhere. No test pinned the
+    untagged load.
+  - `secrets.html`: CSS expanded with comments; hotspot positions moved
+    from inline styles to `.at-w1`–`.at-w3` / `.at-g1`–`.at-g5` classes
+    (glimmers keep inline `display:none` until the script reveals them).
+  - `original-heart.html`: inline photo `onerror` replaced by an error
+    listener plus a `photo.complete && naturalWidth === 0` check for an
+    image that loads but has no size; the dead `index % 4` ternary
+    simplified to `"Love you"`; the fallback's inline padding
+    (45px 12px) was restored as a `#photoFallback` CSS rule while
+    applying. Standalone keepsake page — no shell guard or bundle CSS,
+    by design.
+  Still outstanding: the other four pages (open-when, rules, messages,
+  love); round-trip checks (new entries visible in the old build);
+  kiss-permission flow both ways; browser checks of the reworked
+  scripts on the pages.
   What changed, file by file:
   - `open-when-letters.js` (?v=1, was an unversioned import): reformat only.
     Letter texts verified byte-identical to the originals and to
@@ -349,9 +377,6 @@ duplicating the code.
   code (one new-code marker each); `sw.js` serves cache `charlotte-v42`;
   all four pages 200 via their clean URLs with the new version tags
   (the `.html` URLs 308-redirect to the clean URLs).
-  Still outstanding: the eight pages; round-trip checks (new entries
-  visible in the old build); kiss-permission flow both ways; browser
-  checks of the reworked scripts on the pages.
 
 ### Slice 5 — Lists and ideas
 
@@ -607,3 +632,13 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   open-when, our-word, secrets, rules, love, original-heart) + round-trip
   and kiss-permission checks, or Slice 5 if the pages go with a later
   pass.
+- 2026-12-10 ~08:50 AWST: Slice 4 **pages done, 4 of 8** — Claude rewrites
+  of journal, our-word, secrets, original-heart applied, full suite
+  **679 pass, 0 fail** (674 + 5 new page-wiring tests in
+  `tests/slice-4.test.mjs`). Commits on `rebuild/site-v2`: `56f2103`
+  (rewrites applied; photoFallback padding restored as a CSS rule),
+  `81e88a9` (tests), plus the REBUILD.md update. Visible text and
+  element IDs verified identical on all four pages; show/hide starting
+  states pinned by tests. Preview check still to run at this log entry.
+  Next run: the other four Slice 4 pages (open-when, rules, messages,
+  love) + round-trip and kiss-permission checks, or Slice 5.
