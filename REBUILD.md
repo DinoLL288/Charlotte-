@@ -471,6 +471,47 @@ duplicating the code.
   timestamps, so existing phone subscriptions keep working. Calendar sync
   still connects and runs. Advent days unlock on the correct dates. The apart
   counters are correct. Reminders fire as before.
+- **Pages done 2026-12-11.** Reworked in the worktree (no Claude round-trip
+  for the pages — the two big pages' code could not be fetched as source text
+  from the branch, so they were reworked by hand and verified against the
+  branch originals). Full suite **725 pass, 0 fail** (baseline 718 + 7 new
+  page-wiring tests in `tests/slice-6.test.mjs`). What changed, page by page:
+  - `calendar.html`: CSS grouped under section comments; the five static
+    inline styles became classes (`.top-bar-right`, `.tools-below`,
+    `.modal-title`, `.feed-status`, `.tool-actions-spaced`); the delete
+    button keeps its inline `display:none` because the script toggles it.
+    Inline script untouched (already expanded). Verified: visible text, IDs,
+    script loads, fetch URLs, storage keys and API paths identical; inline
+    script tokens + string literals identical.
+  - `timeline.html`: the two trailing `<style>` blocks merged into the main
+    block in the same order (content-visibility override order pinned by a
+    test); stray blank lines removed from the submit handler. Inline scripts
+    otherwise untouched. Verified as for calendar.
+  - `milestones.html`: CSS expanded with section comments; head tags put in
+    the same order as the other pages. Inline script untouched.
+  - `advent.html`: CSS grouped with section comments; avatar.js and
+    dialog.js loads tagged `?v=6` / `?v=2` like every other page (they were
+    the only untagged shared loads left).
+  - `apart.html`: minified inline script expanded (tokens + string literals
+    verified identical); CSS grouped with section comments. Quiet-active
+    theme, `/api/apart` and `/api/profile` calls untouched.
+  - `our-life.html`: the three `<style>` blocks merged into one in the same
+    cascade order (card `:before` override order pinned by a test); minified
+    inline script expanded (tokens + string literals verified identical).
+  - No service-worker cache bump: no page is precached and no script version
+    changed, so the cache stays `charlotte-v42`.
+  - Scripts still to do: `calendar-hub`, `milestones`, `advent`,
+    `special-dates`, `surprises`, `site-reminders` (full behaviour) — with
+    Claude in a fresh chat; the pages were done first so the script apply
+    can set the `?v=` tags in one pass. Note for the apply step:
+    `site-reminders.js?v=1`, `surprises.js?v=3` and `special-dates.js`
+    (unversioned) are in the SW precache, so changing any of them needs a
+    cache bump (v42 → v43) and test-pin updates.
+  Still outstanding: the "done when" behaviour checks (calendar round-trip
+  incl. recurring, `.ics` byte-identical apart from timestamps, calendar
+  sync, advent door dates, apart counters, reminders firing) — likely
+  blocked by the preview's missing GitHub configuration, same as Slices 4
+  and 5; record the outcome plainly rather than claiming them done.
 
 ### Slice 7 — Mood, plant and care
 
@@ -742,6 +783,18 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   five Slice 5 pages (with Claude) + the "done when" behaviour checks. The
   page apply must keep the bumped tags (wishlist ?v=3, bucket-list ?v=3,
   date-spinner ?v=1), not regress them.
+- 2026-12-11 ~00:40 AWST: Slice 6 **pages done** — calendar, timeline,
+  milestones, advent, apart, our-life reworked in the worktree and verified
+  against the branch originals (visible text, IDs, script loads, fetch URLs,
+  storage keys, API paths; inline-script tokens + string literals identical),
+  full suite **725 pass, 0 fail** (718 + 7 new page-wiring tests in
+  `tests/slice-6.test.mjs`). Commits on `rebuild/site-v2`: `e84cbe5`
+  (pages + tests), plus the REBUILD.md update. No SW cache bump (no script
+  version changed). Scripts still to do with Claude (calendar-hub,
+  milestones, advent, special-dates, surprises, site-reminders full
+  behaviour). Next run: apply the Claude script rewrites (watch the SW
+  precache: site-reminders ?v=1, surprises ?v=3, special-dates unversioned)
+  + the "done when" behaviour checks, or Slice 7.
 - 2026-12-10 ~20:16 AWST: Slice 5 **pages done** — Claude rewrites of all
   five pages applied, full suite **718 pass, 0 fail** (710 + 8 new
   page-wiring tests). Commits on `rebuild/site-v2`: `4f7026f` (pages applied
