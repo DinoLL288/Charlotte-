@@ -111,3 +111,57 @@ test('isValidGuess accepts an answer in any case', () => {
   assert.equal(isValidGuess('Heart'), true, 'mixed-case answer should be valid');
   assert.equal(isValidGuess('zzzzz'), false, 'a non-word should still be rejected');
 });
+
+// ---------- Slice 4 pages: the IDs their scripts need ----------
+
+function assertIds(page, ids) {
+  const html = read(page);
+  for (const id of ids) {
+    assert.ok(html.includes(`id="${id}"`), `${page} is missing #${id}`);
+  }
+}
+
+test('journal.html carries the IDs its inline script needs', () => {
+  assertIds('journal.html', ['journalTitle', 'journalBody', 'journalSave', 'journalStatus', 'journalEntries', 'journalEmpty']);
+  const html = read('journal.html');
+  assert.ok(html.includes('assets/js/format-time.js?v=1'), 'journal does not load format-time.js?v=1');
+  assert.ok(html.includes('assets/js/dialog.js?v=2'), 'journal does not load dialog.js?v=2');
+  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'journal does not load avatar.js?v=6');
+  assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'journal does not load stickers-overlay.js?v=4');
+  assert.ok(html.includes('async function postJson'), 'journal lost its postJson helper');
+  assert.ok(html.includes('[hidden] { display: none !important; }'), 'journal lost its [hidden] rule for the empty state');
+});
+
+test('our-word.html carries the IDs our-word.js needs', () => {
+  assertIds('our-word.html', ['wordBoard', 'wordKeyboard', 'wordStatus', 'tokenCount', 'streakCount', 'bestStreak', 'wordShare', 'wordDate', 'wordConfetti', 'wordTheirProgress']);
+  const html = read('our-word.html');
+  assert.ok(html.includes('assets/js/avatar.js?v=6'), 'our-word does not load avatar.js?v=6');
+  assert.ok(html.includes('.swatch-correct'), 'our-word lost its swatch-correct class');
+  assert.ok(html.includes('id="wordShare" style="display:none"'), 'wordShare must start hidden until the script reveals it');
+});
+
+test('secrets.html carries the IDs secrets.js needs', () => {
+  assertIds('secrets.html', ['stageBanner', 'huntArea', 'foundCount', 'clue-w1', 'clue-w2', 'clue-w3', 'riddleCard', 'riddleText', 'riddleAnswer', 'riddleSubmit', 'riddleHintBtn', 'riddleHint', 'secretBox', 'huntStatus', 'journey', 'journeyStops', 'journeyWords', 'journeyReveal', 'journeyFinalWords', 'journeyStart']);
+  const html = read('secrets.html');
+  assert.ok(html.includes('.at-w1'), 'secrets lost its at-w1 hotspot position class');
+  for (const id of ['w1', 'w2', 'w3', '1', '2', '3', '4', '5']) {
+    assert.ok(html.includes(`data-id="${id}"`), `secrets lost hotspot data-id ${id}`);
+  }
+  assert.ok(html.includes('class="hotspot glimmer at-g1" style="display:none"'), 'glimmers must start hidden until the script reveals them');
+});
+
+test('original-heart.html keeps its screens and photo fallback', () => {
+  assertIds('original-heart.html', ['opening', 'heading', 'heart', 'revealButton', 'memory', 'memoryPhoto', 'photoFallback', 'backButton']);
+  const html = read('original-heart.html');
+  assert.ok(html.includes('photo.complete && photo.naturalWidth === 0'), 'original-heart lost its loaded-but-empty photo check');
+  assert.ok(html.includes('#photoFallback { padding: 45px 12px; }'), 'photoFallback lost its padding rule');
+  assert.ok(html.includes('id="photoFallback" hidden'), 'photoFallback must start hidden until the script reveals it');
+});
+
+test('none of the four rewritten pages reintroduces dark mode, themes or the reaction line', () => {
+  for (const page of ['journal.html', 'our-word.html', 'secrets.html', 'original-heart.html']) {
+    const html = read(page);
+    assert.doesNotMatch(html, /dark-?mode|data-theme|theme-toggle|couple-theme/i, `${page} mentions dark mode or themes`);
+    assert.doesNotMatch(html, /setPresence|shared-presence|reaction-line/i, `${page} mentions the removed presence/reaction line`);
+  }
+});
