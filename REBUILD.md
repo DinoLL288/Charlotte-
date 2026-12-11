@@ -75,9 +75,9 @@ duplicating the code.
 | 2 | Foundation components + single stylesheet | **done 2026-12-10** — see progress log |
 | 3 | Entry and hub shell | **done 2026-12-10** — see progress log |
 | 4 | Notes, letters and words | **scripts done 2026-12-10; 8 of 8 pages done** (journal, our-word, secrets, original-heart, open-when, rules, messages, love) — "done when" checks still outstanding |
-| 5 | Lists and ideas | **scripts done 2026-12-10 — pages pending** (wishlist, bucket-list, date-spinner) — "done when" checks still outstanding |
-| 6 | Time, calendar and countdowns | pending |
-| 7 | Mood, plant and care | pending |
+| 5 | Lists and ideas | **scripts + pages done 2026-12-10** — "done when" checks still outstanding |
+| 6 | Time, calendar and countdowns | **pages + scripts done 2026-12-11** — "done when" checks still outstanding |
+| 7 | Mood, plant and care | **pages + scripts done 2026-12-12** — "done when" checks still outstanding |
 | 8 | Photos and stickers | pending |
 | 9 | Video and private areas | pending |
 | 10 | Roll-ups and hub fill-in | pending |
@@ -539,6 +539,45 @@ duplicating the code.
   keeps its growth and watering state, and the same actions give the same
   result. Bathroom and tracker entries persist. Widgets show the same data as
   the old ones.
+- **Pages + scripts done 2026-12-12.** Reworked in the worktree (three
+  parallel passes, each verified against the branch originals). Full suite
+  **737 pass, 0 fail** (731 + 6 new wiring tests in `tests/slice-7.test.mjs`).
+  Also merged origin/main first (8 data-only commits: plant watering,
+  calendar events, would-you-rather pick) so the branch data stays current.
+  What changed, file by file:
+  - `mood.html` (204 → 1052 lines): minified CSS expanded into grouped
+    rules with section comments; cramped markup expanded; the three static
+    inline styles became classes (`.hero-eyebrow`, `.mood-entries`,
+    `.save-row`); inline scripts expanded formatting-only. Verified: IDs,
+    visible text, 228 string literals, 219 CSS declarations and script
+    loads identical; inline scripts compile. The duplicate
+    `normalizeEntries` definition (second overrides first) was kept and
+    flagged with a NOTE comment, not "fixed".
+  - `bathroom.html` (33 → 453 lines): two style blocks merged into one in
+    the same order, all 226 declarations expanded in cascade order (the
+    `.person p` min-height override stays last, pinned by a test); body
+    markup expanded. Verified identical: IDs, visible text, declarations
+    in order, data-*/name attributes, script loads.
+  - `plant.html`: head order normalised, CSS section comments only — no
+    declaration or markup change. `plant.js` left byte-identical (already
+    clean, exported helpers, tests pass), so its tag stays `?v=2`.
+  - `widgets.html` (197 → 335 lines): CSS/markup expanded, inline scripts
+    tidied formatting-only; install command byte-identical. It is in the
+    SW precache, so the cache bumped `charlotte-v43` → `charlotte-v44`
+    (9 test pins updated).
+  - `bathroom.js` (356 → 488 lines): section comments, long lines broken,
+    formatting only — token stream identical to the original. Tag
+    `?v=2` → `?v=3`. One stale minified-CSS pin in
+    `tests/ubersicht-widgets.test.mjs` updated to the expanded form.
+  - `reactions.js` was already deleted in Slice 2 (reaction line removal);
+    nothing to do here. The Übersicht/Scriptable/KWGT widget scripts were
+    verified by their existing tests and left untouched — they POST to the
+    live site, so no behaviour change was risked.
+  Still outstanding: the "done when" behaviour checks (custom mood save +
+  history, plant watering round-trip, bathroom entries persisting, widgets
+  showing the same data) — likely blocked by the preview's missing GitHub
+  configuration, same as Slices 4–6; record the outcome plainly rather than
+  claiming them done.
 
 ### Slice 8 — Photos and stickers
 
@@ -841,3 +880,15 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   TikTok plan shape, love store behaviour) remain outstanding and may be
   blocked by the preview's missing GitHub configuration, same as Slice 4's.
   Next run: those Slice 5 (and Slice 4) behaviour checks, or Slice 6.
+- 2026-12-12 ~00:05 AWST: Slice 7 **pages + scripts done** — mood,
+  bathroom, plant, widgets pages and bathroom.js reworked in the worktree
+  and verified against the branch originals (IDs, visible text, CSS
+  declarations in cascade order, string literals; bathroom.js token stream
+  identical; plant.js byte-identical), full suite **737 pass, 0 fail**
+  (731 + 6 new tests in `tests/slice-7.test.mjs`). Commits on
+  `rebuild/site-v2`: `c57d4d9` (merge origin/main data commits), `53d54c6`
+  (rework + bathroom.js ?v=3 + SW cache v44 + tests), plus this
+  REBUILD.md/parity-sheet update. Slice 7 is not fully done: the "done
+  when" behaviour checks remain outstanding and are likely blocked by the
+  preview's missing GitHub configuration, same as Slices 4–6. Next run:
+  those behaviour checks, or Slice 8 (photos and stickers).

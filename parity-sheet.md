@@ -24,7 +24,7 @@
 | apart | Tracks time apart and countdowns to being together (assumed) | `apart` | `apart` | `apart` | ☐ Counters match the old page on the same data. Edit, then round-trip. Fixture for the endpoint. |
 | app-shell | Foundation: app frame and navigation | n/a | n/a | n/a | ☐ Out of scope here. Confirm every page mounts inside the new shell with the right nav state. |
 | ball-course | Ball course game (script `ball-course`) | verify in code (levels, saved best scores?) | verify in code | verify in code | ☐ Play every course start to finish. Levels, controls and any saved scores match. |
-| bathroom | Bathroom-related tracker or log (assumed to use `trackers`) | `trackers` (assumed) | `trackers` (assumed) | `trackers` (assumed) | ☐ Add and view entries. Old entries display. Round-trip. |
+| bathroom | Bathroom-related tracker or log (assumed to use `trackers`) | `trackers` (assumed) | `trackers` (assumed) | `trackers` (assumed) | ☐ Add and view entries. Old entries display. Round-trip. (Code 2026-12-12: reworked formatting-only, identity-verified vs original; behaviour check open.) |
 | bubble-pop | Bubble pop game. No matching script in the inventory, so logic is probably inline (verify in code) | verify in code | verify in code (scores?) | verify in code | ☐ Play a full round. Scoring and end state match. |
 | bucket-list | Shared bucket list | Bucket-list store (D1 or JSON, verify in code) | Same store | `bucket-list` | ☐ Add, edit, tick off, untick, delete. Existing items and order match. Round-trip. |
 | calendar | Shared calendar of events and special dates | `calendar-events` | `calendar-events` | `calendar`, `calendar-sync`, `calendar-feed.ics` | ☐ Same events in month and list views, including recurring events. Add, edit, delete round-trip. Fixture for `calendar`. |
@@ -42,14 +42,14 @@
 | love | Love page (messages, kisses or hearts, verify in code) | `heart` (assumed) | `heart` (assumed) | `heart`, `kiss-permission` (assumed) | ☐ Same content and actions as old. Round-trip. |
 | messages | Messages or notes between the couple (assumed to use `notes`) | `notes` (assumed) | `notes` (assumed) | `notes` (assumed) | ☐ Existing messages identical. New message round-trips. |
 | milestones | Relationship milestones (script `milestones`) | verify in code (likely dates plus `timeline`) | verify in code | verify in code | ☐ Same milestones with the same computed dates and counts. |
-| mood | Daily mood check-in with custom moods | `custom-moods` | `custom-moods` (and mood history, verify in code) | `custom-moods` | ☐ Built-in and custom moods list. Saving a mood works. Partner's mood shows. Fixture. |
+| mood | Daily mood check-in with custom moods | `custom-moods` | `custom-moods` (and mood history, verify in code) | `custom-moods` | ☐ Built-in and custom moods list. Saving a mood works. Partner's mood shows. Fixture. (Code 2026-12-12: reworked formatting-only, identity-verified vs original; behaviour check open.) |
 | more-games | Extra games listing | None expected (verify in code) | None expected | None expected | ☐ All listed games present and link correctly. |
 | offline | Fallback page when offline | None | None | None | ☐ Turn the network off: the page appears and the retry link works. |
 | open-when | "Open when..." letters | `open-when` | `open-when` (opened state, verify in code) | `open-when` | ☐ Letters, locks and opened states match. Round-trip. |
 | original-heart | Original heart page, likely the heart animation or counter (assumed) | `heart` (assumed) | `heart` (assumed) | `heart` | ☐ Same display and the same stored counter behaviour. |
 | our-life | Summary of the couple's life together (assumed, likely from `timeline` and `apart`) | verify in code | verify in code | verify in code | ☐ Same sections and same figures on the same data. |
 | our-word | "Our word" feature (script `our-word`) | verify in code | verify in code | verify in code | ☐ Today's word or phrase and any saved entries match. |
-| plant | Shared virtual plant | `plant` | `plant` | `plant` | ☐ Growth, watering and cooldowns match on the same state. Fixture. |
+| plant | Shared virtual plant | `plant` | `plant` | `plant` | ☐ Growth, watering and cooldowns match on the same state. Fixture. (Code 2026-12-12: reworked formatting-only, identity-verified vs original; behaviour check open.) |
 | play | Play hub or game launcher (verify in code) | verify in code | verify in code | verify in code | ☐ Every route and launch works. |
 | privacy | Static privacy policy | None | None | None | ☑ Text matches the old page (visible-text diff, Slice 3 2026-12-10). |
 | profile | View and edit each partner's profile | `profiles` | `profiles` | `profile`, `shared-accounts` | ☐ Edit name, avatar etc. Stored shape unchanged. Round-trip. Fixture. |
@@ -66,7 +66,7 @@
 | videos | Video list from YouTube | YouTube config and video list | None expected | `youtube-config`, `youtube-videos` | ☐ Same videos load. Playback works. Fixtures. |
 | watch | Watch-together page | `watch-queue` | `watch-queue` | `watch-together` | ☐ Two devices: queue and playback stay in sync. Fixture. |
 | whiteboard | Shared drawing whiteboard | Whiteboard store (verify in code) | Whiteboard store | `whiteboard` | ☐ Two devices: strokes and shapes appear on both. Reload keeps content. Fixture. |
-| widgets | Widgets page, likely small cards for phone home screen or hub (verify in code) | verify in code | None expected | verify in code | ☐ Each widget shows the same data as the old one. |
+| widgets | Widgets page, likely small cards for phone home screen or hub (verify in code) | verify in code | None expected | verify in code | ☐ Each widget shows the same data as the old one. (Code 2026-12-12: reworked formatting-only, identity-verified vs original; behaviour check open.) |
 | wishlist | Shared wishlist | `wishlist` | `wishlist` | `wishlist` | ☐ Items identical. Add, claim, tick, delete round-trip. Fixture. |
 | would-you-rather | Would-you-rather game | `would-you-rather` | `would-you-rather` (answers) | `would-you-rather` | ☐ Same questions. Answers save and show the partner's answer. Round-trip. Fixture. |
 
@@ -82,7 +82,7 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | avatar (foundation?) | Renders profile pictures or initials | Profile data | None | verify in code | ☐ The same avatar shows for each partner everywhere it is used. |
 | back-to-top (foundation?) | Scroll-to-top button | None | None | None | ☐ Button appears after scrolling and returns to the top. |
 | ball-course | Ball course game engine | verify in code | verify in code | verify in code | ☐ Same as the `ball-course` page row. |
-| bathroom | Bathroom page logic | `trackers` (assumed) | `trackers` (assumed) | `trackers` (assumed) | ☐ Same as the `bathroom` page row. |
+| bathroom | Bathroom page logic | `trackers` (assumed) | `trackers` (assumed) | `trackers` (assumed) | ☐ Same as the `bathroom` page row. (Code 2026-12-12: reworked formatting-only, identity-verified vs original; behaviour check open.) |
 | bucket-list | Bucket list page logic | Bucket-list store | Bucket-list store | `bucket-list` | ☐ Same as the `bucket-list` page row. |
 | calendar-hub | Calendar summary used by the hub or calendar page (assumed) | `calendar-events` | None expected | `calendar` | ☐ Hub calendar summary shows the same upcoming items. (Code 2026-12-11: all 7 pure helpers identical; behaviour check open.) |
 | date-spinner | Spinner animation and selection | Option list | verify in code | verify in code | ☐ Same as the `date-spinner` page row. |
@@ -110,7 +110,7 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | our-word | Our-word logic | verify in code | verify in code | verify in code | ☐ Same as the `our-word` page row. |
 | photo-of-the-day | Chooses and shows a photo of the day | Gallery photos | verify in code (chosen photo may be cached) | `gallery` (assumed) | ☐ The same photo is picked for the same date. Same fallback with no photos. |
 | photo-stickers | Places stickers on photos | Sticker records | Sticker placement | `sticker-photo` | ☐ Place, move, remove. Placement persists and shows in the overlay. |
-| plant | Plant page logic | `plant` | `plant` | `plant` | ☐ Same as the `plant` page row. |
+| plant | Plant page logic | `plant` | `plant` | `plant` | ☐ Same as the `plant` page row. (Code 2026-12-12: reworked formatting-only, identity-verified vs original; behaviour check open.) |
 | playful | ~~✨ FAB panel (Fidget / Focus / Rewards)~~ — **deliberately dropped, Slice 2 (2026-12-10): no page loaded it (only the SW precache did), so it never ran anywhere.** | — | — | — | — |
 | presence | Online or active status of each partner | Presence state (verify in code: DO or API) | Heartbeat | verify in code | ☐ Two devices: online and offline status flips within the same time as before. |
 | reactions | ~~Emoji reactions on items~~ — **deliberately dropped, Slice 2 (2026-12-10): the live reaction line is not in the rebuild (Luke, 2026-12-09). File deleted; nothing loads it.** | — | — | — | — |
