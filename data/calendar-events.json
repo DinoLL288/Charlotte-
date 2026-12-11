@@ -396,6 +396,15 @@
         "endTime": "",
         "editedBy": "Luke",
         "editedAt": "2026-11-27T08:50:41.030Z"
+      },
+      {
+        "title": "Luke's job shift",
+        "startTime": "17:00",
+        "endTime": "21:00",
+        "time": "",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "d58489c4-caa4-46a1-bb99-5cd8e11978ce"
       }
     ],
     "2026-12-12": [
@@ -442,6 +451,15 @@
         "date": "09/12/2026, 06:18:27",
         "id": "92a381d2-833d-4731-b702-138079258bce",
         "repeatId": "dfdbdfe9-8190-4232-8c96-e2948b2e194f"
+      },
+      {
+        "title": "Luke's job shift",
+        "startTime": "16:30",
+        "endTime": "21:00",
+        "time": "",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "c8736364-0467-4fe6-b2e5-44d6973b7a89"
       }
     ],
     "2026-12-19": [
@@ -455,6 +473,15 @@
         "date": "09/12/2026, 06:18:27",
         "id": "8ccc76aa-173b-4349-8c13-c746b22ef294",
         "repeatId": "dfdbdfe9-8190-4232-8c96-e2948b2e194f"
+      },
+      {
+        "title": "Luke's job shift",
+        "startTime": "15:00",
+        "endTime": "21:00",
+        "time": "Break 5:00 PM - 5:30 PM",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "7da223ed-04eb-4e5f-8ec3-e28180b1f8c6"
       }
     ],
     "2026-12-22": [
@@ -1091,6 +1118,17 @@
         "author": "Luke",
         "date": "09/12/2026, 06:19:49",
         "id": "a95b61e7-ffbb-491c-82ba-5f968d813b2c"
+      }
+    ],
+    "2026-12-20": [
+      {
+        "title": "Luke's job shift",
+        "startTime": "16:00",
+        "endTime": "20:30",
+        "time": "",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "ba3112ce-05d1-47b0-8b06-d9810c408a78"
       }
     ]
   }
