@@ -259,7 +259,7 @@ test('the hub shows skeleton bars, not "Loading…" text, in its live slots', ()
 
 test('every changed script is version-bumped in its page and the precache', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v43'"), 'service worker cache was not bumped to v39');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v44'"), 'service worker cache was not bumped to v39');
   for (const entry of [
     '/assets/js/site-shell.js?v=16', '/assets/js/together.js?v=3',
     '/assets/js/surprises.js?v=4', '/assets/js/avatar.js?v=8', '/assets/js/last-known.js?v=3'

@@ -9,7 +9,7 @@
 // Cache version: bump CACHE_NAME whenever the precache list changes,
 // so every browser installs the new set instead of serving the old one.
 
-var CACHE_NAME = 'charlotte-v43';
+var CACHE_NAME = 'charlotte-v44';
 var OFFLINE_URL = '/offline.html';
 
 // Static assets to precache — keep in sync with what pages actually

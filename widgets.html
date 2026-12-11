@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <script src="assets/js/site-shell-guard.js"></script>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>Phone widgets · Charlotte &amp; Luke</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Phone widgets · Charlotte &amp; Luke</title>
   <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
   <link rel="manifest" href="/site.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -11,18 +13,145 @@
   <meta name="apple-mobile-web-app-title" content="Charlotte">
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <style>
-    body{margin:0;min-height:100vh;font-family:var(--font-body);background:linear-gradient(160deg,#edf8ff,#badff5 100%);color:#123a58}.hero{padding:78px 20px 48px;text-align:center;color:#fff;background:linear-gradient(160deg,#0d2c44,#2a78a8)}.hero h1{margin:8px 0;font-size:clamp(2.2rem,8vw,3.5rem)}.hero p{margin:0 auto;max-width:48ch;opacity:.9}.shell{width:min(820px,calc(100% - 32px));margin:-28px auto 70px}.panel{padding:18px;border-radius:20px;background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.95);box-shadow:0 10px 30px rgba(29,90,128,.12);margin-bottom:14px}.panel h2{font-family:var(--font-display);margin:0 0 12px}.panel p{line-height:1.6;color:#486a83}.panel ol{line-height:1.7;color:#486a83;padding-left:22px}.top-bar{position:absolute}.button{padding:10px 16px;border-radius:999px;background:#123a58;color:#fff;text-decoration:none;font-weight:700;font-size:.9rem;border:0;cursor:pointer}.button.secondary{background:#edf4f8;color:#123a58}.widget-card{border:1px solid #d5e3ec;border-radius:16px;background:#fff;padding:16px;margin-bottom:12px}.widget-card h3{margin:0 0 6px}.widget-card p{margin:0 0 12px}.copy-status{min-height:1.2em;margin:8px 0 0;color:#73591f;font-weight:700;font-size:.85rem}.note{font-size:.85rem;color:#6a8292}
-    /* Little toggle that hides the install-command panel (for presenting). It is fixed bottom-left and always stays, and it follows the site theme: the panel colour in couple themes, a lavender border in quiet mode. */
-    .install-toggle{position:fixed;left:16px;bottom:16px;z-index:1000;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--couple-panel,var(--surface));color:#123a58;font:700 .85rem var(--font-body);cursor:pointer;box-shadow:var(--shadow)}
-    .install-toggle:hover{box-shadow:var(--shadow-lift)}
-    #install-command.is-hidden{display:none}
-    html[data-quiet-days="on"] .install-toggle{border-color:#c5b2de;box-shadow:0 8px 22px rgba(90,70,130,.10)}
+    /* Page and hero */
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-body);
+      background: linear-gradient(160deg, #edf8ff, #badff5 100%);
+      color: #123a58;
+    }
+    .hero {
+      padding: 78px 20px 48px;
+      text-align: center;
+      color: #fff;
+      background: linear-gradient(160deg, #0d2c44, #2a78a8);
+    }
+    .hero h1 {
+      margin: 8px 0;
+      font-size: clamp(2.2rem, 8vw, 3.5rem);
+    }
+    .hero p {
+      margin: 0 auto;
+      max-width: 48ch;
+      opacity: .9;
+    }
+
+    /* Layout and panels */
+    .shell {
+      width: min(820px, calc(100% - 32px));
+      margin: -28px auto 70px;
+    }
+    .panel {
+      padding: 18px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, .88);
+      border: 1px solid rgba(255, 255, 255, .95);
+      box-shadow: 0 10px 30px rgba(29, 90, 128, .12);
+      margin-bottom: 14px;
+    }
+    .panel h2 {
+      font-family: var(--font-display);
+      margin: 0 0 12px;
+    }
+    .panel p {
+      line-height: 1.6;
+      color: #486a83;
+    }
+    .panel ol {
+      line-height: 1.7;
+      color: #486a83;
+      padding-left: 22px;
+    }
+    .top-bar {
+      position: absolute;
+    }
+
+    /* Buttons and widget cards */
+    .button {
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: #123a58;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: .9rem;
+      border: 0;
+      cursor: pointer;
+    }
+    .button.secondary {
+      background: #edf4f8;
+      color: #123a58;
+    }
+    .widget-card {
+      border: 1px solid #d5e3ec;
+      border-radius: 16px;
+      background: #fff;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .widget-card h3 {
+      margin: 0 0 6px;
+    }
+    .widget-card p {
+      margin: 0 0 12px;
+    }
+
+    /* Copy feedback and notes */
+    .copy-status {
+      min-height: 1.2em;
+      margin: 8px 0 0;
+      color: #73591f;
+      font-weight: 700;
+      font-size: .85rem;
+    }
+    .note {
+      font-size: .85rem;
+      color: #6a8292;
+    }
+
+    /* Little toggle that hides the install-command panel (for presenting).
+       It is fixed bottom-left and always stays, and it follows the site
+       theme: the panel colour in couple themes, a lavender border in
+       quiet mode. */
+    .install-toggle {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--couple-panel, var(--surface));
+      color: #123a58;
+      font: 700 .85rem var(--font-body);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+    .install-toggle:hover {
+      box-shadow: var(--shadow-lift);
+    }
+    #install-command.is-hidden {
+      display: none;
+    }
+    html[data-quiet-days="on"] .install-toggle {
+      border-color: #c5b2de;
+      box-shadow: 0 8px 22px rgba(90, 70, 130, .10);
+    }
   </style>
-  
 </head>
 <body>
-  <div class="top-bar"><a class="button" href="index.html">← Back to hub</a></div>
-  <header class="hero"><p style="text-transform:uppercase;letter-spacing:.12em;font-size:.8rem">On your home screen</p><h1>Phone widgets</h1><p>Our mood and bathroom trackers, right on your iPhone, Mac or Android home screen.</p></header>
+  <div class="top-bar">
+    <a class="button" href="index.html">← Back to hub</a>
+  </div>
+  <header class="hero">
+    <p style="text-transform:uppercase;letter-spacing:.12em;font-size:.8rem">On your home screen</p>
+    <h1>Phone widgets</h1>
+    <p>Our mood and bathroom trackers, right on your iPhone, Mac or Android home screen.</p>
+  </header>
   <main class="shell">
     <section class="panel">
       <h2>How it works</h2>
@@ -154,8 +283,10 @@
       <p><a class="button secondary" href="mood.html">Mood tracker</a> <a class="button secondary" href="bathroom.html">Bathroom check-ins</a></p>
     </section>
   </main>
-  <button id="installToggle" class="install-toggle" type="button" aria-pressed="true" title="Hide the install command"><span class="toggle-icon">👁️</span><span class="toggle-label">Hide install command</span></button>
+  <button id="installToggle" class="install-toggle" type="button"
+          aria-pressed="true" title="Hide the install command"><span class="toggle-icon">👁️</span><span class="toggle-label">Hide install command</span></button>
   <script>
+    // Copy buttons: fetch the widget script and put it on the clipboard.
     document.querySelectorAll('[data-copy]').forEach(button => {
       button.addEventListener('click', async () => {
         const key = button.closest('.widget-card').querySelector('[data-status]').dataset.status;
@@ -183,15 +314,22 @@
         section.classList.toggle('is-hidden', hidden);
         btn.setAttribute('aria-pressed', String(!hidden));
         btn.querySelector('.toggle-icon').textContent = hidden ? '🙈' : '👁️';
-        btn.querySelector('.toggle-label').textContent = hidden ? 'Show install command' : 'Hide install command';
-        try { localStorage.setItem(KEY, hidden ? '1' : '0'); } catch (e) {}
+        btn.querySelector('.toggle-label').textContent =
+          hidden ? 'Show install command' : 'Hide install command';
+        try {
+          localStorage.setItem(KEY, hidden ? '1' : '0');
+        } catch (e) {}
       }
       var hidden = false;
-      try { hidden = localStorage.getItem(KEY) === '1'; } catch (e) {}
+      try {
+        hidden = localStorage.getItem(KEY) === '1';
+      } catch (e) {}
       apply(hidden);
-      btn.addEventListener('click', function () { apply(!section.classList.contains('is-hidden')); });
+      btn.addEventListener('click', function () {
+        apply(!section.classList.contains('is-hidden'));
+      });
     })();
   </script>
-<script defer src="assets/js/stickers-overlay.js?v=4"></script>
+  <script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
 </html>
