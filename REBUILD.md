@@ -78,7 +78,7 @@ duplicating the code.
 | 5 | Lists and ideas | **scripts + pages done 2026-12-10** — "done when" checks still outstanding |
 | 6 | Time, calendar and countdowns | **pages + scripts done 2026-12-11** — "done when" checks still outstanding |
 | 7 | Mood, plant and care | **pages + scripts done 2026-12-12** — "done when" checks still outstanding |
-| 8 | Photos and stickers | pending |
+| 8 | Photos and stickers | **pages + scripts done 2026-12-12** — "done when" checks still outstanding |
 | 9 | Video and private areas | pending |
 | 10 | Roll-ups and hub fill-in | pending |
 | 11 | Solo and turn-based games | pending |
@@ -592,6 +592,64 @@ duplicating the code.
   this page is the heaviest). Upload works end to end. Google Photos connect
   and token refresh work. Sticker placement on photos saves and shows in the
   overlay. The roster scan flow completes.
+- **Pages + scripts done 2026-12-12.** Reworked in the worktree (two pages by
+  hand, eight scripts in four parallel passes, each verified against the
+  branch originals). Full suite **743 pass, 0 fail** (737 + 6 new wiring tests
+  in `tests/slice-8.test.mjs`). Also merged origin/main first (4 data-only
+  commits: plant watering, quiet days, would-you-rather pick) so the branch
+  data stays current. What changed, file by file:
+  - `gallery.html` (254 → 1184 lines): the three minified `<style>` blocks
+    expanded into grouped rules with section comments; cramped hero,
+    toolbar, upload-card, photo-drop and video-form markup expanded;
+    trailing script tags re-indented. Verified: visible text, IDs, CSS
+    declarations in order, script loads and inline-script tokens identical.
+    The hero-decoration override order (`.gallery-hero:after` cleared in
+    the third block after being set in the second) is pinned by a test.
+  - `stickers.html` (377 → 594 lines): minified CSS expanded with section
+    comments; head and hero markup expanded; the one static inline style
+    became the `.import-note` class (same declarations). Inline script
+    untouched (already readable). Verified identical apart from that one
+    intentional change.
+  - `gallery.js` (783 → 1264 lines): dense one-liner blocks broken apart,
+    section headers added. One mechanical dedupe: a shared `postGoogleAuth()`
+    for the three identical `/api/google-auth` POSTs. Verified: 407 string
+    literals identical apart from the deduped boilerplate; IDs, fetch URLs,
+    actions and imports identical. Tag `?v=10` → `?v=11`. Its header comment
+    had to avoid the words "dark mode" — the no-dark-mode test scans every
+    line.
+  - `photo-stickers.js` (357 → 423 lines) and `gallery-load.js` (128 → 164):
+    section banners, long lines broken, one `closeBitmap()` dedupe in
+    photo-stickers. Pure helpers behaviour-tested side by side (downscale,
+    sticker naming, fallback decision, visible-first split, URL resolving).
+    Tags `?v=3` → `?v=4` and `?v=5` → `?v=6`.
+  - `google-photos.js` (96 → 110), `google-photos-token.js` (74 → 82) and
+    `photo-of-the-day.js` (145 → 167): light tidies, section comments only.
+    Token helpers behaviour-tested (25 cases incl. the 60 s skew boundary);
+    photo-of-the-day picks behaviour-tested (19 cases: same date picks the
+    same photo, empty/no-viewable lists fall back to null). Tags:
+    google-photos `?v=1` → `?v=2` (story.html, timeline.html),
+    photo-of-the-day `?v=2` → `?v=3` (index.html). google-photos-token.js
+    is now tagged `?v=1` in gallery.js (it was an untagged import).
+  - `roster-scan.js` (231 → 265) and `roster-scan-ui.js` (157 → 187): section
+    banners, one `matchTime()` dedupe, long lines broken. Pure helpers
+    behaviour-tested side by side on 77 cases (midnight/noon, OCR
+    misreads, bad dates, CRLF). Tags: roster-scan `?v=2` → `?v=3`,
+    roster-scan-ui `?v=1` → `?v=2` (calendar.html). Parser stays fully
+    local — no upload, save or network call added.
+  - `stickers-overlay.js` left byte-identical (already reworked in Slice 2,
+    no theme/dark/reaction refs); tag stays `?v=4`. The hub's
+    photo-of-the-day slot was already filled in Slice 3 (photoDayCard +
+    `photo-of-the-day.js` in index.html); this slice reworked the script.
+  - Service-worker cache `charlotte-v44` → `charlotte-v45` (10 test pins
+    updated). Commits: `3fa7f20` (pages), `9e66deb` (scripts + tags + SW),
+    `c66b20c` (tests).
+  Still outstanding: the "done when" behaviour checks (gallery upload end
+  to end, Google Photos connect + token refresh live, sticker placement
+  round-trip, roster scan flow) — likely blocked by the preview's missing
+  GitHub configuration, same as Slices 4–7; record the outcome plainly
+  rather than claiming them done. Parity rows ticked where the sheet's
+  check was fully satisfied by side-by-side runs: photo-of-the-day
+  (deterministic pick + fallback) and roster-scan (same input, same output).
 
 ### Slice 9 — Video and private areas
 
@@ -892,3 +950,14 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   when" behaviour checks remain outstanding and are likely blocked by the
   preview's missing GitHub configuration, same as Slices 4–6. Next run:
   those behaviour checks, or Slice 8 (photos and stickers).
+- 2026-12-13 ~00:00 AWST: Slice 8 **pages + scripts done** — gallery,
+  stickers pages and all eight scripts reworked in the worktree (four
+  parallel passes, each verified against the branch originals), full suite
+  **743 pass, 0 fail** (737 + 6 new Slice 8 tests). Commits on
+  `rebuild/site-v2`: `3fa7f20` (pages), `9e66deb` (scripts + tags + SW
+  cache v45), `c66b20c` (tests), plus this REBUILD.md/parity-sheet update.
+  Origin/main merged first (4 data-only commits). Slice 8 is not fully
+  done: the "done when" behaviour checks remain outstanding and are likely
+  blocked by the preview's missing GitHub configuration, same as Slices
+  4–7. Next run: those behaviour checks, or Slice 9 (video and private
+  areas).

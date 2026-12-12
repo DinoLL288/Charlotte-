@@ -108,7 +108,7 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | on-this-day | Hub widget for memories from this date (assumed) | `journal`, `timeline`, gallery (verify in code) | None | verify in code | ☐ Same items for the same date. Test a date with no results. |
 | open-when-letters | Open-when letter list and open logic | `open-when` | `open-when` | `open-when` | ☐ Same as the `open-when` page row. |
 | our-word | Our-word logic | verify in code | verify in code | verify in code | ☐ Same as the `our-word` page row. |
-| photo-of-the-day | Chooses and shows a photo of the day | Gallery photos | verify in code (chosen photo may be cached) | `gallery` (assumed) | ☐ The same photo is picked for the same date. Same fallback with no photos. |
+| photo-of-the-day | Chooses and shows a photo of the day | Gallery photos | verify in code (chosen photo may be cached) | `gallery` (assumed) | ☑ The same photo is picked for the same date. Same fallback with no photos. (Code 2026-12-12: reworked formatting-only; pick/date/key helpers run side by side on 19 cases, identical incl. same-date-same-photo and empty-list fallback; live page check open.) |
 | photo-stickers | Places stickers on photos | Sticker records | Sticker placement | `sticker-photo` | ☐ Place, move, remove. Placement persists and shows in the overlay. |
 | plant | Plant page logic | `plant` | `plant` | `plant` | ☐ Same as the `plant` page row. (Code 2026-12-12: reworked formatting-only, identity-verified vs original; behaviour check open.) |
 | playful | ~~✨ FAB panel (Fidget / Focus / Rewards)~~ — **deliberately dropped, Slice 2 (2026-12-10): no page loaded it (only the SW precache did), so it never ran anywhere.** | — | — | — | — |
@@ -116,7 +116,7 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | reactions | ~~Emoji reactions on items~~ — **deliberately dropped, Slice 2 (2026-12-10): the live reaction line is not in the rebuild (Luke, 2026-12-09). File deleted; nothing loads it.** | — | — | — | — |
 | request-cache (foundation?) | Caches API requests | Cache | Cache | Any | ☐ Cached responses are served fast. Stale data refreshes after writes. |
 | roster-scan-ui | UI for the roster scan feature (purpose unclear, verify in code) | verify in code | verify in code | verify in code | ☐ Same flow and results as the old UI. |
-| roster-scan | Roster scan logic (purpose unclear, verify in code) | verify in code | verify in code | verify in code | ☐ Same input produces the same output. |
+| roster-scan | Roster scan logic (purpose unclear, verify in code) | verify in code | verify in code | verify in code | ☑ Same input produces the same output. (Code 2026-12-12: reworked formatting-only; pure helpers run side by side on 77 cases, identical incl. midnight/noon, OCR misreads, bad dates; OCR flow in the UI still needs a live check.) |
 | rules | Rules page logic | `rules` | `rules` | `rules` | ☐ Same as the `rules` page row. |
 | secrets | Secrets page logic | verify in code | verify in code | verify in code | ☐ Same as the `secrets` page row. |
 | settings | Settings page logic: preferences, notifications, avatar, shared accounts, YouTube client ID, logout (new, Slice 3) | `profiles` | `profiles` | `profile`, `shared-accounts` | ☐ Edit name, avatar etc. Stored shape unchanged. Round-trip. |
