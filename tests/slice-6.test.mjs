@@ -42,7 +42,7 @@ test('every slice page loads the shared bundle once and no other shared sheet', 
 test('calendar page loads its slice scripts and keeps its ids', () => {
   const html = read('calendar.html');
   assert.ok(html.includes('<script src="assets/js/special-dates.js">'), 'calendar should load special-dates.js');
-  assert.ok(html.includes('assets/js/roster-scan-ui.js?v=1'), 'calendar should load roster-scan-ui.js?v=1');
+  assert.ok(html.includes('assets/js/roster-scan-ui.js?v=2'), 'calendar should load roster-scan-ui.js?v=1');
   assert.ok(html.includes('assets/js/next-up.js?v=6'), 'calendar should load next-up.js?v=6');
   assert.ok(html.includes('assets/js/journey.js?v=2'), 'calendar should load journey.js?v=2');
   for (const id of ['monthLabel', 'weekdayRow', 'daysGrid', 'eventModal', 'eventTitle',
@@ -66,7 +66,7 @@ test('timeline page keeps one style block and its ids', () => {
   const html = read('timeline.html');
   assert.equal((html.match(/<style>/g) || []).length, 1,
     'timeline should have a single merged <style> block');
-  assert.ok(html.includes('assets/js/google-photos.js?v=1'), 'timeline should load google-photos.js?v=1');
+  assert.ok(html.includes('assets/js/google-photos.js?v=2'), 'timeline should load google-photos.js?v=1');
   for (const id of ['momentForm', 'momentTitle', 'momentDate', 'momentBody', 'photoPick',
     'choosePhoto', 'clearPhoto', 'connectGooglePhotos', 'photoPickerModal', 'photoPickerGrid',
     'photoPickerStatus', 'timeline', 'momentCount', 'status', 'addMoment']) {

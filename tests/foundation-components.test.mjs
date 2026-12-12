@@ -175,7 +175,7 @@ test('playful.js is gone: nothing loaded it', () => {
 
 test('the service worker precache matches the Slice 2 file set', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v44'"), 'service worker cache is not v39');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v45'"), 'service worker cache is not v39');
   for (const gone of ['reactions.js', 'playful.js', 'playful.css',
     '/assets/css/theme.css', '/assets/css/site-polish.css',
     '/assets/css/site-theme.css', '/assets/css/motion.css']) {

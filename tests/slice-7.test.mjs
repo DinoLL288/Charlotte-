@@ -96,7 +96,7 @@ test('widgets page keeps its ids and the precache cache was bumped', () => {
   assert.ok(html.includes('id="install-command"'), 'widgets is missing #install-command');
   assert.ok(html.includes('id="installToggle"'), 'widgets is missing #installToggle');
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v44'"),
-    'service worker cache should be v44 (widgets.html is precached and changed)');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v45'"),
+    'service worker cache should be v45 (widgets.html is precached and changed)');
   assert.ok(sw.includes("'/widgets.html'"), 'widgets.html should stay precached');
 });

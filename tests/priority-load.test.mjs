@@ -259,7 +259,7 @@ test('the hub shows skeleton bars, not "Loading…" text, in its live slots', ()
 
 test('every changed script is version-bumped in its page and the precache', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v44'"), 'service worker cache was not bumped to v39');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v45'"), 'service worker cache was not bumped to v39');
   for (const entry of [
     '/assets/js/site-shell.js?v=16', '/assets/js/together.js?v=3',
     '/assets/js/surprises.js?v=4', '/assets/js/avatar.js?v=8', '/assets/js/last-known.js?v=3'
@@ -269,7 +269,7 @@ test('every changed script is version-bumped in its page and the precache', () =
   assert.ok(read('app-shell.html').includes('site-shell.js?v=16'), 'shell still loads the old site-shell.js');
   const hub = read('index.html');
   for (const ref of [
-    'together.js?v=3', 'next-up.js?v=6', 'photo-of-the-day.js?v=2', 'on-this-day.js?v=3',
+    'together.js?v=3', 'next-up.js?v=6', 'photo-of-the-day.js?v=3', 'on-this-day.js?v=3',
     'plant.js?v=2', 'calendar-hub.js?v=4', 'would-you-rather.js?v=3', 'avatar.js?v=8'
   ]) {
     assert.ok(hub.includes(ref), `hub still loads the old ${ref}`);

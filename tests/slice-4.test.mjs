@@ -35,7 +35,7 @@ test('the four slice pages load the rewritten scripts at their new versions', ()
 
 test('the service worker precaches the rewritten scripts on cache v42', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v44'"), 'service worker cache is not v42');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v45'"), 'service worker cache is not v42');
   assert.ok(sw.includes("'/assets/js/rules.js?v=2'"), 'precache is missing rules.js?v=2');
   assert.ok(sw.includes("'/assets/js/secrets.js'"), 'precache is missing secrets.js');
 });

@@ -61,7 +61,7 @@ test('date-spinner.js still loads as a module', () => {
 
 test('the service worker cache stays at v42 — none of the three scripts is precached', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v44'"), 'service worker cache is not v42');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v45'"), 'service worker cache is not v42');
   for (const name of ['wishlist.js', 'bucket-list.js', 'date-spinner.js']) {
     assert.ok(!sw.includes(name), `sw.js precaches ${name}, so a cache bump would be needed`);
   }
