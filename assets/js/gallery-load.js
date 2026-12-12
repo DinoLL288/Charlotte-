@@ -12,8 +12,14 @@
 // A failing gallery request still rejects, so the caller can redirect
 // to sign-in (401) or show the error, as before.
 export async function fetchLibraryLists(fetchImpl) {
-  const galleryRequest = fetchImpl('/api/gallery', { cache: 'no-store', credentials: 'same-origin' });
-  const videosRequest = fetchImpl('/api/youtube-videos', { cache: 'no-store', credentials: 'same-origin' });
+  const galleryRequest = fetchImpl('/api/gallery', {
+    cache: 'no-store',
+    credentials: 'same-origin',
+  });
+  const videosRequest = fetchImpl('/api/youtube-videos', {
+    cache: 'no-store',
+    credentials: 'same-origin',
+  });
   // If the gallery request fails first, the video request must not
   // become an unhandled rejection while we never get to await it.
   videosRequest.catch(() => {});
@@ -30,6 +36,10 @@ export async function fetchLibraryLists(fetchImpl) {
   return { galleryResponse, galleryResult, videoResponse, videoResult };
 }
 
+// ---------------------------------------------------------------------------
+// Visible-first split
+// ---------------------------------------------------------------------------
+
 // How many Google Photos get their URLs resolved first: roughly the
 // first screenful of tiles. Those are the ones you can see, so they
 // get real images first; the rest resolve in the background after.
@@ -38,6 +48,10 @@ export const VISIBLE_FIRST_COUNT = 12;
 export function splitVisibleFirst(uniquePhotos, count = VISIBLE_FIRST_COUNT) {
   return { first: uniquePhotos.slice(0, count), rest: uniquePhotos.slice(count) };
 }
+
+// ---------------------------------------------------------------------------
+// Marking photos gone
+// ---------------------------------------------------------------------------
 
 // After the resolve passes have finished without an error, Google has
 // answered for every photo it was asked about, and the B2 photos
@@ -57,6 +71,10 @@ export function markPhotosWithoutUrlsGone(photos) {
   return marked;
 }
 
+// ---------------------------------------------------------------------------
+// Entries for a just-uploaded photo
+// ---------------------------------------------------------------------------
+
 // Build the gallery entries for a photo that was just uploaded, from
 // the details already in hand — no library reload needed. Mirrors the
 // shape the server's photo list returns (see expandPhotos): one entry
@@ -64,7 +82,10 @@ export function markPhotosWithoutUrlsGone(photos) {
 // photo, so its tile shows straight away and nothing else on the page
 // has to load again.
 export function buildUploadedPhotoEntries({ photoId, mediaItemId, baseUrl, fileName, size, contentType, uploadedBy, uploadedAt, width, height, albums }) {
-  const name = String(fileName || 'memory').replace(/[\\/\u0000-\u001f]/g, '').trim().slice(0, 160) || 'memory';
+  const name = String(fileName || 'memory')
+    .replace(/[\\/\u0000-\u001f]/g, '')
+    .trim()
+    .slice(0, 160) || 'memory';
   const list = Array.isArray(albums) ? albums : [];
   return list.map(album => ({
     id: photoId,
@@ -85,6 +106,10 @@ export function buildUploadedPhotoEntries({ photoId, mediaItemId, baseUrl, fileN
   }));
 }
 
+// ---------------------------------------------------------------------------
+// Resolving Google Photos URLs
+// ---------------------------------------------------------------------------
+
 // Resolve Google Photos URLs for the given photos via
 // mediaItems:batchGet (50 at a time), setting each copy's url/fullUrl
 // from the media item's baseUrl. Throws an Error carrying a `status`
@@ -95,10 +120,16 @@ export async function resolveGooglePhotoUrls(fetchImpl, token, photosToResolve, 
     const batch = photosToResolve.slice(start, start + 50);
     const query = new URLSearchParams();
     batch.forEach(photo => query.append('mediaItemIds', photo.mediaItemId));
-    const response = await fetchImpl(`https://photoslibrary.googleapis.com/v1/mediaItems:batchGet?${query}`, { headers: { authorization: `Bearer ${token}` } });
+    const response = await fetchImpl(
+      `https://photoslibrary.googleapis.com/v1/mediaItems:batchGet?${query}`,
+      { headers: { authorization: `Bearer ${token}` } },
+    );
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const error = new Error(result.error?.message || 'Google Photos could not load our saved photos. Connect the shared account again.');
+      const error = new Error(
+        result.error?.message
+        || 'Google Photos could not load our saved photos. Connect the shared account again.',
+      );
       error.status = response.status;
       throw error;
     }
@@ -107,7 +138,10 @@ export async function resolveGooglePhotoUrls(fetchImpl, token, photosToResolve, 
       const media = entry.mediaItem;
       const photo = batch.find(item => item.mediaItemId === media?.id);
       if (!photo || !media?.baseUrl) continue;
-      byMediaId.get(media.id)?.forEach(copy => { copy.url = `${media.baseUrl}=w400-h400`; copy.fullUrl = `${media.baseUrl}=d`; });
+      byMediaId.get(media.id)?.forEach(copy => {
+        copy.url = `${media.baseUrl}=w400-h400`;
+        copy.fullUrl = `${media.baseUrl}=d`;
+      });
     }
     // A result with no mediaItem belongs to the photo asked for at the
     // same position — batchGet answers in the order asked. NOT_FOUND,
@@ -121,7 +155,9 @@ export async function resolveGooglePhotoUrls(fetchImpl, token, photosToResolve, 
       const item = batch[index];
       if (!item) return;
       const gone = !entry.status || entry.status.code === 5;
-      if (gone) byMediaId.get(item.mediaItemId)?.forEach(copy => { copy.gone = true; });
+      if (gone) {
+        byMediaId.get(item.mediaItemId)?.forEach(copy => { copy.gone = true; });
+      }
     });
   }
   return photosToResolve.length;

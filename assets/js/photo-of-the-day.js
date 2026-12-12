@@ -15,6 +15,8 @@
 // window.pickPhotoOfTheDay, window.photoOfTheDayDate and
 // window.photoOfTheDayKey.
 (function (root) {
+  // --- Picking ------------------------------------------------------------
+
   function hashDateKey(key) {
     // FNV-1a, 32-bit — small, deterministic, spreads dates evenly.
     var hash = 0x811c9dc5;
@@ -43,8 +45,12 @@
     return list[hashDateKey(dateKey) % list.length];
   }
 
+  // --- Dates and labels ---------------------------------------------------
+
   function photoOfTheDayDate(photo) {
-    if (photo && photo.uploadedAt && !Number.isNaN(Date.parse(photo.uploadedAt))) return new Date(photo.uploadedAt);
+    if (photo && photo.uploadedAt && !Number.isNaN(Date.parse(photo.uploadedAt))) {
+      return new Date(photo.uploadedAt);
+    }
     var match = /^(\d{13})-/.exec((photo && photo.name) || '');
     var stamp = match ? Number(match[1]) : NaN;
     return stamp ? new Date(stamp) : null;
@@ -62,6 +68,8 @@
     return photo.album || '';
   }
 
+  // --- Rendering ----------------------------------------------------------
+
   function render() {
     var card = document.getElementById('photoDayCard');
     if (!card) return;
@@ -71,9 +79,15 @@
     var dateEl = document.getElementById('photoDayDate');
 
     function showEmpty(message) {
-      if (img) { img.hidden = true; img.removeAttribute('src'); }
+      if (img) {
+        img.hidden = true;
+        img.removeAttribute('src');
+      }
       if (empty) empty.hidden = false;
-      if (caption) { caption.classList.remove('is-loading'); caption.textContent = message; }
+      if (caption) {
+        caption.classList.remove('is-loading');
+        caption.textContent = message;
+      }
       if (dateEl) dateEl.textContent = '';
     }
 
@@ -86,8 +100,16 @@
         img.hidden = false;
       }
       if (empty) empty.hidden = true;
-      if (caption) { caption.classList.remove('is-loading'); caption.textContent = photo.caption || (photo.album ? 'From ' + albumLabel(photo) : 'Our photo of the day'); }
-      if (dateEl) dateEl.textContent = taken ? taken.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      if (caption) {
+        caption.classList.remove('is-loading');
+        caption.textContent = photo.caption
+          || (photo.album ? 'From ' + albumLabel(photo) : 'Our photo of the day');
+      }
+      if (dateEl) {
+        dateEl.textContent = taken
+          ? taken.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+          : '';
+      }
     }
 
     // Last-known first: yesterday's pick for today paints immediately,

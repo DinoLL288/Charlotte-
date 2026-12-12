@@ -3,7 +3,11 @@
 // it is never uploaded, never sent to the server and never stored.
 // Only the shift details the user ticks and confirms are saved,
 // as calendar events through the existing /api/calendar endpoint.
-import { parseRosterText, buildShiftEvent } from './roster-scan.js?v=2';
+import { parseRosterText, buildShiftEvent } from './roster-scan.js?v=3';
+
+// ---------------------------------------------------------------------------
+// DOM handles and state
+// ---------------------------------------------------------------------------
 
 const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 
@@ -18,6 +22,10 @@ function setStatus(text) {
   if (statusEl) statusEl.textContent = text;
 }
 
+// ---------------------------------------------------------------------------
+// OCR loader
+// ---------------------------------------------------------------------------
+
 function loadTesseract() {
   if (window.Tesseract) return Promise.resolve(window.Tesseract);
   return new Promise((resolve, reject) => {
@@ -28,6 +36,10 @@ function loadTesseract() {
     document.head.appendChild(script);
   });
 }
+
+// ---------------------------------------------------------------------------
+// Preview formatting
+// ---------------------------------------------------------------------------
 
 function formatDayLabel(isoDate) {
   const date = new Date(`${isoDate}T00:00:00`);
@@ -86,6 +98,10 @@ function renderPreview() {
   if (saveButton) saveButton.hidden = foundShifts.length === 0;
 }
 
+// ---------------------------------------------------------------------------
+// File input — read the screenshot and parse it locally
+// ---------------------------------------------------------------------------
+
 if (fileInput) {
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files && fileInput.files[0];
@@ -103,11 +119,15 @@ if (fileInput) {
       const text = (result && result.data && result.data.text) || '';
       foundShifts = parseRosterText(text);
       if (!foundShifts.length) {
-        setStatus('No shifts found in that image. Try a clearer screenshot of the roster.');
+        setStatus(
+          'No shifts found in that image. Try a clearer screenshot of the roster.'
+        );
         return;
       }
       renderPreview();
-      setStatus(`Found ${foundShifts.length} shift${foundShifts.length === 1 ? '' : 's'} — tick the ones to add, then tap “Add to calendar”.`);
+      setStatus(
+        `Found ${foundShifts.length} shift${foundShifts.length === 1 ? '' : 's'} — tick the ones to add, then tap “Add to calendar”.`
+      );
     } catch (error) {
       setStatus('Could not read that image. Check your connection and try again.');
     } finally {
@@ -117,6 +137,10 @@ if (fileInput) {
     }
   });
 }
+
+// ---------------------------------------------------------------------------
+// Save — post each ticked shift to the calendar API
+// ---------------------------------------------------------------------------
 
 if (saveButton) {
   saveButton.addEventListener('click', async () => {
@@ -129,7 +153,9 @@ if (saveButton) {
       return;
     }
     saveButton.disabled = true;
-    setStatus(`Adding ${checked.length} shift${checked.length === 1 ? '' : 's'}…`);
+    setStatus(
+      `Adding ${checked.length} shift${checked.length === 1 ? '' : 's'}…`
+    );
     let added = 0;
     try {
       // One at a time: each save reads the latest calendar before writing.
@@ -144,12 +170,16 @@ if (saveButton) {
         if (!res.ok) throw new Error(json.error || 'Could not save a shift');
         added += 1;
       }
-      setStatus(`Added ${added} shift${added === 1 ? '' : 's'} to our calendar.`);
+      setStatus(
+        `Added ${added} shift${added === 1 ? '' : 's'} to our calendar.`
+      );
       foundShifts = [];
       renderPreview();
       if (typeof window.loadEvents === 'function') await window.loadEvents();
     } catch (error) {
-      setStatus(`Added ${added} of ${checked.length} shifts — ${error.message}`);
+      setStatus(
+        `Added ${added} of ${checked.length} shifts — ${error.message}`
+      );
     } finally {
       saveButton.disabled = false;
     }

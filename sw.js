@@ -9,7 +9,7 @@
 // Cache version: bump CACHE_NAME whenever the precache list changes,
 // so every browser installs the new set instead of serving the old one.
 
-var CACHE_NAME = 'charlotte-v44';
+var CACHE_NAME = 'charlotte-v45';
 var OFFLINE_URL = '/offline.html';
 
 // Static assets to precache — keep in sync with what pages actually
@@ -47,10 +47,10 @@ var PRECACHE_ASSETS = [
   '/assets/js/journey.js',
   '/assets/js/secrets.js',
   '/assets/js/special-dates.js',
-  '/assets/js/gallery.js?v=10',
-  '/assets/js/gallery-load.js?v=5',
-  '/assets/js/photo-stickers.js?v=3',
-  '/assets/js/google-photos.js?v=1',
+  '/assets/js/gallery.js?v=11',
+  '/assets/js/gallery-load.js?v=6',
+  '/assets/js/photo-stickers.js?v=4',
+  '/assets/js/google-photos.js?v=2',
   '/assets/js/gallery-videos.js',
   '/assets/js/vault.js',
   '/assets/js/stickers-overlay.js?v=4',

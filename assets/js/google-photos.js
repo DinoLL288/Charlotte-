@@ -9,6 +9,8 @@
 // the shared account is not connected, resolution quietly leaves the
 // photos unresolved instead of failing the page.
 (() => {
+  // --- Access token -------------------------------------------------------
+  // Minted once from the server and cached until shortly before expiry.
   let accessToken = '';
   let tokenExpiresAt = 0;
   let mintPromise = null;
@@ -51,6 +53,7 @@
     tokenExpiresAt = 0;
   }
 
+  // --- URL resolution -----------------------------------------------------
   // Resolve fresh display URLs for Google Photos entries (baseUrls expire,
   // so this runs on every page load). B2 entries already carry signed URLs
   // from /api/gallery and are left alone. Returns how many Google photos
@@ -66,22 +69,33 @@
     }
     const token = await getAccessToken(allowPrompt ? 'consent' : '');
     const byMediaId = new Map();
-    googlePhotos.forEach(photo => { if (!byMediaId.has(photo.mediaItemId)) byMediaId.set(photo.mediaItemId, []); byMediaId.get(photo.mediaItemId).push(photo); });
+    googlePhotos.forEach(photo => {
+      if (!byMediaId.has(photo.mediaItemId)) byMediaId.set(photo.mediaItemId, []);
+      byMediaId.get(photo.mediaItemId).push(photo);
+    });
     for (let start = 0; start < uniquePhotos.length; start += 50) {
       const batch = uniquePhotos.slice(start, start + 50);
       const query = new URLSearchParams();
       batch.forEach(photo => query.append('mediaItemIds', photo.mediaItemId));
-      const response = await fetch(`https://photoslibrary.googleapis.com/v1/mediaItems:batchGet?${query}`, { headers: { authorization: `Bearer ${token}` } });
+      const response = await fetch(
+        `https://photoslibrary.googleapis.com/v1/mediaItems:batchGet?${query}`,
+        { headers: { authorization: `Bearer ${token}` } }
+      );
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 401) reset();
-        throw new Error(result.error?.message || 'Google Photos could not load our saved photos. Connect the shared account again.');
+        throw new Error(
+          result.error?.message || 'Google Photos could not load our saved photos. Connect the shared account again.'
+        );
       }
       for (const entry of result.mediaItemResults || []) {
         const media = entry.mediaItem;
         const photo = batch.find(item => item.mediaItemId === media?.id);
         if (!photo || !media?.baseUrl) continue;
-        byMediaId.get(media.id)?.forEach(copy => { copy.url = `${media.baseUrl}=w400-h400`; copy.fullUrl = `${media.baseUrl}=d`; });
+        byMediaId.get(media.id)?.forEach(copy => {
+          copy.url = `${media.baseUrl}=w400-h400`;
+          copy.fullUrl = `${media.baseUrl}=d`;
+        });
       }
     }
     return uniquePhotos.length;

@@ -18,6 +18,10 @@
 // image is encoded small (longest side 512px first) and shrunk further
 // until it fits.
 
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
 // The server rejects data URLs longer than this (see sticker-import in
 // question-room-worker/index.js).
 export const STICKER_DATA_URL_LIMIT = 350000;
@@ -27,6 +31,10 @@ export const STICKER_SIZE_STEPS = [512, 384, 256, 192];
 // bare imports (onnxruntime-web) that a browser cannot resolve without an
 // import map, while +esm rewrites them to absolute CDN URLs.
 export const BACKGROUND_REMOVAL_URL = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm';
+
+// ---------------------------------------------------------------------------
+// Sizing helpers
+// ---------------------------------------------------------------------------
 
 // Fit width/height inside maxSide (longest side), keeping the aspect
 // ratio. Never upscales a smaller image.
@@ -50,12 +58,17 @@ export function sizeStepForAttempt(attempt) {
   return STICKER_SIZE_STEPS[attempt] ?? null;
 }
 
+// ---------------------------------------------------------------------------
+// Sticker naming
+// ---------------------------------------------------------------------------
+
 const ALBUM_LABELS = { General: 'Our memories', 'Old Photos': 'Older photos' };
 
 function photoDateLabel(photo) {
   let date = null;
-  if (photo?.uploadedAt && !Number.isNaN(Date.parse(photo.uploadedAt))) date = new Date(photo.uploadedAt);
-  else {
+  if (photo?.uploadedAt && !Number.isNaN(Date.parse(photo.uploadedAt))) {
+    date = new Date(photo.uploadedAt);
+  } else {
     const stamp = Number(String(photo?.name || '').match(/^(\d{13})-/)?.[1]);
     if (stamp) date = new Date(stamp);
   }
@@ -74,6 +87,10 @@ export function stickerNameFor(photo) {
 export function shouldFallbackToWholePhoto(error) {
   return !error || error.name !== 'AbortError';
 }
+
+// ---------------------------------------------------------------------------
+// Asking the user how the sticker should look
+// ---------------------------------------------------------------------------
 
 // Ask how the sticker should look. dialog.js only gained choice() with
 // photo stickers, so a stale cached copy has confirm() but no choice() —
@@ -94,11 +111,19 @@ export async function askStickerStyle(dialog) {
     });
   }
   if (dialog && typeof dialog.confirm === 'function') {
-    const sure = await dialog.confirm('Make the whole photo into a sticker?', { title: 'Make a sticker', confirmText: 'Make it', cancelText: 'Not now' });
+    const sure = await dialog.confirm('Make the whole photo into a sticker?', {
+      title: 'Make a sticker',
+      confirmText: 'Make it',
+      cancelText: 'Not now',
+    });
     return sure ? 'whole' : null;
   }
   return 'whole';
 }
+
+// ---------------------------------------------------------------------------
+// Canvas helpers
+// ---------------------------------------------------------------------------
 
 function drawToCanvas(source, width, height) {
   const canvas = document.createElement('canvas');
@@ -127,6 +152,15 @@ function loadImageElement(url) {
   });
 }
 
+// Close a bitmap if it can be closed; an already-closed bitmap is fine.
+function closeBitmap(bitmap) {
+  try { bitmap?.close?.(); } catch { /* already closed */ }
+}
+
+// ---------------------------------------------------------------------------
+// Reading the photo
+// ---------------------------------------------------------------------------
+
 // Fetch a photo through the same-origin proxy
 // (functions/api/sticker-photo.js). The proxy fetches the bytes
 // server-side, where CORS does not apply, and returns them with an
@@ -141,7 +175,10 @@ export async function fetchPhotoViaProxy(url, fetchImpl = globalThis.fetch) {
   });
   if (!response.ok) {
     const result = await response.json().catch(() => ({}));
-    throw new Error(result.error || `The photo proxy could not read that photo (HTTP ${response.status}).`);
+    throw new Error(
+      result.error
+      || `The photo proxy could not read that photo (HTTP ${response.status}).`,
+    );
   }
   return await response.blob();
 }
@@ -159,7 +196,10 @@ export async function fetchPhotoViaProxy(url, fetchImpl = globalThis.fetch) {
 // (download vs decode) is visible to the user.
 // fetchImpl and fetchViaProxy are injectable so tests can stub the
 // network; production uses the global fetch and the real proxy.
-export async function loadPhotoBitmap(photo, { fetchImpl = globalThis.fetch, fetchViaProxy = fetchPhotoViaProxy } = {}) {
+export async function loadPhotoBitmap(
+  photo,
+  { fetchImpl = globalThis.fetch, fetchViaProxy = fetchPhotoViaProxy } = {},
+) {
   const url = photo?.fullUrl || photo?.url;
   if (!url) throw new Error('That photo has no image to turn into a sticker yet.');
   try {
@@ -178,7 +218,10 @@ export async function loadPhotoBitmap(photo, { fetchImpl = globalThis.fetch, fet
         const message = typeof proxyError?.message === 'string' && proxyError.message.trim()
           ? proxyError.message
           : '';
-        throw new Error(message || 'That photo could not be read for a sticker. Try a photo saved from this device instead.');
+        throw new Error(
+          message
+          || 'That photo could not be read for a sticker. Try a photo saved from this device instead.',
+        );
       }
       // The download and the decode are separate steps with separate
       // errors on purpose: if the proxy returns bytes the bitmap
@@ -193,11 +236,17 @@ export async function loadPhotoBitmap(photo, { fetchImpl = globalThis.fetch, fet
         const detail = typeof decodeError?.message === 'string' && decodeError.message.trim()
           ? ` (${decodeError.message.trim()})`
           : '';
-        throw new Error(`That photo downloaded (${size} bytes, ${type}) but could not be turned into a sticker image${detail}.`);
+        throw new Error(
+          `That photo downloaded (${size} bytes, ${type}) but could not be turned into a sticker image${detail}.`,
+        );
       }
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Cutout tool (background removal, loaded on demand)
+// ---------------------------------------------------------------------------
 
 // One shared default importer: warmCutoutTool and the cutout itself
 // must pass the *same function* or the warmed module is never reused.
@@ -272,12 +321,21 @@ async function cutoutBitmap(bitmap, onStatus, importCutoutLibrary) {
     model: 'isnet_quint8',
     output: { format: 'image/png' },
     progress: (key, current, total) => {
-      if (typeof key === 'string' && key.startsWith('compute:')) { onStatus('Cutting out…'); return; }
-      if (total > 0) onStatus(`Getting the cutout tool ready… ${Math.round((current / total) * 100)}%`);
+      if (typeof key === 'string' && key.startsWith('compute:')) {
+        onStatus('Cutting out…');
+        return;
+      }
+      if (total > 0) {
+        onStatus(`Getting the cutout tool ready… ${Math.round((current / total) * 100)}%`);
+      }
     },
   });
   return createImageBitmap(cut);
 }
+
+// ---------------------------------------------------------------------------
+// Importing the finished sticker
+// ---------------------------------------------------------------------------
 
 async function importSticker({ user, name, dataUrl }) {
   const response = await fetch('/api/question-room', {
@@ -293,6 +351,10 @@ async function importSticker({ user, name, dataUrl }) {
   }
   return result.sticker;
 }
+
+// ---------------------------------------------------------------------------
+// Making the sticker
+// ---------------------------------------------------------------------------
 
 // Make a sticker from a gallery photo and import it.
 // mode: 'whole' for the full photo, 'cutout' to remove the background
@@ -336,7 +398,11 @@ export async function makePhotoSticker(photo, options = {}) {
       // fall back to PNG/JPEG when the browser cannot encode WebP.
       let encoded = canvasToDataUrl(canvas, 'image/webp', transparent ? 0.92 : 0.85);
       if (encoded.mime !== 'image/webp') {
-        encoded = canvasToDataUrl(canvas, transparent ? 'image/png' : 'image/jpeg', transparent ? undefined : 0.85);
+        encoded = canvasToDataUrl(
+          canvas,
+          transparent ? 'image/png' : 'image/jpeg',
+          transparent ? undefined : 0.85,
+        );
       }
       if (!dataUrlFits(encoded.dataUrl) && attempt < STICKER_SIZE_STEPS.length - 1) continue;
       try {
@@ -351,7 +417,7 @@ export async function makePhotoSticker(photo, options = {}) {
     }
     throw lastError || new Error('That sticker is too large to save.');
   } finally {
-    try { bitmap?.close?.(); } catch { /* already closed */ }
-    if (source !== bitmap) { try { source?.close?.(); } catch { /* already closed */ } }
+    closeBitmap(bitmap);
+    if (source !== bitmap) closeBitmap(source);
   }
 }

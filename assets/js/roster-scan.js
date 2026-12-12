@@ -4,6 +4,10 @@
 // The screenshot itself is never uploaded or stored anywhere; only the
 // parsed shift details the user confirms are saved as calendar events.
 
+// ---------------------------------------------------------------------------
+// Lookup tables and patterns
+// ---------------------------------------------------------------------------
+
 const MONTHS = {
   jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
   jul: '07', aug: '08', sep: '09', sept: '09', oct: '10', nov: '11', dec: '12'
@@ -27,6 +31,10 @@ const HEADER_RE = new RegExp(
 
 // "4:00 PM", "4:00PM", "4.00 PM" (OCR often reads ':' as '.').
 const TIME_RE = /(\d{1,2})\s*[:.]\s*(\d{2})\s*([AP])\.?\s*M\.?/i;
+
+// ---------------------------------------------------------------------------
+// Date helpers
+// ---------------------------------------------------------------------------
 
 function fixDigits(value) {
   return String(value || '').replace(/[Oo]/g, '0');
@@ -54,9 +62,18 @@ function parseRosterDate(day, monthName, year) {
   return `${y}-${month}-${String(d).padStart(2, '0')}`;
 }
 
+// ---------------------------------------------------------------------------
+// Time helpers
+// ---------------------------------------------------------------------------
+
+// Match a 12-hour time ("4:00 PM") anywhere in a value.
+function matchTime(value) {
+  return TIME_RE.exec(String(value || '').trim());
+}
+
 // "4:00 PM" -> "16:00". Returns '' when the value is not a 12-hour time.
 export function to24Hour(value) {
-  const match = TIME_RE.exec(String(value || '').trim());
+  const match = matchTime(value);
   if (!match) return '';
   let hours = Number(match[1]);
   const minutes = Number(match[2]);
@@ -68,13 +85,17 @@ export function to24Hour(value) {
 }
 
 function cleanTimeDisplay(value) {
-  const match = TIME_RE.exec(String(value || '').trim());
+  const match = matchTime(value);
   if (!match) return '';
   const hours = Number(match[1]);
   const minutes = String(match[2]).padStart(2, '0');
   const meridiem = match[3].toUpperCase() === 'P' ? 'PM' : 'AM';
   return `${hours}:${minutes} ${meridiem}`;
 }
+
+// ---------------------------------------------------------------------------
+// Line classifiers
+// ---------------------------------------------------------------------------
 
 function isNoiseLine(line) {
   const lower = line.toLowerCase();
@@ -97,6 +118,10 @@ function looksLikeLocation(line) {
   const upper = letters.replace(/[^A-Z]/g, '').length;
   return upper / letters.length >= 0.8;
 }
+
+// ---------------------------------------------------------------------------
+// Shift blocks
+// ---------------------------------------------------------------------------
 
 function parseShiftBlock(lines) {
   const shift = {
@@ -135,7 +160,9 @@ function parseShiftBlock(lines) {
 
     const hoursMatch = /(\d{1,2}\s*[:.]\s*\d{2}\s*hrs(?:\s*\+\s*\d{1,2}\s*[:.]\s*\d{2}\s*hrs\s*break)?)/i.exec(line);
     if (hoursMatch) {
-      shift.hours = hoursMatch[1].replace(/\s+/g, '').replace(/\.(\d{2})/g, ':$1');
+      shift.hours = hoursMatch[1]
+        .replace(/\s+/g, '')
+        .replace(/\.(\d{2})/g, ':$1');
       // Normalise "6:30hrs+0:30hrsBreak" back to a readable form.
       shift.hours = shift.hours
         .replace(/hrs\+/i, 'hrs + ')
@@ -159,7 +186,10 @@ function parseShiftBlock(lines) {
 
     // Fallback: a line naming the role with no readable code still counts.
     if (/production\s+intermediate/i.test(line)) {
-      const cleaned = line.replace(/^[A-Za-z0-9]{1,3}\s*[:;]\s*/, '').replace(/\s+/g, ' ').trim();
+      const cleaned = line
+        .replace(/^[A-Za-z0-9]{1,3}\s*[:;]\s*/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
       shift.role = `PI: ${cleaned}`;
       continue;
     }
@@ -171,6 +201,10 @@ function parseShiftBlock(lines) {
 
   return shift;
 }
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
 
 // Parse OCR text from a roster screenshot into shifts, in order.
 // Each shift: { date, startTime, endTime, location, role, breakText, hours }.
