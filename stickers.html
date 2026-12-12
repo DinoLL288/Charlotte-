@@ -7,39 +7,255 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Charlotte">
   <script src="assets/js/site-shell-guard.js"></script>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Stickers · Our collection</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stickers · Our collection</title>
   <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <style>
-    .hero{padding:78px 20px 66px;text-align:center;color:#fff;background:linear-gradient(160deg,#0d2c44,#2a78a8)}.hero .eyebrow{color:var(--gold-soft)}.hero h1{margin:10px 0;font-size:clamp(2.2rem,7vw,3.5rem);font-weight:400}.hero p:last-child{max-width:54ch;margin:0 auto;color:#e6f3fc;line-height:1.6}.top-bar{position:absolute;top:16px;left:16px;z-index:2}.shell{width:min(900px,100%);margin:-30px auto 60px;padding:0 18px;position:relative}
-    .sticker-canvas{position:relative;width:100%;min-height:70vh;border-radius:20px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.9);margin-bottom:20px;overflow:visible;box-shadow:0 8px 24px rgba(29,90,128,.1)}
-    .sticker-canvas .hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:#7b91a0;font-size:.75rem;pointer-events:none}
-    .sticker-canvas .placed{position:absolute;font-size:2rem;cursor:grab;user-select:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.18));transform:translate(-50%,-50%)}
-    .sticker-canvas .placed:hover{transform:translate(-50%,-50%) scale(1.12)}
-    .sticker-canvas .placed img{width:48px;height:48px;object-fit:contain;pointer-events:none}
-    .collection{padding:20px;border-radius:18px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);margin-bottom:16px;box-shadow:0 8px 24px rgba(29,90,128,.1)}
-    .collection h3{margin:0 0 12px;font-family:var(--font-display);color:#123a58}
-    .stickers{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-    .sticker-slot{aspect-ratio:1;border-radius:12px;background:#f0f5fa;display:grid;place-items:center;font-size:1.5rem;cursor:pointer;transition:transform .15s,background .15s;border:2px dashed #c8dceb;position:relative;overflow:hidden}
-    .sticker-slot:hover{transform:scale(1.05);background:#e8f4fa}
-    .sticker-slot.owned{border-style:solid;border-color:#c9a24a;background:#fff7df;cursor:grab}
-    .sticker-slot.imported{border-style:solid;border-color:#7aa8c4;background:#eaf4fb;cursor:grab}
-    .sticker-slot.locked{opacity:.3;cursor:default;filter:grayscale(1)}
-    .sticker-slot .lock{position:absolute;bottom:2px;right:4px;font-size:.6rem}
-    .sticker-slot img{width:100%;height:100%;object-fit:contain}
-    .import-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-    .import-row input[type=file]{display:none}
-    .instructions{padding:14px;border-radius:12px;background:rgba(255,255,255,.6);color:#4a7291;font-size:.85rem;line-height:1.6;border-left:3px solid #c9a24a;margin-top:16px}
-    .status{min-height:1.4em;margin:12px 0 0;color:#73591f;font-weight:700}
-    .placed-menu{position:fixed;z-index:9999;background:#fff;border:1px solid #c8dceb;border-radius:8px;padding:4px;box-shadow:0 4px 12px rgba(0,0,0,.15)}
-    .placed-menu button{display:block;width:100%;border:0;background:transparent;padding:6px 12px;text-align:left;cursor:pointer;border-radius:4px}
-    .placed-menu button:hover{background:#eaf4fb}
-    @media(max-width:520px){.stickers{grid-template-columns:repeat(4,1fr)}}
+    /* Hero */
+
+    .hero {
+      padding:78px 20px 66px;
+      text-align:center;
+      color:#fff;
+      background:linear-gradient(160deg,#0d2c44,#2a78a8);
+    }
+
+    .hero .eyebrow {
+      color:var(--gold-soft);
+    }
+
+    .hero h1 {
+      margin:10px 0;
+      font-size:clamp(2.2rem,7vw,3.5rem);
+      font-weight:400;
+    }
+
+    .hero p:last-child {
+      max-width:54ch;
+      margin:0 auto;
+      color:#e6f3fc;
+      line-height:1.6;
+    }
+
+    /* Page shell */
+
+    .top-bar {
+      position:absolute;
+      top:16px;
+      left:16px;
+      z-index:2;
+    }
+
+    .shell {
+      width:min(900px,100%);
+      margin:-30px auto 60px;
+      padding:0 18px;
+      position:relative;
+    }
+
+    /* Sticker canvas */
+
+    .sticker-canvas {
+      position:relative;
+      width:100%;
+      min-height:70vh;
+      border-radius:20px;
+      background:rgba(255,255,255,.55);
+      border:1px solid rgba(255,255,255,.9);
+      margin-bottom:20px;
+      overflow:visible;
+      box-shadow:0 8px 24px rgba(29,90,128,.1);
+    }
+
+    .sticker-canvas .hint {
+      position:absolute;
+      bottom:8px;
+      left:50%;
+      transform:translateX(-50%);
+      color:#7b91a0;
+      font-size:.75rem;
+      pointer-events:none;
+    }
+
+    .sticker-canvas .placed {
+      position:absolute;
+      font-size:2rem;
+      cursor:grab;
+      user-select:none;
+      filter:drop-shadow(0 2px 4px rgba(0,0,0,.18));
+      transform:translate(-50%,-50%);
+    }
+
+    .sticker-canvas .placed:hover {
+      transform:translate(-50%,-50%) scale(1.12);
+    }
+
+    .sticker-canvas .placed img {
+      width:48px;
+      height:48px;
+      object-fit:contain;
+      pointer-events:none;
+    }
+
+    /* Collection */
+
+    .collection {
+      padding:20px;
+      border-radius:18px;
+      background:rgba(255,255,255,.78);
+      border:1px solid rgba(255,255,255,.9);
+      margin-bottom:16px;
+      box-shadow:0 8px 24px rgba(29,90,128,.1);
+    }
+
+    .collection h3 {
+      margin:0 0 12px;
+      font-family:var(--font-display);
+      color:#123a58;
+    }
+
+    .stickers {
+      display:grid;
+      grid-template-columns:repeat(6,1fr);
+      gap:8px;
+    }
+
+    .sticker-slot {
+      aspect-ratio:1;
+      border-radius:12px;
+      background:#f0f5fa;
+      display:grid;
+      place-items:center;
+      font-size:1.5rem;
+      cursor:pointer;
+      transition:transform .15s,background .15s;
+      border:2px dashed #c8dceb;
+      position:relative;
+      overflow:hidden;
+    }
+
+    .sticker-slot:hover {
+      transform:scale(1.05);
+      background:#e8f4fa;
+    }
+
+    .sticker-slot.owned {
+      border-style:solid;
+      border-color:#c9a24a;
+      background:#fff7df;
+      cursor:grab;
+    }
+
+    .sticker-slot.imported {
+      border-style:solid;
+      border-color:#7aa8c4;
+      background:#eaf4fb;
+      cursor:grab;
+    }
+
+    .sticker-slot.locked {
+      opacity:.3;
+      cursor:default;
+      filter:grayscale(1);
+    }
+
+    .sticker-slot .lock {
+      position:absolute;
+      bottom:2px;
+      right:4px;
+      font-size:.6rem;
+    }
+
+    .sticker-slot img {
+      width:100%;
+      height:100%;
+      object-fit:contain;
+    }
+
+    /* Import row */
+
+    .import-row {
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+      margin-bottom:12px;
+    }
+
+    .import-row input[type=file] {
+      display:none;
+    }
+
+    .import-note {
+      font-size: .8rem;
+      color: #4a7291;
+    }
+
+    /* Instructions and status */
+
+    .instructions {
+      padding:14px;
+      border-radius:12px;
+      background:rgba(255,255,255,.6);
+      color:#4a7291;
+      font-size:.85rem;
+      line-height:1.6;
+      border-left:3px solid #c9a24a;
+      margin-top:16px;
+    }
+
+    .status {
+      min-height:1.4em;
+      margin:12px 0 0;
+      color:#73591f;
+      font-weight:700;
+    }
+
+    /* Placed-sticker menu */
+
+    .placed-menu {
+      position:fixed;
+      z-index:9999;
+      background:#fff;
+      border:1px solid #c8dceb;
+      border-radius:8px;
+      padding:4px;
+      box-shadow:0 4px 12px rgba(0,0,0,.15);
+    }
+
+    .placed-menu button {
+      display:block;
+      width:100%;
+      border:0;
+      background:transparent;
+      padding:6px 12px;
+      text-align:left;
+      cursor:pointer;
+      border-radius:4px;
+    }
+
+    .placed-menu button:hover {
+      background:#eaf4fb;
+    }
+
+    /* Small screens */
+
+    @media(max-width:520px) {
+      .stickers {
+        grid-template-columns:repeat(4,1fr);
+      }
+    }
   </style>
 </head>
 <body>
   <div class="top-bar"><a class="button" href="index.html">← Back to hub</a></div>
-  <header class="hero"><p class="eyebrow">Our collection</p><h1>Stickers</h1><p>Import WhatsApp stickers, drag them anywhere on the canvas. They stay where you put them, sync between us, and survive relogs.</p></header>
+  <header class="hero">
+    <p class="eyebrow">Our collection</p>
+    <h1>Stickers</h1>
+    <p>Import WhatsApp stickers, drag them anywhere on the canvas. They stay where you put them, sync between us, and survive relogs.</p>
+  </header>
   <main class="shell">
     <div class="sticker-canvas" id="stickerCanvas">
       <div class="hint">Drag stickers from your collection onto this canvas · scroll to see more space</div>
@@ -49,7 +265,7 @@
       <div class="import-row">
         <label class="button" for="stickerFileInput">Import WhatsApp stickers</label>
         <input id="stickerFileInput" type="file" accept="image/*" multiple>
-        <span style="font-size:.8rem;color:#4a7291">Pick .webp/.png sticker files. They're shared with each other.</span>
+        <span class="import-note">Pick .webp/.png sticker files. They're shared with each other.</span>
       </div>
       <div class="stickers" id="stickerGrid"></div>
     </div>
@@ -58,7 +274,8 @@
       <strong>How stickers work:</strong> Earn stickers by playing games and exploring. Import WhatsApp sticker image files to add your own. Drag any owned/imported sticker onto the canvas above to place it anywhere. Drag a placed sticker to move it. Double-click a placed sticker to remove it. Placements auto-save and sync between us. They persist across relogs.
     </div>
   </main>
-  <script defer src="assets/js/dialog.js?v=2"></script><script src="assets/js/avatar.js?v=8"></script>
+  <script defer src="assets/js/dialog.js?v=2"></script>
+  <script src="assets/js/avatar.js?v=8"></script>
   <script>
   (function(){
     const user = localStorage.getItem('charlotte-user') || 'Unknown';
