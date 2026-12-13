@@ -62,8 +62,8 @@
 | terms | Static terms page | None | None | None | ☑ Text matches the old page (visible-text diff, Slice 3 2026-12-10). |
 | tiktok | TikTok plans list | `tiktok-plans` | `tiktok-plans` | `tiktok` | ☐ Plans list identical. Add, edit, complete round-trip. Fixture. |
 | timeline | Relationship timeline | `timeline` | `timeline` | `timeline` | ☐ Same events in the same order. Add, edit, delete round-trip. Fixture. |
-| vault | Private vault | Vault store (verify in code) | Vault store | `vault` | ☐ Lock and unlock work. Existing contents open. Wrong code is rejected. Fixture. |
-| videos | Video list from YouTube | YouTube config and video list | None expected | `youtube-config`, `youtube-videos` | ☐ Same videos load. Playback works. Fixtures. |
+| vault | Private vault | DO: question-room-worker (encrypted blob) | Vault store | `vault` | ☐ Lock and unlock work. Existing contents open. Wrong code is rejected. Fixture. (Code 2026-12-13: page reworked formatting-only, identity-verified vs original; crypto helpers behaviour-tested in node on 35 cases incl. wrong-passphrase rejection; live lock/unlock round-trip open.) |
+| videos | Video list from YouTube | YouTube config and video list | None expected | `youtube-config`, `youtube-videos` | ☐ Same videos load. Playback works. Fixtures. (Page is a 3-line redirect to gallery.html#videos, verified identical apart from the stickers-overlay tag cascade, Slice 9 2026-12-13. Video list/playback behaviour check open.) |
 | watch | Watch-together page | `watch-queue` | `watch-queue` | `watch-together` | ☐ Two devices: queue and playback stay in sync. Fixture. |
 | whiteboard | Shared drawing whiteboard | Whiteboard store (verify in code) | Whiteboard store | `whiteboard` | ☐ Two devices: strokes and shapes appear on both. Reload keeps content. Fixture. |
 | widgets | Widgets page, likely small cards for phone home screen or hub (verify in code) | verify in code | None expected | verify in code | ☐ Each widget shows the same data as the old one. (Code 2026-12-12: reworked formatting-only, identity-verified vs original; behaviour check open.) |
@@ -91,7 +91,7 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | format-time (foundation?) | Date and time formatting helpers | None | None | None | ☐ Same output strings for the same timestamps, including time zones. |
 | four-in-a-row | Connect Four game logic | Game state; verify in code | Moves (verify in code) | verify in code | ☐ Same as the `four-in-a-row` page row. |
 | gallery-load | Loads gallery photos in batches (assumed) | Photo list | None | `gallery` | ☐ Same photos in the same order. Lazy loading works. |
-| gallery-videos | Video items within the gallery (assumed) | Gallery video records | None expected | `gallery`, `youtube-videos` (assumed) | ☐ Videos show in the gallery and play. |
+| gallery-videos | Video upload within the gallery | Gallery video records | None expected | `gallery`, `youtube-videos` | ☐ Videos show in the gallery and play. (Code 2026-12-13: reworked formatting-only, token stream + 99 string literals identical, filename-to-title and chunk-range math behaviour-tested; upload flow behaviour check open.) |
 | gallery | Gallery page logic: view, upload, delete | Photo records | Uploads, deletions | `gallery`, `upload`, `gallery-auth` | ☐ Same as the `gallery` page row. |
 | google-photos-token | Gets or refreshes the Google Photos token | Stored token | Refreshed token | `google-auth` | ☐ Fresh connect works. An expired token refreshes without asking again. |
 | google-photos | Imports or browses Google Photos | Google Photos library | Imported photos (verify in code) | `google-auth`, `gallery`, `upload` (assumed) | ☐ Browse and import a photo. It lands in the gallery. |
@@ -131,7 +131,7 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | surprises | Surprise reveals or hidden messages (assumed) | verify in code | Revealed state (verify in code) | verify in code | ☐ Surprises unlock on the same triggers and stay revealed. (Code 2026-12-11: POOLS/RARE/COLORS/SHAPES + 233 string literals identical; behaviour check open.) |
 | together | Together counter, such as time together (assumed) | `profiles` or `apart` (verify in code) | None | verify in code | ☑ Same duration shown at the same moment (stubbed-DOM run of the new code against the real start instant, Slice 3 2026-12-10; cells built once, text updated every second). |
 | ui-bouncy-balls | Bouncing balls UI effect | None | None | None | ☐ Same visual behaviour. No performance drop on a phone. |
-| vault | Vault page logic | Vault store | Vault store | `vault` | ☐ Same as the `vault` page row. |
+| vault | Vault page logic | DO: question-room-worker (encrypted blob) | Vault store | `vault` | ☐ Same as the `vault` page row. (Code 2026-12-13: reworked formatting-only, token stream + 330 string literals identical; crypto helpers behaviour-tested in node, 35 cases; live round-trip open.) |
 | watch-together | Watch-together sync logic | `watch-queue` | `watch-queue` | `watch-together` | ☐ Same as the `watch` page row. |
 | whiteboard-shapes | Shape drawing tools for the whiteboard | Whiteboard store | Whiteboard store | `whiteboard` | ☐ Every shape tool draws and syncs. |
 | whiteboard | Whiteboard canvas logic | Whiteboard store | Whiteboard store | `whiteboard` | ☐ Same as the `whiteboard` page row. |

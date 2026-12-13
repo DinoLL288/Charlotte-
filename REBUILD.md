@@ -79,7 +79,7 @@ duplicating the code.
 | 6 | Time, calendar and countdowns | **pages + scripts done 2026-12-11** — "done when" checks still outstanding |
 | 7 | Mood, plant and care | **pages + scripts done 2026-12-12** — "done when" checks still outstanding |
 | 8 | Photos and stickers | **pages + scripts done 2026-12-12** — "done when" checks still outstanding |
-| 9 | Video and private areas | pending |
+| 9 | Video and private areas | **pages + scripts done 2026-12-13** — "done when" checks still outstanding |
 | 10 | Roll-ups and hub fill-in | pending |
 | 11 | Solo and turn-based games | pending |
 | 12 | Live and shared features, part 1 | pending |
@@ -655,10 +655,56 @@ duplicating the code.
 
 - Covers: videos, vault. Scripts: `gallery-videos`, `vault`.
 - Depends on: API `youtube-config`, `youtube-videos`, `vault`; storage: the
-  vault store (assumed D1 or encrypted storage, to confirm).
+  vault store — settled this slice (see below): the question-room Durable
+  Object, holding an opaque AES-GCM blob the browser encrypts.
 - Done when: the video list loads from YouTube config and API. The vault locks
   and unlocks exactly as before, and existing contents open. Nothing in the
   vault is ever logged or cached in plain text by the new code.
+- **Pages + scripts done 2026-12-13.** Reworked in the worktree (vault page
+  by hand, both scripts in two parallel passes, each verified against the
+  branch originals). Full suite **754 pass, 0 fail** (743 + 11 new in
+  `tests/slice-9.test.mjs`, including a vault crypto behaviour test that
+  extracts the real helpers from `vault.js` and runs them in node). No merge
+  of origin/main was needed — no new main commits since Slice 8. What
+  changed, file by file:
+  - `vault.html` (226 → 705 lines): the packed one-line CSS rules expanded
+    into grouped declarations with section comments; head tags put in the
+    same order as gallery.html; trailing script tags split onto their own
+    lines. Verified: visible text, IDs, CSS declarations and selectors in
+    order, script loads and inline-script tokens identical to the original.
+  - `videos.html`: untouched — it is a 3-line redirect to
+    `gallery.html#videos` (already minimal); verified identical apart from
+    the earlier stickers-overlay tag cascade.
+  - `gallery-videos.js` (149 → 306 lines): section banners for the
+    three-step upload flow, dense one-liners broken apart. Verified: token
+    stream identical (1796 tokens), 99 string literals identical, the
+    filename-to-title expression and chunk-range math behaviour-tested.
+    Tag `?v=1` (was untagged) in gallery.html.
+  - `vault.js` (736 → 861 lines): section banners, dense one-liners broken
+    apart. Verified: token stream identical, 330 string literals
+    identical; pure crypto helpers behaviour-tested side by side in node
+    on 35 cases (base64url round-trips, seal→unseal round-trip incl.
+    cross-file directions, wrong-passphrase and tampered-blob rejection,
+    malformed-blob rejection, cleanEntries trimming). Tag `?v=1` (was
+    untagged) in vault.html. No `console.log` anywhere; nothing in the
+    vault is logged or cached in plain text.
+  - Stores settled (endpoint-store-map.md updated): `vault`, `youtube-config`
+    and `youtube-videos` all go through `roomRequest` to the question-room
+    Durable Object — the vault blob is the encrypted store, the YouTube
+    client ID lives in DO state, and the video list is DO state verified
+    against YouTube with the uploader's own OAuth token (no API key stored).
+  - Service-worker cache `charlotte-v45` → `charlotte-v46` (11 test pins
+    updated); precache now carries `gallery-videos.js?v=1` and `vault.js?v=1`.
+  - Open question noted, not changed: `vault.html` is the only content page
+    without `site-shell-guard.js` (main never had it either) and its hub
+    link uses `target="_top"`. Whether the guard belongs there is a
+    navigation-behaviour decision for the Slice 14 parity sweep, not a
+    reformat call.
+  Still outstanding: the "done when" behaviour checks (video list loads
+  from YouTube config/API and plays; vault lock/unlock round-trip against
+  live stored contents) — likely blocked by the preview's missing GitHub
+  configuration, same as Slices 4–8; record the outcome plainly rather
+  than claiming them done.
 
 ### Slice 10 — Roll-ups and hub fill-in
 
@@ -757,9 +803,11 @@ deliberately dropped. Slice 3 added three scripts (`hub-shell.js`,
   `functions/api/journal.js` (`getStore` / `saveStore`) and
   `functions/api/rules.js`. JSON-backed slices keep this exact pattern.
 - Which endpoints use D1 versus JSON versus the Durable Object? See
-  `endpoint-store-map.md`. Still "verify in code" for 9 endpoints with no
+  `endpoint-store-map.md`. Still "verify in code" for 8 endpoints with no
   matching data file: auth, bucket-list, calendar-sync, gallery,
-  kiss-permission, shared-accounts, sticker-photo, trackers, vault.
+  kiss-permission, shared-accounts, sticker-photo, trackers. (Vault settled
+  in Slice 9, 2026-12-13: question-room Durable Object; youtube-config and
+  youtube-videos settled the same night.)
 - The D1 schema: list every table, which endpoint owns it, and which hold
   encrypted data (the Google token). Dump it before the rebuild.
 - Which DO classes exist? Confirm whether `sticker-photo` and any presence

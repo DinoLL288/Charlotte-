@@ -31,13 +31,13 @@
 | timeline | JSON: `data/timeline.json` | Timeline events | Name match. |
 | trackers | verify in code | Tracker entries, likely for the bathroom page (assumed) | No matching data file. Likely D1; verify in code. |
 | upload | B2 | Uploaded photo and video files | Known: goes to B2. Check where the record of each upload is kept (possibly `gallery`'s store) and the size and type limits. |
-| vault | verify in code | Vault contents (assumed) | No matching data file. Could be D1 or B2, and may be encrypted. Check how locking and unlocking work. Treat as sensitive. |
+| vault | DO: `question-room-worker` | Encrypted vault blob (AES-GCM, client-side only) | Known (Slice 9, 2026-12-13): `functions/api/vault.js` reads/writes the blob via `roomRequest`; the server only ever sees an opaque ciphertext. No matching data file. Treat as sensitive. |
 | watch-together | JSON: `data/watch-queue.json` | Watch queue | Name differs. Check whether live playback sync runs through this endpoint, polling, or the DO. Verify in code. |
 | whiteboard | D1 | Whiteboard strokes and shapes | Known. Note the table names and schema in the dump. |
 | wishlist | JSON: `data/wishlist.json` | Wishlist items | Name match. |
 | would-you-rather | JSON: `data/would-you-rather.json` | Questions and answers | Name match. |
-| youtube-config | External (YouTube) or config (verify in code) | Channel or playlist settings (assumed) | Check if it reads env variables, a data file or D1. |
-| youtube-videos | External (YouTube Data API) | Nothing stored (assumed); returns a video list | Check for caching and which API key is used. |
+| youtube-config | DO: `question-room-worker` | YouTube OAuth web client ID | Known (Slice 9, 2026-12-13): `functions/api/youtube-config.js` gets/sets the client ID via `roomRequest`; stored in DO state. |
+| youtube-videos | DO: `question-room-worker` + External (YouTube Data API) | Shared video list (videoId, title, description, album) | Known (Slice 9, 2026-12-13): GET reads the list from the DO; POST verifies the upload against YouTube (must be unlisted) with the uploader's own OAuth token, then saves via `roomRequest`. No API key stored. |
 
 ---
 
@@ -65,12 +65,12 @@
 
 All 15 data files map to an endpoint.
 
-**Endpoints with no data file (stores to confirm):** auth, bucket-list, calendar-sync, gallery, gallery-auth, google-auth, kiss-permission, question-room, shared-accounts, sticker-photo, trackers, upload, vault, whiteboard, youtube-config, youtube-videos.
+**Endpoints with no data file (stores to confirm):** auth, bucket-list, calendar-sync, gallery, gallery-auth, google-auth, kiss-permission, question-room, shared-accounts, sticker-photo, trackers, upload, whiteboard. (Settled in Slice 9, 2026-12-13: vault, youtube-config and youtube-videos all store in the question-room Durable Object — see their rows above.)
 
 ## What to settle in the code first
 
 1. **How JSON files are written in production.** Pages Functions cannot write to a deployed `data/` folder at runtime. Find out how writes persist (for example a repository commit, a storage binding, or another store) and how reads see the update. Everything in the JSON rows depends on this.
-2. **Stores for bucket-list, trackers, vault, kiss-permission, shared-accounts and auth.** None has a matching data file.
+2. **Stores for bucket-list, trackers, kiss-permission, shared-accounts and auth.** None has a matching data file. (Vault settled in Slice 9, 2026-12-13: question-room Durable Object, encrypted blob.)
 3. **The D1 schema.** List every table, which endpoint owns it, and which hold encrypted data (the Google token). Dump it before the rebuild.
 4. **Which DO classes exist.** Confirm whether `sticker-photo` and any presence or game state use the same worker as `question-room`.
 5. **Where gallery and upload records live**, and how B2 object keys map to them.
