@@ -15,6 +15,12 @@ function bathroomHasOpenBreak(events, user) {
   return open;
 }
 
+// A check-in added within 10 minutes of when it happened is not really
+// "added later" — we just forgot to tap in time — so it gets no tag.
+function bathroomAddedLater(time) {
+  return time.getTime() < Date.now() - 10 * 60 * 1000;
+}
+
 // --- Four in a Row (live two-player game) ---
 // One shared game for Luke & Charlotte. The board, the turn, the wins
 // tally and the disc colours all live in the room, so both phones see
@@ -1147,11 +1153,11 @@ export class QuestionNightRoom {
         const duplicateAt = (action, time) => bathroom.events.some(event => event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
         if (duplicateAt('start', startAt) || (returnAt && duplicateAt('return', returnAt))) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
         const newEvents = [];
-        const startEvent = { id: crypto.randomUUID(), user, action: 'start', at: startAt.toISOString(), addedLater: true };
+        const startEvent = { id: crypto.randomUUID(), user, action: 'start', at: startAt.toISOString(), ...(bathroomAddedLater(startAt) ? { addedLater: true } : {}) };
         this.recordBathroomEvent(bathroom, startEvent);
         newEvents.push(startEvent);
         if (returnAt) {
-          const returnEvent = { id: crypto.randomUUID(), user, action: 'return', at: returnAt.toISOString(), addedLater: true };
+          const returnEvent = { id: crypto.randomUUID(), user, action: 'return', at: returnAt.toISOString(), ...(bathroomAddedLater(returnAt) ? { addedLater: true } : {}) };
           this.recordBathroomEvent(bathroom, returnEvent);
           newEvents.push(returnEvent);
         }
@@ -1218,7 +1224,7 @@ export class QuestionNightRoom {
         const atIso = at.toISOString();
         const duplicate = bathroom.events.some(event => event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(at.getTime() / 60_000));
         if (duplicate) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
-        const newEvent = { id: crypto.randomUUID(), user, action, at: atIso, addedLater: true };
+        const newEvent = { id: crypto.randomUUID(), user, action, at: atIso, ...(bathroomAddedLater(at) ? { addedLater: true } : {}) };
         this.recordBathroomEvent(bathroom, newEvent);
         await this.ctx.storage.put('bathroomData', bathroom);
         await this.broadcastBathroom(bathroom, newEvent);
