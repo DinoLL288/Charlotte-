@@ -100,7 +100,7 @@ branch before Slice 14 merges, or it will be lost at cutover.
 | 11 | Solo and turn-based games | **done 2026-12-14** — see progress log |
 | 12 | Live and shared features, part 1 | **done 2026-12-14** — see progress log |
 | 13 | Live and shared features, part 2 | **done 2026-12-14** — see progress log |
-| 14 | Parity sweep and cutover | pending |
+| 14 | Parity sweep and cutover | **done 2026-12-14** — see progress log (sweep done by both runs; live behaviour rows stay open) |
 
 ### Slice 0 — Contract freeze (a short slice, no UI)
 
@@ -726,10 +726,14 @@ branch before Slice 14 merges, or it will be lost at cutover.
   - Service-worker cache `charlotte-v45` → `charlotte-v46` (11 test pins
     updated); precache now carries `gallery-videos.js?v=1` and `vault.js?v=1`.
   - Open question noted, not changed: `vault.html` is the only content page
-    without `site-shell-guard.js` (main never had it either) and its hub
-    link uses `target="_top"`. Whether the guard belongs there is a
-    navigation-behaviour decision for the Slice 14 parity sweep, not a
-    reformat call.
+    without `site-shell-guard.js` (main never had it either). (Correction,
+    Slice 14 audit 2026-12-14: the earlier note claimed its hub link used
+    `target="_top"` — wrong on both branches; the link is plain
+    `<a href="index.html">`, with no `target=` anywhere in the file.)
+    Whether the guard belongs there was decided in the Slice 14 sweep:
+    leave it exactly as main has it — adding the guard in a no-building
+    slice would change navigation behaviour, and parity means matching
+    the old build.
   Still outstanding: the "done when" behaviour checks (video list loads
   from YouTube config/API and plays; vault lock/unlock round-trip against
   live stored contents) — likely blocked by the preview's missing GitHub
@@ -1003,6 +1007,25 @@ branch before Slice 14 merges, or it will be lost at cutover.
   config (only Luke can add it), two real devices, and the pending live
   Worker deploy. Nothing merges without Luke's yes.
 
+  Coordinator's addendum (first run, ~23:15 AWST): the sweep was
+  independently re-run after the restart run's commits — same outcomes,
+  no contradictions. Parity audit: 51/51 pages 200 on the preview, 57/57
+  scripts used, guard exceptions as listed, vault `target="_top"` claim
+  corrected (never true on either branch; vault stays guard-free as main
+  has it). Fixtures re-run: 128 Slice 0 fixture tests + 7 bathroom-edit,
+  all pass; live API check blocked exactly as recorded (rules returns the
+  empty shape, journal/plant/calendar 500 "Missing GitHub configuration").
+  Lighthouse re-attempted, same block (Muse Browser refuses headless
+  start). Two more stale untagged loads fixed in this slice: love.html
+  together.js ?v=3, would-you-rather.html avatar.js ?v=8. Backup
+  completed in the same folder: tag `pre-cutover-2026-12-15` pushed to
+  bot, `git bundle --all` created, 14 JSON files + profiles/ copied with
+  SHA256SUMS 17/17 OK and COUNTS recorded. D1/DO/B2 backup still open
+  (needs wrangler/Cloudflare login). Final suite **796 pass, 0 fail**
+  (787 + 9 new in `tests/slice-14.test.mjs`). Slice 14's "done when" is
+  NOT fully met: 23/108 parity rows ticked, 85 open on live behaviour
+  checks. The merge call is Luke's — report due by 06:30.
+
 ### Slice 13 — Live and shared features, part 2
 
 - Covers: question-night, four-in-a-row, story. Scripts: `four-in-a-row`,
@@ -1074,6 +1097,74 @@ branch before Slice 14 merges, or it will be lost at cutover.
 - Done when: every parity row is ticked. A final data backup is taken.
   Production is switched (merge to main only on Luke's yes), with a one-step
   rollback to the old deploy kept for a week.
+- **Sweep outcome 2026-12-14 (both runs — see progress log).** The sweep
+  itself is done; the "done when" is NOT fully met, honestly: 23 of 108
+  checkable parity rows are ticked (110 rows total; the other 2 are the
+  deliberately dropped scripts, which carry no box) and 85 stay open,
+  because nearly every open row is a live behaviour check (round-trip, two
+  devices, or a browser flow) that needs the preview's GitHub config (only
+  Luke can add it), two real devices, or the pending live Worker deploy.
+  Nothing was ticked that the sweep could not prove. What the sweep DID prove, pinned by
+  `tests/slice-14.test.mjs` (9 tests):
+  - Routes: all 51 pages return 200 on the branch preview (audit, curl).
+  - Scripts: all 57 on disk are used somewhere (page tag, import,
+    avatar/site-shell injection, or SW precache); the only deliberate
+    drops are `reactions.js` and `playful.js`, neither on disk nor loaded
+    (`reactions.js` appears once, as a comment in `avatar.js`).
+  - Shell guard: every content page loads it except the nine documented
+    exceptions (vault; about/privacy/terms; login; offline;
+    original-heart; more-games/videos shims). Vault decision: leave it
+    guard-free exactly as main has it (see the Slice 9 correction above).
+  - Offline/install wiring: offline page 200 with retry link, SW
+    `OFFLINE_URL` + precache + fetch fallback, manifest
+    (`Charlotte & Luke`, standalone, all four icons 200), install prompt
+    loaded by the app shell. Browser proof (offline by killing the
+    network, install prompt appearing) still outstanding.
+  - Fixtures: Slice 0 fixture subset re-run — 128 tests across 13
+    `*-api` files, all pass; bathroom-edit 7/7. Live preview API check
+    BLOCKED as expected: `/api/rules` returns the empty shape
+    (`{"rules":[],"boundaries":[],"sha":null}`) and `/api/journal`,
+    `/api/plant`, `/api/calendar` return 500 "Missing GitHub
+    configuration" — the functions run, but return no real data until
+    Luke adds GITHUB_REPO/GITHUB_TOKEN/GITHUB_BRANCH in Cloudflare.
+  - Bathroom fix: `bathroomAddedLater()` present on this branch's worker
+    copy (helper at `question-room-worker/index.js:20-22`, three call
+    sites), worker file byte-identical to origin/main (`git diff` empty);
+    the fix arrived via the Slice 10 merge, no re-copy needed.
+  - Lighthouse: attempted twice, blocked on this VM — npx lighthouse
+    13.8.0 runs, but the only Chrome (`/opt/meta-chromium/chrome`, Muse
+    Browser 158) refuses to start headless ("Hatch WebGL domain policy is
+    required for browser startup"). Needs a machine with a real Chrome
+    (Luke's Mac) or the parent's browser. Payload substitute measured by
+    the restart run: hub 4.2K, gallery 7.4K, games 16.2K compressed.
+  - Backup: JSON backup taken — tag `pre-cutover-2026-12-15` pushed to
+    bot, `git bundle --all` (81 MB) plus the 14 `data/*.json` files and
+    `data/profiles/` (3 images) copied out, SHA256SUMS verified 17/17 OK,
+    COUNTS recorded, in the goal hidden_files
+    (`backups/2026-12-15/json/`). D1/DO/B2 backups could NOT be taken
+    from this VM (no wrangler login / Cloudflare credentials here — same
+    reason the Worker deploy is manual); the checklist's D1 export, DO
+    dump route and B2 copy are open items for a machine with Luke's
+    Cloudflare login, before cutover. The bundle's restore was not
+    verified by cloning it (blocked by an execution-risk check on the
+    bundle file); the tag + JSON copies are the verified part.
+  - Version hygiene: two stale untagged loads fixed in this slice —
+    `love.html` now loads `together.js?v=3` and `would-you-rather.html`
+    now loads `avatar.js?v=8` (both were untagged while the versioned
+    copies are precached, so returning visitors could have kept stale
+    files). The remaining untagged loads (ball-course, special-dates,
+    motion, emoji-rain) are consistent everywhere and their files did
+    not change in the rebuild — left as-is.
+  - Cutover fix from the restart run (commit `5482df1`):
+    `site-shell-guard.js` and `site-frame.js` were loaded unversioned
+    while changed on the branch, so both bumped to `?v=2` in all page
+    tags, the avatar.js dynamic loader and the precache list, SW cache
+    `charlotte-v47` → `charlotte-v48`, test pins updated.
+  - "Done when" status: the backup (JSON part) is taken and the sweep is
+    complete, but NOT every parity row is ticked — the live behaviour
+    rows stay open for the reasons above. The merge call is Luke's only,
+    after he says yes, and only after the GitHub config + Worker deploy
+    land so the live checks can run.
 
 ## Parity sheet
 
