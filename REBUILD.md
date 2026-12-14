@@ -66,6 +66,22 @@ duplicating the code.
    with `npm test`). If the page's scripts join the SW precache, bump the
    cache name in `sw.js` and update the cache pins in the tests.
 
+## Fixes landed on main after the rebuild branched (carry over before cutover)
+
+Main keeps moving while the rebuild runs. Each fix below is already live
+(or waiting on its own deploy) on main and must be re-applied to this
+branch before Slice 14 merges, or it will be lost at cutover.
+
+- 2026-12-14 (main commit `7e51a25`): Bathroom — no "added later" tag when
+  a check-in is added within 10 minutes of when it happened. The worker
+  (`question-room-worker/index.js`, `bathroomAddedLater()`) only stamps
+  `addedLater` on events more than 10 minutes old, for both the Add later
+  session form (`bathroom-history-session`) and single events
+  (`bathroom-history`). Tests in `tests/bathroom-edit.test.mjs`. Copy the
+  helper and the two call sites onto this branch's worker copy. Note: the
+  live Worker is deployed manually, so this also still needs a wrangler
+  deploy to go live on main.
+
 ## Slices
 
 | # | Slice | Status |
