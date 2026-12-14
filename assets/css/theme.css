@@ -4,7 +4,7 @@
   Why it looks like this
   - One soft background, one accent colour, very little decoration, so there is
     only ever one thing asking for attention on a screen.
-  - Text is dark on light with plenty of room around it. No white-on-pale text.
+  - Text is ink on light with plenty of room around it. No white-on-pale text.
   - Nothing moves on its own. Motion (see motion.css) only happens when
     something arrives or when it is touched, and it settles quickly.
 
@@ -25,8 +25,8 @@
   --ink-soft: #52697b;
   --ink-faint: #6b8090;
 
-  /* Accent: follows the colour chosen in Settings when there is one */
-  --accent: var(--couple-accent, #2c6e92);
+  /* Accent: the single site accent. One theme, one look; nothing in Settings changes this. */
+  --accent: #2c6e92;
   --accent-ink: #1f5778;
   --accent-soft: #e4eff5;
   --gold: #b48a2e;

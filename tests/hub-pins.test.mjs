@@ -57,14 +57,16 @@ test('the hub has a Pinned section at the top of the sections, hidden when empty
     html.indexOf('id="pinnedSection"') < html.indexOf('<h2 class="calm-section-title">Us</h2>'),
     'pinned section is not before the first section'
   );
-  assert.ok(html.includes('assets/js/hub-pins.js?v=3'), 'hub does not load hub-pins.js');
+  assert.ok(html.includes('assets/js/hub-pins.js?v=4'), 'hub does not load hub-pins.js');
 });
 
 test('the pin toggle has a subtle style and a highlighted pinned row', () => {
-  assert.ok(html.includes('.pin-btn'), 'hub has no pin button style');
-  assert.ok(html.includes('.calm-row.is-pinned'), 'hub has no pinned row style');
-  assert.ok(html.includes('.calm-row-wrap'), 'hub has no row wrapper style for the pin button');
-  assert.ok(html.includes('.calm-row.has-pin'), 'hub has no pinned-row padding for the pin button');
+  // Slice 3 moved the hub styles out of index.html into the bundle.
+  const bundle = fs.readFileSync(path.join(root, 'assets', 'css', 'site-bundle.css'), 'utf8');
+  assert.ok(bundle.includes('.page-hub .pin-btn'), 'bundle has no pin button style');
+  assert.ok(bundle.includes('.page-hub .calm-row.is-pinned'), 'bundle has no pinned row style');
+  assert.ok(bundle.includes('.page-hub .calm-row-wrap'), 'bundle has no row wrapper style for the pin button');
+  assert.ok(bundle.includes('.page-hub .calm-row.has-pin'), 'bundle has no pinned-row padding for the pin button');
 });
 
 test('the pin button sits beside the row link, never inside it', () => {

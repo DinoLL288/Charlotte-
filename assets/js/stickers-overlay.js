@@ -116,14 +116,15 @@
   // browser's alert/confirm. The overlay runs on pages that do not load
   // dialog.js (the hub, games...), so load it on demand here instead of
   // falling back to a browser popup. The dialog's styles live in
-  // theme.css / site-bundle.css, which those pages already load.
+  // site-bundle.css, which those pages already load. The URL is absolute
+  // (Slice 2): the old relative path broke on subdirectory pages.
   let siteDialogPromise = null;
   function ensureSiteDialog() {
     if (window.siteDialog && typeof window.siteDialog.confirm === 'function') return Promise.resolve(window.siteDialog);
     if (!siteDialogPromise) {
       siteDialogPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'assets/js/dialog.js?v=2';
+        script.src = '/assets/js/dialog.js?v=2';
         script.onload = () => resolve(window.siteDialog);
         script.onerror = () => { siteDialogPromise = null; reject(new Error('Could not load the site dialog')); };
         document.head.appendChild(script);

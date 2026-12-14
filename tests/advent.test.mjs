@@ -129,7 +129,7 @@ test('the page loads the site dialog and its own script', function () {
   assert.ok(html.includes('rel="manifest"'), 'advent page has no manifest link');
   assert.ok(html.includes('theme-color'), 'advent page has no theme-color');
   assert.ok(html.includes('assets/js/dialog.js'), 'advent page does not load dialog.js');
-  assert.ok(html.includes('assets/js/advent.js?v=1'), 'advent page does not load advent.js');
+  assert.ok(html.includes('assets/js/advent.js?v=2'), 'advent page does not load advent.js');
   assert.ok(html.includes('id="adventGrid"'), 'advent page has no door grid');
 });
 

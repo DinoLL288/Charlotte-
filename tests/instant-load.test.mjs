@@ -65,9 +65,10 @@ test('the worker precaches the shell so it can serve it instantly', () => {
 });
 
 test('the hub hero appears at once — no long staggered entrance', () => {
-  const html = read('index.html');
-  assert.ok(!html.includes('photo-settle 2.8s'), 'hero photo still settles over 2.8s');
-  assert.ok(!html.includes('1.2s backwards'), 'hero text still staggers in over 1.2s');
-  assert.ok(!html.includes('1.05s backwards'), 'hero text still staggers in over 1.05s');
-  assert.ok(html.includes('photo-settle 0.8s'), 'hero photo settle was not shortened');
+  // Slice 3 moved the hub styles out of index.html into the bundle.
+  const bundle = read('assets/css/site-bundle.css');
+  assert.ok(!bundle.includes('photo-settle 2.8s'), 'hero photo still settles over 2.8s');
+  assert.ok(!bundle.includes('1.2s backwards'), 'hero text still staggers in over 1.2s');
+  assert.ok(!bundle.includes('1.05s backwards'), 'hero text still staggers in over 1.05s');
+  assert.ok(bundle.includes('photo-settle .8s'), 'hero photo settle was not shortened');
 });

@@ -6,19 +6,539 @@
   <meta name="theme-color" content="#0d2c44">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Charlotte">
-  <script src="assets/js/site-shell-guard.js"></script>
+  <script src="assets/js/site-shell-guard.js?v=2"></script>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Games · Collect tokens</title>
   <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
-  <link rel="stylesheet" href="assets/css/theme.css?v=2">
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <style>
-    .hero{padding:78px 20px 66px;text-align:center;color:#fff;background:linear-gradient(160deg,#0d2c44,#2a78a8)}.hero .eyebrow{color:var(--gold-soft);font-size:1.05rem;letter-spacing:.22em;text-transform:uppercase}.hero h1{margin:10px 0 16px;font-size:clamp(2.2rem,7vw,3.5rem);font-weight:400}.hero p:last-child{max-width:54ch;margin:0 auto;color:#e6f3fc;font-size:1.05rem;line-height:1.7}.top-bar{position:absolute;top:16px;left:16px;z-index:2}.shell{width:min(1120px,100%);margin:-30px auto 60px;padding:0 18px;position:relative}.shell .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:10px;border-radius:18px;background:rgba(255,255,255,.93);box-shadow:0 14px 36px #143f5f22}.tab{border:0;border-radius:999px;padding:10px 15px;color:#315d78;background:transparent;font:inherit;font-weight:700;cursor:pointer;text-align:center}.tab[aria-selected=true]{color:#fff;background:#143f5f}.panel{display:none;margin-top:18px;padding:clamp(20px,4vw,32px);border:1px solid white;border-radius:24px;background:rgba(255,253,247,.97);box-shadow:0 20px 50px #143f5f22}.panel.active{display:block}.panel h2{margin:0;color:#123a58;font-size:1.6rem}.intro{margin:8px 0 20px;color:#41617a;font-size:1.02rem;line-height:1.6}.token-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:10px 14px;border-radius:14px;background:#fff7df;border:1px solid #e9d9b4;color:#73591f;font-weight:700;margin-bottom:14px}.token-bar .token-links{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.token-bar .token-links a{padding:4px 11px;border-radius:999px;background:#fff;border:1px solid #e9d9b4;color:#73591f;text-decoration:none;font-size:.9rem}.token-bar .token-links-label{color:#8a6d2b;font-size:.85rem}.last-known-note{color:#8a6d2b;font-size:.8rem;font-weight:400}.game-area{position:relative;min-height:280px;padding:16px;border:1px dashed #c3d8e4;border-radius:16px;background:#fbfdfe;overflow:hidden}.game-area.compact{min-height:0}.game-idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#5c7c93;font-weight:700;text-align:center;padding:16px;pointer-events:none;background:#fbfdfe}.game-idle .idle-emoji{font-size:2.4rem;letter-spacing:.4rem}.game-area.playing .game-idle{display:none}.btn{border:1px solid #143f5f;border-radius:999px;padding:10px 18px;color:#fff;background:#143f5f;font:inherit;font-weight:700;cursor:pointer}.btn:disabled{opacity:.5;cursor:wait}.btn.secondary{color:#315d78;background:#eef7fb;border-color:#cddfe8}.panel>.btn{display:block;width:max-content;margin:16px auto 0}.status{min-height:1.4em;margin:12px 0 0;color:#5f4a12;font-weight:700;font-size:1rem}.hearts-field{position:relative;height:320px;overflow:hidden}.heart{position:absolute;font-size:1.6rem;cursor:pointer;user-select:none;transition:transform .1s}.heart:hover{transform:scale(1.2)}.mole-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:360px;margin:0 auto}.hole{height:90px;border-radius:50%;background:radial-gradient(circle at 50% 80%,#c8dceb,#eaf4fa);display:grid;place-items:center;font-size:2rem;cursor:pointer;overflow:hidden;position:relative}.mole{display:none}.hole.active .mole{display:block;animation:pop .2s ease}.@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}.reaction-area{position:relative;height:320px;background:#f0f8ff;border-radius:16px}.target{position:absolute;width:50px;height:50px;border-radius:50%;background:#143f5f;color:#fff;display:grid;place-items:center;font-size:1.4rem;cursor:pointer;box-shadow:0 4px 12px #143f5f55}.simon-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:280px;margin:0 auto}.simon-btn{height:80px;border-radius:16px;border:3px solid #fff;cursor:pointer;opacity:.6;transition:opacity .15s,transform .1s}.simon-btn.lit{opacity:1;transform:scale(1.05)}.simon-btn[data-color="0"]{background:#e74c3c}.simon-btn[data-color="1"]{background:#3498db}.simon-btn[data-color="2"]{background:#2ecc71}.simon-btn[data-color="3"]{background:#f1c40f}.memory-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:360px;margin:0 auto}.mem-card{height:70px;border-radius:12px;background:#143f5f;color:#fff;display:grid;place-items:center;font-size:1.6rem;cursor:pointer;transition:transform .2s}.mem-card.flipped{background:#fff;color:#143f5f;border:2px solid #143f5f}.mem-card.matched{background:#d4edda;color:#155724;border:2px solid #28a745;pointer-events:none}@media(max-width:520px){.mole-grid{gap:6px}.hole{height:70px}.memory-grid{gap:6px}.mem-card{height:55px;font-size:1.3rem}.shell .tabs{grid-template-columns:repeat(3,1fr)}.tab{padding:8px 6px;font-size:.9rem}}
-  .token-bar{flex-wrap:wrap}.btn{margin:4px}.stars-field{position:relative;height:300px;overflow:hidden} .star{position:absolute;font-size:1.6rem;cursor:pointer;user-select:none} .hole .mole{display:none} .color-btns{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:300px;margin:0 auto} .color-btn{padding:16px;border-radius:12px;border:2px solid #fff;font-weight:700;font-size:1.1rem;cursor:pointer;color:#fff} .rps-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap} .rps-btn{font-size:2.5rem;padding:12px 18px;border:2px solid #d5e3ec;border-radius:16px;background:#fff;cursor:pointer} .ttt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:240px;margin:0 auto} .ttt-cell{height:70px;border-radius:10px;background:#143f5f;color:#fff;font-size:2rem;font-weight:700;cursor:pointer;display:grid;place-items:center;border:2px solid #fff} .ttt-cell.taken{cursor:default;opacity:.8} .scramble-word{font-size:2rem;letter-spacing:.3rem;font-weight:700;color:#123a58;text-align:center;margin:16px 0} .math-problem{font-size:2.5rem;font-weight:700;color:#123a58;text-align:center;margin:16px 0} .dice-area{text-align:center;font-size:4rem;margin:16px 0} .guess-input{padding:10px 14px;border:1px solid #c8dceb;border-radius:12px;font-size:1.1rem;width:200px;text-align:center} .nh-area{position:relative;height:300px;background:#f0f8ff;border-radius:16px;overflow:hidden} .nh-heart{position:absolute;font-size:2rem;transition:none} .nh-pipe{position:absolute;width:40px;background:#27ae60;border-radius:4px} .canvas-game{display:block;margin:0 auto;border-radius:12px;background:#87ceeb;width:min(100%,560px);height:auto} .ttt-grid{max-width:300px} .ttt-cell{height:80px;font-size:2rem}</style>
+    /* --- Page shell, hero, tabs and panels --- */
+    .hero {
+      padding: 78px 20px 66px;
+      text-align: center;
+      color: #fff;
+      background: linear-gradient(160deg,#0d2c44,#2a78a8);
+    }
+    .hero .eyebrow {
+      color: var(--gold-soft);
+      font-size: 1.05rem;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+    }
+    .hero h1 {
+      margin: 10px 0 16px;
+      font-size: clamp(2.2rem,7vw,3.5rem);
+      font-weight: 400;
+    }
+    .hero p:last-child {
+      max-width: 54ch;
+      margin: 0 auto;
+      color: #e6f3fc;
+      font-size: 1.05rem;
+      line-height: 1.7;
+    }
+    .top-bar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 2;
+    }
+    .shell {
+      width: min(1120px,100%);
+      margin: -30px auto 60px;
+      padding: 0 18px;
+      position: relative;
+    }
+    .shell .tabs {
+      display: grid;
+      grid-template-columns: repeat(5,1fr);
+      gap: 8px;
+      padding: 10px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.93);
+      box-shadow: 0 14px 36px #143f5f22;
+    }
+    .tab {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 15px;
+      color: #315d78;
+      background: transparent;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .tab[aria-selected=true] {
+      color: #fff;
+      background: #143f5f;
+    }
+    .panel {
+      display: none;
+      margin-top: 18px;
+      padding: clamp(20px,4vw,32px);
+      border: 1px solid white;
+      border-radius: 24px;
+      background: rgba(255,253,247,.97);
+      box-shadow: 0 20px 50px #143f5f22;
+    }
+    .panel.active {
+      display: block;
+    }
+    .panel h2 {
+      margin: 0;
+      color: #123a58;
+      font-size: 1.6rem;
+    }
+    .intro {
+      margin: 8px 0 20px;
+      color: #41617a;
+      font-size: 1.02rem;
+      line-height: 1.6;
+    }
+    /* --- Token bar --- */
+    .token-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: #fff7df;
+      border: 1px solid #e9d9b4;
+      color: #73591f;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .token-bar .token-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .token-bar .token-links a {
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid #e9d9b4;
+      color: #73591f;
+      text-decoration: none;
+      font-size: .9rem;
+    }
+    .token-bar .token-links-label {
+      color: #8a6d2b;
+      font-size: .85rem;
+    }
+    .last-known-note {
+      color: #8a6d2b;
+      font-size: .8rem;
+      font-weight: 400;
+    }
+    /* --- Shared game area, buttons and status --- */
+    .game-area {
+      position: relative;
+      min-height: 280px;
+      padding: 16px;
+      border: 1px dashed #c3d8e4;
+      border-radius: 16px;
+      background: #fbfdfe;
+      overflow: hidden;
+    }
+    .game-area.compact {
+      min-height: 0;
+    }
+    .game-idle {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: #5c7c93;
+      font-weight: 700;
+      text-align: center;
+      padding: 16px;
+      pointer-events: none;
+      background: #fbfdfe;
+    }
+    .game-idle .idle-emoji {
+      font-size: 2.4rem;
+      letter-spacing: .4rem;
+    }
+    .game-area.playing .game-idle {
+      display: none;
+    }
+    .btn {
+      border: 1px solid #143f5f;
+      border-radius: 999px;
+      padding: 10px 18px;
+      color: #fff;
+      background: #143f5f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:disabled {
+      opacity: .5;
+      cursor: wait;
+    }
+    .btn.secondary {
+      color: #315d78;
+      background: #eef7fb;
+      border-color: #cddfe8;
+    }
+    /* --- Page shell, hero, tabs and panels --- */
+    .panel>.btn {
+      display: block;
+      width: max-content;
+      margin: 16px auto 0;
+    }
+    /* --- Shared game area, buttons and status --- */
+    .status {
+      min-height: 1.4em;
+      margin: 12px 0 0;
+      color: #5f4a12;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+    /* --- Catch hearts --- */
+    .hearts-field {
+      position: relative;
+      height: 320px;
+      overflow: hidden;
+    }
+    .heart {
+      position: absolute;
+      font-size: 1.6rem;
+      cursor: pointer;
+      user-select: none;
+      transition: transform .1s;
+    }
+    .heart:hover {
+      transform: scale(1.2);
+    }
+    /* --- Whack-a-heart --- */
+    .mole-grid {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      gap: 10px;
+      max-width: 360px;
+      margin: 0 auto;
+    }
+    .hole {
+      height: 90px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 80%,#c8dceb,#eaf4fa);
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+      cursor: pointer;
+      overflow: hidden;
+      position: relative;
+    }
+    .mole {
+      display: none;
+    }
+    .hole.active .mole {
+      display: block;
+      animation: pop .2s ease;
+    }
+    /* --- Whack-a-heart pop animation --- */
+    .@keyframes pop {
+      from {
+        transform: scale(0);
+      }
+      to {
+        transform: scale(1);
+      }
+    }
+    /* --- Reaction tap --- */
+    .reaction-area {
+      position: relative;
+      height: 320px;
+      background: #f0f8ff;
+      border-radius: 16px;
+    }
+    .target {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: #143f5f;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1.4rem;
+      cursor: pointer;
+      box-shadow: 0 4px 12px #143f5f55;
+    }
+    /* --- Simon says --- */
+    .simon-grid {
+      display: grid;
+      grid-template-columns: repeat(2,1fr);
+      gap: 10px;
+      max-width: 280px;
+      margin: 0 auto;
+    }
+    .simon-btn {
+      height: 80px;
+      border-radius: 16px;
+      border: 3px solid #fff;
+      cursor: pointer;
+      opacity: .6;
+      transition: opacity .15s,transform .1s;
+    }
+    .simon-btn.lit {
+      opacity: 1;
+      transform: scale(1.05);
+    }
+    .simon-btn[data-color="0"] {
+      background: #e74c3c;
+    }
+    .simon-btn[data-color="1"] {
+      background: #3498db;
+    }
+    .simon-btn[data-color="2"] {
+      background: #2ecc71;
+    }
+    .simon-btn[data-color="3"] {
+      background: #f1c40f;
+    }
+    /* --- Memory match --- */
+    .memory-grid {
+      display: grid;
+      grid-template-columns: repeat(4,1fr);
+      gap: 8px;
+      max-width: 360px;
+      margin: 0 auto;
+    }
+    .mem-card {
+      height: 70px;
+      border-radius: 12px;
+      background: #143f5f;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1.6rem;
+      cursor: pointer;
+      transition: transform .2s;
+    }
+    .mem-card.flipped {
+      background: #fff;
+      color: #143f5f;
+      border: 2px solid #143f5f;
+    }
+    .mem-card.matched {
+      background: #d4edda;
+      color: #155724;
+      border: 2px solid #28a745;
+      pointer-events: none;
+    }
+    /* --- Small screens --- */
+    @media(max-width:520px) {
+      /* --- Whack-a-heart --- */
+      .mole-grid {
+        gap: 6px;
+      }
+      .hole {
+        height: 70px;
+      }
+      /* --- Memory match --- */
+      .memory-grid {
+        gap: 6px;
+      }
+      .mem-card {
+        height: 55px;
+        font-size: 1.3rem;
+      }
+      /* --- Page shell, hero, tabs and panels --- */
+      .shell .tabs {
+        grid-template-columns: repeat(3,1fr);
+      }
+      .tab {
+        padding: 8px 6px;
+        font-size: .9rem;
+      }
+    }
+    /* NOTE: the rules below re-declare selectors from above
+       (.token-bar, .btn, .hole .mole, .ttt-grid, .ttt-cell);
+       the later rules win by cascade order — kept as-is, do not merge. */
+    /* --- Token bar --- */
+    .token-bar {
+      flex-wrap: wrap;
+    }
+    /* --- Shared game area, buttons and status --- */
+    .btn {
+      margin: 4px;
+    }
+    /* --- Catch stars and whack-a-star --- */
+    .stars-field {
+      position: relative;
+      height: 300px;
+      overflow: hidden;
+    }
+    .star {
+      position: absolute;
+      font-size: 1.6rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    /* --- Whack-a-heart --- */
+    .hole .mole {
+      display: none;
+    }
+    /* --- Color tap --- */
+    .color-btns {
+      display: grid;
+      grid-template-columns: repeat(2,1fr);
+      gap: 10px;
+      max-width: 300px;
+      margin: 0 auto;
+    }
+    .color-btn {
+      padding: 16px;
+      border-radius: 12px;
+      border: 2px solid #fff;
+      font-weight: 700;
+      font-size: 1.1rem;
+      cursor: pointer;
+      color: #fff;
+    }
+    /* --- Rock paper scissors --- */
+    .rps-btns {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .rps-btn {
+      font-size: 2.5rem;
+      padding: 12px 18px;
+      border: 2px solid #d5e3ec;
+      border-radius: 16px;
+      background: #fff;
+      cursor: pointer;
+    }
+    /* --- Tic-tac-toe --- */
+    .ttt-grid {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      gap: 6px;
+      max-width: 240px;
+      margin: 0 auto;
+    }
+    .ttt-cell {
+      height: 70px;
+      border-radius: 10px;
+      background: #143f5f;
+      color: #fff;
+      font-size: 2rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      border: 2px solid #fff;
+    }
+    .ttt-cell.taken {
+      cursor: default;
+      opacity: .8;
+    }
+    /* --- Word scramble --- */
+    .scramble-word {
+      font-size: 2rem;
+      letter-spacing: .3rem;
+      font-weight: 700;
+      color: #123a58;
+      text-align: center;
+      margin: 16px 0;
+    }
+    /* --- Math blitz --- */
+    .math-problem {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: #123a58;
+      text-align: center;
+      margin: 16px 0;
+    }
+    /* --- Dice roll --- */
+    .dice-area {
+      text-align: center;
+      font-size: 4rem;
+      margin: 16px 0;
+    }
+    /* --- Number guess --- */
+    .guess-input {
+      padding: 10px 14px;
+      border: 1px solid #c8dceb;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      width: 200px;
+      text-align: center;
+    }
+    /* --- Flappy heart --- */
+    .nh-area {
+      position: relative;
+      height: 300px;
+      background: #f0f8ff;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    /* --- Catch hearts --- */
+    .nh-heart {
+      position: absolute;
+      font-size: 2rem;
+      transition: none;
+    }
+    /* --- Flappy heart --- */
+    .nh-pipe {
+      position: absolute;
+      width: 40px;
+      background: #27ae60;
+      border-radius: 4px;
+    }
+    .canvas-game {
+      display: block;
+      margin: 0 auto;
+      border-radius: 12px;
+      background: #87ceeb;
+      width: min(100%,560px);
+      height: auto;
+    }
+    /* --- Tic-tac-toe --- */
+    .ttt-grid {
+      max-width: 300px;
+    }
+    .ttt-cell {
+      height: 80px;
+      font-size: 2rem;
+    }
+  </style>
 </head>
 <body>
   <div class="top-bar"><a class="button" href="index.html">← Back to hub</a></div>
-  <header class="hero"><p class="eyebrow">Play &amp; earn</p><h1>Games</h1><p>All fifteen games in one place. Every token you earn here unlocks new looks and feels for the fidget balls on the hub page — spawning balls themselves is free and endless.</p></header>
+  <header class="hero">
+    <p class="eyebrow">Play &amp; earn</p>
+    <h1>Games</h1>
+    <p>All fifteen games in one place. Every token you earn here unlocks new looks and feels for the fidget balls on the hub page — spawning balls themselves is free and endless.</p>
+  </header>
   <main class="shell">
-    <div class="token-bar"><span>🪙 Tokens: <span id="tokenCount">0</span></span><span id="tokenOfflineNote" class="last-known-note" hidden>Showing last saved total — couldn't reach the site.</span><span id="livePresence"></span><span class="token-links"><span class="token-links-label">More games:</span><a href="color-tap.html">🎨 Color Tap</a><a href="hangman.html">💌 Save the heart</a><a href="bubble-pop.html">🫧 Bubble Pop</a><a href="date-spinner.html">🎡 Date spinner</a><a href="ball-course.html">🎢 Ball course</a><a href="four-in-a-row.html">🔴 Four in a row</a><a href="our-word.html">🔤 Our Word</a><a href="would-you-rather.html">🤔 Would you rather</a><a href="play.html">🎲 Truth or dare</a></span></div>
+    <div class="token-bar">
+      <span>🪙 Tokens: <span id="tokenCount">0</span></span>
+      <span id="tokenOfflineNote" class="last-known-note" hidden>Showing last saved total — couldn't reach the site.</span>
+      <span id="livePresence"></span>
+      <span class="token-links">
+        <span class="token-links-label">More games:</span>
+        <a href="color-tap.html">🎨 Color Tap</a>
+        <a href="hangman.html">💌 Save the heart</a>
+        <a href="bubble-pop.html">🫧 Bubble Pop</a>
+        <a href="date-spinner.html">🎡 Date spinner</a>
+        <a href="ball-course.html">🎢 Ball course</a>
+        <a href="four-in-a-row.html">🔴 Four in a row</a>
+        <a href="our-word.html">🔤 Our Word</a>
+        <a href="would-you-rather.html">🤔 Would you rather</a>
+        <a href="play.html">🎲 Truth or dare</a>
+      </span>
+    </div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" data-tab="catch">Catch hearts</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="memory">Memory match</button>
@@ -26,22 +546,29 @@
       <button class="tab" role="tab" aria-selected="false" data-tab="reaction">Reaction tap</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="simon">Simon says</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="stars">Catch stars</button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="color">Color tap</button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="guess">Number guess</button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="rps">Rock paper scissors</button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="ttt">Tic-tac-toe</button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="dice">Dice roll</button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="scramble">Word scramble</button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="math">Math blitz</button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="flappy">Flappy heart</button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="whackstar">Whack-a-star</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="color">Color tap</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="guess">Number guess</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="rps">Rock paper scissors</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="ttt">Tic-tac-toe</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="dice">Dice roll</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="scramble">Word scramble</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="math">Math blitz</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="flappy">Flappy heart</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="whackstar">Whack-a-star</button>
     </div>
 
     <!-- Catch hearts -->
     <section class="panel active" id="panel-catch">
       <h2>Catch the hearts 🩷</h2>
       <p class="intro">Tap the falling hearts before they hit the ground. 3 misses and the round ends. Each catch = 1 token.</p>
-      <div class="game-area"><div class="game-idle"><span class="idle-emoji">🩷🩷🩷</span><span>Tap Start to play</span></div><div class="hearts-field" id="heartsField"></div></div>
+      <div class="game-area">
+        <div class="game-idle">
+          <span class="idle-emoji">🩷🩷🩷</span>
+          <span>Tap Start to play</span>
+        </div>
+        <div class="hearts-field" id="heartsField">
+        </div>
+      </div>
       <div class="status" id="catchStatus">Tap Start to play.</div>
       <button class="btn" id="catchStart">Start</button>
     </section>
@@ -50,7 +577,14 @@
     <section class="panel" id="panel-memory">
       <h2>Memory match 🃏</h2>
       <p class="intro">Flip cards to find matching pairs. Match all pairs to earn 5 bonus tokens (1 per match).</p>
-      <div class="game-area"><div class="game-idle"><span class="idle-emoji">🃏🩷💙</span><span>Tap Start to play</span></div><div class="memory-grid" id="memGrid"></div></div>
+      <div class="game-area">
+        <div class="game-idle">
+          <span class="idle-emoji">🃏🩷💙</span>
+          <span>Tap Start to play</span>
+        </div>
+        <div class="memory-grid" id="memGrid">
+        </div>
+      </div>
       <div class="status" id="memStatus">Tap Start to play.</div>
       <button class="btn" id="memStart">Start</button>
     </section>
@@ -68,7 +602,14 @@
     <section class="panel" id="panel-reaction">
       <h2>Reaction tap ⚡</h2>
       <p class="intro">A target appears somewhere. Tap it before it vanishes (1.5s). 3 misses = game over. Each hit = 1 token.</p>
-      <div class="game-area"><div class="game-idle"><span class="idle-emoji">🎯</span><span>Tap Start to play</span></div><div class="reaction-area" id="reactArea"></div></div>
+      <div class="game-area">
+        <div class="game-idle">
+          <span class="idle-emoji">🎯</span>
+          <span>Tap Start to play</span>
+        </div>
+        <div class="reaction-area" id="reactArea">
+        </div>
+      </div>
       <div class="status" id="reactStatus">Tap Start to play.</div>
       <button class="btn" id="reactStart">Start</button>
     </section>
@@ -85,7 +626,14 @@
     <section class="panel" id="panel-stars">
       <h2>Catch the stars ⭐</h2>
       <p class="intro">Tap falling stars before they hit the ground. 3 misses = game over. Each catch = 1 token.</p>
-      <div class="game-area"><div class="game-idle"><span class="idle-emoji">⭐⭐⭐</span><span>Tap Start to play</span></div><div class="stars-field" id="starsField"></div></div>
+      <div class="game-area">
+        <div class="game-idle">
+          <span class="idle-emoji">⭐⭐⭐</span>
+          <span>Tap Start to play</span>
+        </div>
+        <div class="stars-field" id="starsField">
+        </div>
+      </div>
       <div class="status" id="starsStatus">Tap Start to play.</div>
       <button class="btn" id="starsStart">Start</button>
     </section>
@@ -93,7 +641,8 @@
     <!-- 2. Color Tap -->
     <section class="panel" id="panel-color">
       <h2>Color tap 🎨</h2>
-      <p class="intro">A color word appears in a different color. Tap the button matching the WORD (not the color). 10 rounds. 1 token per correct. <a href="color-tap.html" style="color:#73591f;text-decoration:underline;font-weight:700;">Play on its own page →</a></p>
+      <p class="intro">A color word appears in a different color. Tap the button matching the WORD (not the color). 10 rounds. 1 token per correct. <a href="color-tap.html" style="color:#73591f;text-decoration:underline;font-weight:700;">Play on its own page →</a>
+      </p>
       <div class="game-area compact">
         <div id="colorWord" style="font-size:2.5rem;font-weight:700;text-align:center;margin:20px 0;">Ready?</div>
         <div class="color-btns" id="colorBtns"></div>
@@ -163,7 +712,9 @@
       <p class="intro">Unscramble the word. 5 words per round. 1 token per correct answer.</p>
       <div class="game-area compact">
         <div class="scramble-word" id="scrambleWord">READY?</div>
-        <div style="text-align:center;"><input type="text" class="guess-input" id="scrambleInput" placeholder="type here" style="width:180px;"></div>
+        <div style="text-align:center;">
+          <input type="text" class="guess-input" id="scrambleInput" placeholder="type here" style="width:180px;">
+        </div>
         <div style="text-align:center;margin-top:8px;"><button class="btn" id="scrambleSubmit">Check</button></div>
       </div>
       <div class="status" id="scrambleStatus">Tap Start to play.</div>
@@ -201,7 +752,9 @@
       <button class="btn" id="whackstarStart">Start</button>
     </section>
   </main>
-  <script defer src="assets/js/dialog.js?v=2"></script><script src="assets/js/last-known.js?v=1" data-site-helper="last-known.js?v=1"></script><script src="assets/js/avatar.js?v=4"></script>
+  <script defer src="assets/js/dialog.js?v=2"></script>
+  <script src="assets/js/last-known.js?v=3" data-site-helper="last-known.js?v=3"></script>
+  <script src="assets/js/avatar.js?v=8"></script>
   <script>
   (function(){
     const user = localStorage.getItem('charlotte-user') || 'Unknown';
@@ -214,8 +767,29 @@
       const amount = pendingTokens;
       pendingTokens = 0;
       if(flushTimer){ clearTimeout(flushTimer); flushTimer = null; }
-      fetch('/api/question-room', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'playful-award',user:user,amount:Math.min(amount,50)})})
-        .then(r=>r.json()).then(j=>{ if(j&&j.state){ if(window.CharlotteLastKnown) window.CharlotteLastKnown.write('playful-tokens', j.state); tokenBalance = j.state.tokens[user]||0; } updateTokenCount(); })
+      fetch('/api/question-room',
+      {
+        method:'POST',
+        headers:{
+          'content-type':'application/json'
+        },
+        body:JSON.stringify({
+          action:'playful-award',
+          user:user,
+          amount:Math.min(amount,
+          50)
+        })
+      })
+        .then(r=>r.json())
+        .then(j=>{
+          if(j&&
+          j.state){
+            if(window.CharlotteLastKnown) window.CharlotteLastKnown.write('playful-tokens',
+            j.state);
+            tokenBalance = j.state.tokens[user]||
+            0;
+          } updateTokenCount();
+        })
         .catch(()=>{ pendingTokens += amount; }); // re-queue on failure
     }
     function scheduleFlush(){
@@ -400,9 +974,20 @@
             addTokens(1);
             status.textContent=`Match! ${matched}/${emojis.length} pairs. +1 token`;
             flipped=[]; lock=false;
-            if(matched===emojis.length){ addTokens(5); status.textContent=`You won! +5 bonus tokens. Total earned this round: ${emojis.length+5}.`; }
+            if(matched===emojis.length){
+              addTokens(5);
+              status.textContent=`You won! +5 bonus tokens. Total earned this round: ${emojis.length+5}.`;
+            }
           } else {
-            setTimeout(()=>{ a.classList.remove('flipped'); a.textContent='?'; b.classList.remove('flipped'); b.textContent='?'; flipped=[]; lock=false; }, 800);
+            setTimeout(()=>{
+              a.classList.remove('flipped');
+              a.textContent='?';
+              b.classList.remove('flipped');
+              b.textContent='?';
+              flipped=[];
+              lock=false;
+            },
+            800);
           }
         }
       }
@@ -420,7 +1005,15 @@
         const hole = document.createElement('div');
         hole.className='hole';
         hole.innerHTML='<span class="mole">🩷</span>';
-        hole.addEventListener('click',()=>{ if(hole.classList.contains('active')){ hole.classList.remove('active'); score++; addTokens(1); status.textContent=`Whacks: ${score}  Time: ${timeLeft}s`; }});
+        hole.addEventListener('click',
+        ()=>{
+          if(hole.classList.contains('active')){
+            hole.classList.remove('active');
+            score++;
+            addTokens(1);
+            status.textContent=`Whacks: ${score}  Time: ${timeLeft}s`;
+          }
+        });
         grid.appendChild(hole);
       }
       const holes = Array.from(grid.querySelectorAll('.hole'));
@@ -459,17 +1052,68 @@
       let running=false, score=0, misses=0, target=null, timer=null;
       function showTarget(){
         if(!running) return;
-        if(target){ target.remove(); target=null; misses++; status.textContent=`Score: ${score}  Misses: ${misses}/3`; if(misses>=3){ endGame(); return; } }
+        if(target){
+          target.remove();
+          target=null;
+          misses++;
+          status.textContent=`Score: ${score}  Misses: ${misses}/3`;
+          if(misses>=3){
+            endGame();
+            return;
+          }
+        }
         const t = document.createElement('div');
         t.className='target'; t.textContent='🎯';
         t.style.left = (Math.random()*(area.offsetWidth-60))+'px';
         t.style.top = (Math.random()*(area.offsetHeight-60))+'px';
         area.appendChild(t); target=t;
-        t.addEventListener('click',()=>{ if(!running||!target) return; score++; addTokens(1); target.remove(); target=null; status.textContent=`Score: ${score}  Misses: ${misses}/3`; });
-        timer=setTimeout(()=>{ if(target){ target.remove(); target=null; misses++; status.textContent=`Score: ${score}  Misses: ${misses}/3`; if(misses>=3){ endGame(); } else { showTarget(); } } }, 1500);
+        t.addEventListener('click',
+        ()=>{
+          if(!running||
+          !target) return;
+          score++;
+          addTokens(1);
+          target.remove();
+          target=null;
+          status.textContent=`Score: ${score}  Misses: ${misses}/3`;
+        });
+        timer=setTimeout(()=>{
+          if(target){
+            target.remove();
+            target=null;
+            misses++;
+            status.textContent=`Score: ${score}  Misses: ${misses}/3`;
+            if(misses>=3){
+              endGame();
+            } else {
+              showTarget();
+            }
+          }
+        },
+        1500);
       }
-      function endGame(){ running=false; clearTimeout(timer); if(target){target.remove();target=null;} status.textContent=`Game over! ${score} hits = ${score} tokens. Tap Start to play again.`; startBtn.disabled=false; area.parentElement.classList.remove('playing'); }
-      startBtn.addEventListener('click',()=>{ if(target){target.remove();target=null;} score=0; misses=0; running=true; startBtn.disabled=true; status.textContent='Hit the target!'; showTarget(); });
+      function endGame(){
+        running=false;
+        clearTimeout(timer);
+        if(target){
+          target.remove();
+          target=null;
+        } status.textContent=`Game over! ${score} hits = ${score} tokens. Tap Start to play again.`;
+        startBtn.disabled=false;
+        area.parentElement.classList.remove('playing');
+      }
+      startBtn.addEventListener('click',
+      ()=>{
+        if(target){
+          target.remove();
+          target=null;
+        } score=0;
+        misses=0;
+        running=true;
+        startBtn.disabled=true;
+        status.textContent='Hit the target!';
+        showTarget();
+      });
     })();
 
     // ===== SIMON SAYS (with 2-player mode) =====
@@ -534,7 +1178,15 @@
       window.addEventListener('gamemove', function(e){
         const msg = e.detail;
         if(msg.game !== 'simon' || msg.user === user) return;
-        if(msg.type === 'game-reset'){ seq=[]; round=0; playing=true; startBtn.disabled=true; status.textContent='Watch the sequence...'; nextRound(); return; }
+        if(msg.type === 'game-reset'){
+          seq=[];
+          round=0;
+          playing=true;
+          startBtn.disabled=true;
+          status.textContent='Watch the sequence...';
+          nextRound();
+          return;
+        }
         if(msg.move && msg.move.newColor !== undefined && msg.move.round !== undefined){
           // opponent started a new round
           if(!playing){ playing=true; startBtn.disabled=true; }
@@ -606,7 +1258,13 @@
         }
         if(running) requestAnimationFrame(tick);
       }
-      function endGame(){ running=false; clearInterval(spawnTimer); status.textContent=`Game over! ${score} stars = ${score} tokens. Tap Start to play again.`; startBtn.disabled=false; field.parentElement.classList.remove('playing'); }
+      function endGame(){
+        running=false;
+        clearInterval(spawnTimer);
+        status.textContent=`Game over! ${score} stars = ${score} tokens. Tap Start to play again.`;
+        startBtn.disabled=false;
+        field.parentElement.classList.remove('playing');
+      }
       startBtn.addEventListener('click',()=>{
         stars.forEach(s=>s.el.remove()); stars=[];
         score=0; misses=0;
@@ -619,7 +1277,19 @@
 
     // ===== 2. COLOR TAP (with 2-player mode) =====
     (function(){
-      const colors = [{name:'RED',color:'#e74c3c'},{name:'BLUE',color:'#3498db'},{name:'GREEN',color:'#2ecc71'},{name:'YELLOW',color:'#f1c40f'}];
+      const colors = [{
+        name:'RED',
+        color:'#e74c3c'
+      },{
+        name:'BLUE',
+        color:'#3498db'
+      },{
+        name:'GREEN',
+        color:'#2ecc71'
+      },{
+        name:'YELLOW',
+        color:'#f1c40f'
+      }];
       const wordEl = document.getElementById('colorWord');
       const btnsEl = document.getElementById('colorBtns');
       const status = document.getElementById('colorStatus');
@@ -739,14 +1409,39 @@
       const status = document.getElementById('guessStatus');
       const startBtn = document.getElementById('guessStart');
       let target=0, guesses=0, maxGuesses=7, playing=false, historyText='';
-      function newGame(){ target=Math.floor(Math.random()*100)+1; guesses=0; historyText=''; playing=true; hint.textContent='I picked a number 1–100. Guess!'; history.textContent=''; status.textContent=''; input.value=''; input.disabled=false; submitBtn.disabled=false; }
+      function newGame(){
+        target=Math.floor(Math.random()*100)+1;
+        guesses=0;
+        historyText='';
+        playing=true;
+        hint.textContent='I picked a number 1–100. Guess!';
+        history.textContent='';
+        status.textContent='';
+        input.value='';
+        input.disabled=false;
+        submitBtn.disabled=false;
+      }
       function guess(){
         if(!playing) return;
         const g = parseInt(input.value,10);
         if(isNaN(g)||g<1||g>100){ status.textContent='Enter a number 1–100.'; return; }
         guesses++;
-        if(g===target){ playing=false; const tokens = guesses<=7?3:1; addTokens(tokens); hint.textContent=`🎉 Correct! ${target} in ${guesses} guesses. +${tokens} tokens`; status.textContent=`You win! +${tokens} tokens`; input.disabled=true; submitBtn.disabled=true; }
-        else if(guesses>=maxGuesses){ playing=false; hint.textContent=`Game over! The number was ${target}.`; status.textContent='Try again!'; input.disabled=true; submitBtn.disabled=true; }
+        if(g===target){
+          playing=false;
+          const tokens = guesses<=7?3:1;
+          addTokens(tokens);
+          hint.textContent=`🎉 Correct! ${target} in ${guesses} guesses. +${tokens} tokens`;
+          status.textContent=`You win! +${tokens} tokens`;
+          input.disabled=true;
+          submitBtn.disabled=true;
+        }
+        else if(guesses>=maxGuesses){
+          playing=false;
+          hint.textContent=`Game over! The number was ${target}.`;
+          status.textContent='Try again!';
+          input.disabled=true;
+          submitBtn.disabled=true;
+        }
         else { hint.textContent = g<target ? 'Higher! ↑' : 'Lower! ↓'; historyText += g+' '; history.textContent='Guesses: '+historyText; }
         input.value=''; input.focus();
       }
@@ -785,11 +1480,26 @@
         round++;
         const yourMove = myMove, compMove = oppMove;
         if(yourMove===compMove){ result.textContent = 'You: ' + moves[yourMove] + ' vs ' + moves[compMove] + ' — Tie!'; }
-        else if(beats[yourMove]===compMove){ you++; addTokens(1); result.textContent = 'You: ' + moves[yourMove] + ' vs ' + moves[compMove] + ' — You win! +1 token'; }
+        else if(beats[yourMove]===compMove){
+          you++;
+          addTokens(1);
+          result.textContent = 'You: ' + moves[yourMove] + ' vs ' + moves[compMove] + ' — You win! +1 token';
+        }
         else { comp++; result.textContent = 'You: ' + moves[yourMove] + ' vs ' + moves[compMove] + ' — ' + otherUser + ' wins!'; }
         scoreEl.textContent = 'You: ' + you + '  vs  ' + (multiplayer ? otherUser : 'Computer') + ': ' + comp + '  (Round ' + round + '/' + maxRounds + ')';
         myMove = null; oppMove = null;
-        if(round>=maxRounds){ status.textContent = you>comp ? 'You won the match! ' + you + '-' + comp : you<comp ? (multiplayer?otherUser:'Computer') + ' won ' + comp + '-' + you : 'Tie ' + you + '-' + comp; round=0; you=0; comp=0; setTimeout(function(){ resetRound(); scoreEl.textContent = 'You: 0  vs  ' + (multiplayer?otherUser:'Computer') + ': 0'; status.textContent = ''; }, 2500); }
+        if(round>=maxRounds){
+          status.textContent = you>comp ? 'You won the match! ' + you + '-' + comp : you<comp ? (multiplayer?otherUser:'Computer') + ' won ' + comp + '-' + you : 'Tie ' + you + '-' + comp;
+          round=0;
+          you=0;
+          comp=0;
+          setTimeout(function(){
+            resetRound();
+            scoreEl.textContent = 'You: 0  vs  ' + (multiplayer?otherUser:'Computer') + ': 0';
+            status.textContent = '';
+          },
+          2500);
+        }
         else { status.textContent = multiplayer ? 'Both picked! Next round...' : ''; setTimeout(resetRound, 1500); }
       }
 
@@ -807,10 +1517,25 @@
             const compMove = ['rock','paper','scissors'][Math.floor(Math.random()*3)];
             round++;
             if(yourMove===compMove){ result.textContent = 'You: ' + moves[yourMove] + ' vs ' + moves[compMove] + ' — Tie!'; }
-            else if(beats[yourMove]===compMove){ you++; addTokens(1); result.textContent = 'You: ' + moves[yourMove] + ' vs ' + moves[compMove] + ' — You win! +1 token'; }
+            else if(beats[yourMove]===compMove){
+              you++;
+              addTokens(1);
+              result.textContent = 'You: ' + moves[yourMove] + ' vs ' + moves[compMove] + ' — You win! +1 token';
+            }
             else { comp++; result.textContent = 'You: ' + moves[yourMove] + ' vs ' + moves[compMove] + ' — Computer wins!'; }
             scoreEl.textContent = 'You: ' + you + '  vs  Computer: ' + comp + '  (Round ' + round + '/' + maxRounds + ')';
-            if(round>=maxRounds){ status.textContent = you>comp ? 'You won the match!' : you<comp ? 'Computer won' : 'Tie'; round=0; you=0; comp=0; setTimeout(function(){ result.textContent='Tap a move to start!'; scoreEl.textContent='You: 0  vs  Computer: 0'; status.textContent=''; }, 2000); }
+            if(round>=maxRounds){
+              status.textContent = you>comp ? 'You won the match!' : you<comp ? 'Computer won' : 'Tie';
+              round=0;
+              you=0;
+              comp=0;
+              setTimeout(function(){
+                result.textContent='Tap a move to start!';
+                scoreEl.textContent='You: 0  vs  Computer: 0';
+                status.textContent='';
+              },
+              2000);
+            }
           }
         });
       });
@@ -818,7 +1543,15 @@
       window.addEventListener('gamemove', function(e){
         const msg = e.detail;
         if(msg.game !== 'rps' || msg.user === user) return;
-        if(msg.type === 'game-reset'){ resetRound(); round=0; you=0; comp=0; scoreEl.textContent = 'You: 0  vs  ' + otherUser + ': 0'; status.textContent = ''; return; }
+        if(msg.type === 'game-reset'){
+          resetRound();
+          round=0;
+          you=0;
+          comp=0;
+          scoreEl.textContent = 'You: 0  vs  ' + otherUser + ': 0';
+          status.textContent = '';
+          return;
+        }
         if(msg.move && msg.move.move){
           oppMove = msg.move.move;
           if(myMove) resolveRound();
@@ -855,10 +1588,53 @@
       function build(){ grid.innerHTML=''; board=Array(9).fill(null); playing=true;
         if(multiplayer){ status.textContent = (user==='Luke') ? 'Your turn (X)' : 'Waiting for ' + otherUser + '...'; }
         else { status.textContent = 'Your turn (X)'; }
-        for(let i=0;i<9;i++){ const c=document.createElement('div'); c.className='ttt-cell'; c.dataset.i=i; c.addEventListener('click',()=>move(i)); grid.appendChild(c); }
+        for(let i=0;
+        i<9;
+        i++){
+          const c=document.createElement('div');
+          c.className='ttt-cell';
+          c.dataset.i=i;
+          c.addEventListener('click',
+          ()=>move(i));
+          grid.appendChild(c);
+        }
       }
-      function checkWin(b, p){ const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; return wins.some(w=>w.every(i=>b[i]===p)); }
-      function renderBoard(){ grid.querySelectorAll('.ttt-cell').forEach((c,i)=>{ c.textContent=board[i]||''; if(board[i]) c.classList.add('taken'); }); }
+      function checkWin(b,
+      p){
+        const wins=[[0,
+        1,
+        2],
+        [3,
+        4,
+        5],
+        [6,
+        7,
+        8],
+        [0,
+        3,
+        6],
+        [1,
+        4,
+        7],
+        [2,
+        5,
+        8],
+        [0,
+        4,
+        8],
+        [2,
+        4,
+        6]];
+        return wins.some(w=>w.every(i=>b[i]===p));
+      }
+      function renderBoard(){
+        grid.querySelectorAll('.ttt-cell').forEach((c,
+        i)=>{
+          c.textContent=board[i]||
+          '';
+          if(board[i]) c.classList.add('taken');
+        });
+      }
       function move(i){
         if(!playing||board[i]) return;
         const myTurn = multiplayer ? (user==='Luke' ? board.filter(x=>x==='X').length===board.filter(x=>x==='O').length : board.filter(x=>x==='O').length < board.filter(x=>x==='X').length) : true;
@@ -866,12 +1642,34 @@
         const sym = multiplayer ? (user==='Luke' ? 'X' : 'O') : 'X';
         // In single player, human is always X
         const humanSym = multiplayer ? (user==='Luke' ? 'X' : 'O') : 'X';
-        const isMyMove = !multiplayer || (humanSym==='X' ? board.filter(x=>x==='X').length===board.filter(x=>x==='O').length : board.filter(x=>x==='O').length < board.filter(x=>x==='X').length);
+        const isMyMove = !multiplayer ||
+        (humanSym==='X' ? board.filter(x=>x==='X').length===board.filter(x=>x==='O').length : board.filter(x=>x==='O').length < board.filter(x=>x==='X').length);
         if(multiplayer && !isMyMove){ status.textContent = 'Wait for ' + otherUser + "'s move..."; return; }
         board[i] = humanSym;
         renderBoard();
-        if(checkWin(board,humanSym)){ playing=false; addTokens(3); status.textContent='You win! +3 tokens'; if(multiplayer) window.__sendGameMove('ttt',{cell:i,symbol:humanSym}); return; }
-        if(board.every(c=>c)){ playing=false; addTokens(1); status.textContent='Tie! +1 token'; if(multiplayer) window.__sendGameMove('ttt',{cell:i,symbol:humanSym}); return; }
+        if(checkWin(board,
+        humanSym)){
+          playing=false;
+          addTokens(3);
+          status.textContent='You win! +3 tokens';
+          if(multiplayer) window.__sendGameMove('ttt',
+          {
+            cell:i,
+            symbol:humanSym
+          });
+          return;
+        }
+        if(board.every(c=>c)){
+          playing=false;
+          addTokens(1);
+          status.textContent='Tie! +1 token';
+          if(multiplayer) window.__sendGameMove('ttt',
+          {
+            cell:i,
+            symbol:humanSym
+          });
+          return;
+        }
         if(multiplayer){
           window.__sendGameMove('ttt',{cell:i,symbol:humanSym});
           status.textContent = 'Waiting for ' + otherUser + '...';
@@ -953,7 +1751,12 @@
       let idx=0, score=0, playing=false, currentWord='';
       function scramble(w){ return w.split('').sort(()=>Math.random()-0.5).join(''); }
       function nextWord(){
-        if(idx>=5){ playing=false; status.textContent=`Done! ${score}/5 correct = ${score} tokens. Tap Start for more.`; startBtn.disabled=false; return; }
+        if(idx>=5){
+          playing=false;
+          status.textContent=`Done! ${score}/5 correct = ${score} tokens. Tap Start for more.`;
+          startBtn.disabled=false;
+          return;
+        }
         currentWord = words[Math.floor(Math.random()*words.length)];
         wordEl.textContent = scramble(currentWord);
         input.value=''; input.disabled=false; submitBtn.disabled=false;
@@ -1003,7 +1806,14 @@
       }
       function nextQ(){
         if(q>=10){ playing=false; 
-          if(multiplayer){ status.textContent = `Done! You: ${score}/10. Waiting for ${otherUser}...`; window.__sendGameMove('math', {finished:true, score:score}); }
+          if(multiplayer){
+            status.textContent = `Done! You: ${score}/10. Waiting for ${otherUser}...`;
+            window.__sendGameMove('math',
+            {
+              finished:true,
+              score:score
+            });
+          }
           else { status.textContent = `Done! ${score}/10 correct = ${score} tokens. Tap Start for more.`; }
           startBtn.disabled=false; return; }
         q++;
@@ -1020,7 +1830,12 @@
         const g = parseInt(input.value,10);
         if(isNaN(g)){ status.textContent='Enter a number.'; return; }
         const elapsed = (Date.now()-startTime)/1000;
-        if(g===answer){ const tok = elapsed<3?2:1; score++; if(!multiplayer) addTokens(tok); status.textContent = `Correct! +${tok} token${tok>1?'s':''}. Score: ${score}`; }
+        if(g===answer){
+          const tok = elapsed<3?2:1;
+          score++;
+          if(!multiplayer) addTokens(tok);
+          status.textContent = `Correct! +${tok} token${tok>1?'s':''}. Score: ${score}`;
+        }
         else { status.textContent = `Wrong, answer was ${answer}. Score: ${score}`; }
         if(multiplayer) window.__sendGameMove('math', {round:q, correct: g===answer, score:score});
         input.disabled=true; submitBtn.disabled=true;
@@ -1124,10 +1939,22 @@
         update(); draw();
         if(running) requestAnimationFrame(loop);
       }
-      function endGame(){ running=false; status.textContent=`Game over! ${score} pipes = ${score} tokens. Tap Start to play again.`; startBtn.disabled=false; }
+      function endGame(){
+        running=false;
+        status.textContent=`Game over! ${score} pipes = ${score} tokens. Tap Start to play again.`;
+        startBtn.disabled=false;
+      }
       canvas.addEventListener('click',()=>{ if(running) bird.vy=FLAP; });
       document.addEventListener('keydown', e=>{ if(running && (e.key===' '||e.key==='ArrowUp')){ bird.vy=FLAP; e.preventDefault(); } });
-      startBtn.addEventListener('click',()=>{ reset(); running=true; startBtn.disabled=true; status.textContent='Tap/click or press Space to fly!'; bird.x=60; requestAnimationFrame(loop); });
+      startBtn.addEventListener('click',
+      ()=>{
+        reset();
+        running=true;
+        startBtn.disabled=true;
+        status.textContent='Tap/click or press Space to fly!';
+        bird.x=60;
+        requestAnimationFrame(loop);
+      });
       // Show the sky, ground and bird before the first start, so the
       // canvas never looks like an empty blue box.
       draw();
@@ -1143,12 +1970,27 @@
         const hole = document.createElement('div');
         hole.className='hole';
         hole.innerHTML='<span class="mole">⭐</span>';
-        hole.addEventListener('click',()=>{ if(hole.classList.contains('active')){ hole.classList.remove('active'); score++; addTokens(1); status.textContent=`Whacks: ${score}  Time: ${timeLeft}s`; }});
+        hole.addEventListener('click',
+        ()=>{
+          if(hole.classList.contains('active')){
+            hole.classList.remove('active');
+            score++;
+            addTokens(1);
+            status.textContent=`Whacks: ${score}  Time: ${timeLeft}s`;
+          }
+        });
         grid.appendChild(hole);
       }
       const holes = Array.from(grid.querySelectorAll('.hole'));
       let timeLeft=30;
-      function spawnStar(){ if(!running) return; const h=holes[Math.floor(Math.random()*holes.length)]; if(h.classList.contains('active')) return; h.classList.add('active'); setTimeout(()=>h.classList.remove('active'), 800); }
+      function spawnStar(){
+        if(!running) return;
+        const h=holes[Math.floor(Math.random()*holes.length)];
+        if(h.classList.contains('active')) return;
+        h.classList.add('active');
+        setTimeout(()=>h.classList.remove('active'),
+        800);
+      }
       startBtn.addEventListener('click',()=>{
         holes.forEach(h=>h.classList.remove('active'));
         score=0; timeLeft=30; running=true; startBtn.disabled=true;
@@ -1158,13 +2000,20 @@
           if(!running) return;
           timeLeft--;
           status.textContent=`Whacks: ${score}  Time: ${timeLeft}s`;
-          if(timeLeft<=0){ running=false; clearInterval(timer); clearInterval(spawnTimer); holes.forEach(h=>h.classList.remove('active')); status.textContent=`Time's up! ${score} whacks = ${score} tokens. Tap Start to play again.`; startBtn.disabled=false; }
+          if(timeLeft<=0){
+            running=false;
+            clearInterval(timer);
+            clearInterval(spawnTimer);
+            holes.forEach(h=>h.classList.remove('active'));
+            status.textContent=`Time's up! ${score} whacks = ${score} tokens. Tap Start to play again.`;
+            startBtn.disabled=false;
+          }
         },1000);
       });
     })();
   })();
   </script>
-<script type="module" src="assets/js/journey.js?v=2"></script>
-<script defer src="assets/js/stickers-overlay.js?v=3"></script>
+<script type="module" src="assets/js/journey.js?v=3"></script>
+<script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
 </html>

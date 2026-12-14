@@ -20,6 +20,8 @@ export const COLOURS_KEY = 'four-in-a-row-colours';
 export const DEFAULT_COLOURS = { Luke: '#2a78a8', Charlotte: '#e56b9d' };
 export const LIVE_SESSION = '2000-01-03';
 
+// --- Colours ---
+
 // Only a six-digit #rrggbb colour counts as a stored disc colour.
 export function isValidHex(hex) {
   return typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex);
@@ -29,10 +31,10 @@ export function isValidHex(hex) {
 // for the light top of a disc's gradient. Returns null for invalid input.
 export function lightenHex(hex, amount) {
   if (!isValidHex(hex)) return null;
-  var t = Math.max(0, Math.min(1, Number(amount) || 0));
-  var out = '#';
-  for (var i = 1; i < 7; i += 2) {
-    var channel = parseInt(hex.slice(i, i + 2), 16);
+  const t = Math.max(0, Math.min(1, Number(amount) || 0));
+  let out = '#';
+  for (let i = 1; i < 7; i += 2) {
+    const channel = parseInt(hex.slice(i, i + 2), 16);
     out += Math.round(channel + (255 - channel) * t).toString(16).padStart(2, '0');
   }
   return out;
@@ -43,11 +45,11 @@ export function defaultColours() {
 }
 
 export function loadColours(storage) {
-  var colours = defaultColours();
+  const colours = defaultColours();
   try {
-    var raw = storage.getItem(COLOURS_KEY);
+    const raw = storage.getItem(COLOURS_KEY);
     if (!raw) return colours;
-    var parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw);
     if (isValidHex(parsed.Luke)) colours.Luke = parsed.Luke;
     if (isValidHex(parsed.Charlotte)) colours.Charlotte = parsed.Charlotte;
   } catch (e) { /* fall back to defaults */ }
@@ -71,7 +73,7 @@ export const PLAYERS = [
   { name: 'Charlotte', disc: 'charlotte', emoji: '🩷' },
 ];
 
-// --- Pure helpers ---
+// --- Pure helpers: board and wins ---
 
 // A board is ROWS rows of COLS cells; each cell is null or a player name.
 export function createBoard() {
@@ -83,7 +85,7 @@ export function createBoard() {
 // Lowest empty row in a column (row 0 is the top), or -1 when the column is full.
 export function lowestEmptyRow(board, col) {
   if (col < 0 || col >= COLS) return -1;
-  for (var row = ROWS - 1; row >= 0; row--) {
+  for (let row = ROWS - 1; row >= 0; row--) {
     if (!board[row][col]) return row;
   }
   return -1;
@@ -91,13 +93,13 @@ export function lowestEmptyRow(board, col) {
 
 // Drop a disc; returns the row it landed on, or -1 when the column is full.
 export function dropDisc(board, col, playerName) {
-  var row = lowestEmptyRow(board, col);
+  const row = lowestEmptyRow(board, col);
   if (row < 0) return -1;
   board[row][col] = playerName;
   return row;
 }
 
-var DIRECTIONS = [
+const DIRECTIONS = [
   [0, 1], // across
   [1, 0], // down
   [1, 1], // diagonal down-right
@@ -106,18 +108,18 @@ var DIRECTIONS = [
 
 // Returns { player, cells } for the first four-in-a-row found, or null.
 export function findWinner(board) {
-  for (var row = 0; row < ROWS; row++) {
-    for (var col = 0; col < COLS; col++) {
-      var player = board[row][col];
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const player = board[row][col];
       if (!player) continue;
-      for (var d = 0; d < DIRECTIONS.length; d++) {
-        var dr = DIRECTIONS[d][0];
-        var dc = DIRECTIONS[d][1];
-        var cells = [[row, col]];
-        var ok = true;
-        for (var step = 1; step < WIN_LENGTH; step++) {
-          var r = row + dr * step;
-          var c = col + dc * step;
+      for (let d = 0; d < DIRECTIONS.length; d++) {
+        const dr = DIRECTIONS[d][0];
+        const dc = DIRECTIONS[d][1];
+        const cells = [[row, col]];
+        let ok = true;
+        for (let step = 1; step < WIN_LENGTH; step++) {
+          const r = row + dr * step;
+          const c = col + dc * step;
           if (r < 0 || r >= ROWS || c < 0 || c >= COLS || board[r][c] !== player) {
             ok = false;
             break;
@@ -132,21 +134,22 @@ export function findWinner(board) {
 }
 
 export function isBoardFull(board) {
-  for (var col = 0; col < COLS; col++) {
+  for (let col = 0; col < COLS; col++) {
     if (lowestEmptyRow(board, col) >= 0) return false;
   }
   return true;
 }
 
+// Wins tally for the local fallback game (the live tally lives on the server).
 export function emptyWins() {
   return { Luke: 0, Charlotte: 0 };
 }
 
 export function loadWins(storage) {
   try {
-    var raw = storage.getItem(WINS_KEY);
+    const raw = storage.getItem(WINS_KEY);
     if (!raw) return emptyWins();
-    var parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw);
     return {
       Luke: Number(parsed.Luke) || 0,
       Charlotte: Number(parsed.Charlotte) || 0,
@@ -166,60 +169,71 @@ export function saveWins(storage, wins) {
 
 if (typeof document !== 'undefined') {
   (function () {
-    var boardEl = document.getElementById('fourBoard');
+    const boardEl = document.getElementById('fourBoard');
     if (!boardEl) return;
 
-    var statusEl = document.getElementById('fourStatus');
-    var turnEl = document.getElementById('fourTurn');
-    var againBtn = document.getElementById('fourAgain');
-    var resetTallyBtn = document.getElementById('fourResetTally');
-    var lukeWinsEl = document.getElementById('lukeWins');
-    var charlotteWinsEl = document.getElementById('charlotteWins');
-    var tokenEl = document.getElementById('tokenCount');
-    var dropRowEl = document.getElementById('fourDropRow');
-    var confettiEl = document.getElementById('fourConfetti');
-    var lukeColourEl = document.getElementById('fourColourLuke');
-    var charlotteColourEl = document.getElementById('fourColourCharlotte');
+    const statusEl = document.getElementById('fourStatus');
+    const turnEl = document.getElementById('fourTurn');
+    const againBtn = document.getElementById('fourAgain');
+    const resetTallyBtn = document.getElementById('fourResetTally');
+    const lukeWinsEl = document.getElementById('lukeWins');
+    const charlotteWinsEl = document.getElementById('charlotteWins');
+    const tokenEl = document.getElementById('tokenCount');
+    const dropRowEl = document.getElementById('fourDropRow');
+    const confettiEl = document.getElementById('fourConfetti');
+    const lukeColourEl = document.getElementById('fourColourLuke');
+    const charlotteColourEl = document.getElementById('fourColourCharlotte');
 
-    var user = 'Unknown';
-    try { user = localStorage.getItem('charlotte-user') || 'Unknown'; } catch (e) {}
-    var otherUser = user === 'Luke' ? 'Charlotte' : 'Luke';
+    let user = 'Unknown';
+    try {
+      user = localStorage.getItem('charlotte-user') || 'Unknown';
+    } catch (e) {
+      // No saved user — keep 'Unknown'.
+    }
+    const otherUser = user === 'Luke' ? 'Charlotte' : 'Luke';
 
     // Live game (server state) or local fallback (this phone only).
-    var live = false;
-    var serverState = null;
-    var online = [];
-    var awaiting = false;
-    var seenMoves = -1;
-    var lastGameId = '';
-    var celebratedFor = '';
-    var socket = null, pingTimer = null, reconnectTimer = null;
+    let live = false;
+    let serverState = null;
+    let online = [];
+    let awaiting = false;
+    let seenMoves = -1;
+    let lastGameId = '';
+    let celebratedFor = '';
+    let socket = null;
+    let pingTimer = null;
+    let reconnectTimer = null;
 
     // Local fallback state — today's pass-and-play behaviour.
-    var board = createBoard();
-    var current = 0; // index into PLAYERS
-    var startingPlayer = 0; // alternates each new game so nobody always starts
-    var over = false;
-    var animating = false; // a disc is mid-fall; input waits for it to land
-    var hoverCol = -1; // column currently showing the ghost preview
-    var wins = loadWins(localStorage);
-    var colours = loadColours(localStorage); // per-device disc colours
-    var tokenBalance = 0;
-    var pendingTokens = 0;
-    var flushTimer = null;
+    let board = createBoard();
+    let current = 0; // index into PLAYERS
+    let startingPlayer = 0; // alternates each new game so nobody always starts
+    let over = false;
+    let animating = false; // a disc is mid-fall; input waits for it to land
+    let hoverCol = -1; // column currently showing the ghost preview
+    let wins = loadWins(localStorage);
+    let colours = loadColours(localStorage); // per-device disc colours
+    let tokenBalance = 0;
+    let pendingTokens = 0;
+    let flushTimer = null;
 
+    // Tokens — awarded locally, then flushed to the room in one POST.
     function updateTokenCount() {
       if (tokenEl) tokenEl.textContent = tokenBalance;
     }
 
     function flushTokens() {
       if (pendingTokens <= 0) return;
-      var amount = pendingTokens;
+      const amount = pendingTokens;
       pendingTokens = 0;
       if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
       // Tokens go to the winner's own account, not whoever holds the phone.
-      var winner = flushTokens.winner || user;
-      fetch('/api/question-room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'playful-award', user: winner, amount: Math.min(amount, 50) }) })
+      const winner = flushTokens.winner || user;
+      fetch('/api/question-room', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'playful-award', user: winner, amount: Math.min(amount, 50) })
+      })
         .then(function (r) { return r.json(); })
         .then(function (j) {
           if (j && j.state && j.state.tokens && typeof j.state.tokens[user] !== 'undefined') {
@@ -246,7 +260,10 @@ if (typeof document !== 'undefined') {
     function loadTokens() {
       fetch('/api/question-room?view=playful-state', { cache: 'no-store' })
         .then(function (r) { return r.json(); })
-        .then(function (s) { tokenBalance = (s.tokens && s.tokens[user]) || 0; updateTokenCount(); })
+        .then(function (s) {
+          tokenBalance = (s.tokens && s.tokens[user]) || 0;
+          updateTokenCount();
+        })
         .catch(function () {});
     }
     loadTokens();
@@ -279,7 +296,7 @@ if (typeof document !== 'undefined') {
 
     function updateTurnColour() {
       if (!dropRowEl) return;
-      var turnName = live && serverState ? serverState.current : PLAYERS[current].name;
+      const turnName = live && serverState ? serverState.current : PLAYERS[current].name;
       dropRowEl.style.setProperty('--turn-colour', colours[turnName]);
     }
 
@@ -295,7 +312,11 @@ if (typeof document !== 'undefined') {
       el.addEventListener('change', function () {
         if (!live) { saveColours(localStorage, colours); return; }
         if (playerName !== user) return; // only your own colour
-        fetch('/api/question-room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'four-in-a-row-colour', user: user, colour: el.value }) })
+        fetch('/api/question-room', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'four-in-a-row-colour', user: user, colour: el.value })
+        })
           .then(function (r) { return r.json(); })
           .then(function (j) { if (j && j.state) applyServerState(j.state); })
           .catch(function () {});
@@ -304,18 +325,19 @@ if (typeof document !== 'undefined') {
     bindColourPicker(lukeColourEl, 'Luke');
     bindColourPicker(charlotteColourEl, 'Charlotte');
 
+    // --- Board rendering ---
     function renderBoard(falling) {
       boardEl.innerHTML = '';
-      for (var row = 0; row < ROWS; row++) {
-        for (var col = 0; col < COLS; col++) {
-          var cell = document.createElement('button');
+      for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS; col++) {
+          const cell = document.createElement('button');
           cell.type = 'button';
           cell.className = 'four-cell';
           cell.dataset.col = String(col);
           cell.setAttribute('aria-label', 'Drop a disc in column ' + (col + 1));
-          var owner = board[row][col];
+          const owner = board[row][col];
           if (owner) {
-            var disc = document.createElement('span');
+            const disc = document.createElement('span');
             disc.className = 'four-disc four-disc-' + (owner === 'Luke' ? 'luke' : 'charlotte');
             disc.textContent = '🤍';
             paintDisc(disc, owner);
@@ -334,19 +356,19 @@ if (typeof document !== 'undefined') {
     // Pixels from the landing cell up to just above the top of the board,
     // measured in the current DOM before the board re-renders.
     function measureDropFrom(row, col) {
-      var cell = boardEl.children[row * COLS + col];
+      const cell = boardEl.children[row * COLS + col];
       if (!cell) return -320;
-      var cellRect = cell.getBoundingClientRect();
-      var boardRect = boardEl.getBoundingClientRect();
+      const cellRect = cell.getBoundingClientRect();
+      const boardRect = boardEl.getBoundingClientRect();
       return -((cellRect.top - boardRect.top) + cellRect.height);
     }
 
     function clearColumnHover() {
       hoverCol = -1;
-      var hovered = boardEl.querySelectorAll('.four-col-hover');
-      for (var i = 0; i < hovered.length; i++) hovered[i].classList.remove('four-col-hover');
-      var ghosts = boardEl.querySelectorAll('.four-ghost');
-      for (var j = 0; j < ghosts.length; j++) ghosts[j].parentNode.removeChild(ghosts[j]);
+      const hovered = boardEl.querySelectorAll('.four-col-hover');
+      for (let i = 0; i < hovered.length; i++) hovered[i].classList.remove('four-col-hover');
+      const ghosts = boardEl.querySelectorAll('.four-ghost');
+      for (let j = 0; j < ghosts.length; j++) ghosts[j].parentNode.removeChild(ghosts[j]);
     }
 
     // Ghost preview: a faint disc where the current player's disc would land,
@@ -357,29 +379,29 @@ if (typeof document !== 'undefined') {
       } else if (over || animating || col === hoverCol) return;
       clearColumnHover();
       hoverCol = col;
-      var row = lowestEmptyRow(board, col);
-      for (var r = 0; r < ROWS; r++) {
-        var cell = boardEl.children[r * COLS + col];
+      const row = lowestEmptyRow(board, col);
+      for (let r = 0; r < ROWS; r++) {
+        const cell = boardEl.children[r * COLS + col];
         if (cell) cell.classList.add('four-col-hover');
       }
       if (row < 0) return;
-      var target = boardEl.children[row * COLS + col];
+      const target = boardEl.children[row * COLS + col];
       if (!target) return;
-      var playerName = live && serverState ? serverState.current : PLAYERS[current].name;
-      var player = PLAYERS.find(function (p) { return p.name === playerName; });
-      var ghost = document.createElement('span');
+      const playerName = live && serverState ? serverState.current : PLAYERS[current].name;
+      const player = PLAYERS.find(function (p) { return p.name === playerName; });
+      const ghost = document.createElement('span');
       ghost.className = 'four-disc four-ghost four-disc-' + player.disc;
       ghost.textContent = '🤍';
       paintDisc(ghost, player.name);
       target.appendChild(ghost);
     }
 
-    var CONFETTI_EMOJI = ['🎉', '✨', '💙', '🩷', '⭐', '💫'];
+    const CONFETTI_EMOJI = ['🎉', '✨', '💙', '🩷', '⭐', '💫'];
     function launchConfetti() {
       if (!confettiEl) return;
       confettiEl.innerHTML = '';
-      for (var i = 0; i < 26; i++) {
-        var piece = document.createElement('span');
+      for (let i = 0; i < 26; i++) {
+        const piece = document.createElement('span');
         piece.textContent = CONFETTI_EMOJI[i % CONFETTI_EMOJI.length];
         piece.style.left = (Math.random() * 100).toFixed(1) + '%';
         piece.style.fontSize = (14 + Math.random() * 12).toFixed(0) + 'px';
@@ -392,8 +414,8 @@ if (typeof document !== 'undefined') {
 
     function markWinningCells(cells) {
       (cells || []).forEach(function (pos) {
-        var index = pos[0] * COLS + pos[1];
-        var cell = boardEl.children[index];
+        const index = pos[0] * COLS + pos[1];
+        const cell = boardEl.children[index];
         if (cell) cell.classList.add('four-win');
       });
     }
@@ -405,7 +427,8 @@ if (typeof document !== 'undefined') {
     }
 
     function canPlay() {
-      return live && bothOnline() && serverState && !serverState.over && serverState.current === user && !awaiting;
+      return live && bothOnline() && serverState && !serverState.over &&
+        serverState.current === user && !awaiting;
     }
 
     function playerEmoji(name) {
@@ -415,13 +438,19 @@ if (typeof document !== 'undefined') {
     function setTurnText() {
       if (!turnEl) return;
       if (live && serverState) {
-        var state = serverState;
+        const state = serverState;
         if (!bothOnline()) {
           turnEl.textContent = 'Waiting for ' + otherUser + '…';
           if (statusEl) statusEl.textContent = otherUser + ' needs this game open on their phone to play live together.';
         } else if (state.over) {
-          turnEl.textContent = state.winner ? playerEmoji(state.winner) + ' ' + state.winner + ' wins! 🎉' : 'A draw! 🤝';
-          if (statusEl) statusEl.textContent = state.winner ? state.winner + ' takes the game — ' + WIN_TOKENS + ' tokens for ' + state.winner + '. Tap Play again for a rematch.' : 'Board full, nobody got four. Tap Play again.';
+          turnEl.textContent = state.winner
+            ? playerEmoji(state.winner) + ' ' + state.winner + ' wins! 🎉'
+            : 'A draw! 🤝';
+          if (statusEl) {
+            statusEl.textContent = state.winner
+              ? state.winner + ' takes the game — ' + WIN_TOKENS + ' tokens for ' + state.winner + '. Tap Play again for a rematch.'
+              : 'Board full, nobody got four. Tap Play again.';
+          }
         } else if (state.current === user) {
           turnEl.textContent = playerEmoji(user) + ' ' + user + ' — your turn';
           if (statusEl) statusEl.textContent = 'Your turn — tap a column to drop your disc.';
@@ -434,7 +463,7 @@ if (typeof document !== 'undefined') {
         turnEl.classList.add('turn-pop');
         return;
       }
-      var player = PLAYERS[current];
+      const player = PLAYERS[current];
       turnEl.textContent = player.emoji + ' ' + player.name + ' — your turn';
       turnEl.classList.remove('turn-pop');
       void turnEl.offsetWidth; // restart the pop animation
@@ -446,8 +475,8 @@ if (typeof document !== 'undefined') {
     // A disc that only just landed (a higher move count in the same
     // game) falls in with the animation instead of appearing.
     function applyServerState(state) {
-      var isNewGame = !serverState || state.gameId !== lastGameId;
-      var animate = false;
+      const isNewGame = !serverState || state.gameId !== lastGameId;
+      let animate = false;
       if (isNewGame) {
         lastGameId = state.gameId;
         seenMoves = state.moves;
@@ -461,11 +490,13 @@ if (typeof document !== 'undefined') {
       wins = { Luke: state.wins.Luke, Charlotte: state.wins.Charlotte };
       over = state.over;
       syncColourPickers();
-      var gameId = state.gameId;
+      const gameId = state.gameId;
       if (animate && state.lastMove) {
-        var from = measureDropFrom(state.lastMove.row, state.lastMove.col);
-        var duration = fallDurationMs(-from);
-        renderBoard({ row: state.lastMove.row, col: state.lastMove.col, from: from, duration: duration });
+        const from = measureDropFrom(state.lastMove.row, state.lastMove.col);
+        const duration = fallDurationMs(-from);
+        renderBoard({
+          row: state.lastMove.row, col: state.lastMove.col, from: from, duration: duration
+        });
         setTimeout(function () {
           if (serverState && serverState.gameId === gameId) {
             renderBoard();
@@ -479,7 +510,7 @@ if (typeof document !== 'undefined') {
       renderWins();
       if (againBtn) againBtn.style.display = state.over ? '' : 'none';
       if (state.over && state.winner) {
-        var key = state.gameId + ':' + state.winner;
+        const key = state.gameId + ':' + state.winner;
         if (celebratedFor !== key) {
           celebratedFor = key;
           launchConfetti();
@@ -490,8 +521,8 @@ if (typeof document !== 'undefined') {
 
     async function loadLiveState() {
       try {
-        var response = await fetch('/api/question-room?view=four-in-a-row', { cache: 'no-store' });
-        var json = await response.json();
+        const response = await fetch('/api/question-room?view=four-in-a-row', { cache: 'no-store' });
+        const json = await response.json();
         if (!response.ok) throw new Error(json.error || 'Live game unavailable');
         live = true;
         online = Array.isArray(json.online) ? json.online : [];
@@ -506,21 +537,26 @@ if (typeof document !== 'undefined') {
     }
 
     function connect() {
-      var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      socket = new WebSocket(protocol + '//' + location.host + '/api/question-room?user=' + encodeURIComponent(user) + '&sessionDate=' + LIVE_SESSION);
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const roomUrl = protocol + '//' + location.host + '/api/question-room?user=' +
+        encodeURIComponent(user) + '&sessionDate=' + LIVE_SESSION;
+      socket = new WebSocket(roomUrl);
       socket.onmessage = function (event) {
-        var message;
+        let message;
         try { message = JSON.parse(event.data); } catch (e) { return; }
         if (message.type === 'four-in-a-row' && message.state) {
           applyServerState(message.state);
-        } else if (message.type === 'state' && message.sessionDate === LIVE_SESSION && Array.isArray(message.online)) {
+        } else if (message.type === 'state' && message.sessionDate === LIVE_SESSION &&
+          Array.isArray(message.online)) {
           online = message.online;
           setTurnText();
         }
       };
       socket.onopen = function () {
         clearTimeout(reconnectTimer);
-        pingTimer = setInterval(function () { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' })); }, 25000);
+        pingTimer = setInterval(function () {
+          if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }));
+        }, 25000);
       };
       socket.onclose = function () {
         clearInterval(pingTimer);
@@ -537,11 +573,11 @@ if (typeof document !== 'undefined') {
       awaiting = true;
       setTurnText();
       try {
-        var response = await fetch('/api/question-room', {
+        const response = await fetch('/api/question-room', {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ action: 'four-in-a-row-move', user: user, col: col })
         });
-        var json = await response.json();
+        const json = await response.json();
         if (!response.ok) throw new Error(json.error || 'Could not drop that disc.');
         if (json.tokens && typeof json.tokens[user] !== 'undefined') {
           tokenBalance = json.tokens[user];
@@ -558,11 +594,11 @@ if (typeof document !== 'undefined') {
 
     async function newGameLive() {
       try {
-        var response = await fetch('/api/question-room', {
+        const response = await fetch('/api/question-room', {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ action: 'four-in-a-row-new', user: user })
         });
-        var json = await response.json();
+        const json = await response.json();
         if (!response.ok) throw new Error(json.error || 'Could not start a new game.');
         celebratedFor = '';
         applyServerState(json.state);
@@ -573,11 +609,11 @@ if (typeof document !== 'undefined') {
 
     async function resetTallyLive() {
       try {
-        var response = await fetch('/api/question-room', {
+        const response = await fetch('/api/question-room', {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ action: 'four-in-a-row-reset-tally', user: user })
         });
-        var json = await response.json();
+        const json = await response.json();
         if (!response.ok) throw new Error(json.error || 'Could not reset the tally.');
         applyServerState(json.state);
         if (statusEl) statusEl.textContent = 'Tally wiped clean — fresh rivalry, same love.';
@@ -604,14 +640,14 @@ if (typeof document !== 'undefined') {
 
     function playColumn(col) {
       if (over || animating) return;
-      var row = dropDisc(board, col, PLAYERS[current].name);
+      const row = dropDisc(board, col, PLAYERS[current].name);
       if (row < 0) {
         if (statusEl) statusEl.textContent = 'That column is full — pick another one.';
         return;
       }
       clearColumnHover();
-      var from = measureDropFrom(row, col);
-      var duration = fallDurationMs(-from);
+      const from = measureDropFrom(row, col);
+      const duration = fallDurationMs(-from);
       renderBoard({ row: row, col: col, from: from, duration: duration });
       animating = true;
       setTimeout(function () {
@@ -622,12 +658,12 @@ if (typeof document !== 'undefined') {
 
     // Runs once the dropped disc has landed: win, draw, or next turn.
     function afterLanding() {
-      var winner = findWinner(board);
+      const winner = findWinner(board);
       if (winner) {
         over = true;
         markWinningCells(winner.cells);
         launchConfetti();
-        var winnerPlayer = PLAYERS.find(function (p) { return p.name === winner.player; });
+        const winnerPlayer = PLAYERS.find(function (p) { return p.name === winner.player; });
         wins[winner.player] += 1;
         saveWins(localStorage, wins);
         renderWins();
@@ -651,14 +687,16 @@ if (typeof document !== 'undefined') {
 
     // Column drop buttons along the top.
     if (dropRowEl) {
-      for (var col = 0; col < COLS; col++) {
+      for (let col = 0; col < COLS; col++) {
         (function (c) {
-          var b = document.createElement('button');
+          const b = document.createElement('button');
           b.type = 'button';
           b.className = 'four-drop';
           b.textContent = '▼';
           b.setAttribute('aria-label', 'Drop in column ' + (c + 1));
-          b.addEventListener('click', function () { if (live) playColumnLive(c); else playColumn(c); });
+          b.addEventListener('click', function () {
+            if (live) playColumnLive(c); else playColumn(c);
+          });
           b.addEventListener('pointerenter', function () { showColumnHover(c); });
           b.addEventListener('pointerleave', clearColumnHover);
           b.addEventListener('focus', function () { showColumnHover(c); });
@@ -669,20 +707,24 @@ if (typeof document !== 'undefined') {
     }
 
     boardEl.addEventListener('click', function (event) {
-      var target = event.target.closest ? event.target.closest('.four-cell') : null;
+      const target = event.target.closest ? event.target.closest('.four-cell') : null;
       if (!target) return;
-      var col = Number(target.dataset.col);
+      const col = Number(target.dataset.col);
       if (live) playColumnLive(col); else playColumn(col);
     });
 
     boardEl.addEventListener('pointerover', function (event) {
-      var target = event.target.closest ? event.target.closest('.four-cell') : null;
+      const target = event.target.closest ? event.target.closest('.four-cell') : null;
       if (!target) return;
       showColumnHover(Number(target.dataset.col));
     });
     boardEl.addEventListener('pointerleave', clearColumnHover);
 
-    if (againBtn) againBtn.addEventListener('click', function () { if (live) newGameLive(); else newGame(); });
+    if (againBtn) {
+      againBtn.addEventListener('click', function () {
+        if (live) newGameLive(); else newGame();
+      });
+    }
     if (resetTallyBtn) {
       resetTallyBtn.addEventListener('click', function () {
         if (live) { resetTallyLive(); return; }

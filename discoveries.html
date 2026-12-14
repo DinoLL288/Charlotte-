@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#0d2c44">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Charlotte">
-  <script src="assets/js/site-shell-guard.js"></script>
+  <script src="assets/js/site-shell-guard.js?v=2"></script>
   <script src="assets/js/format-time.js?v=1"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Discoveries</title>
   <script>if (!localStorage.getItem('charlotte-user')) window.location.href = 'login.html';</script>
-  <link rel="stylesheet" href="assets/css/theme.css?v=2">
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <style>
     body { margin: 0; min-height: 100vh; font-family: var(--font-body); background: linear-gradient(160deg,#eaf7ff,#c3e6fb 42%,#8ecbeb 100%); color: #10344f; padding: 24px 16px 60px; }
     .wrap { width: min(900px, 100%); margin: 0 auto; }
@@ -49,7 +49,7 @@
     <div class="finds" id="finds"></div>
     <p class="empty" id="empty">No discoveries yet. Tap the hidden things around the pages.</p>
   </div>
-  <script src="assets/js/avatar.js?v=4"></script>
+  <script src="assets/js/avatar.js?v=8"></script>
   <script>
     (function () {
       const user = localStorage.getItem('charlotte-user');
@@ -75,6 +75,6 @@
         .catch(function () {});
     })();
   </script>
-<script defer src="assets/js/stickers-overlay.js?v=3"></script>
+<script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
 </html>

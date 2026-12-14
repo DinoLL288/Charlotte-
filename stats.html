@@ -6,39 +6,192 @@
   <meta name="theme-color" content="#0d2c44">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Charlotte">
-  <script src="assets/js/site-shell-guard.js"></script>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Stats · Our numbers</title>
+  <script src="assets/js/site-shell-guard.js?v=2"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stats · Our numbers</title>
   <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
-  <link rel="stylesheet" href="assets/css/site-bundle.css?v=2" data-site-polish="true" data-site-theme="true">
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <style>
-    .hero{padding:78px 20px 66px;text-align:center;color:#fff;background:linear-gradient(160deg,#0d2c44,#2a78a8)}.hero .eyebrow{color:var(--gold-soft)}.hero h1{margin:10px 0;font-size:clamp(2.2rem,7vw,3.5rem);font-weight:400}.hero p:last-child{max-width:54ch;margin:0 auto;color:#e6f3fc;line-height:1.6}.top-bar{position:absolute;top:16px;left:16px;z-index:2}.shell{width:min(920px,100%);margin:-30px auto 60px;padding:0 18px;position:relative}
-    .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px}
-    .stat-card{padding:20px;border-radius:18px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);text-align:center;box-shadow:0 8px 24px rgba(29,90,128,.1)}
-    .stat-card .icon{font-size:1.8rem;margin-bottom:6px}
-    .stat-card .num{font-family:var(--font-display);font-size:2.2rem;color:#123a58}
-    .stat-card .label{font-size:.78rem;color:#5c7c93;margin-top:4px}
-    .heatmap{padding:20px;border-radius:18px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);margin-bottom:20px;box-shadow:0 8px 24px rgba(29,90,128,.1)}
-    .heatmap h3{margin:0 0 12px;font-family:var(--font-display);color:#123a58}
-    .heatmap-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-    .heatmap-cell{aspect-ratio:1;border-radius:3px;background:#e4edf2;transition:background .2s}
-    .heatmap-cell.l1{background:#b8d4e8}.heatmap-cell.l2{background:#7eb4d4}.heatmap-cell.l3{background:#4a94b8}.heatmap-cell.l4{background:#143f5f}
-    .heatmap-legend{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:.7rem;color:#7b91a0}
-    .heatmap-legend .cell{width:12px;height:12px;border-radius:2px}
-    .milestones{padding:20px;border-radius:18px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(29,90,128,.1)}
-    .milestones h3{margin:0 0 12px;font-family:var(--font-display);color:#123a58}
-    .milestone{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #e4edf2}
-    .milestone:last-child{border-bottom:0}
-    .milestone .icon{font-size:1.2rem}
-    .milestone .text{flex:1;color:#4a7291;font-size:.88rem}
-    .milestone .date{color:#8a6d2b;font-size:.75rem;font-weight:700}
-    .loading{text-align:center;padding:40px;color:#5c7c93}
-    @media(max-width:600px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
-    @media(max-width:400px){.stats-grid{grid-template-columns:1fr}}
+    /* Hero and page shell */
+    .hero {
+      padding: 78px 20px 66px;
+      text-align: center;
+      color: #fff;
+      background: linear-gradient(160deg,#0d2c44,#2a78a8);
+    }
+    .hero .eyebrow {
+      color: var(--gold-soft);
+    }
+    .hero h1 {
+      margin: 10px 0;
+      font-size: clamp(2.2rem,7vw,3.5rem);
+      font-weight: 400;
+    }
+    .hero p:last-child {
+      max-width: 54ch;
+      margin: 0 auto;
+      color: #e6f3fc;
+      line-height: 1.6;
+    }
+    .top-bar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 2;
+    }
+    .shell {
+      width: min(920px,100%);
+      margin: -30px auto 60px;
+      padding: 0 18px;
+      position: relative;
+    }
+
+    /* Stats grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      padding: 20px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.78);
+      border: 1px solid rgba(255,255,255,.9);
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(29,90,128,.1);
+    }
+    .stat-card .icon {
+      font-size: 1.8rem;
+      margin-bottom: 6px;
+    }
+    .stat-card .num {
+      font-family: var(--font-display);
+      font-size: 2.2rem;
+      color: #123a58;
+    }
+    .stat-card .label {
+      font-size: .78rem;
+      color: #5c7c93;
+      margin-top: 4px;
+    }
+
+    /* Activity heatmap */
+    .heatmap {
+      padding: 20px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.78);
+      border: 1px solid rgba(255,255,255,.9);
+      margin-bottom: 20px;
+      box-shadow: 0 8px 24px rgba(29,90,128,.1);
+    }
+    .heatmap h3 {
+      margin: 0 0 12px;
+      font-family: var(--font-display);
+      color: #123a58;
+    }
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(7,1fr);
+      gap: 3px;
+    }
+    .heatmap-cell {
+      aspect-ratio: 1;
+      border-radius: 3px;
+      background: #e4edf2;
+      transition: background .2s;
+    }
+    .heatmap-cell.l1 {
+      background: #b8d4e8;
+    }
+    .heatmap-cell.l2 {
+      background: #7eb4d4;
+    }
+    .heatmap-cell.l3 {
+      background: #4a94b8;
+    }
+    .heatmap-cell.l4 {
+      background: #143f5f;
+    }
+    .heatmap-legend {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: .7rem;
+      color: #7b91a0;
+    }
+    .heatmap-legend .cell {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+    }
+
+    /* Milestones */
+    .milestones {
+      padding: 20px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.78);
+      border: 1px solid rgba(255,255,255,.9);
+      box-shadow: 0 8px 24px rgba(29,90,128,.1);
+    }
+    .milestones h3 {
+      margin: 0 0 12px;
+      font-family: var(--font-display);
+      color: #123a58;
+    }
+    .milestone {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid #e4edf2;
+    }
+    .milestone:last-child {
+      border-bottom: 0;
+    }
+    .milestone .icon {
+      font-size: 1.2rem;
+    }
+    .milestone .text {
+      flex: 1;
+      color: #4a7291;
+      font-size: .88rem;
+    }
+    .milestone .date {
+      color: #8a6d2b;
+      font-size: .75rem;
+      font-weight: 700;
+    }
+
+    /* Loading state */
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #5c7c93;
+    }
+
+    /* Responsive */
+    @media(max-width:600px) {
+      .stats-grid {
+        grid-template-columns: repeat(2,1fr);
+      }
+    }
+    @media(max-width:400px) {
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="top-bar"><a class="button" href="index.html">← Back to hub</a></div>
-  <header class="hero"><p class="eyebrow">Our numbers</p><h1>Stats dashboard</h1><p>Every moment we've shared, counted and celebrated.</p></header>
+  <header class="hero">
+    <p class="eyebrow">Our numbers</p>
+    <h1>Stats dashboard</h1>
+    <p>Every moment we've shared, counted and celebrated.</p>
+  </header>
   <main class="shell">
     <div class="stats-grid" id="statsGrid">
       <div class="loading">Loading our numbers…</div>
@@ -46,14 +199,22 @@
     <div class="heatmap" id="heatmapSection" style="display:none">
       <h3>Activity this month</h3>
       <div class="heatmap-grid" id="heatmapGrid"></div>
-      <div class="heatmap-legend">Less <div class="cell" style="background:#e4edf2"></div><div class="cell" style="background:#b8d4e8"></div><div class="cell" style="background:#7eb4d4"></div><div class="cell" style="background:#4a94b8"></div><div class="cell" style="background:#143f5f"></div> More</div>
+      <div class="heatmap-legend">Less
+        <div class="cell" style="background:#e4edf2"></div>
+        <div class="cell" style="background:#b8d4e8"></div>
+        <div class="cell" style="background:#7eb4d4"></div>
+        <div class="cell" style="background:#4a94b8"></div>
+        <div class="cell" style="background:#143f5f"></div>
+        More
+      </div>
     </div>
     <div class="milestones" id="milestonesSection" style="display:none">
       <h3>Recent milestones</h3>
       <div id="milestonesList"></div>
     </div>
   </main>
-  <script defer src="assets/js/dialog.js?v=2"></script><script src="assets/js/avatar.js?v=4"></script>
+  <script defer src="assets/js/dialog.js?v=2"></script>
+  <script src="assets/js/avatar.js?v=8"></script>
   <script>
   (function(){
     const user = localStorage.getItem('charlotte-user') || 'Unknown';
@@ -97,6 +258,7 @@
       } catch (e) { stats.push({ icon: '🪙', num: '?', label: 'Tokens earned' }); }
 
       // Games played (from playful finds)
+      // NOTE: playful-state is fetched a second time here (once already for tokens above) — kept as-is; Slice 10 rework only.
       try {
         const res = await fetch('/api/question-room?view=playful-state', { cache: 'no-store' });
         const json = await res.json();
@@ -178,6 +340,6 @@
     loadStats();
   })();
   </script>
-<script defer src="assets/js/stickers-overlay.js?v=3"></script>
+<script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
 </html>

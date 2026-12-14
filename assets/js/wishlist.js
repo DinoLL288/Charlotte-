@@ -1,6 +1,5 @@
-// Wishlist — a shared list of things Luke and Charlotte want, or want
-// to buy each other. Pure helpers are exported so tests can check the
-// price parsing without a DOM.
+// Wishlist — a shared list of things to want, or to buy for each other.
+// Pure helpers are exported so tests can check the price parsing without a DOM.
 
 // Parse a price the user typed: "$25", "25", "25.50", "$1,299.99" all
 // become a number. A bad price is ignored (null) rather than an error,
@@ -30,8 +29,12 @@ export function boughtCount(items) {
   };
 }
 
+// --- Browser wiring ---
+
 const user = localStorage.getItem('charlotte-user') || 'Unknown';
 let items = [];
+
+const byId = id => document.getElementById(id);
 
 function escapeHtml(value) {
   const div = document.createElement('div');
@@ -73,15 +76,15 @@ function itemRow(item) {
 
 function render() {
   const count = boughtCount(items);
-  document.getElementById('wishCount').textContent =
+  byId('wishCount').textContent =
     count.total === 0
       ? 'Nothing on the list yet — add something you want, or something for each other.'
       : `${count.bought} of ${count.total} bought`;
   const open = items.filter(v => v && !v.bought);
   const done = items.filter(v => v && v.bought);
-  const openEl = document.getElementById('wishOpen');
-  const doneEl = document.getElementById('wishBought');
-  const doneSection = document.getElementById('wishBoughtSection');
+  const openEl = byId('wishOpen');
+  const doneEl = byId('wishBought');
+  const doneSection = byId('wishBoughtSection');
   openEl.innerHTML = open.length
     ? open.map(itemRow).join('')
     : '<span style="color:#6a8292;font-size:.9rem">Nothing waiting — add the first wish above.</span>';
@@ -106,7 +109,7 @@ async function api(action, payload) {
 }
 
 async function load() {
-  const listEl = document.getElementById('wishOpen');
+  const listEl = byId('wishOpen');
   try {
     const res = await fetch('/api/wishlist');
     const json = await res.json();
@@ -120,13 +123,13 @@ async function load() {
 }
 
 function setStatus(text) {
-  document.getElementById('wishAddStatus').textContent = text || '';
+  byId('wishAddStatus').textContent = text || '';
 }
 
-document.getElementById('wishAddButton').addEventListener('click', async () => {
-  const nameInput = document.getElementById('wishNameInput');
-  const linkInput = document.getElementById('wishLinkInput');
-  const priceInput = document.getElementById('wishPriceInput');
+byId('wishAddButton').addEventListener('click', async () => {
+  const nameInput = byId('wishNameInput');
+  const linkInput = byId('wishLinkInput');
+  const priceInput = byId('wishPriceInput');
   const name = nameInput.value.trim();
   if (!name) {
     setStatus('Give it a name first.');
@@ -152,9 +155,6 @@ document.getElementById('wishAddButton').addEventListener('click', async () => {
   }
 });
 
-document.getElementById('wishOpen').addEventListener('click', onListClick);
-document.getElementById('wishBought').addEventListener('click', onListClick);
-
 async function onListClick(ev) {
   const toggle = ev.target.closest('[data-toggle-bought]');
   const remove = ev.target.closest('[data-remove]');
@@ -175,7 +175,13 @@ async function onListClick(ev) {
     const id = remove.getAttribute('data-remove');
     const item = items.find(v => v && v.id === id);
     if (!item) return;
-    if (!await window.siteDialog.confirm(`Remove "${item.name}" from the wishlist?`, { title: 'Remove from the wishlist?', confirmText: 'Remove it', cancelText: 'Keep it', danger: true })) return;
+    const confirmed = await window.siteDialog.confirm(`Remove "${item.name}" from the wishlist?`, {
+      title: 'Remove from the wishlist?',
+      confirmText: 'Remove it',
+      cancelText: 'Keep it',
+      danger: true
+    });
+    if (!confirmed) return;
     try {
       const json = await api('remove', { id });
       items = json.items || items;
@@ -186,5 +192,8 @@ async function onListClick(ev) {
   }
 }
 
-document.getElementById('wishingAs').textContent = `Wishing as ${user}.`;
+byId('wishOpen').addEventListener('click', onListClick);
+byId('wishBought').addEventListener('click', onListClick);
+
+byId('wishingAs').textContent = `Wishing as ${user}.`;
 load();

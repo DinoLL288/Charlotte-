@@ -137,15 +137,22 @@ export function storageKeyFor(user) {
 // corrupt stored data by starting fresh.
 export function loadOpened(storage, user) {
   try {
-    var raw = storage.getItem(storageKeyFor(user));
+    const raw = storage.getItem(storageKeyFor(user));
     if (!raw) return {};
-    var parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    var out = {};
-    Object.keys(parsed).forEach(function (id) {
-      if (typeof parsed[id] === 'string') out[id] = parsed[id];
+
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+
+    const opened = {};
+    Object.keys(parsed).forEach((id) => {
+      if (typeof parsed[id] === 'string') {
+        opened[id] = parsed[id];
+      }
     });
-    return out;
+
+    return opened;
   } catch (e) {
     return {};
   }
@@ -162,7 +169,7 @@ export function saveOpened(storage, user, opened) {
 
 // Pure: returns a new opened map with `id` marked opened at `now`.
 export function markOpened(opened, id, now) {
-  var next = Object.assign({}, opened || {});
+  const next = Object.assign({}, opened || {});
   next[id] = (now instanceof Date ? now : new Date()).toISOString();
   return next;
 }
@@ -170,7 +177,7 @@ export function markOpened(opened, id, now) {
 // Pure: returns a new opened map with `id` removed, so the letter looks
 // sealed again. An id that was never opened leaves the map unchanged.
 export function unmarkOpened(opened, id) {
-  var next = Object.assign({}, opened || {});
+  const next = Object.assign({}, opened || {});
   delete next[id];
   return next;
 }
@@ -188,8 +195,9 @@ export function openedCount(opened) {
 // '2026-11-27T…' -> '27 Nov 2026' (en-AU, short). Falls back to the raw
 // value when it cannot be parsed.
 export function formatOpenedDate(iso) {
-  var date = new Date(iso || '');
+  const date = new Date(iso || '');
   if (isNaN(date.getTime())) return String(iso || '');
+
   return date.toLocaleDateString('en-AU', {
     day: 'numeric',
     month: 'short',

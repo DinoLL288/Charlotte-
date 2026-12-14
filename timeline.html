@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d2c44">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Charlotte">
-  <script src="assets/js/site-shell-guard.js"></script>
+  <script src="assets/js/site-shell-guard.js?v=2"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Our timeline</title>
@@ -590,12 +590,16 @@
         transition-duration: 0.01ms !important;
       }
     }
+
+    /* ---------- Scroll performance (was two trailing style blocks) ---------- */
+    .moment { content-visibility: auto; contain-intrinsic-size: 0 200px; }
+    .moment-photo img { transition: transform .4s ease; }
+    .moment:hover .moment-photo img { transform: scale(1.035); }
+    .moment, .moment-card { content-visibility: auto; contain-intrinsic-size: 0 120px; }
   </style>
-  <link rel="stylesheet" href="assets/css/theme.css?v=2">
-  <style>.moment{content-visibility:auto;contain-intrinsic-size:0 200px}.moment-photo img{transition:transform .4s ease}.moment:hover .moment-photo img{transform:scale(1.035)}</style>
-  <style>.moment,.moment-card{content-visibility:auto;contain-intrinsic-size:0 120px}</style>
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <link rel="preconnect" href="https://ui-avatars.com" crossorigin>
-  <link rel="stylesheet" href="assets/css/site-polish.css" data-site-polish="true"><link rel="stylesheet" href="assets/css/site-theme.css" data-site-theme="true"><link rel="stylesheet" href="assets/css/motion.css">
+  
 </head>
 <body>
   <div class="top-bar">
@@ -660,7 +664,7 @@
     <div class="timeline" id="timeline"></div>
   </main>
 
-  <script src="assets/js/google-photos.js?v=1"></script>
+  <script src="assets/js/google-photos.js?v=2"></script>
   <script>
     const momentForm = document.getElementById('momentForm');
     const momentTitle = document.getElementById('momentTitle');
@@ -1031,13 +1035,11 @@
       }
       if (!title && !body && !selectedPhotoRef) {
         statusEl.textContent = 'Add a photo, a title, or a few words';
-
         return;
       }
 
       addMoment.disabled = true;
       try {
-
         statusEl.textContent = 'Saving…';
         const json = await postTimeline({
           moment: { date, title, body, photo: '', photoRef: selectedPhotoRef, author: user },
@@ -1062,7 +1064,7 @@
 
     loadMoments();
   </script>
-  <script src="assets/js/avatar.js?v=4"></script>
+  <script src="assets/js/avatar.js?v=8"></script>
   <script defer src="assets/js/dialog.js?v=2"></script>
   <script>
     // Fade in moments as they scroll into view
@@ -1101,7 +1103,7 @@
       }
     })();
   </script>
-<script defer src="assets/js/stickers-overlay.js?v=3"></script>
+<script defer src="assets/js/stickers-overlay.js?v=4"></script>
 
 </body>
 </html>

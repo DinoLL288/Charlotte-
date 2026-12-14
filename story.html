@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="assets/js/site-shell-guard.js"></script>
+  <script src="assets/js/site-shell-guard.js?v=2"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Our story</title>
@@ -131,7 +131,9 @@
       box-shadow: 0 10px 26px rgba(3, 15, 26, 0.4);
     }
 
-    .share-button:active { transform: scale(0.97); }
+    .share-button:active {
+      transform: scale(0.97);
+    }
 
     /* ---------- Layout ---------- */
 
@@ -154,7 +156,9 @@
       padding: 14px 18px;
     }
 
-    .story-status:empty { display: none; }
+    .story-status:empty {
+      display: none;
+    }
 
     .story-count {
       margin: 18px 0 0;
@@ -194,7 +198,9 @@
       position: relative;
     }
 
-    .story-month:first-child .story-month-title { margin-top: 0; }
+    .story-month:first-child .story-month-title {
+      margin-top: 0;
+    }
 
     .story-entry {
       position: relative;
@@ -219,8 +225,13 @@
       z-index: 1;
     }
 
-    .story-milestone .story-dot { background: var(--gold-soft); }
-    .story-moment .story-dot { background: #fff7e0; }
+    .story-milestone .story-dot {
+      background: var(--gold-soft);
+    }
+
+    .story-moment .story-dot {
+      background: #fff7e0;
+    }
 
     .story-card {
       background: rgba(255, 253, 247, 0.96);
@@ -240,7 +251,10 @@
       color: #5c7c93;
     }
 
-    .story-date { font-weight: 700; color: var(--navy); }
+    .story-date {
+      font-weight: 700;
+      color: var(--navy);
+    }
 
     .story-kind {
       background: #e8f3fb;
@@ -280,8 +294,19 @@
       color: #33566e;
     }
 
-    .story-photo { display: block; margin-top: 12px; border-radius: 14px; overflow: hidden; }
-    .story-photo img { display: block; width: 100%; max-height: 320px; object-fit: cover; }
+    .story-photo {
+      display: block;
+      margin-top: 12px;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .story-photo img {
+      display: block;
+      width: 100%;
+      max-height: 320px;
+      object-fit: cover;
+    }
 
     .story-author {
       display: inline-block;
@@ -318,9 +343,9 @@
     <div class="story-timeline" id="story-timeline"></div>
   </main>
 
-  <script src="assets/js/google-photos.js?v=1"></script>
-  <script type="module" src="assets/js/story.js?v=2"></script>
-  <script type="module" src="assets/js/journey.js?v=2"></script>
-  <script defer src="assets/js/stickers-overlay.js?v=3"></script>
+  <script src="assets/js/google-photos.js?v=2"></script>
+  <script type="module" src="assets/js/story.js?v=3"></script>
+  <script type="module" src="assets/js/journey.js?v=3"></script>
+  <script defer src="assets/js/stickers-overlay.js?v=4"></script>
 </body>
 </html>

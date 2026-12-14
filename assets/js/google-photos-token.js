@@ -22,10 +22,14 @@ export const GOOGLE_PHOTOS_TOKEN_KEY = 'charlotte-google-photos-token';
 // token never dies halfway through loading photos or an upload.
 export const GOOGLE_PHOTOS_TOKEN_SKEW_MS = 60_000;
 
+// --- Scopes ---------------------------------------------------------------
+
 export function googlePhotosTokenHasScopes(grantedScope, requiredScopes) {
   const granted = String(grantedScope || '').split(' ').filter(Boolean);
   return requiredScopes.every(scope => granted.includes(scope));
 }
+
+// --- Saving ---------------------------------------------------------------
 
 export function saveGooglePhotosToken(storage, { accessToken, expiresIn, scope }) {
   try {
@@ -40,6 +44,8 @@ export function saveGooglePhotosToken(storage, { accessToken, expiresIn, scope }
     return false;
   }
 }
+
+// --- Reading --------------------------------------------------------------
 
 // Returns { token, expiresAt, scope } when a usable token is stored, or
 // null when there is none, it is expired (or about to expire), or it does
@@ -63,6 +69,8 @@ export function readGooglePhotosToken(storage, requiredScopes, now = Date.now())
   if (!googlePhotosTokenHasScopes(saved.scope, requiredScopes)) return null;
   return { token: saved.token, expiresAt: saved.expiresAt, scope: saved.scope || '' };
 }
+
+// --- Clearing -------------------------------------------------------------
 
 export function clearGooglePhotosToken(storage) {
   try {

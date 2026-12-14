@@ -291,5 +291,5 @@ test('install precaches the app shell assets without one failure killing it', as
   const cache = await h.sandbox.caches.open(swCacheName);
   assert.ok(cache.store.has('/index.html'), 'index was not precached');
   assert.ok(cache.store.has('/offline.html'), 'offline page was not precached');
-  assert.ok(!cache.store.has('/assets/js/gallery-videos.js'), 'failed asset was cached');
+  assert.ok(!cache.store.has('/assets/js/gallery-videos.js?v=1'), 'failed asset was cached');
 });

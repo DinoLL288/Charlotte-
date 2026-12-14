@@ -4,40 +4,40 @@
 // any screen size. The board is polled every 2 seconds for new
 // strokes; clearing wipes it for both of them.
 (function () {
-  var user = localStorage.getItem('charlotte-user') || 'Unknown';
-  var canvas = document.getElementById('board');
-  var ctx = canvas.getContext('2d');
-  var wrap = document.getElementById('boardWrap');
-  var statusEl = document.getElementById('boardStatus');
-  var countEl = document.getElementById('boardCounts');
-  var POLL_MS = 2000;
+  const user = localStorage.getItem('charlotte-user') || 'Unknown';
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('boardWrap');
+  const statusEl = document.getElementById('boardStatus');
+  const countEl = document.getElementById('boardCounts');
+  const POLL_MS = 2000;
 
-  var strokes = [];      // strokes confirmed by the server
-  var pending = [];      // strokes drawn locally, save in flight
-  var saveQueue = [];    // strokes waiting to be saved, in draw order
-  var saving = false;    // a save is in flight
-  var knownIds = {};
-  var lastClearedAt = null;
-  var polling = false;
+  let strokes = [];      // strokes confirmed by the server
+  let pending = [];      // strokes drawn locally, save in flight
+  const saveQueue = [];    // strokes waiting to be saved, in draw order
+  let saving = false;    // a save is in flight
+  let knownIds = {};
+  let lastClearedAt = null;
+  let polling = false;
 
-  var tool = 'pen';
-  var color = '#143f5f';
-  var size = 0.009; // fraction of board width
+  let tool = 'pen';
+  let color = '#143f5f';
+  let size = 0.009; // fraction of board width
 
-  var SIZES = { small: 0.004, medium: 0.009, large: 0.016 };
+  const SIZES = { small: 0.004, medium: 0.009, large: 0.016 };
 
-  var drawing = false;
-  var current = null;
-  var anchor = null; // drag start for shape tools (line, box, circle, arrow)
+  let drawing = false;
+  let current = null;
+  let anchor = null; // drag start for shape tools (line, box, circle, arrow)
 
   function boardSize() {
-    var rect = canvas.getBoundingClientRect();
+    const rect = canvas.getBoundingClientRect();
     return { w: rect.width, h: rect.height };
   }
 
   function resizeCanvas() {
-    var dpr = window.devicePixelRatio || 1;
-    var rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
     canvas.width = Math.max(1, Math.round(rect.width * dpr));
     canvas.height = Math.max(1, Math.round(rect.height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -45,8 +45,8 @@
   }
 
   function drawStroke(stroke) {
-    var sizePx = boardSize();
-    var pts = stroke.points || [];
+    const sizePx = boardSize();
+    const pts = stroke.points || [];
     if (!pts.length) return;
     ctx.save();
     ctx.lineCap = 'round';
@@ -72,7 +72,7 @@
     }
     ctx.beginPath();
     ctx.moveTo(pts[0][0] * sizePx.w, pts[0][1] * sizePx.h);
-    for (var i = 1; i < pts.length; i++) {
+    for (let i = 1; i < pts.length; i++) {
       ctx.lineTo(pts[i][0] * sizePx.w, pts[i][1] * sizePx.h);
     }
     ctx.stroke();
@@ -80,16 +80,16 @@
   }
 
   function render() {
-    var sizePx = boardSize();
+    const sizePx = boardSize();
     ctx.clearRect(0, 0, sizePx.w, sizePx.h);
-    var all = strokes.concat(pending);
-    for (var i = 0; i < all.length; i++) drawStroke(all[i]);
+    const all = strokes.concat(pending);
+    for (let i = 0; i < all.length; i++) drawStroke(all[i]);
     updateCounts();
   }
 
   function updateCounts() {
-    var luke = 0;
-    var charlotte = 0;
+    let luke = 0;
+    let charlotte = 0;
     strokes.forEach(function (s) {
       if (s.author === 'Luke') luke++;
       else if (s.author === 'Charlotte') charlotte++;
@@ -102,9 +102,9 @@
   }
 
   function pointFromEvent(e) {
-    var rect = canvas.getBoundingClientRect();
-    var x = (e.clientX - rect.left) / rect.width;
-    var y = (e.clientY - rect.top) / rect.height;
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
     return [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))];
   }
 
@@ -129,12 +129,13 @@
   function moveStroke(e) {
     if (!drawing || !current) return;
     e.preventDefault();
-    var lib = window.WhiteboardShapes;
+    const lib = window.WhiteboardShapes;
     if (lib && lib.isShapeTool(tool) && anchor) {
       // Shapes redraw from the drag start on every move, so the
       // shape follows the finger until it is let go.
-      var sizePx = boardSize();
-      current.points = lib.shapePoints(tool, anchor, pointFromEvent(e), sizePx.w / Math.max(1, sizePx.h)) || [anchor];
+      const sizePx = boardSize();
+      current.points = lib.shapePoints(tool, anchor, pointFromEvent(e),
+        sizePx.w / Math.max(1, sizePx.h)) || [anchor];
     } else {
       current.points.push(pointFromEvent(e));
     }
@@ -145,11 +146,12 @@
     if (!drawing || !current) return;
     drawing = false;
     anchor = null;
-    var finished = current;
+    const finished = current;
     current = null;
     saveStroke(finished);
   }
 
+  // ----- Saving -----
   // Strokes are saved one at a time, in the order they were drawn.
   // Sending them all at once used to clash on the server and the
   // loser was deleted — now each waits its turn, and a stroke that
@@ -162,8 +164,8 @@
   function processSaveQueue() {
     if (saving || saveQueue.length === 0) return;
     saving = true;
-    var item = saveQueue[0];
-    var stroke = item.stroke;
+    const item = saveQueue[0];
+    const stroke = item.stroke;
     setStatus('Saving…');
     fetch('/api/whiteboard', {
       method: 'POST',
@@ -205,12 +207,13 @@
       });
   }
 
+  // ----- Polling -----
   function poll() {
     if (polling || drawing) return;
     polling = true;
     // A request that never answers must not freeze syncing forever.
-    var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, 8000);
+    const controller = new AbortController();
+    const timer = setTimeout(function () { controller.abort(); }, 8000);
     fetch('/api/whiteboard', { cache: 'no-store', signal: controller.signal })
       .then(function (res) { return res.json(); })
       .then(function (json) {
@@ -226,12 +229,12 @@
           pending = [];
           if (json.clearedBy) setStatus('Board cleared by ' + json.clearedBy + '.');
         }
-        var fresh = Array.isArray(json.strokes) ? json.strokes : [];
+        const fresh = Array.isArray(json.strokes) ? json.strokes : [];
         // Drop pending strokes the server now has, then draw new ones.
         pending = pending.filter(function (p) {
           return !fresh.some(function (s) { return s.id === p.id; });
         });
-        var added = 0;
+        let added = 0;
         fresh.forEach(function (s) {
           if (s && s.id && !knownIds[s.id]) {
             knownIds[s.id] = true;
@@ -241,13 +244,15 @@
         });
         // Keep our list in server order (oldest first) for eraser replay.
         if (added) {
-          var order = {};
+          const order = {};
           fresh.forEach(function (s, i) { order[s.id] = i; });
           strokes.sort(function (a, b) { return (order[a.id] || 0) - (order[b.id] || 0); });
           render();
         }
         if (json.clearedAt !== undefined) lastClearedAt = json.clearedAt;
-        if (!statusEl.textContent || statusEl.textContent.indexOf('Saved') === 0 || statusEl.textContent.indexOf('Loading') === 0) {
+        if (!statusEl.textContent
+          || statusEl.textContent.indexOf('Saved') === 0
+          || statusEl.textContent.indexOf('Loading') === 0) {
           setStatus('Synced · ' + strokes.length + ' strokes on the board');
         }
       })
@@ -303,7 +308,7 @@
   });
 
   document.getElementById('expandBtn').addEventListener('click', function () {
-    var expanded = document.body.classList.toggle('board-expanded');
+    const expanded = document.body.classList.toggle('board-expanded');
     this.textContent = expanded ? '⛶ Shrink' : '⛶ Expand';
     resizeCanvas();
   });
@@ -341,7 +346,9 @@
   });
 
   document.getElementById('clearBtn').addEventListener('click', async function () {
-    var ok = await window.siteDialog.confirm('Clear the whole board for both of you? This cannot be undone.', { title: 'Clear the board?', confirmText: 'Clear it', cancelText: 'Keep it', danger: true });
+    const ok = await window.siteDialog.confirm(
+      'Clear the whole board for both of you? This cannot be undone.',
+      { title: 'Clear the board?', confirmText: 'Clear it', cancelText: 'Keep it', danger: true });
     if (!ok) return;
     fetch('/api/whiteboard', {
       method: 'POST',

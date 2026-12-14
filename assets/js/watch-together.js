@@ -47,7 +47,8 @@ export function parseYouTubeId(input) {
     const v = url.searchParams.get('v') || '';
     if (id.test(v)) return v;
     const parts = url.pathname.split('/').filter(Boolean);
-    if ((parts[0] === 'shorts' || parts[0] === 'embed' || parts[0] === 'live') && id.test(parts[1] || '')) {
+    if ((parts[0] === 'shorts' || parts[0] === 'embed' || parts[0] === 'live')
+      && id.test(parts[1] || '')) {
       return parts[1];
     }
   }
@@ -130,6 +131,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       return json;
     }
 
+    // --- Queue rendering ---
     function renderQueue() {
       if (!queue.length) {
         queueEl.innerHTML = '<span style="color:#6a8292;font-size:.9rem">Nothing queued yet — paste a YouTube link above to add the first video.</span>';
@@ -165,6 +167,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       }
     }
 
+    // --- Embedded player ---
     function loadPlayerApi() {
       return new Promise(resolve => {
         if (window.YT && window.YT.Player) return resolve(true);
@@ -312,7 +315,10 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
         return;
       }
       if (removeBtn) {
-        if (!await window.siteDialog.confirm('Remove this video from the queue?', { title: 'Remove from the queue?', confirmText: 'Remove it', cancelText: 'Keep it', danger: true })) return;
+        const confirmed = await window.siteDialog.confirm(
+          'Remove this video from the queue?',
+          { title: 'Remove from the queue?', confirmText: 'Remove it', cancelText: 'Keep it', danger: true });
+        if (!confirmed) return;
         try {
           const json = await api('POST', { action: 'remove', id: removeBtn.dataset.remove });
           queue = json.queue || queue;
@@ -323,6 +329,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       }
     });
 
+    // --- Adding videos ---
     async function addVideo() {
       const input = (addInput.value || '').trim();
       if (!input) { if (addStatus) addStatus.textContent = 'Paste a YouTube link first.'; return; }

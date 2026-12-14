@@ -1,4 +1,4 @@
-// Date Night Spinner — pick what Luke & Charlotte do together.
+// Date Night Spinner — pick what to do together.
 // Pure helpers are exported so tests can check the wheel maths without a DOM.
 
 export const CATEGORIES = [
@@ -29,11 +29,11 @@ export const PLAN_KEY = 'date-spinner-plan';
 
 export function filterIdeas(ideas, category) {
   if (!category || category === 'all') return ideas.slice();
-  return ideas.filter(function (idea) { return idea.category === category; });
+  return ideas.filter(idea => idea.category === category);
 }
 
 export function pickIndex(count, randomFn) {
-  var rnd = randomFn || Math.random;
+  const rnd = randomFn || Math.random;
   return Math.floor(rnd() * count);
 }
 
@@ -51,20 +51,20 @@ export function segmentSize(count) {
 // wheel has been rotated `rotation` degrees clockwise. Segments are drawn
 // clockwise from the top, so segment i covers [i*size, (i+1)*size).
 export function segmentForRotation(rotation, count) {
-  var size = segmentSize(count);
-  var pointerAngle = normaliseAngle(-rotation);
-  var index = Math.floor(pointerAngle / size);
+  const size = segmentSize(count);
+  const pointerAngle = normaliseAngle(-rotation);
+  const index = Math.floor(pointerAngle / size);
   return index >= count ? count - 1 : index;
 }
 
 // Final rotation (degrees, clockwise) that lands segment `index` under the
 // pointer, after `extraTurns` full spins from `currentRotation`.
 export function spinTargetRotation(currentRotation, index, count, extraTurns) {
-  var size = segmentSize(count);
-  var centre = (index + 0.5) * size; // angle of the segment centre, from the top
-  var base = normaliseAngle(-centre); // rotation that puts that centre at the top
-  var turns = extraTurns == null ? 5 : extraTurns;
-  var delta = normaliseAngle(base - normaliseAngle(currentRotation));
+  const size = segmentSize(count);
+  const centre = (index + 0.5) * size; // angle of the segment centre, from the top
+  const base = normaliseAngle(-centre); // rotation that puts that centre at the top
+  const turns = extraTurns == null ? 5 : extraTurns;
+  const delta = normaliseAngle(base - normaliseAngle(currentRotation));
   return currentRotation + turns * 360 + delta;
 }
 
@@ -72,43 +72,45 @@ export function spinTargetRotation(currentRotation, index, count, extraTurns) {
 // the middle, so each line stays short enough to fit inside one segment.
 // Single words come back untouched (truncated to 12 characters).
 export function splitLabel(label) {
-  var text = String(label || '').trim();
+  const text = String(label || '').trim();
   if (!text) return [''];
   if (text.length <= 8) return [text];
-  var mid = text.length / 2;
-  var best = -1;
-  var bestDist = Infinity;
-  for (var i = 0; i < text.length; i++) {
+  const mid = text.length / 2;
+  let best = -1;
+  let bestDist = Infinity;
+  for (let i = 0; i < text.length; i++) {
     if (text[i] === ' ') {
-      var d = Math.abs(i - mid);
+      const d = Math.abs(i - mid);
       if (d < bestDist) { bestDist = d; best = i; }
     }
   }
   if (best === -1) return [text.length > 12 ? text.slice(0, 11) + '…' : text];
-  var lines = [text.slice(0, best).trim(), text.slice(best + 1).trim()];
+  const lines = [text.slice(0, best).trim(), text.slice(best + 1).trim()];
   if (!lines[0] || !lines[1]) return [text];
-  return lines.map(function (line) {
-    return line.length > 12 ? line.slice(0, 11) + '…' : line;
-  });
+  return lines.map(line => (line.length > 12 ? line.slice(0, 11) + '…' : line));
 }
 
 export function isDuplicateIdea(ideas, label) {
-  var wanted = String(label || '').trim().toLowerCase();
+  const wanted = String(label || '').trim().toLowerCase();
   if (!wanted) return true;
-  return ideas.some(function (idea) { return idea.label.trim().toLowerCase() === wanted; });
+  return ideas.some(idea => idea.label.trim().toLowerCase() === wanted);
 }
 
 export function loadCustomIdeas(storage) {
   try {
-    var raw = storage.getItem(CUSTOM_KEY);
+    const raw = storage.getItem(CUSTOM_KEY);
     if (!raw) return [];
-    var parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(function (idea) {
-      return idea && typeof idea.label === 'string' && idea.label.trim() && typeof idea.emoji === 'string';
-    }).map(function (idea) {
-      return { label: idea.label.trim().slice(0, 40), emoji: idea.emoji || '💡', category: idea.category || 'home', line: idea.line || 'Your idea — make it a good one!', custom: true };
-    });
+    return parsed
+      .filter(idea => idea && typeof idea.label === 'string' && idea.label.trim() && typeof idea.emoji === 'string')
+      .map(idea => ({
+        label: idea.label.trim().slice(0, 40),
+        emoji: idea.emoji || '💡',
+        category: idea.category || 'home',
+        line: idea.line || 'Your idea — make it a good one!',
+        custom: true
+      }));
   } catch (e) {
     return [];
   }
@@ -124,50 +126,47 @@ export function saveCustomIdeas(storage, ideas) {
 
 if (typeof document !== 'undefined') {
   (function () {
-    var wheelCanvas = document.getElementById('dateWheel');
+    const wheelCanvas = document.getElementById('dateWheel');
     if (!wheelCanvas) return;
 
-    var SEGMENT_COLOURS = ['#f6c9d4', '#c3e6fb', '#fff3c4', '#d9f2d0', '#e8d5f2', '#ffe0b8'];
-    var wheelWrap = document.getElementById('wheelWrap');
-    var spinBtn = document.getElementById('spinBtn');
-    var againBtn = document.getElementById('againBtn');
-    var resultEl = document.getElementById('spinResult');
-    var statusEl = document.getElementById('spinStatus');
-    var chipsEl = document.getElementById('categoryChips');
-    var addInput = document.getElementById('customIdeaInput');
-    var addCategory = document.getElementById('customIdeaCategory');
-    var addBtn = document.getElementById('addIdeaBtn');
-    var customListEl = document.getElementById('customIdeas');
-    var planEl = document.getElementById('tonightsPlan');
-    var planTextEl = document.getElementById('planText');
-    var planClearBtn = document.getElementById('planClear');
-    var countEl = document.getElementById('ideaCount');
+    const SEGMENT_COLOURS = ['#f6c9d4', '#c3e6fb', '#fff3c4', '#d9f2d0', '#e8d5f2', '#ffe0b8'];
+    const wheelWrap = document.getElementById('wheelWrap');
+    const spinBtn = document.getElementById('spinBtn');
+    const againBtn = document.getElementById('againBtn');
+    const resultEl = document.getElementById('spinResult');
+    const statusEl = document.getElementById('spinStatus');
+    const chipsEl = document.getElementById('categoryChips');
+    const addInput = document.getElementById('customIdeaInput');
+    const addCategory = document.getElementById('customIdeaCategory');
+    const addBtn = document.getElementById('addIdeaBtn');
+    const customListEl = document.getElementById('customIdeas');
+    const planEl = document.getElementById('tonightsPlan');
+    const planTextEl = document.getElementById('planText');
+    const planClearBtn = document.getElementById('planClear');
+    const countEl = document.getElementById('ideaCount');
 
-    var storage = window.localStorage;
-    var category = 'all';
-    var customIdeas = loadCustomIdeas(storage);
-    var rotation = 0;
-    var spinning = false;
-    var currentIdeas = [];
+    const storage = window.localStorage;
+    let category = 'all';
+    const customIdeas = loadCustomIdeas(storage);
+    let rotation = 0;
+    let spinning = false;
+    let currentIdeas = [];
 
-    function allIdeas() {
-      return DEFAULT_IDEAS.concat(customIdeas).slice(0, MAX_IDEAS);
-    }
-
-    function visibleIdeas() {
-      return filterIdeas(allIdeas(), category);
-    }
+    const allIdeas = () => DEFAULT_IDEAS.concat(customIdeas).slice(0, MAX_IDEAS);
+    const visibleIdeas = () => filterIdeas(allIdeas(), category);
 
     function drawWheel(ideas) {
-      var size = wheelCanvas.width;
-      var ctx = wheelCanvas.getContext('2d');
-      var cx = size / 2, cy = size / 2, radius = size / 2 - 4;
+      const size = wheelCanvas.width;
+      const ctx = wheelCanvas.getContext('2d');
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size / 2 - 4;
       ctx.clearRect(0, 0, size, size);
       if (!ideas.length) return;
-      var seg = (Math.PI * 2) / ideas.length;
-      ideas.forEach(function (idea, i) {
-        var start = i * seg - Math.PI / 2;
-        var end = start + seg;
+      const seg = (Math.PI * 2) / ideas.length;
+      ideas.forEach((idea, i) => {
+        const start = i * seg - Math.PI / 2;
+        const end = start + seg;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
         ctx.arc(cx, cy, radius, start, end);
@@ -177,12 +176,7 @@ if (typeof document !== 'undefined') {
         ctx.strokeStyle = 'rgba(255,255,255,.9)';
         ctx.lineWidth = 2;
         ctx.stroke();
-        // Label: emoji + short text. The text sits near the rim, where the
-        // segment is widest, split over two lines so it never spills into
-        // the neighbouring segment (labels drawn close to the centre
-        // overlapped: a 13-character label is ~85px wide but a segment is
-        // only ~40px wide that close in).
-        var mid = start + seg / 2;
+        const mid = start + seg / 2;
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(mid + Math.PI / 2);
@@ -192,15 +186,14 @@ if (typeof document !== 'undefined') {
         ctx.font = '20px system-ui, sans-serif';
         ctx.fillText(idea.emoji, 0, -radius * 0.60);
         ctx.font = 'bold 13px system-ui, sans-serif';
-        var lines = splitLabel(idea.label);
-        var lineGap = 14;
-        var firstY = -radius * 0.82 - (lines.length - 1) * lineGap / 2;
-        lines.forEach(function (line, li) {
+        const lines = splitLabel(idea.label);
+        const lineGap = 14;
+        const firstY = -radius * 0.82 - (lines.length - 1) * lineGap / 2;
+        lines.forEach((line, li) => {
           ctx.fillText(line, 0, firstY + li * lineGap);
         });
         ctx.restore();
       });
-      // Hub cap
       ctx.beginPath();
       ctx.arc(cx, cy, 22, 0, Math.PI * 2);
       ctx.fillStyle = '#143f5f';
@@ -214,13 +207,13 @@ if (typeof document !== 'undefined') {
 
     function renderChips() {
       chipsEl.innerHTML = '';
-      CATEGORIES.forEach(function (cat) {
-        var btn = document.createElement('button');
+      CATEGORIES.forEach(cat => {
+        const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'chip' + (cat.id === category ? ' active' : '');
         btn.textContent = cat.emoji + ' ' + cat.label;
         btn.setAttribute('aria-pressed', cat.id === category ? 'true' : 'false');
-        btn.addEventListener('click', function () {
+        btn.addEventListener('click', () => {
           if (spinning) return;
           category = cat.id;
           rotation = 0;
@@ -234,16 +227,16 @@ if (typeof document !== 'undefined') {
 
     function renderCustomList() {
       customListEl.innerHTML = '';
-      customIdeas.forEach(function (idea, i) {
-        var li = document.createElement('li');
-        var span = document.createElement('span');
+      customIdeas.forEach((idea, i) => {
+        const li = document.createElement('li');
+        const span = document.createElement('span');
         span.textContent = idea.emoji + ' ' + idea.label;
-        var remove = document.createElement('button');
+        const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'remove-idea';
         remove.textContent = '×';
         remove.setAttribute('aria-label', 'Remove ' + idea.label);
-        remove.addEventListener('click', function () {
+        remove.addEventListener('click', () => {
           customIdeas.splice(i, 1);
           saveCustomIdeas(storage, customIdeas);
           renderAll();
@@ -255,7 +248,7 @@ if (typeof document !== 'undefined') {
     }
 
     function renderPlan() {
-      var plan = null;
+      let plan = null;
       try { plan = storage.getItem(PLAN_KEY); } catch (e) {}
       if (plan) {
         planEl.hidden = false;
@@ -281,18 +274,18 @@ if (typeof document !== 'undefined') {
 
     function showResult(idea) {
       resultEl.innerHTML = '';
-      var emoji = document.createElement('div');
+      const emoji = document.createElement('div');
       emoji.className = 'result-emoji';
       emoji.textContent = idea.emoji;
-      var title = document.createElement('h3');
+      const title = document.createElement('h3');
       title.textContent = idea.label;
-      var line = document.createElement('p');
+      const line = document.createElement('p');
       line.textContent = idea.line;
-      var pick = document.createElement('button');
+      const pick = document.createElement('button');
       pick.type = 'button';
       pick.className = 'btn small';
       pick.textContent = "That's the one! 💕";
-      pick.addEventListener('click', function () {
+      pick.addEventListener('click', () => {
         try { storage.setItem(PLAN_KEY, idea.emoji + ' ' + idea.label); } catch (e) {}
         renderPlan();
         statusEl.textContent = 'Locked in! See you there. 💕';
@@ -305,7 +298,7 @@ if (typeof document !== 'undefined') {
       againBtn.hidden = false;
     }
 
-    spinBtn.addEventListener('click', function () {
+    spinBtn.addEventListener('click', () => {
       if (spinning || currentIdeas.length < 2) {
         if (currentIdeas.length < 2) statusEl.textContent = 'Add at least two ideas to spin the wheel.';
         return;
@@ -315,44 +308,45 @@ if (typeof document !== 'undefined') {
       againBtn.hidden = true;
       resultEl.hidden = true;
       statusEl.textContent = 'Spinning…';
-      var index = pickIndex(currentIdeas.length);
-      var target = spinTargetRotation(rotation, index, currentIdeas.length, 5);
+      const index = pickIndex(currentIdeas.length);
+      const target = spinTargetRotation(rotation, index, currentIdeas.length, 5);
       wheelCanvas.style.transition = 'transform 4s cubic-bezier(.12,.8,.08,1)';
       wheelCanvas.style.transform = 'rotate(' + target + 'deg)';
       rotation = target;
-      setTimeout(function () {
+      setTimeout(() => {
         spinning = false;
         spinBtn.disabled = false;
-        var landed = segmentForRotation(rotation, currentIdeas.length);
-        var idea = currentIdeas[landed] || currentIdeas[index];
+        const landed = segmentForRotation(rotation, currentIdeas.length);
+        const idea = currentIdeas[landed] || currentIdeas[index];
         statusEl.textContent = 'The wheel has spoken! 🎉';
         showResult(idea);
       }, 4100);
     });
 
-    againBtn.addEventListener('click', function () {
+    againBtn.addEventListener('click', () => {
       spinBtn.click();
     });
 
-    addBtn.addEventListener('click', function () {
-      var label = addInput.value.trim();
+    addBtn.addEventListener('click', () => {
+      const label = addInput.value.trim();
       if (!label) { statusEl.textContent = 'Type an idea first!'; return; }
-      var ideas = allIdeas();
+      const ideas = allIdeas();
       if (ideas.length >= MAX_IDEAS) { statusEl.textContent = 'The wheel is full (12 ideas max) — remove one first.'; return; }
       if (isDuplicateIdea(ideas, label)) { statusEl.textContent = 'That idea is already on the wheel!'; return; }
-      var cat = addCategory.value || 'home';
-      var catLabel = (CATEGORIES.find(function (c) { return c.id === cat; }) || {}).label || 'Cosy at home';
-      customIdeas.push({ label: label, emoji: '💡', category: cat, line: 'Your idea — ' + catLabel.toLowerCase() + ', your rules!' });
+      const cat = addCategory.value || 'home';
+      const catLabel = (CATEGORIES.find(c => c.id === cat) || {}).label || 'Cosy at home';
+      customIdeas.push({ label, emoji: '💡', category: cat, line: 'Your idea — ' + catLabel.toLowerCase() + ', your rules!' });
       saveCustomIdeas(storage, customIdeas);
       addInput.value = '';
       renderAll();
       statusEl.textContent = '"' + label + '" is on the wheel now! 🎡';
     });
-    addInput.addEventListener('keydown', function (e) {
+
+    addInput.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); addBtn.click(); }
     });
 
-    planClearBtn.addEventListener('click', function () {
+    planClearBtn.addEventListener('click', () => {
       try { storage.removeItem(PLAN_KEY); } catch (e) {}
       renderPlan();
     });

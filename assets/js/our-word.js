@@ -302,6 +302,7 @@ export function evaluateGuess(guess, answer) {
   var a = answer.toLowerCase();
   var result = Array(WORD_LENGTH).fill('absent');
   var remaining = {};
+
   for (var i = 0; i < WORD_LENGTH; i++) {
     if (g[i] === a[i]) {
       result[i] = 'correct';
@@ -309,6 +310,7 @@ export function evaluateGuess(guess, answer) {
       remaining[a[i]] = (remaining[a[i]] || 0) + 1;
     }
   }
+
   for (var j = 0; j < WORD_LENGTH; j++) {
     if (result[j] === 'correct') continue;
     if (remaining[g[j]] > 0) {
@@ -316,6 +318,7 @@ export function evaluateGuess(guess, answer) {
       remaining[g[j]] -= 1;
     }
   }
+
   return result;
 }
 
@@ -326,9 +329,13 @@ export function buildShareGrid(guesses, answer, dateKey) {
   var won = guesses.length > 0 && guesses[guesses.length - 1].toLowerCase() === answer.toLowerCase();
   var score = won ? String(guesses.length) + '/' + MAX_GUESSES : 'X/' + MAX_GUESSES;
   var lines = ['Our Word — ' + formatDateKey(dateKey), score, ''];
+
   guesses.forEach(function (guess) {
-    lines.push(evaluateGuess(guess, answer).map(function (s) { return SHARE_TILE[s]; }).join(''));
+    lines.push(evaluateGuess(guess, answer).map(function (s) {
+      return SHARE_TILE[s];
+    }).join(''));
   });
+
   lines.push('', '💙🩷 Charlotte & Luke');
   return lines.join('\n');
 }
@@ -343,6 +350,7 @@ export function loadStreak(storage) {
   try {
     var raw = storage.getItem(STREAK_KEY);
     if (!raw) return emptyStreak();
+
     var parsed = JSON.parse(raw);
     return {
       current: Number(parsed.current) || 0,
@@ -357,13 +365,21 @@ export function loadStreak(storage) {
 export function saveStreak(storage, streak) {
   try {
     storage.setItem(STREAK_KEY, JSON.stringify(streak));
-  } catch (e) { /* Streak is a nice-to-have; keep playing if storage fails. */ }
+  } catch (e) {
+    /* Streak is a nice-to-have; keep playing if storage fails. */
+  }
 }
 
 // A win today: keep the streak going only when yesterday was also a win.
 export function recordWin(streak, dateKey) {
-  var next = { current: streak.current, best: streak.best, lastWonDate: streak.lastWonDate };
+  var next = {
+    current: streak.current,
+    best: streak.best,
+    lastWonDate: streak.lastWonDate
+  };
+
   if (next.lastWonDate === dateKey) return next; // already counted today
+
   next.current = isYesterday(next.lastWonDate, dateKey) ? next.current + 1 : 1;
   next.best = Math.max(next.best, next.current);
   next.lastWonDate = dateKey;
@@ -384,14 +400,18 @@ export function loadState(storage, dateKey) {
   try {
     var raw = storage.getItem(STATE_KEY);
     if (!raw) return emptyState(dateKey);
+
     var parsed = JSON.parse(raw);
     if (parsed.date !== dateKey) return emptyState(dateKey);
     if (!Array.isArray(parsed.guesses)) return emptyState(dateKey);
+
     var guesses = parsed.guesses.filter(function (g) {
       return typeof g === 'string' && g.length === WORD_LENGTH;
     }).slice(0, MAX_GUESSES);
+
     var status = parsed.status === 'won' || parsed.status === 'lost' ? parsed.status : 'playing';
     if (status === 'playing' && guesses.length >= MAX_GUESSES) status = 'lost';
+
     return { date: dateKey, guesses: guesses, status: status };
   } catch (e) {
     return emptyState(dateKey);
@@ -401,7 +421,9 @@ export function loadState(storage, dateKey) {
 export function saveState(storage, state) {
   try {
     storage.setItem(STATE_KEY, JSON.stringify(state));
-  } catch (e) { /* Progress is a nice-to-have; keep playing if storage fails. */ }
+  } catch (e) {
+    /* Progress is a nice-to-have; keep playing if storage fails. */
+  }
 }
 
 // --- Page wiring (browser only) ---
@@ -421,11 +443,15 @@ if (typeof document !== 'undefined') {
     var confettiEl = document.getElementById('wordConfetti');
 
     var user = 'Unknown';
-    try { user = localStorage.getItem('charlotte-user') || 'Unknown'; } catch (e) {}
+    try {
+      user = localStorage.getItem('charlotte-user') || 'Unknown';
+    } catch (e) {}
 
     var dateKey = todayKey();
     var answer = pickWordForDate(dateKey);
+
     if (wordDateEl) wordDateEl.textContent = formatDateKey(dateKey);
+
     var state = loadState(localStorage, dateKey);
     var streak = loadStreak(localStorage);
     var current = ''; // letters typed for the row in progress
@@ -443,7 +469,9 @@ if (typeof document !== 'undefined') {
     var live = false;
     var livePlayers = {};
     var online = [];
-    var wordSocket = null, wordPingTimer = null, wordReconnectTimer = null;
+    var wordSocket = null;
+    var wordPingTimer = null;
+    var wordReconnectTimer = null;
     var theirEl = document.getElementById('wordTheirProgress');
 
     function updateTokenCount() {
@@ -452,13 +480,36 @@ if (typeof document !== 'undefined') {
 
     function flushTokens() {
       if (pendingTokens <= 0) return;
+
       var amount = pendingTokens;
       pendingTokens = 0;
-      if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-      fetch('/api/question-room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'playful-award', user: user, amount: Math.min(amount, 50) }) })
-        .then(function (r) { return r.json(); })
-        .then(function (j) { if (j && j.state) { tokenBalance = j.state.tokens[user] || 0; updateTokenCount(); } })
-        .catch(function () { pendingTokens += amount; }); // re-queue on failure
+
+      if (flushTimer) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+
+      fetch('/api/question-room', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'playful-award',
+          user: user,
+          amount: Math.min(amount, 50)
+        })
+      })
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (j) {
+          if (j && j.state) {
+            tokenBalance = j.state.tokens[user] || 0;
+            updateTokenCount();
+          }
+        })
+        .catch(function () {
+          pendingTokens += amount;
+        }); // re-queue on failure
     }
 
     function scheduleFlush() {
@@ -475,10 +526,16 @@ if (typeof document !== 'undefined') {
 
     function loadTokens() {
       fetch('/api/question-room?view=playful-state', { cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(function (s) { tokenBalance = (s.tokens && s.tokens[user]) || 0; updateTokenCount(); })
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (s) {
+          tokenBalance = (s.tokens && s.tokens[user]) || 0;
+          updateTokenCount();
+        })
         .catch(function () {});
     }
+
     loadTokens();
     window.addEventListener('beforeunload', flushTokens);
 
@@ -491,16 +548,34 @@ if (typeof document !== 'undefined') {
     // room is sharing the game.
     function renderTheirProgress() {
       if (!theirEl) return;
-      if (!live) { theirEl.textContent = ''; return; }
+      if (!live) {
+        theirEl.textContent = '';
+        return;
+      }
+
       var other = user === 'Luke' ? 'Charlotte' : 'Luke';
       var theirs = livePlayers[other];
-      if (!theirs) { theirEl.textContent = ''; return; }
+
+      if (!theirs) {
+        theirEl.textContent = '';
+        return;
+      }
+
       var onlineNow = online.indexOf(other) >= 0;
       var suffix = onlineNow ? ' · online now' : '';
-      if (theirs.status === 'won') theirEl.textContent = other + ' got it in ' + theirs.guesses.length + ' 🎉' + suffix;
-      else if (theirs.status === 'lost') theirEl.textContent = other + ' didn’t get today’s word.' + suffix;
-      else if (theirs.guesses.length > 0) theirEl.textContent = other + ' has ' + theirs.guesses.length + (theirs.guesses.length === 1 ? ' guess' : ' guesses') + ' so far.' + suffix;
-      else theirEl.textContent = onlineNow ? other + ' is here — they haven’t guessed yet.' : other + ' hasn’t played today yet.';
+
+      if (theirs.status === 'won') {
+        theirEl.textContent = other + ' got it in ' + theirs.guesses.length + ' 🎉' + suffix;
+      } else if (theirs.status === 'lost') {
+        theirEl.textContent = other + ' didn’t get today’s word.' + suffix;
+      } else if (theirs.guesses.length > 0) {
+        theirEl.textContent = other + ' has ' + theirs.guesses.length +
+          (theirs.guesses.length === 1 ? ' guess' : ' guesses') + ' so far.' + suffix;
+      } else {
+        theirEl.textContent = onlineNow
+          ? other + ' is here — they haven’t guessed yet.'
+          : other + ' hasn’t played today yet.';
+      }
     }
 
     // Clear every tile and key, then paint today's saved guesses again.
@@ -512,10 +587,15 @@ if (typeof document !== 'undefined') {
           tile.classList.remove('correct', 'present', 'absent', 'filled');
         }
       }
+
       Object.keys(keys).forEach(function (letter) {
         keys[letter].classList.remove('correct', 'present', 'absent');
       });
-      state.guesses.forEach(function (guess, i) { paintRow(i, guess); });
+
+      state.guesses.forEach(function (guess, i) {
+        paintRow(i, guess);
+      });
+
       paintCurrentRow();
     }
 
@@ -523,29 +603,51 @@ if (typeof document !== 'undefined') {
     // and the other player's progress.
     function applyServerWord(data) {
       if (!data || !data.players) return;
+
       livePlayers = data.players;
+
       if (data.streaks && data.streaks[user]) {
         streak = {
           current: Number(data.streaks[user].current) || 0,
           best: Number(data.streaks[user].best) || 0,
-          lastWonDate: typeof data.streaks[user].lastWonDate === 'string' ? data.streaks[user].lastWonDate : null
+          lastWonDate: typeof data.streaks[user].lastWonDate === 'string'
+            ? data.streaks[user].lastWonDate
+            : null
         };
         renderStreak();
       }
+
       var mine = livePlayers[user] || { guesses: [], status: 'playing' };
-      if (JSON.stringify(mine.guesses) !== JSON.stringify(state.guesses) || mine.status !== state.status) {
-        state = { date: dateKey, guesses: mine.guesses.slice(), status: mine.status };
+
+      if (
+        JSON.stringify(mine.guesses) !== JSON.stringify(state.guesses) ||
+        mine.status !== state.status
+      ) {
+        state = {
+          date: dateKey,
+          guesses: mine.guesses.slice(),
+          status: mine.status
+        };
+
         current = '';
         repaintBoard();
         over = state.status !== 'playing';
+
         if (state.status === 'won') {
-          if (statusEl) statusEl.textContent = 'Already solved today in ' + state.guesses.length + ' — come back tomorrow for a new word.';
+          if (statusEl) {
+            statusEl.textContent = 'Already solved today in ' + state.guesses.length +
+              ' — come back tomorrow for a new word.';
+          }
           showShare();
         } else if (state.status === 'lost') {
-          if (statusEl) statusEl.textContent = 'Today’s word was ' + answer.toUpperCase() + '. Come back tomorrow for a new one.';
+          if (statusEl) {
+            statusEl.textContent = 'Today’s word was ' + answer.toUpperCase() +
+              '. Come back tomorrow for a new one.';
+          }
           showShare();
         }
       }
+
       renderTheirProgress();
     }
 
@@ -553,7 +655,9 @@ if (typeof document !== 'undefined') {
       try {
         var response = await fetch('/api/question-room?view=our-word', { cache: 'no-store' });
         var json = await response.json();
+
         if (!response.ok) throw new Error(json.error || 'Live game unavailable');
+
         live = true;
         online = Array.isArray(json.online) ? json.online : [];
         applyServerWord(json);
@@ -567,21 +671,44 @@ if (typeof document !== 'undefined') {
 
     function connectWord() {
       var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      wordSocket = new WebSocket(protocol + '//' + location.host + '/api/question-room?user=' + encodeURIComponent(user) + '&sessionDate=' + LIVE_SESSION);
+
+      wordSocket = new WebSocket(
+        protocol + '//' + location.host +
+        '/api/question-room?user=' + encodeURIComponent(user) +
+        '&sessionDate=' + LIVE_SESSION
+      );
+
       wordSocket.onmessage = function (event) {
         var message;
-        try { message = JSON.parse(event.data); } catch (e) { return; }
+
+        try {
+          message = JSON.parse(event.data);
+        } catch (e) {
+          return;
+        }
+
         if (message.type === 'our-word') {
           applyServerWord(message);
-        } else if (message.type === 'state' && message.sessionDate === LIVE_SESSION && Array.isArray(message.online)) {
+        } else if (
+          message.type === 'state' &&
+          message.sessionDate === LIVE_SESSION &&
+          Array.isArray(message.online)
+        ) {
           online = message.online;
           renderTheirProgress();
         }
       };
+
       wordSocket.onopen = function () {
         clearTimeout(wordReconnectTimer);
-        wordPingTimer = setInterval(function () { if (wordSocket.readyState === WebSocket.OPEN) wordSocket.send(JSON.stringify({ type: 'ping' })); }, 25000);
+
+        wordPingTimer = setInterval(function () {
+          if (wordSocket.readyState === WebSocket.OPEN) {
+            wordSocket.send(JSON.stringify({ type: 'ping' }));
+          }
+        }, 25000);
       };
+
       wordSocket.onclose = function () {
         clearInterval(wordPingTimer);
         wordReconnectTimer = setTimeout(connectWord, 2500);
@@ -593,12 +720,14 @@ if (typeof document !== 'undefined') {
       var rowEl = document.createElement('div');
       rowEl.className = 'word-row';
       tiles[r] = [];
+
       for (var c = 0; c < WORD_LENGTH; c++) {
         var tile = document.createElement('div');
         tile.className = 'word-tile';
         rowEl.appendChild(tile);
         tiles[r][c] = tile;
       }
+
       boardEl.appendChild(rowEl);
     }
 
@@ -606,56 +735,88 @@ if (typeof document !== 'undefined') {
     ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach(function (letters, i) {
       var kbRow = document.createElement('div');
       kbRow.className = 'word-kb-row';
+
       if (i === 2) {
         var enter = document.createElement('button');
-        enter.type = 'button'; enter.className = 'word-key wide'; enter.textContent = 'ENTER';
-        enter.addEventListener('click', function () { handleKey('ENTER'); });
+        enter.type = 'button';
+        enter.className = 'word-key wide';
+        enter.textContent = 'ENTER';
+        enter.addEventListener('click', function () {
+          handleKey('ENTER');
+        });
         kbRow.appendChild(enter);
       }
+
       letters.split('').forEach(function (letter) {
         var key = document.createElement('button');
-        key.type = 'button'; key.className = 'word-key'; key.textContent = letter;
+        key.type = 'button';
+        key.className = 'word-key';
+        key.textContent = letter;
         key.setAttribute('aria-label', 'Letter ' + letter);
-        key.addEventListener('click', function () { handleKey(letter); });
+        key.addEventListener('click', function () {
+          handleKey(letter);
+        });
         kbRow.appendChild(key);
         keys[letter] = key;
       });
+
       if (i === 2) {
         var back = document.createElement('button');
-        back.type = 'button'; back.className = 'word-key wide'; back.textContent = '⌫';
+        back.type = 'button';
+        back.className = 'word-key wide';
+        back.textContent = '⌫';
         back.setAttribute('aria-label', 'Delete');
-        back.addEventListener('click', function () { handleKey('BACKSPACE'); });
+        back.addEventListener('click', function () {
+          handleKey('BACKSPACE');
+        });
         kbRow.appendChild(back);
       }
+
       keyboardEl.appendChild(kbRow);
     });
 
     document.addEventListener('keydown', function (event) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+
       var key = event.key.toUpperCase();
-      if (key === 'ENTER' || key === 'BACKSPACE' || (key.length === 1 && key >= 'A' && key <= 'Z')) {
+      if (
+        key === 'ENTER' ||
+        key === 'BACKSPACE' ||
+        (key.length === 1 && key >= 'A' && key <= 'Z')
+      ) {
         handleKey(key);
       }
     });
 
     function paintRow(rowIndex, guess) {
       var scores = evaluateGuess(guess, answer);
+
       for (var c = 0; c < WORD_LENGTH; c++) {
         var tile = tiles[rowIndex][c];
         tile.textContent = guess[c].toUpperCase();
         tile.classList.add(scores[c]);
+
         var key = keys[guess[c].toUpperCase()];
         if (key) {
           // Green beats yellow beats grey on the keyboard.
-          if (scores[c] === 'correct') key.classList.add('correct');
-          else if (scores[c] === 'present' && !key.classList.contains('correct')) key.classList.add('present');
-          else if (scores[c] === 'absent' && !key.classList.contains('correct') && !key.classList.contains('present')) key.classList.add('absent');
+          if (scores[c] === 'correct') {
+            key.classList.add('correct');
+          } else if (scores[c] === 'present' && !key.classList.contains('correct')) {
+            key.classList.add('present');
+          } else if (
+            scores[c] === 'absent' &&
+            !key.classList.contains('correct') &&
+            !key.classList.contains('present')
+          ) {
+            key.classList.add('absent');
+          }
         }
       }
     }
 
     function paintCurrentRow() {
       var rowIndex = state.guesses.length;
+
       for (var c = 0; c < WORD_LENGTH; c++) {
         tiles[rowIndex][c].textContent = current[c] ? current[c].toUpperCase() : '';
         tiles[rowIndex][c].classList.toggle('filled', !!current[c]);
@@ -665,15 +826,19 @@ if (typeof document !== 'undefined') {
     function shakeRow(rowIndex) {
       var row = boardEl.children[rowIndex];
       if (!row) return;
+
       row.classList.remove('shake');
       void row.offsetWidth; // restart the shake animation
       row.classList.add('shake');
     }
 
     var CONFETTI_EMOJI = ['🎉', '✨', '💙', '🩷', '⭐', '💫'];
+
     function launchConfetti() {
       if (!confettiEl) return;
+
       confettiEl.innerHTML = '';
+
       for (var i = 0; i < 26; i++) {
         var piece = document.createElement('span');
         piece.textContent = CONFETTI_EMOJI[i % CONFETTI_EMOJI.length];
@@ -683,7 +848,10 @@ if (typeof document !== 'undefined') {
         piece.style.animationDelay = (Math.random() * 0.5).toFixed(2) + 's';
         confettiEl.appendChild(piece);
       }
-      setTimeout(function () { if (confettiEl) confettiEl.innerHTML = ''; }, 3600);
+
+      setTimeout(function () {
+        if (confettiEl) confettiEl.innerHTML = '';
+      }, 3600);
     }
 
     function showShare() {
@@ -692,89 +860,132 @@ if (typeof document !== 'undefined') {
 
     function endGame(won) {
       over = true;
+
       if (won) {
         state.status = 'won';
+
         // Live: the room already moved the streak when the winning
         // guess landed. Local: keep today's on-device streak.
         if (!live) {
           streak = recordWin(streak, dateKey);
           saveStreak(localStorage, streak);
         }
+
         renderStreak();
         addTokens(WIN_TOKENS);
         launchConfetti();
-        if (statusEl) statusEl.textContent = 'You got it in ' + state.guesses.length + ' — +' + WIN_TOKENS + ' tokens! 🎉 Same word for both of you today, so go compare.';
+
+        if (statusEl) {
+          statusEl.textContent = 'You got it in ' + state.guesses.length +
+            ' — +' + WIN_TOKENS +
+            ' tokens! 🎉 Same word for both of you today, so go compare.';
+        }
       } else {
         state.status = 'lost';
+
         if (!live) {
           streak = recordLoss(streak);
           saveStreak(localStorage, streak);
         }
+
         renderStreak();
-        if (statusEl) statusEl.textContent = 'Out of guesses — today\'s word was ' + answer.toUpperCase() + '. Come back tomorrow for a new one.';
+
+        if (statusEl) {
+          statusEl.textContent = 'Out of guesses — today\'s word was ' +
+            answer.toUpperCase() + '. Come back tomorrow for a new one.';
+        }
       }
+
       if (!live) saveState(localStorage, state);
       showShare();
     }
 
     var submitting = false;
+
     async function submitGuess() {
       if (over || submitting) return;
+
       if (current.length < WORD_LENGTH) {
         if (statusEl) statusEl.textContent = 'Not enough letters yet.';
         shakeRow(state.guesses.length);
         return;
       }
+
       var guess = current.toLowerCase();
+
       if (!isValidGuess(guess)) {
         if (statusEl) statusEl.textContent = 'Not in the word list — try another word.';
         shakeRow(state.guesses.length);
         return;
       }
+
       var rowIndex = state.guesses.length;
-      var statusAfter = guess === answer ? 'won' : (state.guesses.length + 1 >= MAX_GUESSES ? 'lost' : 'playing');
+      var statusAfter = guess === answer
+        ? 'won'
+        : (state.guesses.length + 1 >= MAX_GUESSES ? 'lost' : 'playing');
+
       if (live) {
         // The room saves the guess first, so a guess can never land on
         // this phone without landing for both of us.
         submitting = true;
+
         try {
           var response = await fetch('/api/question-room', {
-            method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ action: 'our-word-guess', user: user, guess: guess, status: statusAfter })
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              action: 'our-word-guess',
+              user: user,
+              guess: guess,
+              status: statusAfter
+            })
           });
+
           var json = await response.json();
           if (!response.ok) throw new Error(json.error || 'Could not save that guess.');
+
           state.guesses.push(guess);
           state.status = statusAfter;
           current = '';
           paintRow(rowIndex, guess);
           applyServerWord(json);
-          if (statusAfter === 'won') endGame(true);
-          else if (statusAfter === 'lost') endGame(false);
-          else if (statusEl) statusEl.textContent = 'Guess ' + (state.guesses.length + 1) + ' of ' + MAX_GUESSES + ' — keep going!';
+
+          if (statusAfter === 'won') {
+            endGame(true);
+          } else if (statusAfter === 'lost') {
+            endGame(false);
+          } else if (statusEl) {
+            statusEl.textContent = 'Guess ' + (state.guesses.length + 1) +
+              ' of ' + MAX_GUESSES + ' — keep going!';
+          }
         } catch (error) {
           if (statusEl) statusEl.textContent = error.message;
           shakeRow(rowIndex);
         } finally {
           submitting = false;
         }
+
         return;
       }
+
       state.guesses.push(guess);
       paintRow(rowIndex, guess);
       current = '';
       saveState(localStorage, state);
+
       if (guess === answer) {
         endGame(true);
       } else if (state.guesses.length >= MAX_GUESSES) {
         endGame(false);
       } else if (statusEl) {
-        statusEl.textContent = 'Guess ' + (state.guesses.length + 1) + ' of ' + MAX_GUESSES + ' — keep going!';
+        statusEl.textContent = 'Guess ' + (state.guesses.length + 1) +
+          ' of ' + MAX_GUESSES + ' — keep going!';
       }
     }
 
     function handleKey(key) {
       if (over) return;
+
       if (key === 'ENTER') {
         submitGuess();
       } else if (key === 'BACKSPACE') {
@@ -788,9 +999,13 @@ if (typeof document !== 'undefined') {
 
     function shareGrid() {
       var text = buildShareGrid(state.guesses, answer, dateKey);
+
       function done() {
-        if (statusEl) statusEl.textContent = 'Copied! Send it to the other one and compare. 💙🩷';
+        if (statusEl) {
+          statusEl.textContent = 'Copied! Send it to the other one and compare. 💙🩷';
+        }
       }
+
       function fallback() {
         var ta = document.createElement('textarea');
         ta.value = text;
@@ -798,11 +1013,19 @@ if (typeof document !== 'undefined') {
         ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
-        try { document.execCommand('copy'); done(); } catch (e) {
-          if (statusEl) statusEl.textContent = 'Copy didn\'t work — here is your grid:\n' + text;
+
+        try {
+          document.execCommand('copy');
+          done();
+        } catch (e) {
+          if (statusEl) {
+            statusEl.textContent = 'Copy didn\'t work — here is your grid:\n' + text;
+          }
         }
+
         document.body.removeChild(ta);
       }
+
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(done, fallback);
       } else {
@@ -810,22 +1033,35 @@ if (typeof document !== 'undefined') {
       }
     }
 
-    if (shareBtn) shareBtn.addEventListener('click', shareGrid);
+    if (shareBtn) {
+      shareBtn.addEventListener('click', shareGrid);
+    }
 
     // Restore today's saved guesses (a refresh mid-game picks up where it left off).
-    state.guesses.forEach(function (guess, i) { paintRow(i, guess); });
+    state.guesses.forEach(function (guess, i) {
+      paintRow(i, guess);
+    });
+
     renderStreak();
     loadLiveState();
+
     if (state.status === 'won') {
       over = true;
-      if (statusEl) statusEl.textContent = 'Already solved today in ' + state.guesses.length + ' — come back tomorrow for a new word.';
+      if (statusEl) {
+        statusEl.textContent = 'Already solved today in ' + state.guesses.length +
+          ' — come back tomorrow for a new word.';
+      }
       showShare();
     } else if (state.status === 'lost') {
       over = true;
-      if (statusEl) statusEl.textContent = 'Today\'s word was ' + answer.toUpperCase() + '. Come back tomorrow for a new one.';
+      if (statusEl) {
+        statusEl.textContent = 'Today\'s word was ' + answer.toUpperCase() +
+          '. Come back tomorrow for a new one.';
+      }
       showShare();
     } else if (state.guesses.length > 0 && statusEl) {
-      statusEl.textContent = 'Welcome back — guess ' + (state.guesses.length + 1) + ' of ' + MAX_GUESSES + '.';
+      statusEl.textContent = 'Welcome back — guess ' + (state.guesses.length + 1) +
+        ' of ' + MAX_GUESSES + '.';
     }
   })();
 }

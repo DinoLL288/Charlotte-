@@ -1,3 +1,22 @@
+// Shared background music — our Spotify playlist, kept in sync between
+// both browsers through the question-room live room.
+//
+// What this file is: the ♫ button bottom-right, the playlist panel, and the
+// playback sync (one of us presses play or pause, the other browser
+// follows). What it is not: the old presence pill ("X is online") is gone
+// — the rebuild has no live reaction/presence line and no status notices
+// (Luke, 2026-12-09) — so nothing here reports who is online, and the
+// socket only carries playlist and playback messages.
+//
+// Public contract (unchanged from the old presence.js music half):
+//   - #shared-music widget with #shared-music-toggle, #shared-music-panel,
+//     #shared-music-form (#shared-music-url), #shared-music-play,
+//     #shared-music-status and #shared-music-player.
+//   - WebSocket to /api/question-room?user=…&sessionDate=2000-01-01 with
+//     message types: state (spotifyPlaylist + music), spotify-playlist,
+//     spotify-play-request, spotify-playback, ping.
+//   - window.onSpotifyIframeApiReady hook for the Spotify embed API.
+//   - Default playlist when the room has none saved.
 (function () {
   const defaultPlaylist = 'https://open.spotify.com/playlist/0nd5Ut2ixgw4RfV0EfQHwx';
   const user = localStorage.getItem('charlotte-user');
@@ -5,11 +24,6 @@
 
   const style = document.createElement('style');
   style.textContent = `
-    #shared-presence { position:fixed; top:70px; right:19px; z-index:30; box-sizing:border-box; max-width:230px; min-height:26px; padding:5px 12px 5px 9px; overflow:hidden; white-space:nowrap; border:1px solid #dbe4ea; border-radius:999px; background:#fff; color:#52697b; box-shadow:0 1px 2px #1c385012; font:600 12px/1.2 var(--font-body,system-ui,sans-serif); cursor:pointer; transition:max-width .55s cubic-bezier(.22,1,.36,1), padding .55s cubic-bezier(.22,1,.36,1), color .3s ease; }
-    #shared-presence.is-compact { max-width:26px; padding-right:0; color:transparent; }
-    #shared-presence::before { content:""; display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:#a7b6bf; vertical-align:middle; }
-    #shared-presence.is-online::before { background:#3f9a68; box-shadow:0 0 0 3px #3f9a6824; }
-    @media(prefers-reduced-motion:reduce){ #shared-presence { transition:none; } }
     #shared-music { position:fixed; right:16px; bottom:16px; z-index:40; font-family:var(--font-body,Arial,sans-serif); }
     #shared-music-toggle { width:44px; height:44px; border:1px solid #dbe4ea; border-radius:50%; color:#52697b; background:#fff; box-shadow:0 1px 2px #1c385012, 0 10px 28px #1c385014; font-size:1.1rem; cursor:pointer; }
     #shared-music-panel { width:min(360px,calc(100vw - 32px)); margin-bottom:10px; padding:17px; border:1px solid #dce9f0; border-radius:18px; background:rgba(255,253,247,.99); box-shadow:0 18px 50px #143f5f33; }
@@ -26,22 +40,6 @@
     @media(max-width:520px) { #shared-music { right:12px; bottom:12px; } }
   `;
   document.head.appendChild(style);
-
-  const presence = document.createElement('div');
-  presence.id = 'shared-presence';
-  presence.textContent = 'Checking our live room…';
-  presence.setAttribute('role', 'status');
-  presence.tabIndex = 0;
-  let compactTimer = 0;
-  function showPresence() {
-    presence.classList.remove('is-compact');
-    clearTimeout(compactTimer);
-    compactTimer = setTimeout(() => presence.classList.add('is-compact'), 4000);
-  }
-  presence.addEventListener('click', showPresence);
-  presence.addEventListener('focus', showPresence);
-  document.body.appendChild(presence);
-  showPresence();
 
   const widget = document.createElement('div');
   widget.id = 'shared-music';
@@ -63,21 +61,6 @@
   const playerElement = widget.querySelector('#shared-music-player');
   const playButton = widget.querySelector('#shared-music-play');
   let socket = null, reconnectTimer = null, syncTimer = null, playlist = '', controller = null, controllerReady = false, requestedPlaylist = '', isPlaying = false, currentTrack = '', currentPosition = 0, lastPositionSent = 0, applyingRemote = false, remoteTimer = null, pendingPlayback = null;
-
-  function setPresence(online, connected = true) {
-    if (!connected) {
-      presence.classList.remove('is-online');
-      presence.textContent = 'Live status unavailable';
-      presence.title = 'The shared presence connection is unavailable';
-      return;
-    }
-    const other = user === 'Charlotte' ? 'Luke' : 'Charlotte';
-    const isOnline = online.includes(other);
-    presence.classList.toggle('is-online', isOnline);
-    presence.textContent = isOnline ? `${other} is online` : `${other} is away`;
-    presence.title = isOnline ? `${other} has the app open` : `${other} does not have the app open`;
-    showPresence();
-  }
 
   function normalizePlaylist(value) {
     try {
@@ -181,6 +164,18 @@
     remotePlayback(true, other);
   }
 
+  // The other browser asked us to join playback. If our player is not
+  // ready yet, the request waits as pending playback and is picked up
+  // when the embed finishes loading (see initializeSpotifyEmbed).
+  function remotePlayback(playing, other) {
+    if (!controller || !controllerReady) {
+      pendingPlayback = { paused: !playing, user: other, updatedAt: Date.now() };
+      status.textContent = `${other} started our playlist. The player is loading; tap play here if it doesn’t start.`;
+      return;
+    }
+    syncPlayback(playing, other, pendingPlayback || {});
+  }
+
   function connect() {
     clearTimeout(reconnectTimer);
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -188,7 +183,6 @@
     socket.onmessage = event => {
       let message; try { message = JSON.parse(event.data); } catch { return; }
       if (message.type === 'state') {
-        setPresence(message.online || []);
         showPlaylist(message.spotifyPlaylist || defaultPlaylist);
         if (message.music && !message.music.paused && Date.now() - Number(message.music.updatedAt || 0) < 30000) {
           pendingPlayback = message.music;
@@ -208,8 +202,8 @@
       syncTimer = setInterval(() => { if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' })); }, 25000);
       status.textContent = playlist ? 'Connected. Our playlist is ready.' : 'Loading our shared playlist…';
     };
-    socket.onclose = () => { clearInterval(syncTimer); setPresence([], false); status.textContent = 'Reconnecting to our shared room…'; reconnectTimer = setTimeout(connect, 2500); };
-    socket.onerror = () => setPresence([], false);
+    socket.onclose = () => { clearInterval(syncTimer); status.textContent = 'Reconnecting to our shared room…'; reconnectTimer = setTimeout(connect, 2500); };
+    socket.onerror = () => { status.textContent = 'Reconnecting to our shared room…'; };
   }
 
   widget.querySelector('#shared-music-toggle').addEventListener('click', event => {

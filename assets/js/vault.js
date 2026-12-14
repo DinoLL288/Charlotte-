@@ -4,9 +4,17 @@
   The passphrase and the derived key only ever live in this tab's memory.
   Everything is encrypted here with AES-GCM before it is sent to the site,
   so the server stores an opaque box and nothing readable.
+
+  Layout of this file, top to bottom:
+    constants and DOM handles, state,
+    crypto helpers, server, panels, rendering,
+    entry actions, setup / unlock / lock,
+    small UI helpers, wiring, startup.
 */
 (function () {
   'use strict';
+
+  /* ================= constants ================= */
 
   const AAD = new TextEncoder().encode('charlotte-shared-vault-v1');
   const ITERATIONS = 310000;
@@ -17,7 +25,10 @@
   const PASSWORD_SETS = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%^&*-_+=?'];
   const PASSWORD_ALPHABET = PASSWORD_SETS.join('');
 
+  /* ================= DOM handles ================= */
+
   const $ = id => document.getElementById(id);
+
   const els = {
     pageAnnouncement: $('pageAnnouncement'),
     setupPanel: $('setupPanel'),
@@ -64,6 +75,8 @@
     toast: $('toast')
   };
 
+  /* ================= state ================= */
+
   const state = {
     key: null,
     salt: null,
@@ -76,23 +89,36 @@
     toastTimer: 0
   };
 
-  /* ---------- small crypto helpers ---------- */
+  /* ================= crypto helpers ================= */
 
   function toBase64Url(buffer) {
     const bytes = new Uint8Array(buffer);
     let binary = '';
-    for (const byte of bytes) binary += String.fromCharCode(byte);
-    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    for (const byte of bytes)
+      binary += String.fromCharCode(byte);
+    return btoa(binary)
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
   }
 
   function fromBase64Url(value) {
-    const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (value.length % 4)) % 4);
+    const padded = value
+      .replace(/-/g, '+')
+      .replace(/_/g, '/')
+      + '='.repeat((4 - (value.length % 4)) % 4);
     const binary = atob(padded);
     return Uint8Array.from(binary, character => character.charCodeAt(0));
   }
 
   async function deriveKey(passphrase, salt, iterations) {
-    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+    const base = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(passphrase.normalize('NFC')),
+      'PBKDF2',
+      false,
+      ['deriveKey']
+    );
     return crypto.subtle.deriveKey(
       { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
       base,
@@ -105,7 +131,11 @@
   async function seal(key, data, salt, iterations) {
     const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
     const plaintext = new TextEncoder().encode(JSON.stringify(data));
-    const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: AAD }, key, plaintext);
+    const ciphertext = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: AAD },
+      key,
+      plaintext
+    );
     return {
       version: 1,
       kdf: 'PBKDF2-SHA256',
@@ -117,8 +147,17 @@
   }
 
   async function unseal(blob, passphrase) {
-    if (!blob || blob.version !== 1 || blob.kdf !== 'PBKDF2-SHA256' || !Number.isInteger(blob.iterations) || blob.iterations < 100000 || blob.iterations > 2000000
-      || typeof blob.salt !== 'string' || typeof blob.iv !== 'string' || typeof blob.ciphertext !== 'string') {
+    if (
+      !blob
+      || blob.version !== 1
+      || blob.kdf !== 'PBKDF2-SHA256'
+      || !Number.isInteger(blob.iterations)
+      || blob.iterations < 100000
+      || blob.iterations > 2000000
+      || typeof blob.salt !== 'string'
+      || typeof blob.iv !== 'string'
+      || typeof blob.ciphertext !== 'string'
+    ) {
       throw new Error('Our safe has an unexpected shape. Try again, or start it over if it stays stuck.');
     }
     const salt = fromBase64Url(blob.salt);
@@ -129,7 +168,8 @@
       fromBase64Url(blob.ciphertext)
     );
     const data = JSON.parse(new TextDecoder().decode(plaintext));
-    if (!data || data.version !== 1 || !Array.isArray(data.entries)) throw new Error('Our safe has an unexpected shape. Try again, or start it over if it stays stuck.');
+    if (!data || data.version !== 1 || !Array.isArray(data.entries))
+      throw new Error('Our safe has an unexpected shape. Try again, or start it over if it stays stuck.');
     data.entries = cleanEntries(data.entries);
     return { key, salt, data };
   }
@@ -149,7 +189,7 @@
       }));
   }
 
-  /* ---------- server ---------- */
+  /* ================= server ================= */
 
   async function api(method, body) {
     const response = await fetch('/api/vault', {
@@ -160,33 +200,43 @@
       body: body ? JSON.stringify(body) : undefined
     });
     let payload = null;
-    try { payload = await response.json(); } catch { /* keep the friendly fallback */ }
-    if (!response.ok) throw new Error((payload && payload.error) || 'Our little safe is unavailable right now.');
+    try {
+      payload = await response.json();
+    } catch {
+      /* keep the friendly fallback */
+    }
+    if (!response.ok)
+      throw new Error((payload && payload.error) || 'Our little safe is unavailable right now.');
     return payload || {};
   }
 
   async function ensureBlob() {
-    if (state.blob) return state.blob;
+    if (state.blob)
+      return state.blob;
     const payload = await api('GET');
     state.blob = payload.vault || null;
     return state.blob;
   }
 
   async function persist() {
-    if (!state.key || !state.salt) throw new Error('Our safe locked itself. Unlock it again to save changes.');
+    if (!state.key || !state.salt)
+      throw new Error('Our safe locked itself. Unlock it again to save changes.');
     state.data.updatedAt = new Date().toISOString();
     const blob = await seal(state.key, state.data, state.salt, ITERATIONS);
-    if (blob.ciphertext.length > MAX_CIPHERTEXT) throw new Error('Our little safe is full. Remove a login or shorten a note, then try again.');
+    if (blob.ciphertext.length > MAX_CIPHERTEXT)
+      throw new Error('Our little safe is full. Remove a login or shorten a note, then try again.');
     const saved = await api('POST', { action: 'save', vault: blob });
     state.blob = saved.vault || { ...blob, updatedAt: state.data.updatedAt };
     bumpIdle();
     return state.blob;
   }
 
-  /* ---------- panels ---------- */
+  /* ================= panels ================= */
 
   function showPanel(panel) {
-    [els.setupPanel, els.lockPanel, els.safePanel].forEach(item => { item.hidden = item !== panel; });
+    [els.setupPanel, els.lockPanel, els.safePanel].forEach(item => {
+      item.hidden = item !== panel;
+    });
   }
 
   function announce(message) {
@@ -203,7 +253,8 @@
   function showLock(message) {
     const saved = formatSaved(state.blob);
     els.lockIntro.textContent = message || 'Our safe is locked. Type our shared passphrase to see what’s inside.';
-    if (saved) els.lockIntro.textContent += ` Last saved ${saved}.`;
+    if (saved)
+      els.lockIntro.textContent += ` Last saved ${saved}.`;
     setStatus(els.unlockStatus, '');
     showPanel(els.lockPanel);
     announce('Our safe is locked.');
@@ -219,26 +270,32 @@
   }
 
   function formatSaved(blob) {
-    if (!blob || !blob.updatedAt) return '';
+    if (!blob || !blob.updatedAt)
+      return '';
     const when = new Date(blob.updatedAt);
-    if (Number.isNaN(when.getTime())) return '';
+    if (Number.isNaN(when.getTime()))
+      return '';
     const who = ['Luke', 'Charlotte'].includes(blob.updatedBy) ? blob.updatedBy : '';
     const stamp = formatDateTime12h(when, { dateStyle: 'medium', timeStyle: 'short' });
     return who ? `${who} · ${stamp}` : stamp;
   }
 
-  /* ---------- rendering ---------- */
+  /* ================= rendering ================= */
 
   function render() {
     const entries = state.data ? state.data.entries : [];
     const query = state.query.trim().toLowerCase();
     const visible = entries
-      .filter(entry => !query || [entry.title, entry.username, entry.notes].some(value => String(value || '').toLowerCase().includes(query)))
+      .filter(entry => !query || [entry.title, entry.username, entry.notes].some(value =>
+        String(value || '').toLowerCase().includes(query)
+      ))
       .sort((a, b) => a.title.localeCompare(b.title));
 
     els.entryList.replaceChildren(...visible.map(entryCard));
     els.entryCount.hidden = entries.length === 0;
-    els.entryCount.textContent = entries.length === 1 ? '1 login' : `${entries.length} logins`;
+    els.entryCount.textContent = entries.length === 1
+      ? '1 login'
+      : `${entries.length} logins`;
 
     els.emptyState.hidden = visible.length > 0;
     els.emptyState.textContent = entries.length
@@ -331,17 +388,24 @@
     return button;
   }
 
-  /* ---------- entry actions ---------- */
+  /* ================= entry actions ================= */
 
   function entryById(id) {
-    return state.data ? state.data.entries.find(entry => entry.id === id) : null;
+    return state.data
+      ? state.data.entries.find(entry => entry.id === id)
+      : null;
   }
 
   async function copyValue(value, label) {
-    if (!value) { flash(`No ${label.toLowerCase()} saved for this one`); return; }
+    if (!value) {
+      flash(`No ${label.toLowerCase()} saved for this one`);
+      return;
+    }
     try {
-      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(value);
-      else fallbackCopy(value);
+      if (navigator.clipboard && window.isSecureContext)
+        await navigator.clipboard.writeText(value);
+      else
+        fallbackCopy(value);
       flash(`${label} copied`);
     } catch {
       try {
@@ -364,16 +428,20 @@
     area.select();
     const copied = document.execCommand('copy');
     area.remove();
-    if (!copied) throw new Error('Copy was blocked.');
+    if (!copied)
+      throw new Error('Copy was blocked.');
   }
 
   function toggleRevealed(id) {
-    if (state.revealed.has(id)) state.revealed.delete(id);
-    else state.revealed.add(id);
+    if (state.revealed.has(id))
+      state.revealed.delete(id);
+    else
+      state.revealed.add(id);
     render();
     const card = els.entryList.querySelector(`.entry[data-id="${CSS.escape(id)}"]`);
     const button = card && card.querySelector('button[data-action="reveal"]');
-    if (button) button.focus();
+    if (button)
+      button.focus();
   }
 
   function openEntryDialog(entry) {
@@ -394,7 +462,8 @@
 
   function closeEntryDialog() {
     state.editingId = null;
-    if (els.entryDialog.open) els.entryDialog.close();
+    if (els.entryDialog.open)
+      els.entryDialog.close();
   }
 
   async function deleteEntry(entry) {
@@ -404,7 +473,8 @@
       confirmText: 'Remove it',
       cancelText: 'Keep it'
     });
-    if (!sure) return;
+    if (!sure)
+      return;
     state.revealed.delete(entry.id);
     state.data.entries = state.data.entries.filter(item => item.id !== entry.id);
     try {
@@ -423,7 +493,8 @@
       return buffer[0] % max;
     };
     const characters = PASSWORD_SETS.map(set => set[randomIndex(set.length)]);
-    while (characters.length < length) characters.push(PASSWORD_ALPHABET[randomIndex(PASSWORD_ALPHABET.length)]);
+    while (characters.length < length)
+      characters.push(PASSWORD_ALPHABET[randomIndex(PASSWORD_ALPHABET.length)]);
     for (let index = characters.length - 1; index > 0; index--) {
       const swap = randomIndex(index + 1);
       [characters[index], characters[swap]] = [characters[swap], characters[index]];
@@ -431,14 +502,22 @@
     return characters.join('').slice(0, length);
   }
 
-  /* ---------- setup, unlock, lock ---------- */
+  /* ================= setup, unlock, lock ================= */
 
   async function createSafe(event) {
     event.preventDefault();
     const passphrase = els.setupPassphrase.value;
     const confirm = els.setupConfirm.value;
-    if (passphrase.length < 10) { setStatus(els.setupStatus, 'Make it at least 10 characters so it’s worth keeping.'); els.setupPassphrase.focus(); return; }
-    if (passphrase !== confirm) { setStatus(els.setupStatus, 'Those two don’t match yet — try the second one again.'); els.setupConfirm.focus(); return; }
+    if (passphrase.length < 10) {
+      setStatus(els.setupStatus, 'Make it at least 10 characters so it’s worth keeping.');
+      els.setupPassphrase.focus();
+      return;
+    }
+    if (passphrase !== confirm) {
+      setStatus(els.setupStatus, 'Those two don’t match yet — try the second one again.');
+      els.setupConfirm.focus();
+      return;
+    }
 
     setBusy(els.setupButton, true, 'Making our safe…');
     setStatus(els.setupStatus, 'Scrambling everything in this browser…');
@@ -467,7 +546,8 @@
   async function unlockSafe(event) {
     event.preventDefault();
     const passphrase = els.unlockPassphrase.value;
-    if (!passphrase) return;
+    if (!passphrase)
+      return;
 
     setBusy(els.unlockButton, true, 'Unlocking…');
     setStatus(els.unlockStatus, 'Unscrambling in this browser only…');
@@ -514,7 +594,8 @@
     els.entryList.replaceChildren();
     els.emptyState.hidden = true;
     els.entryCount.hidden = true;
-    if (els.entryDialog.open) els.entryDialog.close();
+    if (els.entryDialog.open)
+      els.entryDialog.close();
     setStatus(els.safeStatus, '');
     setStatus(els.entryStatus, '');
   }
@@ -526,10 +607,12 @@
   }
 
   function bumpIdle() {
-    if (!state.key) return;
+    if (!state.key)
+      return;
     window.clearTimeout(state.idleTimer);
     state.idleTimer = window.setTimeout(() => {
-      if (!state.key) return;
+      if (!state.key)
+        return;
       forgetEverything();
       showLock('It locked itself while we were away. Type our passphrase to carry on.');
       flash('Our safe locked itself');
@@ -540,9 +623,20 @@
     event.preventDefault();
     const passphrase = els.newPassphrase.value;
     const confirm = els.newConfirm.value;
-    if (!state.key) { setStatus(els.changeStatus, 'Unlock our safe again before changing the passphrase.'); return; }
-    if (passphrase.length < 10) { setStatus(els.changeStatus, 'Make the new one at least 10 characters.'); els.newPassphrase.focus(); return; }
-    if (passphrase !== confirm) { setStatus(els.changeStatus, 'Those two don’t match yet — try the second one again.'); els.newConfirm.focus(); return; }
+    if (!state.key) {
+      setStatus(els.changeStatus, 'Unlock our safe again before changing the passphrase.');
+      return;
+    }
+    if (passphrase.length < 10) {
+      setStatus(els.changeStatus, 'Make the new one at least 10 characters.');
+      els.newPassphrase.focus();
+      return;
+    }
+    if (passphrase !== confirm) {
+      setStatus(els.changeStatus, 'Those two don’t match yet — try the second one again.');
+      els.newConfirm.focus();
+      return;
+    }
 
     setBusy(els.changeButton, true, 'Re-locking…');
     setStatus(els.changeStatus, 'Sealing everything with the new passphrase…');
@@ -573,7 +667,8 @@
       confirmText: 'Erase everything',
       cancelText: 'Keep it'
     });
-    if (!sure) return;
+    if (!sure)
+      return;
 
     const label = button ? button.textContent : '';
     setBusy(button, true, 'Erasing…');
@@ -591,15 +686,17 @@
     }
   }
 
-  /* ---------- small UI helpers ---------- */
+  /* ================= small UI helpers ================= */
 
   function setStatus(element, message) {
-    if (!element) return;
+    if (!element)
+      return;
     element.textContent = message || '';
   }
 
   function setBusy(button, busy, label) {
-    if (!button) return;
+    if (!button)
+      return;
     if (busy) {
       button.dataset.idleLabel = button.textContent;
       button.textContent = label || 'One moment…';
@@ -611,7 +708,8 @@
   }
 
   function flash(message) {
-    if (!els.toast) return;
+    if (!els.toast)
+      return;
     els.toast.textContent = message;
     els.toast.classList.add('show');
     window.clearTimeout(state.toastTimer);
@@ -620,17 +718,25 @@
 
   function updateStrength() {
     const value = els.setupPassphrase.value;
-    if (!value) { els.setupStrength.textContent = ''; return; }
+    if (!value) {
+      els.setupStrength.textContent = '';
+      return;
+    }
     let score = 0;
-    if (value.length >= 10) score++;
-    if (value.length >= 16) score++;
-    if (value.length >= 24) score++;
-    if (/[^a-zA-Z]/.test(value)) score++;
+    if (value.length >= 10)
+      score++;
+    if (value.length >= 16)
+      score++;
+    if (value.length >= 24)
+      score++;
+    if (/[^a-zA-Z]/.test(value))
+      score++;
     const words = ['a little short', 'getting cosy', 'nice and sturdy', 'lovely and long'];
-    els.setupStrength.textContent = `Strength: ${words[Math.max(0, Math.min(words.length - 1, score - 1))]}`;
+    els.setupStrength.textContent =
+      `Strength: ${words[Math.max(0, Math.min(words.length - 1, score - 1))]}`;
   }
 
-  /* ---------- wiring ---------- */
+  /* ================= wiring ================= */
 
   els.setupForm.addEventListener('submit', createSafe);
   els.unlockForm.addEventListener('submit', unlockSafe);
@@ -650,22 +756,35 @@
 
   els.entryList.addEventListener('click', event => {
     const button = event.target.closest('button[data-action]');
-    if (!button) return;
+    if (!button)
+      return;
     const card = button.closest('.entry');
     const entry = card ? entryById(card.dataset.id) : null;
-    if (!entry) return;
+    if (!entry)
+      return;
     const action = button.dataset.action;
-    if (action === 'copy') copyValue(entry[button.dataset.field], button.dataset.field === 'password' ? 'Password' : 'Username');
-    else if (action === 'reveal') toggleRevealed(entry.id);
-    else if (action === 'edit') openEntryDialog(entry);
-    else if (action === 'delete') deleteEntry(entry);
+    if (action === 'copy')
+      copyValue(entry[button.dataset.field], button.dataset.field === 'password' ? 'Password' : 'Username');
+    else if (action === 'reveal')
+      toggleRevealed(entry.id);
+    else if (action === 'edit')
+      openEntryDialog(entry);
+    else if (action === 'delete')
+      deleteEntry(entry);
   });
 
   els.entryForm.addEventListener('submit', async event => {
     event.preventDefault();
     const title = els.entryTitle.value.trim();
-    if (!title) { setStatus(els.entryStatus, 'Give it a name so we know what it’s for.'); els.entryTitle.focus(); return; }
-    if (!state.key || !state.data) { setStatus(els.entryStatus, 'Our safe locked itself. Unlock it again to save this login.'); return; }
+    if (!title) {
+      setStatus(els.entryStatus, 'Give it a name so we know what it’s for.');
+      els.entryTitle.focus();
+      return;
+    }
+    if (!state.key || !state.data) {
+      setStatus(els.entryStatus, 'Our safe locked itself. Unlock it again to save this login.');
+      return;
+    }
 
     const wasEditing = Boolean(state.editingId);
     const now = new Date().toISOString();
@@ -692,7 +811,8 @@
       setStatus(els.entryStatus, error.message || 'That login couldn’t be saved just now.');
     } finally {
       setBusy(els.saveEntry, false, 'Save it');
-      if (state.editingId) els.saveEntry.textContent = 'Save changes';
+      if (state.editingId)
+        els.saveEntry.textContent = 'Save changes';
     }
   });
 
@@ -712,10 +832,15 @@
   });
 
   els.entryDialog.addEventListener('click', event => {
-    if (event.target === els.entryDialog) closeEntryDialog();
+    if (event.target === els.entryDialog)
+      closeEntryDialog();
   });
 
-  ['pointerdown', 'keydown'].forEach(name => document.addEventListener(name, () => bumpIdle(), { passive: true }));
+  ['pointerdown', 'keydown'].forEach(name =>
+    document.addEventListener(name, () => bumpIdle(), { passive: true })
+  );
+
+  /* ================= startup ================= */
 
   async function start() {
     updateStrength();

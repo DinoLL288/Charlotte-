@@ -109,13 +109,11 @@
 
   /* ---------- Floating buttons step aside while you scroll ---------- */
 
-  html body #couple-reactions,
   html body #shared-music,
   html body #special-date-reminder {
     transition: transform 0.5s var(--ease-out), opacity 0.35s ease;
   }
 
-  html.dock-away body #couple-reactions,
   html.dock-away body #shared-music:not(:has(#shared-music-panel:not([hidden]))) {
     transform: translateY(calc(100% + 28px));
     opacity: 0;

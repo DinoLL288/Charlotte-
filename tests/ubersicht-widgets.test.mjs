@@ -112,10 +112,10 @@ test('widgets page has a hide toggle for the install command', () => {
   const page = read('widgets.html');
   assert.match(page, /id="install-command"/, 'install section has an id to hide');
   assert.match(page, /id="installToggle"/, 'toggle button exists');
-  assert.match(page, /position:fixed;left:16px;bottom:16px/, 'toggle stays fixed bottom-left');
-  assert.match(page, /#install-command\.is-hidden\{display:none\}/, 'hidden state hides the section');
+  assert.match(page, /position: fixed;\s+left: 16px;\s+bottom: 16px/, 'toggle stays fixed bottom-left');
+  assert.match(page, /#install-command\.is-hidden \{\s+display: none;/, 'hidden state hides the section');
   assert.match(page, /charlotte-hide-install-command/, 'choice is remembered across visits');
-  assert.match(page, /var\(--couple-panel,var\(--surface\)\)/, 'toggle follows the site theme');
+  assert.match(page, /var\(--couple-panel, var\(--surface\)\)/, 'toggle follows the site theme');
   assert.match(page, /html\[data-quiet-days="on"\] \.install-toggle/, 'toggle follows quiet mode');
   assert.doesNotMatch(page, /dark-mode|darkMode/, 'no dark-mode rule left on the widgets page');
 });

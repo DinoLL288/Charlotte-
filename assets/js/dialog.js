@@ -1,26 +1,73 @@
+// Site dialogs — every popup on the site goes through here.
+//
+// Native <dialog>, styled by the shared stylesheet, instead of the
+// browser's alert()/confirm()/prompt(). One dialog at a time: opening
+// a second one closes the first. All four calls return a promise:
+//
+//   siteDialog.alert(message, options)    -> true when closed
+//   siteDialog.confirm(message, options)  -> true (confirm) or false
+//   siteDialog.prompt(message, options)   -> the typed text, or null
+//   siteDialog.choice(message, options)   -> the chosen value, or null
+//
+// Options: eyebrow, title, message, confirmText, cancelText,
+// placeholder, defaultValue, maxLength, inputLabel, danger (confirm),
+// choices [{ label, value }] (choice). Escape / backdrop cancel counts
+// as cancelling, never as confirming.
 (function () {
-  let activeDialog = null;
+  var activeDialog = null;
 
-  function openDialog(options) {
-    if (activeDialog) activeDialog.closeWith(null);
-    const dialog = document.createElement('dialog');
+  // Build the shared dialog shell: eyebrow, title, message, actions.
+  function buildDialog(options) {
+    var dialog = document.createElement('dialog');
     dialog.className = 'site-dialog';
-    const form = document.createElement('form');
+    var form = document.createElement('form');
     form.className = 'site-dialog-form';
     form.method = 'dialog';
 
-    const eyebrow = document.createElement('p');
+    var eyebrow = document.createElement('p');
     eyebrow.className = 'site-dialog-eyebrow';
     eyebrow.textContent = options.eyebrow || 'A little note';
-    const title = document.createElement('h2');
+    var title = document.createElement('h2');
     title.className = 'site-dialog-title';
     title.textContent = options.title || 'Just checking';
-    const message = document.createElement('p');
+    var message = document.createElement('p');
     message.className = 'site-dialog-message';
     message.textContent = options.message || '';
     form.append(eyebrow, title, message);
 
-    let input = null;
+    var actions = document.createElement('div');
+    actions.className = 'site-dialog-actions';
+    return { dialog: dialog, form: form, actions: actions };
+  }
+
+  // Show a built dialog and resolve with whatever finishes it. Only
+  // one dialog is ever open: showing a new one closes the last.
+  function show(parts, settle, focusElement) {
+    if (activeDialog) activeDialog.closeWith(null);
+    var api = null;
+    var settled = false;
+    function finish(value) {
+      if (settled) return;
+      settled = true;
+      if (parts.dialog.open) parts.dialog.close();
+      parts.dialog.remove();
+      if (activeDialog === api) activeDialog = null;
+      settle(value);
+    }
+    api = { closeWith: finish };
+    activeDialog = api;
+    parts.form.appendChild(parts.actions);
+    parts.dialog.appendChild(parts.form);
+    document.body.appendChild(parts.dialog);
+    parts.dialog.showModal();
+    if (focusElement) focusElement.focus();
+    return api;
+  }
+
+  // Confirm/cancel dialog, optionally with a text input.
+  function openDialog(options) {
+    var parts = buildDialog(options);
+    var input = null;
     if (options.input) {
       input = document.createElement('input');
       input.className = 'site-dialog-input';
@@ -29,128 +76,89 @@
       input.value = options.defaultValue || '';
       input.maxLength = options.maxLength || 120;
       input.setAttribute('aria-label', options.inputLabel || 'Our answer');
-      form.appendChild(input);
+      parts.form.appendChild(input);
     }
 
-    const actions = document.createElement('div');
-    actions.className = 'site-dialog-actions';
-    const cancel = document.createElement('button');
+    var cancel = document.createElement('button');
     cancel.type = 'button';
     cancel.className = 'site-dialog-button';
     cancel.textContent = options.cancelText || 'Cancel';
-    const primary = document.createElement('button');
+    var primary = document.createElement('button');
     primary.type = 'submit';
     primary.className = 'site-dialog-button ' + (options.danger ? 'is-danger' : 'is-primary');
     primary.textContent = options.confirmText || 'Okay';
 
-    return new Promise(resolve => {
-      let settled = false;
-      function finish(value) {
-        if (settled) return;
-        settled = true;
-        if (dialog.open) dialog.close();
-        dialog.remove();
-        if (activeDialog === api) activeDialog = null;
-        resolve(value);
-      }
-      const api = { closeWith: finish };
-      activeDialog = api;
-      cancel.addEventListener('click', () => finish(options.input ? null : false));
-      form.addEventListener('submit', event => {
+    return new Promise(function (resolve) {
+      cancel.addEventListener('click', function () { api.closeWith(options.input ? null : false); });
+      parts.form.addEventListener('submit', function (event) {
         event.preventDefault();
-        finish(options.input ? input.value : true);
+        api.closeWith(options.input ? input.value : true);
       });
-      dialog.addEventListener('cancel', event => {
+      parts.dialog.addEventListener('cancel', function (event) {
         event.preventDefault();
-        finish(options.input ? null : false);
+        api.closeWith(options.input ? null : false);
       });
-      if (!options.alert) actions.appendChild(cancel);
-      actions.appendChild(primary);
-      form.appendChild(actions);
-      dialog.appendChild(form);
-      document.body.appendChild(dialog);
-      dialog.showModal();
-      if (input) input.focus();
-      else primary.focus();
+      if (!options.alert) parts.actions.appendChild(cancel);
+      parts.actions.appendChild(primary);
+      var api = show(parts, resolve, input || primary);
+    });
+  }
+
+  // One button per choice instead of a single confirm. Resolves with
+  // the chosen value, or null when cancelled. Choices wrap instead of
+  // overflowing the dialog on a phone.
+  function openChoiceDialog(options) {
+    var parts = buildDialog(options);
+    parts.actions.style.flexWrap = 'wrap';
+    var choices = Array.isArray(options.choices) ? options.choices : [];
+    return new Promise(function (resolve) {
+      choices.forEach(function (choice, index) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'site-dialog-button' + (index === 0 ? ' is-primary' : '');
+        button.textContent = choice.label || choice.value;
+        button.addEventListener('click', function () { api.closeWith(choice.value !== undefined ? choice.value : null); });
+        parts.actions.appendChild(button);
+      });
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'site-dialog-button';
+      cancel.textContent = options.cancelText || 'Cancel';
+      cancel.addEventListener('click', function () { api.closeWith(null); });
+      parts.actions.appendChild(cancel);
+      parts.dialog.addEventListener('cancel', function (event) {
+        event.preventDefault();
+        api.closeWith(null);
+      });
+      var first = parts.actions.querySelector('.site-dialog-button');
+      var api = show(parts, resolve, first);
     });
   }
 
   window.siteDialog = {
-    alert(message, options) {
-      return openDialog({ ...options, message, title: options && options.title || 'A little note', confirmText: options && options.confirmText || 'Got it', cancelText: options && options.cancelText || 'Close', alert: true });
+    alert: function (message, options) {
+      return openDialog(Object.assign({}, options, {
+        message: message, title: (options && options.title) || 'A little note',
+        confirmText: (options && options.confirmText) || 'Got it',
+        cancelText: (options && options.cancelText) || 'Close', alert: true
+      }));
     },
-    confirm(message, options) {
-      return openDialog({ ...options, message, title: options && options.title || 'Just checking', confirmText: options && options.confirmText || 'Continue', cancelText: options && options.cancelText || 'Cancel', danger: true });
+    confirm: function (message, options) {
+      return openDialog(Object.assign({}, options, {
+        message: message, title: (options && options.title) || 'Just checking',
+        confirmText: (options && options.confirmText) || 'Continue',
+        cancelText: (options && options.cancelText) || 'Cancel', danger: true
+      }));
     },
-    prompt(message, options) {
-      return openDialog({ ...options, message, input: true, title: options && options.title || 'Where should it go?', confirmText: options && options.confirmText || 'Continue', cancelText: options && options.cancelText || 'Cancel' });
+    prompt: function (message, options) {
+      return openDialog(Object.assign({}, options, {
+        message: message, input: true, title: (options && options.title) || 'Where should it go?',
+        confirmText: (options && options.confirmText) || 'Continue',
+        cancelText: (options && options.cancelText) || 'Cancel'
+      }));
     },
-    choice(message, options) {
-      return openChoiceDialog({ ...options, message });
+    choice: function (message, options) {
+      return openChoiceDialog(Object.assign({}, options, { message: message }));
     }
   };
-
-  // Like openDialog, but with one button per choice instead of a single
-  // confirm. Resolves with the chosen value, or null when cancelled.
-  function openChoiceDialog(options) {
-    if (activeDialog) activeDialog.closeWith(null);
-    const dialog = document.createElement('dialog');
-    dialog.className = 'site-dialog';
-    const form = document.createElement('form');
-    form.className = 'site-dialog-form';
-    form.method = 'dialog';
-    const eyebrow = document.createElement('p');
-    eyebrow.className = 'site-dialog-eyebrow';
-    eyebrow.textContent = options.eyebrow || 'A little note';
-    const title = document.createElement('h2');
-    title.className = 'site-dialog-title';
-    title.textContent = options.title || 'Pick one';
-    const message = document.createElement('p');
-    message.className = 'site-dialog-message';
-    message.textContent = options.message || '';
-    form.append(eyebrow, title, message);
-    const actions = document.createElement('div');
-    actions.className = 'site-dialog-actions';
-    // Choices can be wider than a confirm/cancel pair, so let them wrap
-    // instead of overflowing the dialog on a phone.
-    actions.style.flexWrap = 'wrap';
-    const choices = Array.isArray(options.choices) ? options.choices : [];
-    return new Promise(resolve => {
-      let settled = false;
-      function finish(value) {
-        if (settled) return;
-        settled = true;
-        if (dialog.open) dialog.close();
-        dialog.remove();
-        if (activeDialog === api) activeDialog = null;
-        resolve(value);
-      }
-      const api = { closeWith: finish };
-      activeDialog = api;
-      choices.forEach((choice, index) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'site-dialog-button' + (index === 0 ? ' is-primary' : '');
-        button.textContent = choice.label || choice.value;
-        button.addEventListener('click', () => finish(choice.value ?? null));
-        actions.appendChild(button);
-      });
-      const cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.className = 'site-dialog-button';
-      cancel.textContent = options.cancelText || 'Cancel';
-      cancel.addEventListener('click', () => finish(null));
-      actions.appendChild(cancel);
-      dialog.addEventListener('cancel', event => {
-        event.preventDefault();
-        finish(null);
-      });
-      form.appendChild(actions);
-      dialog.appendChild(form);
-      document.body.appendChild(dialog);
-      dialog.showModal();
-      const first = actions.querySelector('.site-dialog-button');
-      if (first) first.focus();
-    });
-  }
 })();

@@ -47,6 +47,7 @@ export function formatMeta(item) {
 /* The inner HTML for one item. `index` is its 1-based position in the list. */
 export function itemHtml(item, currentUser, index) {
   const deletable = canDelete(item, currentUser);
+
   return `<span class="item-num" aria-hidden="true">${index}</span>
     <div class="item-body">
       <p class="item-text">${escapeHtml(item.text)}</p>
@@ -65,12 +66,17 @@ export function itemClasses(highlight) {
 export function findNewId(prev, next) {
   const prevIds = new Set((prev || []).map((item) => item.id));
   const added = (next || []).find((item) => !prevIds.has(item.id));
+
   return added ? added.id : null;
 }
 
 function initRulesPage() {
   const currentUser = localStorage.getItem('charlotte-user') || 'Unknown';
-  const state = { rules: [], boundaries: [] };
+  const state = {
+    rules: [],
+    boundaries: [],
+  };
+
   let currentSha = null;
   let loadState = 'loading';
   let highlightId = null;
@@ -82,6 +88,7 @@ function initRulesPage() {
     const boundariesCount = document.getElementById('boundariesCount');
     const rulesChip = document.getElementById('rulesChip');
     const boundariesChip = document.getElementById('boundariesChip');
+
     if (loadState === 'loading') {
       if (rulesCount) rulesCount.textContent = '…';
       if (boundariesCount) boundariesCount.textContent = '…';
@@ -89,15 +96,33 @@ function initRulesPage() {
       if (boundariesChip) boundariesChip.textContent = '🛑 Loading…';
       return;
     }
-    if (rulesCount) rulesCount.textContent = countText(state.rules.length, 'rule', 'rules');
-    if (boundariesCount) boundariesCount.textContent = countText(state.boundaries.length, 'boundary', 'boundaries');
-    if (rulesChip) rulesChip.textContent = `🤍 ${countText(state.rules.length, 'rule', 'rules')}`;
-    if (boundariesChip) boundariesChip.textContent = `🛑 ${countText(state.boundaries.length, 'boundary', 'boundaries')}`;
+
+    if (rulesCount) {
+      rulesCount.textContent = countText(state.rules.length, 'rule', 'rules');
+    }
+
+    if (boundariesCount) {
+      boundariesCount.textContent = countText(
+        state.boundaries.length,
+        'boundary',
+        'boundaries'
+      );
+    }
+
+    if (rulesChip) {
+      rulesChip.textContent = `🤍 ${countText(state.rules.length, 'rule', 'rules')}`;
+    }
+
+    if (boundariesChip) {
+      boundariesChip.textContent =
+        `🛑 ${countText(state.boundaries.length, 'boundary', 'boundaries')}`;
+    }
   }
 
   function renderSection(section) {
     const list = document.getElementById(section + 'List');
     if (!list) return;
+
     list.innerHTML = '';
 
     if (loadState === 'loading') {
@@ -107,37 +132,53 @@ function initRulesPage() {
         skeleton.setAttribute('aria-hidden', 'true');
         list.appendChild(skeleton);
       }
+
       return;
     }
 
     if (loadState === 'error') {
       const error = document.createElement('div');
+
       error.className = 'load-error';
       error.innerHTML = `<p><strong>Couldn&rsquo;t load our ${section} right now.</strong></p>
         <p>Check your connection and try again — nothing was lost.</p>
         <button class="button retry-button" type="button">Try again</button>`;
-      error.querySelector('.retry-button').addEventListener('click', () => loadRules());
+
+      error.querySelector('.retry-button').addEventListener('click', () => {
+        loadRules();
+      });
+
       list.appendChild(error);
       return;
     }
 
     const items = state[section] || [];
+
     if (!items.length) {
       const empty = document.createElement('div');
+
       empty.className = 'empty-card';
-      empty.innerHTML = `<span class="empty-icon" aria-hidden="true">${section === 'rules' ? '🤍' : '🛑'}</span><p>${emptyText(section)}</p>`;
+      empty.innerHTML =
+        `<span class="empty-icon" aria-hidden="true">${section === 'rules' ? '🤍' : '🛑'}</span><p>${emptyText(section)}</p>`;
+
       list.appendChild(empty);
       return;
     }
 
     items.forEach((item, index) => {
       const el = document.createElement('article');
+
       el.className = itemClasses(highlightId === item.id);
       el.innerHTML = itemHtml(item, currentUser, index + 1);
+
       const deleteButton = el.querySelector('.delete-btn');
+
       if (deleteButton) {
-        deleteButton.addEventListener('click', () => deleteItem(section, item));
+        deleteButton.addEventListener('click', () => {
+          deleteItem(section, item);
+        });
       }
+
       list.appendChild(el);
     });
   }
@@ -151,10 +192,15 @@ function initRulesPage() {
   async function loadRules() {
     loadState = 'loading';
     render();
+
     try {
       const res = await fetch('/api/rules');
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to load');
+
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to load');
+      }
+
       state.rules = json.rules || [];
       state.boundaries = json.boundaries || [];
       currentSha = json.sha || null;
@@ -162,39 +208,61 @@ function initRulesPage() {
     } catch (e) {
       loadState = 'error';
     }
+
     render();
   }
 
   function updateCounter(section) {
     const input = document.getElementById(section + 'Input');
     const counter = document.getElementById(section + 'Counter');
-    if (input && counter) counter.textContent = charCounterText(input.value);
+
+    if (input && counter) {
+      counter.textContent = charCounterText(input.value);
+    }
   }
 
   async function addItem(section, button) {
     const input = document.getElementById(section + 'Input');
     const text = input.value.trim();
+
     if (!text) return;
 
     const prevItems = [...(state[section] || [])];
+
     button.disabled = true;
+
     const originalLabel = button.textContent;
     button.textContent = 'Adding…';
+
     try {
       const res = await fetch('/api/rules', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'add', section, item: { text }, currentUser, sha: currentSha })
+        body: JSON.stringify({
+          action: 'add',
+          section,
+          item: { text },
+          currentUser,
+          sha: currentSha,
+        }),
       });
+
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to save');
+
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to save');
+      }
+
       currentSha = json.sha || currentSha;
       state.rules = json.rules || state.rules;
       state.boundaries = json.boundaries || state.boundaries;
+
       highlightId = findNewId(prevItems, state[section]);
+
       input.value = '';
       updateCounter(section);
       input.focus();
+
       render();
     } catch (e) {
       siteDialog.alert(e.message);
@@ -206,18 +274,31 @@ function initRulesPage() {
 
   async function deleteItem(section, item) {
     if (!await siteDialog.confirm('Delete this item?')) return;
+
     try {
       const res = await fetch('/api/rules', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'delete', section, id: item.id, currentUser, sha: currentSha })
+        body: JSON.stringify({
+          action: 'delete',
+          section,
+          id: item.id,
+          currentUser,
+          sha: currentSha,
+        }),
       });
+
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to delete');
+
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to delete');
+      }
+
       currentSha = json.sha || currentSha;
       state.rules = json.rules || state.rules;
       state.boundaries = json.boundaries || state.boundaries;
       highlightId = null;
+
       render();
     } catch (e) {
       siteDialog.alert(e.message);
@@ -225,20 +306,33 @@ function initRulesPage() {
   }
 
   document.querySelectorAll('.add-button').forEach((button) => {
-    button.addEventListener('click', () => addItem(button.dataset.section, button));
+    button.addEventListener('click', () => {
+      addItem(button.dataset.section, button);
+    });
   });
 
   sections.forEach((section) => {
     const input = document.getElementById(section + 'Input');
     if (!input) return;
-    input.addEventListener('input', () => updateCounter(section));
+
+    input.addEventListener('input', () => {
+      updateCounter(section);
+    });
+
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
-        const button = document.querySelector(`.add-button[data-section="${section}"]`);
-        if (button) addItem(section, button);
+
+        const button = document.querySelector(
+          `.add-button[data-section="${section}"]`
+        );
+
+        if (button) {
+          addItem(section, button);
+        }
       }
     });
+
     updateCounter(section);
   });
 

@@ -4,8 +4,8 @@
 // surprise: a few tokens, a little note, something small to do
 // together, or a game to play. Pure helpers are exported so tests can
 // check the door dates, the surprise list and the saved state without
-// a DOM. Opened doors are saved on this device only — each of them
-// opens their own copy of the calendar.
+// a DOM. Opened doors are saved on this device only — each device
+// keeps its own copy of the calendar.
 
 export const ADVENT_YEAR = 2026;
 export const DOOR_COUNT = 25;
@@ -14,6 +14,10 @@ export const STORAGE_KEY = 'advent-2026-opened';
 // Token doors add to the same balance the games use (see
 // /api/question-room playful-award, the same call Our Word makes).
 export const TOKEN_CAP = 50;
+
+
+const DECEMBER = 11; // Date#getMonth() index
+const TOKEN_FLUSH_DELAY_MS = 800;
 
 // One surprise per door. Kinds: tokens (adds tokens), note (a little
 // message), do (a tiny thing to do together), game (opens a game page).
@@ -47,11 +51,25 @@ export const SURPRISES = [
   { day: 25, kind: 'tokens', tokens: 10, title: 'Merry Christmas! 🎄', text: 'Christmas Day! +10 tokens. Merry Christmas, you two — go enjoy it together.' },
 ];
 
-// The doors sit scrambled on the calendar, like a real one — same
-// order for both of them, so they can compare which door they opened.
+// The doors sit scrambled on the calendar, like a real one — the same
+// order every time, so the layout is always comparable.
 export const GRID_ORDER = [14, 3, 21, 8, 25, 1, 17, 6, 11, 23, 4, 19, 9, 2, 15, 24, 7, 12, 20, 5, 16, 10, 22, 13, 18];
 
 export const KIND_EMOJI = { tokens: '🪙', note: '💌', do: '✨', game: '🎮' };
+
+function toDate(now) {
+  return now instanceof Date ? now : new Date(now);
+}
+
+function ascending(a, b) {
+  return a - b;
+
+}
+
+// True when `d` falls in December of the advent year.
+function isAdventMonth(d) {
+  return d.getFullYear() === ADVENT_YEAR && d.getMonth() === DECEMBER;
+}
 
 export function surpriseForDay(day) {
   return SURPRISES.find(function (s) { return s.day === day; }) || null;
@@ -65,29 +83,30 @@ export function isValidDay(day) {
 // Before December it is locked; after Christmas every door is open.
 export function isDoorUnlocked(day, now) {
   if (!isValidDay(day)) return false;
-  const d = now instanceof Date ? now : new Date(now);
+  const d = toDate(now);
   if (Number.isNaN(d.getTime())) return false;
   if (d.getFullYear() > ADVENT_YEAR) return true;
   if (d.getFullYear() < ADVENT_YEAR) return false;
-  if (d.getMonth() !== 11) return false;
+  if (d.getMonth() !== DECEMBER) return false;
   return d.getDate() >= day;
 }
 
 export function isToday(day, now) {
-  const d = now instanceof Date ? now : new Date(now);
+  const d = toDate(now);
   if (Number.isNaN(d.getTime())) return false;
-  return d.getFullYear() === ADVENT_YEAR && d.getMonth() === 11 && d.getDate() === day;
+  return isAdventMonth(d) && d.getDate() === day;
 }
 
 // What a locked door says: how long until it opens.
 export function doorOpensLabel(day, now) {
-  const d = now instanceof Date ? now : new Date(now);
-  if (Number.isNaN(d.getTime()) || !isValidDay(day)) return 'Opens ' + day + ' December';
-  if (d.getFullYear() === ADVENT_YEAR && d.getMonth() === 11 && d.getDate() < day) {
+  const d = toDate(now);
+  const fallback = 'Opens ' + day + ' December';
+  if (Number.isNaN(d.getTime()) || !isValidDay(day)) return fallback;
+  if (isAdventMonth(d) && d.getDate() < day) {
     const remaining = day - d.getDate();
     return remaining === 1 ? 'Opens tomorrow' : 'Opens in ' + remaining + ' days';
   }
-  return 'Opens ' + day + ' December';
+  return fallback;
 }
 
 // 'locked' | 'ready' | 'opened' for one door, given the saved opens.
@@ -101,26 +120,33 @@ export function doorState(day, now, opened) {
 export function normalizeOpened(raw) {
   let list = raw;
   if (typeof raw === 'string') {
-    try { list = JSON.parse(raw); } catch (e) { return []; }
+    try {
+      list = JSON.parse(raw);
+    } catch (e) {
+      return [];
+    }
   }
   if (!Array.isArray(list)) return [];
   const clean = [];
+
   for (const value of list) {
     const day = typeof value === 'number' ? value : parseInt(value, 10);
     if (isValidDay(day) && clean.indexOf(day) === -1) clean.push(day);
   }
-  return clean.sort(function (a, b) { return a - b; });
+  return clean.sort(ascending);
 }
 
 export function openDoor(opened, day, now) {
   const clean = normalizeOpened(opened);
   if (!isDoorUnlocked(day, now)) return clean;
   if (clean.indexOf(day) === -1) clean.push(day);
-  return clean.sort(function (a, b) { return a - b; });
+  return clean.sort(ascending);
 }
 
 export function totalTokens() {
-  return SURPRISES.reduce(function (sum, s) { return sum + (s.kind === 'tokens' ? s.tokens : 0); }, 0);
+  return SURPRISES.reduce(function (sum, s) {
+    return sum + (s.kind === 'tokens' ? s.tokens : 0);
+  }, 0);
 }
 
 if (typeof document !== 'undefined') {
@@ -138,7 +164,15 @@ if (typeof document !== 'undefined') {
     let flushTimer = null;
 
     function saveOpened() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(opened)); } catch (e) { /* storage unavailable */ }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(opened));
+      } catch (e) {
+        /* storage unavailable */
+      }
+    }
+
+    function balanceFrom(state) {
+      return (state.tokens && state.tokens[user]) || 0;
     }
 
     function updateTokenCount() {
@@ -149,16 +183,32 @@ if (typeof document !== 'undefined') {
       if (pendingTokens <= 0) return;
       const amount = pendingTokens;
       pendingTokens = 0;
-      if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-      fetch('/api/question-room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'playful-award', user: user, amount: Math.min(amount, TOKEN_CAP) }) })
+      if (flushTimer) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      fetch('/api/question-room', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'playful-award',
+          user: user,
+          amount: Math.min(amount, TOKEN_CAP)
+        })
+      })
         .then(function (r) { return r.json(); })
-        .then(function (j) { if (j && j.state) { tokenBalance = (j.state.tokens && j.state.tokens[user]) || 0; updateTokenCount(); } })
+        .then(function (j) {
+          if (j && j.state) {
+            tokenBalance = balanceFrom(j.state);
+            updateTokenCount();
+          }
+        })
         .catch(function () { pendingTokens += amount; }); // re-queue on failure
     }
 
     function scheduleFlush() {
       if (flushTimer) clearTimeout(flushTimer);
-      flushTimer = setTimeout(flushTokens, 800);
+      flushTimer = setTimeout(flushTokens, TOKEN_FLUSH_DELAY_MS);
     }
 
     function addTokens(n) {
@@ -171,51 +221,76 @@ if (typeof document !== 'undefined') {
     function loadTokens() {
       fetch('/api/question-room?view=playful-state', { cache: 'no-store' })
         .then(function (r) { return r.json(); })
-        .then(function (s) { tokenBalance = (s.tokens && s.tokens[user]) || 0; updateTokenCount(); })
+        .then(function (s) {
+          tokenBalance = balanceFrom(s);
+          updateTokenCount();
+        })
         .catch(function () {});
+    }
+
+    function statusText(now) {
+      if (opened.length >= DOOR_COUNT) {
+        return 'Every door is open — Merry Christmas! 🎄';
+      }
+      if (isAdventMonth(now)) {
+        return opened.length === 0
+          ? 'Door ' + now.getDate() + ' is ready — tap it to open today’s surprise.'
+          : opened.length + ' of 25 doors open. Come back tomorrow for the next one.';
+      }
+      if (now.getFullYear() > ADVENT_YEAR) {
+        return opened.length + ' of 25 doors open.';
+      }
+      return 'The first door opens on 1 December — come back then!';
+    }
+
+    function doorEmoji(state, surprise) {
+      if (state === 'locked') return '🔒';
+      if (state === 'opened') return KIND_EMOJI[surprise.kind] || '🎁';
+      return '🎁';
+    }
+
+    function doorLabel(day, state, now) {
+      if (state === 'locked') return 'Door ' + day + ' — ' + doorOpensLabel(day, now);
+      return 'Door ' + day + (state === 'opened' ? ' — opened' : ' — open it');
+    }
+
+    function buildDoor(day, now) {
+      const surprise = surpriseForDay(day);
+      const state = doorState(day, now, opened);
+      const todayClass = isToday(day, now) && state !== 'locked' ? ' is-today' : '';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'door is-' + state + todayClass;
+      button.dataset.day = String(day);
+      button.setAttribute('aria-label', doorLabel(day, state, now));
+      const number = document.createElement('span');
+      number.className = 'door-number';
+      number.textContent = String(day);
+      const emoji = document.createElement('span');
+      emoji.className = 'door-emoji';
+      emoji.setAttribute('aria-hidden', 'true');
+      emoji.textContent = doorEmoji(state, surprise);
+      button.append(number, emoji);
+      button.addEventListener('click', function () { onDoorTap(day); });
+      return button;
     }
 
     function render() {
       const now = new Date();
       if (dateEl) {
-        dateEl.textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        dateEl.textContent = now.toLocaleDateString(undefined, {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        });
       }
       if (countEl) countEl.textContent = opened.length;
-      if (statusEl) {
-        if (opened.length >= DOOR_COUNT) {
-          statusEl.textContent = 'Every door is open — Merry Christmas! 🎄';
-        } else if (now.getFullYear() === ADVENT_YEAR && now.getMonth() === 11) {
-          statusEl.textContent = opened.length === 0
-            ? 'Door ' + now.getDate() + ' is ready — tap it to open today’s surprise.'
-            : opened.length + ' of 25 doors open. Come back tomorrow for the next one.';
-        } else if (now.getFullYear() > ADVENT_YEAR) {
-          statusEl.textContent = opened.length + ' of 25 doors open.';
-        } else {
-          statusEl.textContent = 'The first door opens on 1 December — come back then!';
-        }
-      }
+      if (statusEl) statusEl.textContent = statusText(now);
       if (!gridEl) return;
       gridEl.innerHTML = '';
       for (const day of GRID_ORDER) {
-        const surprise = surpriseForDay(day);
-        const state = doorState(day, now, opened);
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'door is-' + state + (isToday(day, now) && state !== 'locked' ? ' is-today' : '');
-        button.dataset.day = String(day);
-        button.setAttribute('aria-label', state === 'locked'
-          ? 'Door ' + day + ' — ' + doorOpensLabel(day, now)
-          : 'Door ' + day + (state === 'opened' ? ' — opened' : ' — open it'));
-        const number = document.createElement('span');
-        number.className = 'door-number';
-        number.textContent = String(day);
-        const emoji = document.createElement('span');
-        emoji.className = 'door-emoji';
-        emoji.setAttribute('aria-hidden', 'true');
-        emoji.textContent = state === 'locked' ? '🔒' : state === 'opened' ? (KIND_EMOJI[surprise.kind] || '🎁') : '🎁';
-        button.append(number, emoji);
-        button.addEventListener('click', function () { onDoorTap(day); });
-        gridEl.appendChild(button);
+        gridEl.appendChild(buildDoor(day, now));
       }
     }
 

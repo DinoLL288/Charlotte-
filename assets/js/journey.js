@@ -175,7 +175,8 @@ export function stopForPage(pathname) {
     .split('/')
     .filter(Boolean)
     .pop();
-  const page = !base || base === '' ? 'index.html' : base;
+  // filter(Boolean) drops empty segments, so base is a real segment or undefined.
+  const page = base || 'index.html';
   return JOURNEY_STOPS.find((stop) => stop.page === page) || null;
 }
 

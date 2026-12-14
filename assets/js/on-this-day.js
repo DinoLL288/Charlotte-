@@ -39,6 +39,8 @@ function startOfDay(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 // Normalise the mood store into { person: { dateKey: [entry] } }.
 // Accepts the per-user shape the question room returns, and the old
 // flat date -> mood shape (treated as the current user's).
@@ -90,7 +92,8 @@ export function describeWhen(date, today) {
   const day = startOfDay(date);
   const ref = startOfDay(now);
   if (day.getTime() === ref.getTime()) return 'today';
-  if (day.getMonth() === ref.getMonth() && day.getDate() === ref.getDate() && day.getFullYear() < ref.getFullYear()) {
+  const sameMonthDay = day.getMonth() === ref.getMonth() && day.getDate() === ref.getDate();
+  if (sameMonthDay && day.getFullYear() < ref.getFullYear()) {
     const years = ref.getFullYear() - day.getFullYear();
     return years === 1 ? 'a year ago today' : `${years} years ago today`;
   }
@@ -106,7 +109,7 @@ export function describeWhen(date, today) {
   const years = Math.floor(diffDays / 365);
   if (years === 1) return 'last year';
   if (years > 1 && years < 3) return `${years} years ago`;
-  return `on ${day.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][day.getMonth()]} ${day.getFullYear()}`;
+  return `on ${day.getDate()} ${MONTHS_SHORT[day.getMonth()]} ${day.getFullYear()}`;
 }
 
 // Collect every mood entry as { person, date, dateKey, entry }, newest first.
