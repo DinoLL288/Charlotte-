@@ -966,7 +966,7 @@ branch before Slice 14 merges, or it will be lost at cutover.
   contents unchanged) — need two real devices and the preview's GitHub
   configuration; record the outcome plainly rather than claiming them done.
 
-- 2026-12-14 ~23:50 AWST: Slice 13 **pages + scripts done** — question-night,
+- 2026-12-14 ~23:02 AWST: Slice 13 **pages + scripts done** — question-night,
   four-in-a-row and story pages plus both scripts reworked in the worktree
   (three parallel passes, each verified against the branch originals), full
   suite **787 pass, 0 fail** (781 + 6 new in `tests/slice-13.test.mjs`).
@@ -975,7 +975,33 @@ branch before Slice 14 merges, or it will be lost at cutover.
   side on 197 cases, 0 mismatches. Tags: four-in-a-row ?v=5, story ?v=3; no
   SW cache bump. Slice 13 is not fully done: the two-player behaviour checks
   remain outstanding and need two real devices plus the pending live Worker
-  deploy. Next run: Slice 14 (parity sweep and cutover prep).
+  deploy.
+
+- 2026-12-14 ~23:05 AWST: Slice 14 **parity sweep and cutover prep done** —
+  restart-run verification of Slice 13 (suite 787 pass, string/token checks
+  vs the pre-slice base, const-reassignment check clean, pages CSS/markup/
+  inline-script verified, preview curl-checked) plus the sweep:
+  data backup taken (17 files, 752K, sha256-verified, in the goal
+  hidden_files); bathroom 10-minute added-later fix verified present
+  (bathroomAddedLater(), worker index.js:18-20, 3 call sites);
+  server side byte-identical to origin/main (functions/ and
+  question-room-worker/ — the rebuild is client-only); script inventory
+  reconciled (57 on disk, all used; reactions.js + playful.js the only
+  deliberate drops); all 51 parity pages return 200 on the branch preview;
+  SW precache audited (38 entries, every versioned ?v=N matches a page/js
+  reference). Cutover fix applied in this slice: site-shell-guard.js and
+  site-frame.js were loaded unversioned while changed on the branch, so
+  returning visitors could have kept the old copies from the 7-day HTTP
+  cache after the SW install — both bumped to ?v=2 in all 41 page tags,
+  the avatar.js dynamic loader and the precache list, and the SW cache
+  moved charlotte-v47 → charlotte-v48 with all 16 test pins updated
+  (suite still 787 pass). Lighthouse pass blocked on this VM (no standalone
+  headless Chrome; the bundled browser binary refuses to launch outside
+  the browser runtime) — payload substitute measured instead (hub 4.2K,
+  gallery 7.4K, games 16.2K compressed). What Slice 14 could NOT tick:
+  the live behaviour rows stay open — they need the preview's GitHub
+  config (only Luke can add it), two real devices, and the pending live
+  Worker deploy. Nothing merges without Luke's yes.
 
 ### Slice 13 — Live and shared features, part 2
 
