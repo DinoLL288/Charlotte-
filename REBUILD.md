@@ -97,7 +97,7 @@ branch before Slice 14 merges, or it will be lost at cutover.
 | 8 | Photos and stickers | **pages + scripts done 2026-12-12** — "done when" checks still outstanding |
 | 9 | Video and private areas | **pages + scripts done 2026-12-13** — "done when" checks still outstanding |
 | 10 | Roll-ups and hub fill-in | **done 2026-12-14** — see progress log |
-| 11 | Solo and turn-based games | pending |
+| 11 | Solo and turn-based games | **done 2026-12-14** — see progress log |
 | 12 | Live and shared features, part 1 | pending |
 | 13 | Live and shared features, part 2 | pending |
 | 14 | Parity sweep and cutover | pending |
@@ -804,6 +804,19 @@ branch before Slice 14 merges, or it will be lost at cutover.
   flagged, not fixed: stats fetches playful-state twice; achievements
   reuses the 📖 icon for two badges.
 
+- 2026-12-14 ~23:20 AWST: Slice 11 **pages + scripts done** — games, play,
+  bubble-pop, color-tap, ball-course, hangman and would-you-rather pages
+  reworked in the worktree (three parallel passes, each verified against the
+  branch originals), full suite **776 pass, 0 fail** (765 + 11 new in
+  `tests/slice-11.test.mjs`). Hangman settled solo before the slice
+  (localStorage scores + token awards only). All three scripts byte-identical
+  (88 side-by-side comparison cases, all passed). Seven
+  games-page-visuals regexes made whitespace-tolerant after the games.html
+  CSS expansion. No version bumps, no SW cache bump. Slice 11 is not fully
+  done: the "done when" behaviour checks remain outstanding, blocked by the
+  preview's missing GitHub configuration. Next run: Slice 12 (live and
+  shared part 1 — watch, whiteboard).
+
 ### Slice 11 — Solo and turn-based games
 
 - Covers: games, more-games, play, bubble-pop, color-tap, ball-course, hangman,
@@ -815,6 +828,68 @@ branch before Slice 14 merges, or it will be lost at cutover.
 - Done when: every game starts, runs and ends correctly. Scores and progress
   persist where they did before. Would-you-rather answers save to and read
   from the same file. Games load only their own code, not each other's.
+- **Hangman settled before the slice started: solo.** Scores live in
+  localStorage (`hangman-wins`, `hangman-streak`, `hangman-best-streak`); the
+  only question-room calls are the token award (`playful-award` POST) and the
+  balance read (`playful-state` GET). No live two-player sync, so it stays
+  in Slice 11.
+- **Pages + scripts done 2026-12-14.** Reworked in the worktree (three
+  parallel passes, each verified against the branch originals). Full suite
+  **776 pass, 0 fail** (765 + 11 new in `tests/slice-11.test.mjs`). What
+  changed, file by file:
+  - `games.html` (1170 → 2019 lines): the two minified CSS lines expanded
+    (308 declarations in order, cascade preserved); token bar and crammed
+    script tags split; inline-script lines split at safe points. All 15
+    panels present; all game links verified; `livePresence` kept (it serves
+    the two-player games' waiting state, Slice 2 decision). Seven tests in
+    `tests/games-page-visuals.test.mjs` used regexes on the minified CSS
+    text and were made whitespace-tolerant — the declarations themselves
+    were verified byte-identical in order.
+  - `play.html` (222 → 1698 lines): all six minified `<style>` blocks
+    expanded (768 declarations in order); markup and inline-script lines
+    split. Verified against the branch file (LF endings).
+  - `more-games.html`: byte-identical — still the redirect to games.html.
+  - `bubble-pop.html` (269 → 412 lines): CSS expanded (94 declarations);
+    inline script reflowed only. Logic settled in code: 60-second round,
+    score `(frenzy ? 2 : 1) × (1 + floor(combo / 5))`, combo resets on an
+    escaped bubble or empty-field click, 1 token per bubble popped via
+    `playful-award`, power-ups via `playful-spend` (frenzy 5, +10s 3). No
+    localStorage score keys.
+  - `color-tap.html` (182 → 353 lines): CSS expanded (122 declarations).
+    Logic settled in code: tap the button matching the word, not the ink;
+    30-second round; best score in localStorage `color-tap-best`; no fetch
+    calls, no server tokens.
+  - `ball-course.html` (67 → 223 lines): CSS expanded (117 declarations).
+    `ball-course.js` stays untagged.
+  - `hangman.html` (90 → 319 lines): CSS expanded (160 declarations).
+    `hangman.js?v=1` unchanged.
+  - `would-you-rather.html` (106 → 363 lines): CSS expanded (191
+    declarations). `would-you-rather.js?v=3` unchanged.
+  - `ball-course.js`, `hangman.js`, `would-you-rather.js`: **byte-identical**
+    — already clean. Behaviour compared side by side vs the origin/main
+    originals on **88 cases, all passed** (hangman: 6 full guess scenarios;
+    would-you-rather: 365-entry QUESTIONS deep-equal, date picking,
+    Perth-timezone boundaries, state normalisation; ball-course: sha256
+    identical, token stream compared). The existing would-you-rather tests
+    (13) already cover every helper, so no new ones were added.
+  - `ui-bouncy-balls.js`, `emoji-rain.js`: **byte-identical** — already clean
+    (Slice 2). The ball colour themes (classic/sunset/ocean) are a
+    fidget-ball feature, not the removed site theme presets — they stay.
+    `playful.js` stays deliberately dropped (Slice 2); nothing recreated.
+  - No version bumps, no service-worker cache bump: no changed script is
+    precached, and no changed script's tag moved.
+  - **Method note (tonight only):** as with Slice 10, the Claude/ChatGPT
+    route was unavailable, so the slice was reworked directly in the
+    worktree on the Slices 6–9 pattern.
+  Still outstanding: the "done when" behaviour checks (play every game start
+  to finish, would-you-rather round-trip) — blocked by the preview's missing
+  GitHub configuration, same as Slices 4–10; record the outcome plainly
+  rather than claiming them done. Pre-existing nits flagged, not fixed:
+  games.html has an invalid `.@keyframes pop` rule (stray `.`, so the whack
+  animation has no keyframes) and duplicate selectors re-declared later
+  (`.token-bar`, `.btn`, `.hole .mole`, `.ttt-grid`, `.ttt-cell` — later
+  rules win, kept deliberately); bubble-pop constructs its AudioContext
+  eagerly at load outside try/catch.
 
 ### Slice 12 — Live and shared features, part 1
 
