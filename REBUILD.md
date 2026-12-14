@@ -96,7 +96,7 @@ branch before Slice 14 merges, or it will be lost at cutover.
 | 7 | Mood, plant and care | **pages + scripts done 2026-12-12** — "done when" checks still outstanding |
 | 8 | Photos and stickers | **pages + scripts done 2026-12-12** — "done when" checks still outstanding |
 | 9 | Video and private areas | **pages + scripts done 2026-12-13** — "done when" checks still outstanding |
-| 10 | Roll-ups and hub fill-in | pending |
+| 10 | Roll-ups and hub fill-in | **done 2026-12-14** — see progress log |
 | 11 | Solo and turn-based games | pending |
 | 12 | Live and shared features, part 1 | pending |
 | 13 | Live and shared features, part 2 | pending |
@@ -667,6 +667,20 @@ branch before Slice 14 merges, or it will be lost at cutover.
   check was fully satisfied by side-by-side runs: photo-of-the-day
   (deterministic pick + fallback) and roster-scan (same input, same output).
 
+- 2026-12-14 ~23:00 AWST: Slice 10 **pages + scripts done** — achievements
+  and stats pages plus journey, on-this-day and next-up scripts reworked in
+  the worktree (two parallel passes, each verified against the branch
+  originals; pure helpers behaviour-tested side by side on 250 cases, 0
+  mismatches), full suite **765 pass, 0 fail** (757 + 8 new in
+  `tests/slice-10.test.mjs`). Origin/main merged first (bathroom fix
+  `7e51a25` + 3 data commits). Tags: journey ?v=3, on-this-day ?v=4,
+  next-up ?v=7; SW cache `charlotte-v47`. The Claude/ChatGPT route was
+  unavailable tonight (no saved claude.ai login), so the slice was reworked
+  directly in the worktree on the Slices 6–9 pattern. Slice 10 is not fully
+  done: the "done when" behaviour checks on live data remain outstanding,
+  blocked by the preview's missing GitHub configuration. Next run: Slice 11
+  (solo and turn-based games) — check hangman server state first.
+
 ### Slice 9 — Video and private areas
 
 - Covers: videos, vault. Scripts: `gallery-videos`, `vault`.
@@ -732,6 +746,63 @@ branch before Slice 14 merges, or it will be lost at cutover.
   the same data. The on-this-day and next-up widgets surface the right items.
   The hub is fully populated and has no links left pointing at old pages,
   apart from games and live features.
+- **Pages + scripts done 2026-12-14.** Reworked in the worktree (two
+  parallel passes, each verified against the branch originals). Full suite
+  **765 pass, 0 fail** (757 + 8 new in `tests/slice-10.test.mjs`). Also
+  merged origin/main first (bathroom 10-minute fix `7e51a25` + 3 data-only
+  commits: calendar event, plant watering, would-you-rather pick) so the
+  branch data stays current. What changed, file by file:
+  - `achievements.html` (159 → 396 lines): minified CSS expanded into
+    grouped rules with section comments; cramped head/script lines split;
+    the 18 BADGES entries expanded to multi-line object literals. Verified:
+    visible text, IDs, CSS declarations in order, script loads, 106 string
+    literals and inline-script tokens identical. `togetherSince`
+    ('2026-10-26T17:46:00'), badge ids/conditions/thresholds and all seven
+    fetch URLs unchanged.
+  - `stats.html` (183 → 345 lines): minified CSS expanded into grouped
+    rules; hero header and heatmap legend expanded. Inline script otherwise
+    untouched except a one-line NOTE: `loadStats()` fetches playful-state
+    twice (tokens, then finds) — kept as-is. Verified: 93 CSS declarations
+    in order, 78 string literals, tokens identical.
+  - `discoveries.html`: byte-identical — already clean.
+  - `journey.js` (400 → 401 lines): one genuine tidy — `stopForPage`'s dead
+    `!base || base === ''` condition became `base || 'index.html'`.
+    JOURNEY_STOPS data, keys, helpers and strings otherwise byte-identical.
+  - `on-this-day.js` (319 → 322 lines): `describeWhen`'s long same-month-day
+    condition became a named boolean; the month-names array hoisted to a
+    module-level `MONTHS_SHORT` const. MOOD_LABELS, fetch URLs and picker
+    logic unchanged.
+  - `next-up.js` (267 lines): `var` → `const`/`let` throughout (zero `var`
+    remains); `startOfDay` moved above `nextOccurrence`. No logic, strings
+    or helper signatures touched.
+  - Pure helpers behaviour-tested side by side in node on **250 cases, 0
+    mismatches** (journey ~110, on-this-day ~70, next-up ~70), covering
+    answer matching, storage corruption, full 5-stop progression,
+    date-key/description bands, fallback picks, year rollovers, Feb 29 and
+    findNextUp selection.
+  - `hub-pins.js`: already reworked in Slice 3 — verified final, no change
+    (duplicate-key guard, `charlotte-pinned-rows` key, hub wiring pinned by
+    tests). Hub audit: every hub link is a relative branch page (stats,
+    achievements and discoveries all linked); all widget slots present
+    (next-up, on-this-day, photo-of-the-day, plant, week, would-you-rather);
+    the only not-yet-rebuilt destinations are the games/live pages of
+    Slices 11–13, as expected.
+  - Tags: journey `?v=2` → `?v=3` (index, games, milestones, story,
+    calendar), on-this-day `?v=3` → `?v=4` (index), next-up `?v=6` → `?v=7`
+    (index, calendar). Service-worker cache `charlotte-v46` →
+    `charlotte-v47` (journey.js is precached unversioned, so the cache must
+    move for the new file to reach devices; 12 test pins updated).
+  - **Method note (tonight only):** the Claude/ChatGPT rewrite route was
+    unavailable — the 22:32 browser session could not sign in to Claude
+    (no saved claude.ai login) — so this slice was reworked directly in the
+    worktree on the Slices 6–9 pattern instead. No Claude/ChatGPT output was
+    used; the choice is recorded here and in the overnight status file.
+  Still outstanding: the "done when" behaviour checks (stats/achievements
+  numbers and on-this-day/next-up items on live data) — blocked by the
+  preview's missing GitHub configuration, same as Slices 4–9; record the
+  outcome plainly rather than claiming them done. Two pre-existing nits
+  flagged, not fixed: stats fetches playful-state twice; achievements
+  reuses the 📖 icon for two badges.
 
 ### Slice 11 — Solo and turn-based games
 
