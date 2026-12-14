@@ -34,6 +34,46 @@ function hoursAgo(hours) {
   return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 }
 
+function minutesAgo(minutes) {
+  return new Date(Date.now() - minutes * 60 * 1000).toISOString();
+}
+
+test('adding a session within 10 minutes of its start gets no added-later tag', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  seedBathroom(storage, []);
+  const { status, json } = await post(room, { action: 'bathroom-history-session', user: 'Luke', startAt: minutesAgo(5), returnAt: minutesAgo(2) });
+  assert.equal(status, 200);
+  assert.equal(json.events.length, 2);
+  assert.equal(json.events[0].addedLater, undefined);
+  assert.equal(json.events[1].addedLater, undefined);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.events[0].addedLater, undefined);
+  assert.equal(saved.events[1].addedLater, undefined);
+});
+
+test('adding a session more than 10 minutes after its start keeps the tag', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  seedBathroom(storage, []);
+  const { status, json } = await post(room, { action: 'bathroom-history-session', user: 'Luke', startAt: hoursAgo(2), returnAt: hoursAgo(1) });
+  assert.equal(status, 200);
+  assert.equal(json.events[0].addedLater, true);
+  assert.equal(json.events[1].addedLater, true);
+});
+
+test('adding a single event within 10 minutes gets no tag, an older one keeps it', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  seedBathroom(storage, []);
+  const recent = await post(room, { action: 'bathroom-history', user: 'Luke', eventAction: 'start', at: minutesAgo(5) });
+  assert.equal(recent.status, 200);
+  assert.equal(recent.json.event.addedLater, undefined);
+  const older = await post(room, { action: 'bathroom-history', user: 'Luke', eventAction: 'return', at: hoursAgo(2) });
+  assert.equal(older.status, 200);
+  assert.equal(older.json.event.addedLater, true);
+});
+
 test('editing a break start changes its time and the open check-in', async () => {
   const storage = new Map();
   const room = new QuestionNightRoom(makeContext(storage), {});
