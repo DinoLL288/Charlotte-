@@ -99,7 +99,7 @@ branch before Slice 14 merges, or it will be lost at cutover.
 | 10 | Roll-ups and hub fill-in | **done 2026-12-14** — see progress log |
 | 11 | Solo and turn-based games | **done 2026-12-14** — see progress log |
 | 12 | Live and shared features, part 1 | **done 2026-12-14** — see progress log |
-| 13 | Live and shared features, part 2 | pending |
+| 13 | Live and shared features, part 2 | **done 2026-12-14** — see progress log |
 | 14 | Parity sweep and cutover | pending |
 
 ### Slice 0 — Contract freeze (a short slice, no UI)
@@ -966,6 +966,17 @@ branch before Slice 14 merges, or it will be lost at cutover.
   contents unchanged) — need two real devices and the preview's GitHub
   configuration; record the outcome plainly rather than claiming them done.
 
+- 2026-12-14 ~23:50 AWST: Slice 13 **pages + scripts done** — question-night,
+  four-in-a-row and story pages plus both scripts reworked in the worktree
+  (three parallel passes, each verified against the branch originals), full
+  suite **787 pass, 0 fail** (781 + 6 new in `tests/slice-13.test.mjs`).
+  Story settled solo/read-only before the slice; four-in-a-row is the live
+  one (client only, no worker change). Pure helpers behaviour-tested side by
+  side on 197 cases, 0 mismatches. Tags: four-in-a-row ?v=5, story ?v=3; no
+  SW cache bump. Slice 13 is not fully done: the two-player behaviour checks
+  remain outstanding and need two real devices plus the pending live Worker
+  deploy. Next run: Slice 14 (parity sweep and cutover prep).
+
 ### Slice 13 — Live and shared features, part 2
 
 - Covers: question-night, four-in-a-row, story. Scripts: `four-in-a-row`,
@@ -978,6 +989,53 @@ branch before Slice 14 merges, or it will be lost at cutover.
   A reconnect or reload mid-game resumes the same state. A game started in the
   old build can be finished in the new one, and the reverse. The
   question-night prompts and answers match the stored ones.
+- **Story settled solo/read-only before the slice started.** `story.js`
+  only GETs timeline, calendar, mood (both users) and gallery and renders
+  "Our Story" — no writes, no WebSocket, no shared state, so no two-device
+  check applies. It was reworked in this slice anyway (no other slice left
+  to move it to; Slice 14 is no-building).
+- **Pages + scripts done 2026-12-14.** Reworked in the worktree (three
+  parallel passes, each verified against the branch originals). Full suite
+  **787 pass, 0 fail** (781 + 6 new in `tests/slice-13.test.mjs`). No worker
+  change — client only. What changed, file by file:
+  - `question-night.html` (154 → 733 lines): minified CSS expanded into 49
+    grouped rules (duplicate selectors kept in place — `.history-card p`
+    and `.bank-row` twice, cascade unchanged); the large inline
+    question-room script expanded statement-by-statement. WebSocket URL,
+    action names (`add`/`draw`/`answer`/`delete`), message types
+    (`state`/`refresh`/`ping`/`ready`) and draft keys
+    (`charlotte-question-draft:`, `charlotte-answer-draft:`) untouched.
+    Verified: visible text, IDs, script loads, 49 CSS rules, inline-script
+    token streams and all string/template literals identical.
+  - `four-in-a-row.html` (112 → 147 lines): already mostly tidy; the four
+    one-line `@keyframes` blocks expanded, section comments added.
+  - `story.html` (326 → 351 lines): already mostly expanded; eight
+    single-line CSS rules expanded. Stays self-styled by design (no shared
+    sheet, Slice 2).
+  - `four-in-a-row.js` (701 → 743 lines): all `var` → `const`/`let` (no
+    `this` in the file, so the conversion is safe); section comments; long
+    fetch/ternary/WebSocket lines broken (the WebSocket URL is now built as
+    a `roomUrl` const first — same string). Constants, LIVE_SESSION
+    (`2000-01-03`), action names, storage keys and win-detection maths
+    untouched. Pure helpers behaviour-tested side by side (part of the 197
+    cases below).
+  - `story.js` (496 → 522 lines): all `var` → `const`/`let`, including
+    `export var TOGETHER_SINCE_KEY` and `export var MOOD_LABELS` → `export
+    const` (neither is reassigned); section comments; long lines broken.
+    Fetch URLs, regexes, string literals and date maths untouched.
+  - Pure helpers behaviour-tested side by side in node on **197 cases, 0
+    mismatches** (four-in-a-row: win detection incl. 5-in-a-row and blocked
+    lines, full-board fill, colour helpers, fall durations, colour/win
+    storage; story: date-key round-trips, mood normalisation, entry
+    building, grouping, share text).
+  - Tags: four-in-a-row `?v=4` → `?v=5`, story `?v=2` → `?v=3`. No
+    service-worker cache bump (neither script is precached).
+  Still outstanding: the "done when" behaviour checks (two-player
+  four-in-a-row start-to-finish with moves in sync, reconnect/resume,
+  old↔new game continuation, question-night prompts/answers against the
+  stored ones) — need two real devices and the live Worker deploy (still
+  pending, manual wrangler deploy on Luke's machine); record the outcome
+  plainly rather than claiming them done.
 
 ### Slice 14 — Parity sweep and cutover
 
