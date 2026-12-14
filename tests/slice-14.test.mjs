@@ -11,17 +11,17 @@ import { execSync } from 'node:child_process';
 // avatar.js) and the REBUILD.md/parity-sheet updates. Live behaviour
 // checks (round-trips, two devices, browser flows) stay open where the
 // parity sheet says so — this file pins what the sweep could prove from
-// the worktree and the preview audit (51/51 pages 200, 57/57 scripts
+// the worktree and the preview audit (52/52 pages 200, 58/58 scripts
 // used, fixtures 128/128 + bathroom-edit 7/7).
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const list = (dir) => fs.readdirSync(path.join(root, dir));
 
-test('all 51 pages exist, one per route', () => {
+test('all 52 pages exist, one per route', () => {
   const pages = list('.').filter((f) => f.endsWith('.html')
     && f !== 'googledb8f094e7c8fd3fa.html').sort();
-  assert.equal(pages.length, 51, `expected 51 pages, found ${pages.length}: ${pages.join(', ')}`);
+  assert.equal(pages.length, 52, `expected 52 pages, found ${pages.length}: ${pages.join(', ')}`);
   for (const page of pages) {
     assert.ok(fs.existsSync(path.join(root, page)), `${page} is missing`);
   }
@@ -71,7 +71,7 @@ test('deliberately dropped scripts stay dropped', () => {
 
 test('every script on disk is used somewhere', () => {
   const scripts = list('assets/js').filter((f) => f.endsWith('.js')).sort();
-  assert.equal(scripts.length, 57, `expected 57 scripts, found ${scripts.length}`);
+  assert.equal(scripts.length, 58, `expected 58 scripts, found ${scripts.length}`);
   const pages = list('.').filter((f) => f.endsWith('.html'))
     .map((f) => read(f)).join('\n');
   const js = scripts.map((f) => read(path.join('assets/js', f))).join('\n');
