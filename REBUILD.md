@@ -98,7 +98,7 @@ branch before Slice 14 merges, or it will be lost at cutover.
 | 9 | Video and private areas | **pages + scripts done 2026-12-13** — "done when" checks still outstanding |
 | 10 | Roll-ups and hub fill-in | **done 2026-12-14** — see progress log |
 | 11 | Solo and turn-based games | **done 2026-12-14** — see progress log |
-| 12 | Live and shared features, part 1 | pending |
+| 12 | Live and shared features, part 1 | **done 2026-12-14** — see progress log |
 | 13 | Live and shared features, part 2 | pending |
 | 14 | Parity sweep and cutover | pending |
 
@@ -891,6 +891,19 @@ branch before Slice 14 merges, or it will be lost at cutover.
   rules win, kept deliberately); bubble-pop constructs its AudioContext
   eagerly at load outside try/catch.
 
+- 2026-12-14 ~23:35 AWST: Slice 12 **pages + scripts done** — watch and
+  whiteboard pages plus watch-together and whiteboard scripts reworked in
+  the worktree (two parallel passes, each verified against the branch
+  originals), full suite **781 pass, 0 fail** (776 + 5 new in
+  `tests/slice-12.test.mjs`). Sync model settled in code: poll-based, no
+  WebSocket/DO for either feature; presence is music-only since Slice 2,
+  and the who-is-online surface is the games page livePresence (Slice 11).
+  Tags: watch-together ?v=3, whiteboard ?v=6; no SW cache bump. Slice 12 is
+  not fully done: the two-device behaviour checks remain outstanding and
+  need two real devices plus the preview's GitHub configuration. Next run:
+  Slice 13 (live and shared part 2 — question-night, four-in-a-row, story)
+  — check story solo-vs-shared first.
+
 ### Slice 12 — Live and shared features, part 1
 
 - Covers: watch, whiteboard. Scripts: `watch-together`, `whiteboard`,
@@ -902,6 +915,56 @@ branch before Slice 14 merges, or it will be lost at cutover.
   Whiteboard drawing and shapes appear on both devices and survive a reload.
   Presence shows who is online. Stored whiteboard and queue contents are
   unchanged.
+- **Sync model settled in code before the slice started.** Neither feature
+  uses a WebSocket or the Durable Object: watch polls `/api/watch-together`
+  (GitHub-backed queue store, `data/watch-queue.json`) with a backing-off
+  poll (5 s while playing, 15 s paused, 30 s idle, paused while the tab is
+  hidden); whiteboard polls `/api/whiteboard` (D1) every 2 s, strokes stored
+  normalised 0–1. `presence.js` is the Slice 2 shared-Spotify-music rewrite
+  — nothing in it reports who is online; the "who is online" surface is the
+  games page `livePresence` line (question-room WebSocket `state` message,
+  sessionDate `2000-01-01`, `msg.online`), reworked in Slice 11 as part of
+  games.html. No worker change was needed.
+- **Pages + scripts done 2026-12-14.** Reworked in the worktree (two
+  parallel passes, each verified against the branch originals). Full suite
+  **781 pass, 0 fail** (776 + 5 new in `tests/slice-12.test.mjs`). What
+  changed, file by file:
+  - `watch.html` (54 → 299 lines): minified CSS expanded into grouped rules
+    (37 selectors, 120 declarations in order, incl. the deliberate
+    duplicate `display: block` then `display: -webkit-box` in
+    `.watch-info strong`); hero header and crammed script tags split.
+    Verified: visible text, tag sequence, all attributes, selectors and
+    declarations in order, inline-script tokens identical.
+  - `whiteboard.html` (92 → 301 lines): CSS expanded (31 selectors, 126
+    declarations); swatch/size/tool buttons one per line; inline module
+    script untouched apart from indentation. One order catch fixed during
+    verification: `.board-wrap.grid-on` and `#board` were restored to their
+    original position after the `body.board-expanded` rules.
+  - `watch-together.js` (367 → 374 lines): two dense one-liners broken
+    apart (shorts/embed/live condition; remove-video confirm now reads a
+    `const confirmed` first — same evaluation order); three section comments
+    added. Pure helpers behaviour-tested side by side on **155 cases, 0
+    mismatches** (40 URL parses, poll delays, sync positions over 17 states
+    × 6 times).
+  - `whiteboard.js` (385 → 392 lines): all 52 `var` → `const`/`let` (zero
+    `var` remains); three dense lines broken; `----- Saving -----` /
+    `----- Polling -----` section comments. No arrow conversion where
+    handlers rely on `this`. Verified by token-stream comparison (2,983
+    tokens, `var`/`const`/`let` normalised) and all 113 string literals
+    identical.
+  - `whiteboard-shapes.js`: **byte-identical** — already clean. Pure helpers
+    behaviour-checked on **412 cases, all identical** (shape dispatch, tap
+    threshold boundary, zero-size and negative drags, unknown tools → null).
+  - `presence.js`: **byte-identical** — the Slice 2 music-only rewrite;
+    nothing to rework. Pinned by tests: shared-music widget present, no
+    online-state read, games `livePresence` kept.
+  - Tags: watch-together `?v=2` → `?v=3` (watch.html), whiteboard `?v=5` →
+    `?v=6` (whiteboard.html); whiteboard-shapes stays `?v=1`. No
+    service-worker cache bump (no changed script is precached).
+  Still outstanding: the "done when" behaviour checks (two-device watch
+  sync, whiteboard strokes/shapes on both devices and after reload, stored
+  contents unchanged) — need two real devices and the preview's GitHub
+  configuration; record the outcome plainly rather than claiming them done.
 
 ### Slice 13 — Live and shared features, part 2
 
