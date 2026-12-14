@@ -111,6 +111,6 @@
   });
 
   const helperScript = document.createElement('script');
-  helperScript.src = window.top === window.self ? '/assets/js/presence.js?v=3' : '/assets/js/site-frame.js';
+  helperScript.src = window.top === window.self ? '/assets/js/presence.js?v=3' : '/assets/js/site-frame.js?v=2';
   document.body.appendChild(helperScript);
 })();
