@@ -43,8 +43,8 @@ test('calendar page loads its slice scripts and keeps its ids', () => {
   const html = read('calendar.html');
   assert.ok(html.includes('<script src="assets/js/special-dates.js">'), 'calendar should load special-dates.js');
   assert.ok(html.includes('assets/js/roster-scan-ui.js?v=2'), 'calendar should load roster-scan-ui.js?v=1');
-  assert.ok(html.includes('assets/js/next-up.js?v=6'), 'calendar should load next-up.js?v=6');
-  assert.ok(html.includes('assets/js/journey.js?v=2'), 'calendar should load journey.js?v=2');
+  assert.ok(html.includes('assets/js/next-up.js?v=7'), 'calendar should load next-up.js?v=7');
+  assert.ok(html.includes('assets/js/journey.js?v=3'), 'calendar should load journey.js?v=3');
   for (const id of ['monthLabel', 'weekdayRow', 'daysGrid', 'eventModal', 'eventTitle',
     'eventDate', 'eventStart', 'eventEnd', 'eventFor', 'eventRepeat', 'eventTime',
     'saveEvent', 'deleteEvent', 'cancelEvent', 'feedLink', 'feedStatus', 'callHistory',
@@ -83,7 +83,7 @@ test('timeline page keeps one style block and its ids', () => {
 test('milestones page loads milestones.js and keeps its ids', () => {
   const html = read('milestones.html');
   assert.ok(html.includes('<script src="assets/js/milestones.js?v=2">'), 'milestones should load milestones.js?v=2');
-  assert.ok(html.includes('assets/js/journey.js?v=2'), 'milestones should load journey.js?v=2');
+  assert.ok(html.includes('assets/js/journey.js?v=3'), 'milestones should load journey.js?v=3');
   for (const id of ['daysTogether', 'nextMilestone', 'nextMilestoneText', 'nextMilestoneBar',
     'nextMilestoneFill', 'statsGrid']) {
     assert.ok(html.includes(`id="${id}"`), `milestones is missing #${id}`);
