@@ -2,6 +2,7 @@ package com.charlotte.luke.nativeapp.ui
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +35,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,10 +44,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -58,9 +61,14 @@ import com.charlotte.luke.nativeapp.logic.formatShortDate
 import com.charlotte.luke.nativeapp.logic.sortWishes
 import com.charlotte.luke.nativeapp.logic.wishPosition
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
+import com.charlotte.luke.nativeapp.ui.theme.SiteGold
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val nightTop = Color(0xFF0A1930)
@@ -104,6 +112,42 @@ fun WishesScreen(repository: CharlotteRepository, user: String) {
 
     LaunchedEffect(Unit) { load() }
 
+    // Silent refresh: updates the sky without the loading spinner, so
+    // a grant from the other phone shows up while the screen is open.
+    // Failures are ignored — the last good list stays on screen.
+    fun refresh() {
+        if (busy) return
+        scope.launch {
+            try {
+                repository.wishes().onSuccess { items = it.items }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Silent: keep the last good list.
+            }
+        }
+    }
+
+    // Poll like the notification bell, so the sky stays fresh while
+    // the screen is open.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            refresh()
+        }
+    }
+
+    // Refresh when the app comes back to the foreground, like the
+    // notification bell's ON_START refresh.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, user) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     fun runAction(action: suspend () -> Result<WishActionResponse>, successStatus: String) {
         if (busy) return
         busy = true
@@ -114,6 +158,10 @@ fun WishesScreen(repository: CharlotteRepository, user: String) {
                     status = successStatus
                 }.onFailure {
                     status = it.message ?: "Could not save that wish."
+                    // The list may be stale (e.g. the other person
+                    // removed this wish) — refresh it so the screen
+                    // matches the site.
+                    repository.wishes().onSuccess { items = it.items }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -163,12 +211,14 @@ fun WishesScreen(repository: CharlotteRepository, user: String) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Text("Wish upon a star ⭐", fontFamily = FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
-            Text(
-                "Every wish becomes a twinkling star in our sky. Tap a star to read the wish — and grant the ones your love makes.",
-                color = SiteMuted,
-                fontSize = 13.sp,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Wish upon a star ⭐", fontFamily = FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
+                Text(
+                    "Every wish becomes a twinkling star in our sky. Tap a star to read the wish — and grant the ones your love makes.",
+                    color = SiteMuted,
+                    fontSize = 13.sp,
+                )
+            }
         }
         item {
             Text(
@@ -202,7 +252,9 @@ fun WishesScreen(repository: CharlotteRepository, user: String) {
                     }
                 } else {
                     // One shared twinkle clock; each star's twinkle is
-                    // staggered by (index % 7) * 0.45s, like the site.
+                    // staggered once by (index % 7) * 0.45s, like the
+                    // site's animation-delay. (A delayMillis in the
+                    // tween would re-apply on every repeat instead.)
                     val twinkle = rememberInfiniteTransition(label = "wish-twinkle")
                     sorted.forEachIndexed { index, item ->
                         val alpha by twinkle.animateFloat(
@@ -211,10 +263,10 @@ fun WishesScreen(repository: CharlotteRepository, user: String) {
                             animationSpec = infiniteRepeatable(
                                 animation = tween(
                                     durationMillis = 1400,
-                                    delayMillis = (index % 7) * 450,
                                     easing = FastOutSlowInEasing,
                                 ),
                                 repeatMode = RepeatMode.Reverse,
+                                initialStartOffset = StartOffset((index % 7) * 450),
                             ),
                             label = "wish-star-$index",
                         )
@@ -225,10 +277,21 @@ fun WishesScreen(repository: CharlotteRepository, user: String) {
                             modifier = Modifier
                                 .offset(x = x - 16.dp, y = y - 16.dp)
                                 .size(32.dp)
-                                .alpha(alpha)
+                                // Read the animated alpha in the draw
+                                // phase, not during composition, so the
+                                // sky is not recomposed every frame.
+                                .graphicsLayer { this.alpha = alpha }
                                 .clickable { selectedId = item.id },
                             contentAlignment = Alignment.Center,
                         ) {
+                            // A granted star glows gold, so "turns gold"
+                            // is more than an emoji swap.
+                            if (item.granted) {
+                                Box(
+                                    Modifier.size(30.dp)
+                                        .background(SiteGold.copy(alpha = 0.30f), CircleShape),
+                                )
+                            }
                             Text(
                                 if (item.granted) "🌟" else "✨",
                                 fontSize = if (item.id == selectedId) 28.sp else 22.sp,
@@ -278,7 +341,21 @@ fun WishesScreen(repository: CharlotteRepository, user: String) {
                                 Button(
                                     onClick = {
                                         runAction(
-                                            action = { repository.grantWish(selected.id, user) },
+                                            action = {
+                                                // The list loads once when the screen opens, so
+                                                // the other person may have granted this wish
+                                                // since. Re-fetch first: if it is already
+                                                // granted, fail with a plain message — the
+                                                // failure path shows it and refreshes the list,
+                                                // so the star shows as granted instead of
+                                                // overwriting grantedAt/grantedBy.
+                                                val latest = repository.wishes().getOrNull()
+                                                if (latest != null && latest.items.any { it.id == selected.id && it.granted }) {
+                                                    Result.failure(IllegalStateException("That wish was already granted."))
+                                                } else {
+                                                    repository.grantWish(selected.id, user)
+                                                }
+                                            },
                                             successStatus = "Wish granted — its star turned gold.",
                                         )
                                     },
@@ -316,7 +393,9 @@ fun WishesScreen(repository: CharlotteRepository, user: String) {
                     Text("Make a wish", fontFamily = FontFamily.Serif, fontSize = 20.sp, color = SiteNavyHeading)
                     OutlinedTextField(
                         value = addText,
-                        onValueChange = { if (it.length <= 200) addText = it },
+                        // Truncate a long paste to 200 chars instead of
+                        // rejecting it whole; the server truncates too.
+                        onValueChange = { addText = it.take(200) },
                         label = { Text("Your wish") },
                         placeholder = { Text("e.g. One day we dance in the rain together") },
                         singleLine = true,

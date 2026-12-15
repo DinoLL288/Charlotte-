@@ -2031,7 +2031,11 @@ class CharlotteRepository(
         val response = api.wishes()
         if (!response.isSuccessful) throw IllegalStateException(wishErrorMessage(response))
         response.body() ?: throw IllegalStateException("Could not load wishes.")
-    }
+        // Let cancellation propagate instead of wrapping it in a failed
+        // Result: the screens catch it to stop writing state after
+        // disposal. (Most other repository calls still swallow it —
+        // out of scope for this batch.)
+    }.onFailure { if (it is CancellationException) throw it }
 
     suspend fun addWish(text: String, addedBy: String): Result<WishActionResponse> =
         wishPost(buildJsonObject {
@@ -2059,7 +2063,8 @@ class CharlotteRepository(
         val res = response.body() ?: throw IllegalStateException("Could not save that wish.")
         if (!res.ok) throw IllegalStateException(res.error ?: "Could not save that wish.")
         res
-    }
+        // See wishes(): let cancellation propagate.
+    }.onFailure { if (it is CancellationException) throw it }
 
     /**
      * The server's plain error from a non-2xx wishes response
