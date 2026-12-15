@@ -2,6 +2,9 @@ package com.charlotte.luke.nativeapp.data
 
 import android.content.Context
 import com.charlotte.luke.nativeapp.logic.AskTheHeartRecentEntry
+import com.charlotte.luke.nativeapp.logic.ShelfEntry
+import com.charlotte.luke.nativeapp.logic.getPlushieById
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -225,6 +228,27 @@ class LocalGameStore(context: Context) {
         ).apply()
     }
 
+    // Plushie claw shelf, per user (plushie-claw.js 'charlotte-plushie-shelf'
+    // + 'charlotte-plushie-shelf-version', v1). The site migrates the
+    // legacy 'charlotte-plushies' key once; the app never had that key,
+    // so there is nothing to migrate. A shelf saved under another
+    // version is ignored, like the website's loadShelf.
+    fun loadPlushieShelf(user: String): List<ShelfEntry> {
+        if (prefs.getString(plushieShelfVersionKey(user), null) != PLUSHIE_SHELF_VERSION) return emptyList()
+        val raw = prefs.getString(plushieShelfKey(user), null) ?: return emptyList()
+        return runCatching {
+            siteJson.decodeFromString(ListSerializer(ShelfEntry.serializer()), raw)
+        }.getOrDefault(emptyList())
+            .filter { it.count > 0 && getPlushieById(it.id) != null }
+    }
+
+    fun savePlushieShelf(user: String, shelf: List<ShelfEntry>) {
+        prefs.edit()
+            .putString(plushieShelfKey(user), siteJson.encodeToString(ListSerializer(ShelfEntry.serializer()), shelf))
+            .putString(plushieShelfVersionKey(user), PLUSHIE_SHELF_VERSION)
+            .apply()
+    }
+
     companion object {
         const val ADVENT_KEY = "advent-2026-opened"
         const val SECRETS_KEY = "charlotte-secrets-v1"
@@ -242,6 +266,9 @@ class LocalGameStore(context: Context) {
         const val HUGS_LAST_SEEN_KEY = "our-hugs-last-seen"
         const val ASK_THE_HEART_ASKED_KEY = "ask-the-heart-asked"
         const val ASK_THE_HEART_RECENT_KEY = "ask-the-heart-recent"
+        const val PLUSHIE_SHELF_VERSION = "1"
+        fun plushieShelfKey(user: String) = "charlotte-plushie-shelf-$user"
+        fun plushieShelfVersionKey(user: String) = "charlotte-plushie-shelf-version-$user"
         fun ballCourseKey(user: String) = "charlotte-ball-course-$user"
     }
 }

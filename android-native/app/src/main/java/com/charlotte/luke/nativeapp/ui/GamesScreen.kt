@@ -70,6 +70,13 @@ fun GamesScreen(onNavigate: (String) -> Unit) {
                         icon = "🔮",
                     )
                 }
+                Box(Modifier.clickable { onNavigate("plushie-claw") }) {
+                    SiteRowCard(
+                        title = "Plushie claw",
+                        subtitle = "Move the claw, drop it, and try to grab a plushie for your shelf",
+                        icon = "🧸",
+                    )
+                }
                 Box(Modifier.clickable { onNavigate("ball-course") }) {
                     SiteRowCard(
                         title = "Ball course",

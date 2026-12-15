@@ -355,6 +355,7 @@ private fun CharlotteApp(
             composable("our-word") { OurWordScreen(repository, user) }
             composable("save-the-heart") { SaveTheHeartScreen(repository, user) }
             composable("ask-the-heart") { AskTheHeartScreen() }
+            composable("plushie-claw") { PlushieClawScreen(repository, user) }
             composable("whiteboard") { WhiteboardScreen(repository, user) }
             composable("spinner") { DateSpinnerScreen() }
             composable("love") { LoveScreen(repository, user) }

@@ -749,6 +749,15 @@ fun HubScreen(
                     )
                 }
             }
+            item(key = "game-plushie-claw") {
+                Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("plushie-claw") }) {
+                    SiteRowCard(
+                        title = "Plushie claw",
+                        subtitle = "Move the claw, drop it, and try to grab a plushie for your shelf",
+                        icon = "🧸",
+                    )
+                }
+            }
             item(key = "game-ball-course") {
                 Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("ball-course") }) {
                     SiteRowCard(
