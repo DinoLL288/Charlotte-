@@ -733,6 +733,15 @@ fun HubScreen(
                     )
                 }
             }
+            item(key = "game-ask-the-heart") {
+                Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("ask-the-heart") }) {
+                    SiteRowCard(
+                        title = "Ask the heart",
+                        subtitle = "Think of a yes-or-no question — tap the heart and let it answer",
+                        icon = "🔮",
+                    )
+                }
+            }
             item(key = "game-ball-course") {
                 Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("ball-course") }) {
                     SiteRowCard(

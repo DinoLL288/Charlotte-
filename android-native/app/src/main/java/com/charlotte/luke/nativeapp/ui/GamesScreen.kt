@@ -63,6 +63,13 @@ fun GamesScreen(onNavigate: (String) -> Unit) {
                         icon = "💌",
                     )
                 }
+                Box(Modifier.clickable { onNavigate("ask-the-heart") }) {
+                    SiteRowCard(
+                        title = "Ask the heart",
+                        subtitle = "Think of a yes-or-no question — tap the heart and let it answer",
+                        icon = "🔮",
+                    )
+                }
                 Box(Modifier.clickable { onNavigate("ball-course") }) {
                     SiteRowCard(
                         title = "Ball course",

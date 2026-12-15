@@ -79,6 +79,7 @@ import com.charlotte.luke.nativeapp.ui.ProfileScreen
 import com.charlotte.luke.nativeapp.ui.QuestionNightScreen
 import com.charlotte.luke.nativeapp.ui.SecretsScreen
 import com.charlotte.luke.nativeapp.ui.AchievementsScreen
+import com.charlotte.luke.nativeapp.ui.AskTheHeartScreen
 import com.charlotte.luke.nativeapp.ui.StatsScreen
 import com.charlotte.luke.nativeapp.ui.StickersScreen
 import com.charlotte.luke.nativeapp.ui.StoryScreen
@@ -352,6 +353,7 @@ private fun CharlotteApp(
             composable("memory-match") { MemoryMatchScreen(repository, user) }
             composable("our-word") { OurWordScreen(repository, user) }
             composable("save-the-heart") { SaveTheHeartScreen(repository, user) }
+            composable("ask-the-heart") { AskTheHeartScreen() }
             composable("whiteboard") { WhiteboardScreen(repository, user) }
             composable("spinner") { DateSpinnerScreen() }
             composable("love") { LoveScreen(repository, user) }

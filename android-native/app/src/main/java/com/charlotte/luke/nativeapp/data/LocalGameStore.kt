@@ -1,7 +1,7 @@
 package com.charlotte.luke.nativeapp.data
 
 import android.content.Context
-import kotlinx.serialization.Serializable
+import com.charlotte.luke.nativeapp.logic.AskTheHeartRecentEntry
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -202,6 +202,29 @@ class LocalGameStore(context: Context) {
         prefs.edit().putInt(HANGMAN_BEST_STREAK_KEY, best).apply()
     }
 
+    // Ask the heart asked count + recent list (ask-the-heart.js
+    // 'ask-the-heart-asked' / 'ask-the-heart-recent' localStorage
+    // keys, on this device only — the site keeps them per device too).
+    fun loadAskTheHeartAsked(): Int = prefs.getInt(ASK_THE_HEART_ASKED_KEY, 0)
+
+    fun saveAskTheHeartAsked(asked: Int) {
+        prefs.edit().putInt(ASK_THE_HEART_ASKED_KEY, asked).apply()
+    }
+
+    fun loadAskTheHeartRecent(): List<AskTheHeartRecentEntry> {
+        val raw = prefs.getString(ASK_THE_HEART_RECENT_KEY, null) ?: return emptyList()
+        return runCatching {
+            siteJson.decodeFromString(ListSerializer(AskTheHeartRecentEntry.serializer()), raw)
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveAskTheHeartRecent(recent: List<AskTheHeartRecentEntry>) {
+        prefs.edit().putString(
+            ASK_THE_HEART_RECENT_KEY,
+            siteJson.encodeToString(ListSerializer(AskTheHeartRecentEntry.serializer()), recent),
+        ).apply()
+    }
+
     companion object {
         const val ADVENT_KEY = "advent-2026-opened"
         const val SECRETS_KEY = "charlotte-secrets-v1"
@@ -217,6 +240,8 @@ class LocalGameStore(context: Context) {
         const val HANGMAN_STREAK_KEY = "hangman-streak"
         const val HANGMAN_BEST_STREAK_KEY = "hangman-best-streak"
         const val HUGS_LAST_SEEN_KEY = "our-hugs-last-seen"
+        const val ASK_THE_HEART_ASKED_KEY = "ask-the-heart-asked"
+        const val ASK_THE_HEART_RECENT_KEY = "ask-the-heart-recent"
         fun ballCourseKey(user: String) = "charlotte-ball-course-$user"
     }
 }
