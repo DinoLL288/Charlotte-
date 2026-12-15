@@ -3,6 +3,10 @@
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -17,10 +21,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -57,6 +63,8 @@ import com.charlotte.luke.nativeapp.ui.GalleryScreen
 import com.charlotte.luke.nativeapp.ui.VideoUploadScreen
 import com.charlotte.luke.nativeapp.ui.VideosScreen
 import com.charlotte.luke.nativeapp.ui.HubScreen
+import com.charlotte.luke.nativeapp.ui.HugsScreen
+import com.charlotte.luke.nativeapp.ui.NotificationBell
 import com.charlotte.luke.nativeapp.ui.InfoScreen
 import com.charlotte.luke.nativeapp.ui.JournalScreen
 import com.charlotte.luke.nativeapp.ui.LoginScreen
@@ -246,6 +254,28 @@ private fun CharlotteApp(
     val whiteboardFullscreen = WhiteboardFullscreen.isFullscreen
     Scaffold(
         containerColor = SiteCream,
+        // Batch A (parity): the notification bell lives in the top bar
+        // on every screen once signed in (the login screen returns
+        // before this Scaffold). It hides itself until its first
+        // successful fetch, and stays hidden on the whiteboard's
+        // fullscreen board along with the bottom nav.
+        topBar = {
+            if (!whiteboardFullscreen) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Charlotte & Luke 💛",
+                        fontWeight = FontWeight.Bold,
+                        color = SiteNavyHeading,
+                        fontSize = 16.sp,
+                    )
+                    NotificationBell(repository, user, onNavigate = { route -> navController.navigate(route) })
+                }
+            }
+        },
         bottomBar = {
             if (!whiteboardFullscreen) {
                 NavigationBar(containerColor = Color.White.copy(alpha = 0.96f)) {
@@ -325,6 +355,7 @@ private fun CharlotteApp(
             composable("whiteboard") { WhiteboardScreen(repository, user) }
             composable("spinner") { DateSpinnerScreen() }
             composable("love") { LoveScreen(repository, user) }
+            composable("hugs") { HugsScreen(repository, user) }
             composable("love-store") { LoveStoreScreen(repository, user) }
             composable("discoveries") { DiscoveriesScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
             composable("videos") { VideosScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }

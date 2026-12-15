@@ -289,6 +289,26 @@ interface CharlotteApi {
 
     @POST("api/whiteboard")
     suspend fun whiteboardAction(@Body body: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject
+
+    // --- Batch A (parity): site-wide notifications (functions/api/notifications.js) ---
+    // GET ?user=Luke|Charlotte → {items, unread, sha} newest first.
+    // POST actions: create {kind, from, to, title, body, link}, read
+    // {id, user}, read-all {user}, remove {id, user}.
+
+    @GET("api/notifications")
+    suspend fun notifications(@Query("user") user: String): NotificationsResponse
+
+    @POST("api/notifications")
+    suspend fun notificationAction(@Body body: kotlinx.serialization.json.JsonObject): NotificationActionResponse
+
+    // --- Batch A (parity): send a hug (functions/api/hugs.js) ---
+    // GET → {totalHugs, log, sha}. POST {action: "hug", user} → same.
+
+    @GET("api/hugs")
+    suspend fun hugs(): HugsResponse
+
+    @POST("api/hugs")
+    suspend fun hugAction(@Body body: kotlinx.serialization.json.JsonObject): HugsResponse
 }
 
 interface GooglePhotosApi {

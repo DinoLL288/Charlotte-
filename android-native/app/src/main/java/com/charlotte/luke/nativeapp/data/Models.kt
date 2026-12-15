@@ -897,3 +897,58 @@ data class QuestionNightHistoryResponse(
     val questionResponses: Map<String, Map<String, Map<String, QuestionAnswer>>> = emptyMap(),
     val error: String? = null,
 )
+
+// --- Batch A (parity): site-wide notifications (functions/api/notifications.js) ---
+// GET /api/notifications?user=… → {items, unread, sha}, newest first.
+// POST create → {ok, sha, item}; read → {ok, sha}; read-all →
+// {ok, sha, read}; remove → {ok, sha}. One model covers all four.
+
+@Serializable
+data class NotificationItem(
+    val id: String = "",
+    val kind: String = "general",
+    val from: String = "",
+    val to: String = "",
+    val title: String = "",
+    val body: String = "",
+    val link: String = "",
+    val createdAt: String = "",
+    val read: Boolean = false,
+    val readAt: String? = null,
+)
+
+@Serializable
+data class NotificationsResponse(
+    val items: List<NotificationItem> = emptyList(),
+    val unread: Int = 0,
+    val sha: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class NotificationActionResponse(
+    val ok: Boolean = false,
+    val sha: String? = null,
+    val item: NotificationItem? = null,
+    val read: Int? = null,
+    val error: String? = null,
+)
+
+// --- Batch A (parity): send a hug (functions/api/hugs.js) ---
+// GET /api/hugs and POST {action: "hug", user} both answer
+// {totalHugs, log: [{by, at}], sha}. Hugs are unlimited, no tokens.
+
+@Serializable
+data class HugLogEntry(
+    val by: String = "",
+    val at: String = "",
+)
+
+@Serializable
+data class HugsResponse(
+    val totalHugs: Int = 0,
+    val log: List<HugLogEntry> = emptyList(),
+    val sha: String? = null,
+    val ok: Boolean = false,
+    val error: String? = null,
+)

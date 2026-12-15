@@ -608,6 +608,13 @@ fun HubScreen(
                             icon = "🤍",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("hugs") }) {
+                        SiteRowCard(
+                            title = "Send a hug",
+                            subtitle = "Tap the button and the other person sees a hug waiting for them",
+                            icon = "🤗",
+                        )
+                    }
                     Box(Modifier.clickable { onNavigate("love-store") }) {
                         SiteRowCard(
                             title = "Love store",

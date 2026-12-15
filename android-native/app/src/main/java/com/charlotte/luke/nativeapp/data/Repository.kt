@@ -1863,6 +1863,106 @@ class CharlotteRepository(
         }
     }
 
+    // --- Batch A (parity): site-wide notifications (functions/api/notifications.js) ---
+    // GET ?user=… returns the recipient's items newest first. A failed
+    // fetch is the caller's problem to swallow quietly — the bell keeps
+    // its last state and never shows an error (see NotificationBell).
+
+    suspend fun notifications(user: String): Result<NotificationsResponse> = runCatching {
+        val res = api.notifications(user)
+        if (res.error != null && res.items.isEmpty()) throw IllegalStateException(res.error)
+        res
+    }
+
+    suspend fun markNotificationRead(id: String, user: String): Result<Unit> = runCatching {
+        val res = api.notificationAction(buildJsonObject {
+            put("action", "read"); put("id", id); put("user", user)
+        })
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not mark that notification read.")
+    }
+
+    suspend fun markAllNotificationsRead(user: String): Result<Int> = runCatching {
+        val res = api.notificationAction(buildJsonObject {
+            put("action", "read-all"); put("user", user)
+        })
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not mark notifications read.")
+        res.read ?: 0
+    }
+
+    suspend fun removeNotification(id: String, user: String): Result<Unit> = runCatching {
+        val res = api.notificationAction(buildJsonObject {
+            put("action", "remove"); put("id", id); put("user", user)
+        })
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not remove that notification.")
+    }
+
+    /**
+     * Send a notification to the other person (assets/js/notifications.js
+     * sendNotification). Throws when the send fails — the calling feature
+     * decides what that means (a hug already sent stays sent even if its
+     * notification is lost).
+     */
+    suspend fun sendNotification(
+        kind: String,
+        from: String,
+        to: String,
+        title: String,
+        body: String,
+        link: String,
+    ): Result<NotificationItem> = runCatching {
+        val res = api.notificationAction(buildJsonObject {
+            put("action", "create")
+            put("kind", kind)
+            put("from", from)
+            put("to", to)
+            put("title", title)
+            put("body", body)
+            put("link", link)
+        })
+        if (!res.ok || res.item == null) {
+            throw IllegalStateException(res.error ?: "Could not send that notification.")
+        }
+        res.item
+    }
+
+    // --- Batch A (parity): send a hug (functions/api/hugs.js) ---
+    // GET returns {totalHugs, log}. A hug POST is unlimited and free.
+    // On API failure the screen shows an error + Try again — no silent
+    // per-device demo mode, unlike the website's preview fallback.
+
+    suspend fun hugs(): Result<HugsResponse> = runCatching {
+        val res = api.hugs()
+        if (res.error != null && res.log.isEmpty()) throw IllegalStateException(res.error)
+        res
+    }
+
+    /**
+     * Send a hug, then best-effort tell the other person through the
+     * site-wide notifications — exactly like assets/js/hugs.js does.
+     * A notification failure is swallowed: a hug already sent stays
+     * sent even if its notification is lost.
+     */
+    suspend fun sendHug(user: String): Result<HugsResponse> {
+        val other = if (user == "Luke") "Charlotte" else "Luke"
+        return runCatching {
+            val res = api.hugAction(buildJsonObject {
+                put("action", "hug"); put("user", user)
+            })
+            if (res.error != null) throw IllegalStateException(res.error)
+            runCatching {
+                sendNotification(
+                    kind = "hug",
+                    from = user,
+                    to = other,
+                    title = "$user sent you a hug 🤗",
+                    body = "Tap to open hugs and hug them back.",
+                    link = "hugs.html",
+                )
+            }
+            res
+        }
+    }
+
     private fun requireUser(): String? = sessionStore.user?.takeIf { it.isNotBlank() }
 }
 

@@ -177,6 +177,15 @@ class LocalGameStore(context: Context) {
     // the site keeps them per device too, not shared).
     fun loadHangmanWins(): Int = prefs.getInt(HANGMAN_WINS_KEY, 0)
 
+    // Hugs last-seen (hugs.js 'our-hugs-last-seen'): the ISO timestamp
+    // of when this device last opened the hugs screen. Waiting hugs are
+    // computed against the PREVIOUS value before it is overwritten.
+    fun loadHugsLastSeen(): String? = prefs.getString(HUGS_LAST_SEEN_KEY, null)
+
+    fun saveHugsLastSeen(iso: String) {
+        prefs.edit().putString(HUGS_LAST_SEEN_KEY, iso).apply()
+    }
+
     fun saveHangmanWins(wins: Int) {
         prefs.edit().putInt(HANGMAN_WINS_KEY, wins).apply()
     }
@@ -207,6 +216,7 @@ class LocalGameStore(context: Context) {
         const val HANGMAN_WINS_KEY = "hangman-wins"
         const val HANGMAN_STREAK_KEY = "hangman-streak"
         const val HANGMAN_BEST_STREAK_KEY = "hangman-best-streak"
+        const val HUGS_LAST_SEEN_KEY = "our-hugs-last-seen"
         fun ballCourseKey(user: String) = "charlotte-ball-course-$user"
     }
 }
