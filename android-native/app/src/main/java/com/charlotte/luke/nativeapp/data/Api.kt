@@ -309,6 +309,20 @@ interface CharlotteApi {
 
     @POST("api/hugs")
     suspend fun hugAction(@Body body: kotlinx.serialization.json.JsonObject): HugsResponse
+
+    // --- Batch C (parity): wish upon a star (functions/api/wishes.js) ---
+    // GET → {items, sha}. POST actions: add {text, addedBy} → {ok, sha,
+    // items, id, item}; grant {id, grantedBy} → {ok, sha, items, id,
+    // granted, grantedAt, grantedBy}; ungrant {id} → {ok, sha, items, id,
+    // granted:false}; remove {id} → {ok, sha, items, id}. Unknown id →
+    // 404, unknown action → 400. Response<> so the plain server error
+    // ("Wish not found") survives instead of a bare HTTP status.
+
+    @GET("api/wishes")
+    suspend fun wishes(): retrofit2.Response<WishesResponse>
+
+    @POST("api/wishes")
+    suspend fun wishAction(@Body body: kotlinx.serialization.json.JsonObject): retrofit2.Response<WishActionResponse>
 }
 
 interface GooglePhotosApi {

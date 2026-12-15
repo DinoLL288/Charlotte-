@@ -98,6 +98,7 @@ import com.charlotte.luke.nativeapp.ui.WhiteboardScreen
 import com.charlotte.luke.nativeapp.ui.WhiteboardFullscreen
 import com.charlotte.luke.nativeapp.ui.WouldYouRatherScreen
 import com.charlotte.luke.nativeapp.ui.WishlistScreen
+import com.charlotte.luke.nativeapp.ui.WishesScreen
 import com.charlotte.luke.nativeapp.ui.theme.CharlotteLukeTheme
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteCream
@@ -358,6 +359,7 @@ private fun CharlotteApp(
             composable("spinner") { DateSpinnerScreen() }
             composable("love") { LoveScreen(repository, user) }
             composable("hugs") { HugsScreen(repository, user) }
+            composable("wishes") { WishesScreen(repository, user) }
             composable("love-store") { LoveStoreScreen(repository, user) }
             composable("discoveries") { DiscoveriesScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
             composable("videos") { VideosScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }

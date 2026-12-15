@@ -1963,6 +1963,60 @@ class CharlotteRepository(
         }
     }
 
+    // --- Batch C (parity): wish upon a star (functions/api/wishes.js) ---
+    // GET → {items, sha}. POST add/grant/ungrant/remove answers
+    // {ok, sha, items, ...}. Unknown id → 404 "Wish not found",
+    // unknown action → 400 — the plain server message is kept (see
+    // wishErrorMessage) instead of a bare HTTP status. Wishes do NOT
+    // send notifications — the website doesn't either.
+
+    suspend fun wishes(): Result<WishesResponse> = runCatching {
+        val response = api.wishes()
+        if (!response.isSuccessful) throw IllegalStateException(wishErrorMessage(response))
+        response.body() ?: throw IllegalStateException("Could not load wishes.")
+    }
+
+    suspend fun addWish(text: String, addedBy: String): Result<WishActionResponse> =
+        wishPost(buildJsonObject {
+            put("action", "add"); put("text", text); put("addedBy", addedBy)
+        })
+
+    suspend fun grantWish(id: String, grantedBy: String): Result<WishActionResponse> =
+        wishPost(buildJsonObject {
+            put("action", "grant"); put("id", id); put("grantedBy", grantedBy)
+        })
+
+    suspend fun ungrantWish(id: String): Result<WishActionResponse> =
+        wishPost(buildJsonObject {
+            put("action", "ungrant"); put("id", id)
+        })
+
+    suspend fun removeWish(id: String): Result<WishActionResponse> =
+        wishPost(buildJsonObject {
+            put("action", "remove"); put("id", id)
+        })
+
+    private suspend fun wishPost(body: JsonObject): Result<WishActionResponse> = runCatching {
+        val response = api.wishAction(body)
+        if (!response.isSuccessful) throw IllegalStateException(wishErrorMessage(response))
+        val res = response.body() ?: throw IllegalStateException("Could not save that wish.")
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not save that wish.")
+        res
+    }
+
+    /**
+     * The server's plain error from a non-2xx wishes response
+     * ("Wish not found", "Make a wish first", ...), falling back to
+     * the HTTP status when the body carries no message.
+     */
+    private fun wishErrorMessage(response: retrofit2.Response<*>): String {
+        val text = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
+        val parsed = runCatching {
+            siteJson.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content
+        }.getOrNull()
+        return parsed?.takeIf { it.isNotBlank() } ?: "HTTP ${response.code()}"
+    }
+
     private fun requireUser(): String? = sessionStore.user?.takeIf { it.isNotBlank() }
 }
 

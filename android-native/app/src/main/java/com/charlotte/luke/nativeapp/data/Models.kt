@@ -952,3 +952,42 @@ data class HugsResponse(
     val ok: Boolean = false,
     val error: String? = null,
 )
+
+// --- Batch C (parity): wish upon a star (functions/api/wishes.js) ---
+// GET /api/wishes → {items, sha}. POST add → {ok, sha, items, id, item};
+// grant → {ok, sha, items, id, granted, grantedAt, grantedBy}; ungrant →
+// {ok, sha, items, id, granted:false}; remove → {ok, sha, items, id}.
+// x/y are the stored star position; null means "fall back to the hash".
+
+@Serializable
+data class WishItem(
+    val id: String = "",
+    val text: String = "",
+    val addedBy: String = "Unknown",
+    val addedAt: String = "",
+    val x: Double? = null,
+    val y: Double? = null,
+    val granted: Boolean = false,
+    val grantedAt: String? = null,
+    val grantedBy: String = "Unknown",
+)
+
+@Serializable
+data class WishesResponse(
+    val items: List<WishItem> = emptyList(),
+    val sha: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class WishActionResponse(
+    val ok: Boolean = false,
+    val sha: String? = null,
+    val items: List<WishItem> = emptyList(),
+    val id: String? = null,
+    val item: WishItem? = null,
+    val granted: Boolean? = null,
+    val grantedAt: String? = null,
+    val grantedBy: String? = null,
+    val error: String? = null,
+)
