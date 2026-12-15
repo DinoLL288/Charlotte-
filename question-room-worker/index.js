@@ -112,6 +112,215 @@ function ourWordRecordLoss(streak) {
   return { current: 0, best: streak.best, lastWonDate: streak.lastWonDate };
 }
 
+// --- Two truths & a lie (live two-player guessing game) ---
+// Each of them writes three things about themselves: two true, one a
+// fib. The other reads the three (shuffled, so the lie is never in the
+// same spot) and taps the one they think is the lie. A right guess
+// earns 3 tokens, awarded by the page like the other games.
+// The game state lives in the room, so the other phone sees a new set
+// or a guess live. The room is the referee and the secret-keeper: the
+// lie is hidden from the guesser in every view and broadcast, so
+// peeking at the network reply cannot spoil the game.
+const TWO_TRUTHS_SESSION = '2000-01-05';
+export const TWO_TRUTHS_MAX_STATEMENT_LENGTH = 140;
+const TWO_TRUTHS_MAX_GUESSES = 50;
+export const TWO_TRUTHS_CORRECT_GUESS_TOKENS = 3;
+
+export function twoTruthsOtherUser(user) {
+  if (user === 'Luke') return 'Charlotte';
+  if (user === 'Charlotte') return 'Luke';
+  return null;
+}
+
+export function twoTruthsNormalizePerson(value) {
+  return value === 'Luke' || value === 'Charlotte' ? value : 'Unknown';
+}
+
+export function twoTruthsDefaultState() {
+  return {
+    sets: { Luke: null, Charlotte: null },
+    guesses: [],
+    score: { Luke: 0, Charlotte: 0 }
+  };
+}
+
+function twoTruthsIsValidOrder(order) {
+  return Array.isArray(order) && order.length === 3 &&
+    order.slice().sort().join(',') === '0,1,2';
+}
+
+// A stored set may be missing fields (older shape, or a hand-edited
+// file); fill the gaps so the page never breaks. A set that fails
+// validation is dropped, never trusted.
+function twoTruthsNormalizeSet(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (!Array.isArray(raw.statements) || raw.statements.length !== 3) return null;
+  const statements = raw.statements.map(s => (typeof s === 'string' ? s.trim() : ''));
+  if (statements.some(s => !s || s.length > TWO_TRUTHS_MAX_STATEMENT_LENGTH)) return null;
+  if (new Set(statements.map(s => s.toLowerCase())).size !== 3) return null;
+  // lie may be null when the room stripped it for the guesser — the
+  // set is still playable, the answer is just hidden.
+  if (raw.lie !== null && (!Number.isInteger(raw.lie) || raw.lie < 0 || raw.lie > 2)) return null;
+  if (!twoTruthsIsValidOrder(raw.order)) return null;
+  let guessed = null;
+  if (raw.guessed && typeof raw.guessed === 'object' && !Array.isArray(raw.guessed)) {
+    const by = twoTruthsNormalizePerson(raw.guessed.by);
+    const pick = raw.guessed.pick;
+    if (by !== 'Unknown' && Number.isInteger(pick) && pick >= 0 && pick <= 2 &&
+      typeof raw.guessed.correct === 'boolean' && typeof raw.guessed.at === 'string') {
+      guessed = { by, pick, correct: raw.guessed.correct, at: raw.guessed.at };
+    }
+  }
+  return {
+    statements,
+    lie: raw.lie,
+    order: raw.order.slice(),
+    at: typeof raw.at === 'string' ? raw.at : '',
+    guessed
+  };
+}
+
+export function twoTruthsNormalizeState(raw) {
+  const state = twoTruthsDefaultState();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return state;
+  if (raw.sets && typeof raw.sets === 'object' && !Array.isArray(raw.sets)) {
+    state.sets.Luke = twoTruthsNormalizeSet(raw.sets.Luke);
+    state.sets.Charlotte = twoTruthsNormalizeSet(raw.sets.Charlotte);
+  }
+  if (Array.isArray(raw.guesses)) {
+    state.guesses = raw.guesses
+      .filter(g => g && typeof g === 'object' && !Array.isArray(g) &&
+        twoTruthsNormalizePerson(g.by) !== 'Unknown' &&
+        twoTruthsNormalizePerson(g.about) !== 'Unknown' &&
+        Number.isInteger(g.pick) && g.pick >= 0 && g.pick <= 2 &&
+        typeof g.correct === 'boolean' && typeof g.at === 'string')
+      .map(g => ({ by: twoTruthsNormalizePerson(g.by), about: twoTruthsNormalizePerson(g.about), pick: g.pick, correct: g.correct, at: g.at }))
+      .slice(-TWO_TRUTHS_MAX_GUESSES);
+  }
+  if (raw.score && typeof raw.score === 'object' && !Array.isArray(raw.score)) {
+    if (Number.isFinite(raw.score.Luke) && raw.score.Luke >= 0) state.score.Luke = Math.floor(raw.score.Luke);
+    if (Number.isFinite(raw.score.Charlotte) && raw.score.Charlotte >= 0) state.score.Charlotte = Math.floor(raw.score.Charlotte);
+  }
+  return state;
+}
+
+// Check three statements before they are saved. Returns
+// { ok: true, statements } with the trimmed statements, or
+// { ok: false, error } with a plain-word reason.
+export function twoTruthsValidateStatements(statements) {
+  if (!Array.isArray(statements) || statements.length !== 3) {
+    return { ok: false, error: 'Write three things about yourself.' };
+  }
+  const clean = statements.map(s => (typeof s === 'string' ? s.trim() : ''));
+  if (clean.some(s => !s)) {
+    return { ok: false, error: 'Fill in all three — two truths and one lie.' };
+  }
+  if (clean.some(s => s.length > TWO_TRUTHS_MAX_STATEMENT_LENGTH)) {
+    return { ok: false, error: 'Keep each one under 140 characters.' };
+  }
+  if (new Set(clean.map(s => s.toLowerCase())).size !== 3) {
+    return { ok: false, error: 'Make all three different from each other.' };
+  }
+  return { ok: true, statements: clean };
+}
+
+// A shuffled display order, so the lie is never in the same spot.
+export function twoTruthsRandomOrder(randomFn) {
+  const rnd = randomFn || Math.random;
+  const order = [0, 1, 2];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+// The statements as the guesser sees them: in display order.
+export function twoTruthsDisplayStatements(set) {
+  if (!set) return [];
+  return set.order.map(i => set.statements[i]);
+}
+
+// You can only write a new set when you have none waiting to be
+// guessed — one puzzle at a time, so nothing gets lost.
+export function twoTruthsCanWriteSet(state, user) {
+  const person = twoTruthsNormalizePerson(user);
+  if (person === 'Unknown') return false;
+  const mine = twoTruthsNormalizeState(state).sets[person];
+  return !mine || Boolean(mine.guessed);
+}
+
+// Save a set of three statements. Returns { ok: true, state } or
+// { ok: false, error }.
+export function twoTruthsApplySet(state, user, statements, lie, at, randomFn) {
+  const person = twoTruthsNormalizePerson(user);
+  if (person === 'Unknown') return { ok: false, error: 'Sign in as Luke or Charlotte first.' };
+  const checked = twoTruthsValidateStatements(statements);
+  if (!checked.ok) return checked;
+  if (!Number.isInteger(lie) || lie < 0 || lie > 2) {
+    return { ok: false, error: 'Pick which one is the lie.' };
+  }
+  const next = twoTruthsNormalizeState(state);
+  if (!twoTruthsCanWriteSet(next, person)) {
+    return { ok: false, error: `${twoTruthsOtherUser(person)} hasn't guessed your last one yet.` };
+  }
+  next.sets[person] = {
+    statements: checked.statements,
+    lie,
+    order: twoTruthsRandomOrder(randomFn),
+    at: at || new Date().toISOString(),
+    guessed: null
+  };
+  return { ok: true, state: next };
+}
+
+// The other person's set is ready to guess when it exists and has
+// not been guessed yet.
+export function twoTruthsCanGuess(state, user) {
+  const person = twoTruthsNormalizePerson(user);
+  if (person === 'Unknown') return false;
+  const other = twoTruthsOtherUser(person);
+  const set = twoTruthsNormalizeState(state).sets[other];
+  return Boolean(set && !set.guessed);
+}
+
+// Guess the lie. `pick` is the display position tapped (0, 1 or 2).
+// Returns { ok: true, state, correct } or { ok: false, error }.
+export function twoTruthsApplyGuess(state, user, pick, at) {
+  const person = twoTruthsNormalizePerson(user);
+  if (person === 'Unknown') return { ok: false, error: 'Sign in as Luke or Charlotte first.' };
+  if (!Number.isInteger(pick) || pick < 0 || pick > 2) {
+    return { ok: false, error: 'Tap one of the three to guess.' };
+  }
+  const next = twoTruthsNormalizeState(state);
+  const other = twoTruthsOtherUser(person);
+  const set = next.sets[other];
+  if (!set) return { ok: false, error: `${other} hasn't written one yet — nudge them!` };
+  if (set.guessed) return { ok: false, error: 'You already guessed this one.' };
+  const correct = set.order[pick] === set.lie;
+  set.guessed = { by: person, pick, correct, at: at || new Date().toISOString() };
+  next.guesses = [...next.guesses, { by: person, about: other, pick, correct, at: set.guessed.at }]
+    .slice(-TWO_TRUTHS_MAX_GUESSES);
+  if (correct) next.score[person] += 1;
+  return { ok: true, state: next, correct };
+}
+
+// What one person is allowed to see. The other person's unguessed
+// lie is blanked out, so the answer cannot leak through the API.
+export function twoTruthsPublicState(state, user) {
+  const next = twoTruthsNormalizeState(state);
+  const person = twoTruthsNormalizePerson(user);
+  const other = twoTruthsOtherUser(person);
+  if (other && next.sets[other] && !next.sets[other].guessed) {
+    next.sets[other] = { ...next.sets[other], lie: null };
+  }
+  if (person === 'Unknown') {
+    if (next.sets.Luke && !next.sets.Luke.guessed) next.sets.Luke = { ...next.sets.Luke, lie: null };
+    if (next.sets.Charlotte && !next.sets.Charlotte.guessed) next.sets.Charlotte = { ...next.sets.Charlotte, lie: null };
+  }
+  return next;
+}
+
 const TRUTH_DARE_PROMPTS = {
   text: {
     truth: [
@@ -238,6 +447,11 @@ export class QuestionNightRoom {
       const data = await this.getOurWordData();
       const online = (await this.getState(WORD_SESSION)).online;
       return Response.json({ ...data, online }, { headers: { 'cache-control': 'no-store' } });
+    }
+
+    if (request.method === 'GET' && url.searchParams.get('view') === 'two-truths') {
+      const user = url.searchParams.get('user') || '';
+      return Response.json(await this.getTwoTruthsView(user), { headers: { 'cache-control': 'no-store' } });
     }
 
     if (request.method === 'GET' && url.searchParams.get('view') === 'questions') {
@@ -617,6 +831,30 @@ export class QuestionNightRoom {
       const attachment = socket.deserializeAttachment();
       if (attachment && attachment.sessionDate === WORD_SESSION) {
         try { socket.send(message); } catch { /* closed socket */ }
+      }
+    }
+  }
+
+  async getTwoTruthsData() {
+    const stored = await this.ctx.storage.get('twoTruths');
+    return twoTruthsNormalizeState(stored);
+  }
+
+  async getTwoTruthsView(user) {
+    const state = await this.getTwoTruthsData();
+    const online = (await this.getState(TWO_TRUTHS_SESSION)).online;
+    return { ...twoTruthsPublicState(state, user), online };
+  }
+
+  async broadcastTwoTruths(state) {
+    // Each socket gets its own public view: the lie is hidden from
+    // the guesser but visible to the author, so one shared message
+    // cannot carry the answer.
+    for (const socket of this.ctx.getWebSockets()) {
+      const attachment = socket.deserializeAttachment();
+      if (attachment && attachment.sessionDate === TWO_TRUTHS_SESSION) {
+        const view = twoTruthsPublicState(state, attachment.user);
+        try { socket.send(JSON.stringify({ type: 'two-truths', state: view })); } catch { /* closed socket */ }
       }
     }
   }
@@ -1338,6 +1576,30 @@ export class QuestionNightRoom {
         const view = await this.getOurWordData();
         await this.broadcastOurWord(view);
         return Response.json({ ok: true, ...view });
+      } else if (body.action === 'two-truths-set') {
+        // Write your three. The room validates them and shuffles the
+        // display order, so the lie is never in the same spot.
+        const user = body.user;
+        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
+        const result = twoTruthsApplySet(await this.getTwoTruthsData(), user, body.statements, body.lie);
+        if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+        await this.ctx.storage.put('twoTruths', result.state);
+        await this.broadcastTwoTruths(result.state);
+        return Response.json({ ok: true, ...twoTruthsPublicState(result.state, user) });
+      } else if (body.action === 'two-truths-guess') {
+        // Guess the other's lie. The room checks the answer and
+        // reveals the lie to the guesser in the reply; the tokens
+        // are awarded by the page, like the other games.
+        const user = body.user;
+        const pick = Number(body.pick);
+        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
+        const result = twoTruthsApplyGuess(await this.getTwoTruthsData(), user, pick);
+        if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+        await this.ctx.storage.put('twoTruths', result.state);
+        await this.broadcastTwoTruths(result.state);
+        const other = twoTruthsOtherUser(user);
+        const set = result.state.sets[other];
+        return Response.json({ ok: true, correct: result.correct, lieStatement: set ? set.statements[set.lie] : null, ...twoTruthsPublicState(result.state, user) });
       } else if (body.action === 'configure') {
         const day = Number(body.day);
         if (!Number.isInteger(day) || day < 0 || day > 6 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.openTime || ''))) return Response.json({ error: 'Choose a valid opening day and time' }, { status: 400 });
