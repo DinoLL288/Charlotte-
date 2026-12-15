@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import { getGalleryUser, issueSession } from '../functions/api/_gallery-auth.js';
 import { onRequestGet as galleryGet, onRequestPost as galleryPost } from '../functions/api/gallery.js';
-import { onRequestPost as legacyUpload } from '../functions/api/upload.js';
 import { onRequestGet as vaultGet, onRequestPost as vaultPost } from '../functions/api/vault.js';
 import { QuestionNightRoom } from '../question-room-worker/index.js';
 
@@ -60,7 +59,6 @@ test('private gallery APIs reject unauthenticated requests before storage access
   assert.equal((await galleryGet(context)).status, 401);
   const post = new Request('https://charlotte-3ts.pages.dev/api/gallery', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create-upload' }) });
   assert.equal((await galleryPost({ request: post, env: {} })).status, 401);
-  assert.equal((await legacyUpload()).status, 410);
 });
 
 test('valid gallery sessions cannot bypass missing B2 configuration', async () => {
