@@ -3,10 +3,12 @@
 // helpers are exported so tests can check the display and demo-mode
 // logic without a DOM.
 //
-// The shared game lives in /api/two-truths (GitHub-backed, like the
-// plant). On previews the API has no GitHub token, so the page falls
-// back to a per-device game: write a set, hand the phone over, and
-// the other person guesses on the same device.
+// The shared game lives in the question room (the Durable Object),
+// like Four in a Row and Our Word: the page fetches the live view
+// and stays connected over a WebSocket, so a new set or guess shows
+// up without a reload. On previews the room has no live game, so the
+// page falls back to a per-device game: write a set, hand the phone
+// over, and the other person guesses on the same device.
 
 export const LOCAL_KEY = 'two-truths-local-v1';
 export const MAX_STATEMENT_LENGTH = 140;
@@ -196,6 +198,11 @@ if (typeof document !== 'undefined') {
     var state = defaultState();
     var demoMode = false;
     var busy = false;
+    var live = false;
+    var socket = null;
+    var reconnectTimer = null;
+    var pingTimer = null;
+    var LIVE_SESSION = '2000-01-05';
 
     function saveLocal() {
       try { storage.setItem(LOCAL_KEY, JSON.stringify(state)); } catch (e) {}
@@ -324,25 +331,51 @@ if (typeof document !== 'undefined') {
       });
     }
 
-    async function loadState() {
+    async function loadLiveState() {
       try {
-        var res = await fetch('/api/two-truths?user=' + encodeURIComponent(user), { credentials: 'same-origin' });
-        if (!res.ok) throw new Error('Two truths API unavailable (' + res.status + ')');
-        var data = await res.json();
-        if (data.error) throw new Error(data.error);
+        var res = await fetch('/api/question-room?view=two-truths&user=' + encodeURIComponent(user), { cache: 'no-store' });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok) throw new Error(data.error || 'Live game unavailable');
         state = normalizeState(data);
         saveLocal();
         demoMode = false;
+        live = true;
         if (demoNoteEl) demoNoteEl.hidden = true;
+        render();
+        connect();
       } catch (e) {
-        // Previews have no GitHub token, so the shared game cannot
-        // load there: fall back to a per-device game so the page
-        // still works to try out, and say so plainly.
+        // The room has not been updated with the live game yet (or we are
+        // offline): fall back to a per-device game so the page still
+        // works to try out, and say so plainly.
+        live = false;
         demoMode = true;
         state = loadLocal() || defaultState();
         if (demoNoteEl) demoNoteEl.hidden = false;
+        render();
+        setStatus('Playing on this device only for now — live play switches on once the room is updated.');
       }
-      render();
+    }
+
+    function connect() {
+      var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      socket = new WebSocket(protocol + '//' + location.host + '/api/question-room?user=' + encodeURIComponent(user) + '&sessionDate=' + LIVE_SESSION);
+      socket.onmessage = function (event) {
+        var message;
+        try { message = JSON.parse(event.data); } catch (e) { return; }
+        if (message.type === 'two-truths' && message.state) {
+          state = normalizeState(message.state);
+          saveLocal();
+          render();
+        }
+      };
+      socket.onopen = function () {
+        clearTimeout(reconnectTimer);
+        pingTimer = setInterval(function () { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' })); }, 25000);
+      };
+      socket.onclose = function () {
+        clearInterval(pingTimer);
+        reconnectTimer = setTimeout(connect, 2500);
+      };
     }
 
     async function saveSet(statements, lie) {
@@ -360,11 +393,10 @@ if (typeof document !== 'undefined') {
         return;
       }
       try {
-        var res = await fetch('/api/two-truths', {
+        var res = await fetch('/api/question-room', {
           method: 'POST',
-          credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: 'set', user: user, statements: statements, lie: lie })
+          body: JSON.stringify({ action: 'two-truths-set', user: user, statements: statements, lie: lie })
         });
         var data = await res.json().catch(function () { return {}; });
         if (!res.ok) throw new Error(data.error || 'Could not save your three');
@@ -407,11 +439,10 @@ if (typeof document !== 'undefined') {
         return;
       }
       try {
-        var res = await fetch('/api/two-truths', {
+        var res = await fetch('/api/question-room', {
           method: 'POST',
-          credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: 'guess', user: user, pick: displayIndex })
+          body: JSON.stringify({ action: 'two-truths-guess', user: user, pick: displayIndex })
         });
         var data = await res.json().catch(function () { return {}; });
         if (!res.ok) throw new Error(data.error || 'Could not guess');
@@ -465,6 +496,6 @@ if (typeof document !== 'undefined') {
     var localState = loadLocal();
     if (localState) state = localState;
     render();
-    loadState();
+    loadLiveState();
   })();
 }

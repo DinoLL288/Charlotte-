@@ -18,10 +18,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const list = (dir) => fs.readdirSync(path.join(root, dir));
 
-test('all 53 pages exist, one per route', () => {
+test('all 54 pages exist, one per route', () => {
   const pages = list('.').filter((f) => f.endsWith('.html')
     && f !== 'googledb8f094e7c8fd3fa.html').sort();
-  assert.equal(pages.length, 53, `expected 53 pages, found ${pages.length}: ${pages.join(', ')}`);
+  assert.equal(pages.length, 54, `expected 54 pages, found ${pages.length}: ${pages.join(', ')}`);
   for (const page of pages) {
     assert.ok(fs.existsSync(path.join(root, page)), `${page} is missing`);
   }
@@ -71,7 +71,7 @@ test('deliberately dropped scripts stay dropped', () => {
 
 test('every script on disk is used somewhere', () => {
   const scripts = list('assets/js').filter((f) => f.endsWith('.js')).sort();
-  assert.equal(scripts.length, 59, `expected 59 scripts, found ${scripts.length}`);
+  assert.equal(scripts.length, 60, `expected 60 scripts, found ${scripts.length}`);
   const pages = list('.').filter((f) => f.endsWith('.html'))
     .map((f) => read(f)).join('\n');
   const js = scripts.map((f) => read(path.join('assets/js', f))).join('\n');
@@ -132,9 +132,16 @@ test('bathroom 10-minute added-later fix is on this branch’s worker copy', () 
     'worker should apply it to session returns');
   assert.ok(worker.includes('bathroomAddedLater(at)'),
     'worker should apply it to single events');
+  // The worker now intentionally differs from main by the Two truths
+  // & a lie room actions only: additions, nothing removed. Those
+  // actions need their own Worker deploy before live play works.
   const diff = execSync('git diff origin/main -- question-room-worker/index.js',
-    { cwd: root, encoding: 'utf8' }).trim();
-  assert.equal(diff, '', 'worker should match origin/main (the fix commit) exactly');
+    { cwd: root, encoding: 'utf8' });
+  const removed = diff.split('\n').filter((line) => line.startsWith('-') && !line.startsWith('---'));
+  assert.deepEqual(removed, [], 'worker should remove nothing from main');
+  for (const marker of ['two-truths-set', 'two-truths-guess', "view') === 'two-truths'", 'TWO_TRUTHS_SESSION', 'getTwoTruthsData', 'broadcastTwoTruths']) {
+    assert.ok(diff.includes(marker), `worker diff should add ${marker}`);
+  }
 });
 
 test('service worker cache is v47 and the sweep changed no precached file', () => {
