@@ -1,5 +1,7 @@
 package com.charlotte.luke.nativeapp.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,14 +22,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +53,22 @@ import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+// Saves the shown answer across rotation: text + mood, since
+// rememberSaveable cannot hold a custom type without a Saver.
+private val heartAnswerSaver = Saver<HeartAnswer?, List<String>>(
+    save = { if (it == null) emptyList() else listOf(it.text, it.mood) },
+    restore = { if (it.isEmpty()) null else HeartAnswer(it[0], it[1]) },
+)
+
+// Cuts a string to `n` UTF-16 units without splitting an emoji: a
+// lone high surrogate at the cut would be saved to SharedPreferences
+// as a replacement character. The website's .slice(0, 140) has the
+// same quirk.
+private fun String.safeTake(n: Int): String {
+    val t = take(n)
+    return if (t.isNotEmpty() && t.last().isHighSurrogate()) t.dropLast(1) else t
+}
+
 // Ask the heart (ask-the-heart.html). A Magic 8-ball style fortune
 // teller: think of a yes-or-no question — or type it in — tap the big
 // heart, and it answers. Fully client-side, like the site: no API,
@@ -55,22 +79,38 @@ fun AskTheHeartScreen() {
     val context = LocalContext.current
     val gameStore = remember { LocalGameStore(context) }
     val scope = rememberCoroutineScope()
+    val focusRequester = remember { FocusRequester() }
 
-    var question by remember { mutableStateOf("") }
+    var question by rememberSaveable { mutableStateOf("") }
     var thinking by remember { mutableStateOf(false) }
-    var answer by remember { mutableStateOf<HeartAnswer?>(null) }
+    var answer by rememberSaveable(stateSaver = heartAnswerSaver) { mutableStateOf<HeartAnswer?>(null) }
     var status by remember { mutableStateOf("Ask a question, then tap the heart.") }
     var asked by remember { mutableStateOf(gameStore.loadAskTheHeartAsked()) }
     var recent by remember { mutableStateOf(gameStore.loadAskTheHeartRecent()) }
-    var previousText by remember { mutableStateOf("") }
-    var hasAsked by remember { mutableStateOf(asked > 0) }
+    var previousText by rememberSaveable { mutableStateOf("") }
+    var hasAsked by rememberSaveable { mutableStateOf(asked > 0) }
+
+    // The heart shakes while it is thinking, like the site.
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(thinking) {
+        if (thinking) {
+            while (true) {
+                shake.animateTo(8f, tween(60))
+                shake.animateTo(-8f, tween(120))
+                shake.animateTo(8f, tween(120))
+                shake.animateTo(0f, tween(60))
+            }
+        } else {
+            shake.snapTo(0f)
+        }
+    }
 
     fun ask() {
         if (thinking) return
         thinking = true
         answer = null
         status = "The heart is thinking…"
-        val typed = question.trim().take(140)
+        val typed = question.trim().safeTake(140)
         scope.launch {
             delay(900)
             val picked = pickAnswer(previousText = previousText.ifEmpty { null }, question = typed)
@@ -95,6 +135,11 @@ fun AskTheHeartScreen() {
             }
             question = ""
             thinking = false
+            // The site re-focuses the input after answering, so the
+            // keyboard stays up for the next question. The field is
+            // only focusable once thinking is off, so wait a frame.
+            delay(50)
+            focusRequester.requestFocus()
         }
     }
 
@@ -103,14 +148,18 @@ fun AskTheHeartScreen() {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Text("Ask the heart 🔮", fontFamily = FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
-            Text(
-                "Think of a yes-or-no question — will it rain on our next date, should we watch that film tonight, is it snack time? Type it in or just think it, then tap the heart and let it answer.",
-                color = SiteMuted, fontSize = 13.sp,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeartPill("🔮 Asked: $asked")
-                HeartPill("💗 The heart knows all*")
+            // The children of one item need a layout of their own —
+            // without this Column they would draw on top of each other.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Ask the heart 🔮", fontFamily = FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
+                Text(
+                    "Think of a yes-or-no question — will it rain on our next date, should we watch that film tonight, is it snack time? Type it in or just think it, then tap the heart and let it answer.",
+                    color = SiteMuted, fontSize = 13.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeartPill("🔮 Asked: $asked")
+                    HeartPill("💗 The heart knows all*")
+                }
             }
         }
         item {
@@ -123,7 +172,7 @@ fun AskTheHeartScreen() {
                     )
                     OutlinedTextField(
                         value = question,
-                        onValueChange = { question = it.take(140) },
+                        onValueChange = { question = it.safeTake(140) },
                         placeholder = { Text("Type your question… or just think it") },
                         singleLine = true,
                         enabled = !thinking,
@@ -134,10 +183,11 @@ fun AskTheHeartScreen() {
                             unfocusedContainerColor = Color.White,
                             disabledContainerColor = Color.White.copy(alpha = 0.7f),
                         ),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                     )
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            .graphicsLayer { translationX = shake.value },
                         contentAlignment = Alignment.Center,
                     ) {
                         Button(
@@ -147,6 +197,7 @@ fun AskTheHeartScreen() {
                                 containerColor = Color.Transparent,
                                 disabledContainerColor = Color.Transparent,
                             ),
+                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
                             shape = RoundedCornerShape(999.dp),
                         ) {
                             Text("💗", fontSize = 72.sp)

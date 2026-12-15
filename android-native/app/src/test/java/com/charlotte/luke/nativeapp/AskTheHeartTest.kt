@@ -32,10 +32,11 @@ class AskTheHeartTest {
     }
 
     @Test
-    fun endingPhrasesAreTwenty() {
-        // The audit said 19, but the website file actually lists 20 —
-        // counted straight from assets/js/ask-the-heart.js.
-        assertEquals(20, ENDING_PHRASES.size)
+    fun endingPhrasesAreThirty() {
+        // The website file lists 20; the app adds 10 more after a
+        // code review (2026-12-15) because plain contains() misses
+        // the same meaning in a different tense or form.
+        assertEquals(30, ENDING_PHRASES.size)
     }
 
     @Test
@@ -47,6 +48,24 @@ class AskTheHeartTest {
                 isEndingQuestion("WILL WE ${phrase.uppercase()}?"),
             )
         }
+    }
+
+    @Test
+    fun isEndingQuestionMatchesTenseAndFormVariants() {
+        // Same meaning, different tense or form — these used to slip
+        // through to the full pool and could get a yes or maybe.
+        assertTrue(isEndingQuestion("are we breaking up?"))
+        assertTrue(isEndingQuestion("we broke up"))
+        assertTrue(isEndingQuestion("are we splitting up?"))
+        assertTrue(isEndingQuestion("he left me"))
+        assertTrue(isEndingQuestion("she leaves me"))
+        assertTrue(isEndingQuestion("are you leaving me?"))
+        assertTrue(isEndingQuestion("is he cheating on me?"))
+        assertTrue(isEndingQuestion("will you dump me?"))
+        // Normalization: double spaces and a non-breaking hyphen
+        // still match "break up".
+        assertTrue(isEndingQuestion("are we break  up?"))
+        assertTrue(isEndingQuestion("are we break‑up?"))
     }
 
     @Test

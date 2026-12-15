@@ -65,22 +65,37 @@ val REASSURING: List<HeartAnswer> = listOf(
 )
 
 // Phrases that mark a question as being about the relationship
-// ending. Matched case-insensitively against the typed question.
+// ending. Matched against a normalized question (lowercase, every
+// run of non-letters/digits collapsed to one space), so "break-up",
+// "break  up" and "BREAK UP" all match "break up".
 // Deliberately narrow: "does she still love me" is not an ending
 // question, so it is left to the normal answers.
+// The first 20 are verbatim from assets/js/ask-the-heart.js; the
+// last 10 were added after a code review (2026-12-15) because the
+// website's plain contains() misses the same meaning in a different
+// tense or form ("breaking up", "broke up", "cheating on me" …).
+// The website still lists 20 — mirror this there when it is next
+// touched, or the app and site will answer differently.
 val ENDING_PHRASES: List<String> = listOf(
     "break up", "breakup", "break-up", "split up",
     "leave me", "leaving me", "leave you", "going to leave", "gonna leave",
     "dump me", "dumped", "end it", "is it over", "over between",
     "walk away", "give up on", "stop loving", "hate me",
     "cheat on me", "cheat on you",
+    "breaking up", "broke up", "splitting up",
+    "left me", "leaves me", "leaves you", "leaving you",
+    "dumping me", "cheating on me", "cheating on you",
 )
+
+/** Normalizes text for ending-question matching. */
+private fun normalize(s: String): String =
+    s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
 /** True when the typed question is about the relationship ending. */
 fun isEndingQuestion(question: String?): Boolean {
-    val q = (question ?: "").trim().lowercase()
+    val q = normalize(question ?: "")
     if (q.isEmpty()) return false
-    return ENDING_PHRASES.any { phrase -> q.contains(phrase) }
+    return ENDING_PHRASES.any { phrase -> q.contains(normalize(phrase)) }
 }
 
 /**
