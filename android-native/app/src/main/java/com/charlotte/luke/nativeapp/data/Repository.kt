@@ -1168,6 +1168,63 @@ class CharlotteRepository(
         }
     }
 
+    // --- Batch E (parity): two truths & a lie (two-truths.html) ---
+    // The live game lives in the question room. POSTs return the
+    // public state merged in, so the reply is decoded as the state
+    // (plus ok / correct / lieStatement for a guess). The worker
+    // answers a bad set or guess with 400 {error}, which Retrofit
+    // surfaces as an HttpException — read the plain-word error out
+    // of the body so the screen can show it, instead of the generic
+    // "HTTP 400" text.
+
+    /** The plain-word error the worker put in a failed reply, if any. */
+    private fun questionRoomErrorMessage(e: Throwable): String? {
+        val http = e as? retrofit2.HttpException ?: return null
+        val body = runCatching { http.response()?.errorBody()?.string() }.getOrNull() ?: return null
+        return runCatching {
+            siteJson.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    suspend fun twoTruthsState(user: String): Result<TwoTruthsState> = runCatching {
+        val res = api.twoTruthsState(user = user)
+        if (res.error != null) throw IllegalStateException(res.error)
+        res
+    }
+
+    suspend fun submitTwoTruthsSet(user: String, statements: List<String>, lie: Int): Result<TwoTruthsState> {
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "two-truths-set")
+                put("user", user)
+                put("statements", buildJsonArray { statements.forEach { add(it) } })
+                put("lie", lie)
+            })
+            if (res["ok"]?.jsonPrimitive?.content != "true") {
+                throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not save your three.")
+            }
+            siteJson.decodeFromJsonElement(TwoTruthsState.serializer(), res)
+        }.recoverCatching { e ->
+            throw IllegalStateException(questionRoomErrorMessage(e) ?: e.message ?: "Could not save your three.")
+        }
+    }
+
+    suspend fun guessTwoTruthsLie(user: String, pick: Int): Result<TwoTruthsGuessResponse> {
+        return runCatching {
+            val res = api.questionRoomPost(buildJsonObject {
+                put("action", "two-truths-guess")
+                put("user", user)
+                put("pick", pick)
+            })
+            if (res["ok"]?.jsonPrimitive?.content != "true") {
+                throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not guess.")
+            }
+            siteJson.decodeFromJsonElement(TwoTruthsGuessResponse.serializer(), res)
+        }.recoverCatching { e ->
+            throw IllegalStateException(questionRoomErrorMessage(e) ?: e.message ?: "Could not guess.")
+        }
+    }
+
     // --- Batch D: shared whiteboard (functions/api/whiteboard.js) ---
     // GET polls the whole board; POST add/undo/clear returns the new
     // board. The server retries version clashes itself (up to 5 times),

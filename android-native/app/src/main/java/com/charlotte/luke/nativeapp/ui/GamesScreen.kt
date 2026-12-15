@@ -77,6 +77,13 @@ fun GamesScreen(onNavigate: (String) -> Unit) {
                         icon = "🧸",
                     )
                 }
+                Box(Modifier.clickable { onNavigate("two-truths") }) {
+                    SiteRowCard(
+                        title = "Two truths & a lie",
+                        subtitle = "Two true things and one fib — spot the lie in their three",
+                        icon = "🤥",
+                    )
+                }
                 Box(Modifier.clickable { onNavigate("ball-course") }) {
                     SiteRowCard(
                         title = "Ball course",

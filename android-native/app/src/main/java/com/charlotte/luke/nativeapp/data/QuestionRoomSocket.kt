@@ -35,6 +35,12 @@ import okhttp3.WebSocketListener
  *   or history entry is saved (broadcastBathroom). Adding or removing
  *   a custom mood does not broadcast, on the site or here — customs
  *   are reloaded with the next refresh instead.
+ * - Two truths & a lie joins room [TWO_TRUTHS_SESSION_DATE]
+ *   ("2000-01-05") and refreshes on {type: "two-truths", state}.
+ *   Each socket gets its own public view in that message — the lie
+ *   is hidden from the guesser but visible to the author — so the
+ *   callback receives the whole message and the screen decodes the
+ *   state for its own user (broadcastTwoTruths in the worker).
  * The "state" messages these dummy rooms get are ignored by the mood
  * and bathroom screens (pass a no-op onState); only question night
  * uses presence.
@@ -45,6 +51,7 @@ class QuestionRoomSocket(
     private val onRefresh: () -> Unit,
     private val onStatus: (String) -> Unit,
     private val onBathroom: (JsonObject) -> Unit = {},
+    private val onTwoTruths: (JsonObject) -> Unit = {},
 ) {
     private val client = OkHttpClient()
     private var socket: WebSocket? = null
@@ -82,6 +89,7 @@ class QuestionRoomSocket(
                     }
                     "refresh" -> onRefresh()
                     "bathroom" -> onBathroom(json)
+                    "two-truths" -> onTwoTruths(json)
                     else -> Unit
                 }
             }
@@ -121,6 +129,7 @@ class QuestionRoomSocket(
 // dates only label the connection, like on the site.
 const val MOOD_ROOM_SESSION_DATE = "2000-01-07"
 const val BATHROOM_ROOM_SESSION_DATE = "2000-01-01"
+const val TWO_TRUTHS_SESSION_DATE = "2000-01-05"
 
 /** The "type" of a live-room message, or null when it has none. */
 fun liveMessageType(json: JsonObject): String? =

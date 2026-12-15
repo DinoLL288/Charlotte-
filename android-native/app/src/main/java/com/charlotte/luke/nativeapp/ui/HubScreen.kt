@@ -758,6 +758,15 @@ fun HubScreen(
                     )
                 }
             }
+            item(key = "game-two-truths") {
+                Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("two-truths") }) {
+                    SiteRowCard(
+                        title = "Two truths & a lie",
+                        subtitle = "Two true things and one fib — spot the lie in their three",
+                        icon = "🤥",
+                    )
+                }
+            }
             item(key = "game-ball-course") {
                 Box(Modifier.padding(horizontal = 16.dp).clickable { onNavigate("ball-course") }) {
                     SiteRowCard(

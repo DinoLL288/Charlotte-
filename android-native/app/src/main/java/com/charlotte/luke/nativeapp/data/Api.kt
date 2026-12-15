@@ -216,6 +216,17 @@ interface CharlotteApi {
         @Query("user") user: String,
     ): DiscoveriesResponse
 
+    // --- Batch E (parity): two truths & a lie (two-truths.html) ---
+    // GET ?view=two-truths&user=... → the public state (the other
+    // person's unguessed lie blanked to null). POSTs go through
+    // questionRoomPost like the other games.
+
+    @GET("api/question-room")
+    suspend fun twoTruthsState(
+        @Query("view") view: String = "two-truths",
+        @Query("user") user: String,
+    ): TwoTruthsState
+
     // --- Batch E: love store (love-store.html) ---
 
     @GET("api/question-room")

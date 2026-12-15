@@ -4,6 +4,7 @@ import android.content.Context
 import com.charlotte.luke.nativeapp.logic.AskTheHeartRecentEntry
 import com.charlotte.luke.nativeapp.logic.ShelfEntry
 import com.charlotte.luke.nativeapp.logic.getPlushieById
+import com.charlotte.luke.nativeapp.data.TwoTruthsState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -249,6 +250,22 @@ class LocalGameStore(context: Context) {
             .apply()
     }
 
+    // Two truths & a lie last-known state (two-truths.js
+    // 'two-truths-local-v1'). The screen paints the saved game
+    // immediately, then tries the live fetch; in demo mode this is
+    // the whole game, stored on this device only.
+    fun loadTwoTruthsState(): TwoTruthsState? {
+        val raw = prefs.getString(TWO_TRUTHS_KEY, null) ?: return null
+        return runCatching { siteJson.decodeFromString(TwoTruthsState.serializer(), raw) }.getOrNull()
+    }
+
+    fun saveTwoTruthsState(state: TwoTruthsState) {
+        prefs.edit().putString(
+            TWO_TRUTHS_KEY,
+            siteJson.encodeToString(TwoTruthsState.serializer(), state),
+        ).apply()
+    }
+
     companion object {
         const val ADVENT_KEY = "advent-2026-opened"
         const val SECRETS_KEY = "charlotte-secrets-v1"
@@ -267,6 +284,7 @@ class LocalGameStore(context: Context) {
         const val ASK_THE_HEART_ASKED_KEY = "ask-the-heart-asked"
         const val ASK_THE_HEART_RECENT_KEY = "ask-the-heart-recent"
         const val PLUSHIE_SHELF_VERSION = "1"
+        const val TWO_TRUTHS_KEY = "two-truths-local-v1"
         fun plushieShelfKey(user: String) = "charlotte-plushie-shelf-$user"
         fun plushieShelfVersionKey(user: String) = "charlotte-plushie-shelf-version-$user"
         fun ballCourseKey(user: String) = "charlotte-ball-course-$user"

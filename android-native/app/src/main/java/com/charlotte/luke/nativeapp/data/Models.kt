@@ -991,3 +991,54 @@ data class WishActionResponse(
     val grantedBy: String? = null,
     val error: String? = null,
 )
+
+// --- Batch E (parity): two truths & a lie (two-truths.html +
+// question-room-worker two-truths-*). GET /api/question-room?
+// view=two-truths&user=... returns the public state: the other
+// person's unguessed lie is blanked to null, so the answer cannot
+// leak through the API. POST {action: "two-truths-set", user,
+// statements, lie} returns {ok, ...publicState}; POST {action:
+// "two-truths-guess", user, pick} returns {ok, correct,
+// lieStatement, ...publicState}. A correct live guess earns 3
+// tokens, awarded by the page via playful-award — live mode only,
+// never in demo mode.
+
+// One guess: `about` is only set on the guesses list (whose turn it
+// was about); the guessed field on a set has no about.
+@Serializable
+data class TwoTruthsGuessed(
+    val by: String = "",
+    val about: String = "",
+    val pick: Int = 0,
+    val correct: Boolean = false,
+    val at: String = "",
+)
+
+@Serializable
+data class TwoTruthsSet(
+    val statements: List<String> = emptyList(),
+    val lie: Int? = null,
+    val order: List<Int> = listOf(0, 1, 2),
+    val at: String = "",
+    val guessed: TwoTruthsGuessed? = null,
+)
+
+@Serializable
+data class TwoTruthsState(
+    val sets: Map<String, TwoTruthsSet?> = emptyMap(),
+    val guesses: List<TwoTruthsGuessed> = emptyList(),
+    val score: Map<String, Int> = emptyMap(),
+    val online: List<String> = emptyList(),
+    val error: String? = null,
+)
+
+@Serializable
+data class TwoTruthsGuessResponse(
+    val ok: Boolean = false,
+    val correct: Boolean = false,
+    val lieStatement: String? = null,
+    val sets: Map<String, TwoTruthsSet?> = emptyMap(),
+    val guesses: List<TwoTruthsGuessed> = emptyList(),
+    val score: Map<String, Int> = emptyMap(),
+    val error: String? = null,
+)
