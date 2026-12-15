@@ -879,12 +879,33 @@ export class QuestionNightRoom {
     };
   }
 
+  // The custom prompts the chooser can pick from for this round: their own
+  // prompts written for the requester, matching the type and the mode
+  // (a 'both' prompt fits a text-only or call-only round too).
+  truthDareCustomPool(data, chooser, target, type, mode) {
+    return data.customPrompts.filter(item => item.author === chooser && (item.assignedTo === target || (!item.assignedTo && item.author !== target)) && item.type === type && (mode === 'both' || item.mode === 'both' || item.mode === mode));
+  }
+
+  // Custom prompts are the ones they wrote for each other, so they should
+  // keep coming back: once every matching custom has been used, reshuffle
+  // just those customs instead of leaving the chooser with only presets.
+  // The whole-pool reset below only fires when the presets run out too,
+  // which is why the text-only and call-only customs went dead while the
+  // 'both' pile kept going.
+  recycleUsedTruthDareCustoms(data, chooser, target, type, mode) {
+    const custom = this.truthDareCustomPool(data, chooser, target, type, mode);
+    if (!custom.length) return;
+    if (custom.some(item => !data.usedPrompts.includes(item.id))) return;
+    const ids = new Set(custom.map(item => item.id));
+    data.usedPrompts = data.usedPrompts.filter(id => !ids.has(id));
+  }
+
   getTruthDarePool(data, chooser, target, type, mode) {
     const modes = mode === 'both' ? ['text', 'call'] : [mode];
     const presets = modes.flatMap(promptMode => TRUTH_DARE_PROMPTS[promptMode][type].map((prompt, index) => ({
       id: `preset-${promptMode}-${type}-${index}`, prompt, type, mode: promptMode, preset: true
     })));
-    const custom = data.customPrompts.filter(item => item.author === chooser && (item.assignedTo === target || (!item.assignedTo && item.author !== target)) && item.type === type && (mode === 'both' || item.mode === 'both' || item.mode === mode));
+    const custom = this.truthDareCustomPool(data, chooser, target, type, mode);
     return [...custom, ...presets];
   }
 
@@ -1689,6 +1710,7 @@ export class QuestionNightRoom {
       if (type === 'dare' && data.stats.dareStreak >= maxDaresInRow) return Response.json({ error: `Let’s do a truth before another dare (our limit is ${maxDaresInRow} dares in a row).` }, { status: 409 });
       if (type === 'truth' && data.stats.truthsSinceDare >= dareAfterTruths) return Response.json({ error: `Our rule says to choose at least one dare every ${dareAfterTruths} truths.` }, { status: 409 });
       const chooser = user === 'Charlotte' ? 'Luke' : 'Charlotte';
+      this.recycleUsedTruthDareCustoms(data, chooser, user, type, mode);
       const pool = this.getTruthDarePool(data, chooser, user, type, mode);
       const unusedPool = pool.filter(item => !data.usedPrompts.includes(item.id));
       if (!unusedPool.length) {
@@ -1706,6 +1728,7 @@ export class QuestionNightRoom {
       const { maxDaresInRow, dareAfterTruths } = data.rules;
       if (pending.type === 'dare' && data.stats.dareStreak >= maxDaresInRow) return Response.json({ error: `Let’s do a truth before another dare (our limit is ${maxDaresInRow} dares in a row).` }, { status: 409 });
       if (pending.type === 'truth' && data.stats.truthsSinceDare >= dareAfterTruths) return Response.json({ error: `Our rule says to choose at least one dare every ${dareAfterTruths} truths.` }, { status: 409 });
+      this.recycleUsedTruthDareCustoms(data, user, pending.requestedBy, pending.type, pending.mode);
       const pool = this.getTruthDarePool(data, user, pending.requestedBy, pending.type, pending.mode);
       let selected;
       if (body.random === true) {
