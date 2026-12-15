@@ -169,4 +169,5 @@ Add a matching row for the `date-ratings` script.
 - [ ] Nav entry added
 - [ ] Parity rows added
 - [ ] Tested on the branch preview with a copy of real data; fixtures recorded
+- [ ] Claude review: before calling the feature done, have Claude check it over (fresh chat on the bot account, code pasted as text) and fix what it finds
 - [ ] Page weight no worse
