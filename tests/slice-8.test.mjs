@@ -135,3 +135,15 @@ test('service worker cache was bumped and precaches the new scripts', () => {
   assert.ok(sw.includes("'/assets/js/stickers-overlay.js?v=4'"),
     'precache should keep stickers-overlay.js?v=4');
 });
+
+test('gallery upload button keeps a solid dark background', () => {
+  const html = read('gallery.html');
+  const rule = html.match(/^    \.gallery-toolbar>\.button \{[^}]*\}/m);
+  assert.ok(rule, 'gallery should still style .gallery-toolbar>.button');
+  assert.ok(rule[0].includes('color:#fff'), 'upload button text should stay white');
+  // The shared polish layer strips background images from toolbar buttons,
+  // so the button needs its own solid colour or the white text is invisible
+  // on the pale toolbar (2026-12-15: the button vanished entirely).
+  assert.ok(/background-color:#194762/.test(rule[0]),
+    'upload button should keep a solid dark background-color fallback');
+});

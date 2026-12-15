@@ -726,6 +726,9 @@
     .gallery-toolbar>.button {
       color:#fff;
       background:linear-gradient(135deg,#194762,#347fa3);
+      /* Solid fallback: the shared polish layer strips background images
+         from toolbar buttons, which left this white text on a white bar. */
+      background-color:#194762;
       white-space:nowrap;
     }
 
