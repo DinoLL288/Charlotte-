@@ -3,8 +3,14 @@
 // Pure helpers are exported so tests can check the counting and the
 // streak without a DOM.
 //
+// Sending a hug also sends a site-wide notification to the other
+// person (see assets/js/notifications.js) so they see it even when
+// they are not on this page.
+//
 // Hugs are unlimited and always free: they never cost tokens, and
 // there is no once-a-day limit. A hug is a hello, not a chore.
+
+import { sendNotification } from './notifications.js?v=1';
 
 export const LOCAL_KEY = 'our-hugs-local';
 export const LAST_SEEN_KEY = 'our-hugs-last-seen';
@@ -265,6 +271,19 @@ if (typeof document !== 'undefined') {
         state = normalizeState(data);
         render([]);
         setStatus('Hug sent! ' + other + ' will see it waiting for them. 🤗');
+        // Tell the other person through the site-wide notifications, so
+        // they see the hug even when they are not on this page. A hug
+        // already sent stays sent even if its notification is lost.
+        try {
+          await sendNotification({
+            kind: 'hug',
+            from: user,
+            to: other,
+            title: user + ' sent you a hug 🤗',
+            body: 'Tap to open hugs and hug them back.',
+            link: 'hugs.html'
+          });
+        } catch (e) {}
       } catch (e) {
         setStatus('That hug got lost on the way — try again? (' + (e.message || 'network error') + ')');
       } finally {
