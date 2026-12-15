@@ -1,23 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script src="assets/js/site-shell-guard.js?v=2"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Plushie claw machine</title>
   <link rel="manifest" href="/site.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0d2c44">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Charlotte">
-  <script src="assets/js/site-shell-guard.js"></script>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Plushie claw machine</title>
-  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=2" data-site-polish="true" data-site-theme="true">
   <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
-  <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
   <style>
     body { margin: 0; min-height: 100vh; font-family: var(--font-body); background: linear-gradient(160deg, #eaf7ff, #c3e6fb 42%, #8ecbeb 100%); color: #10344f; }
     .top-bar { position: fixed; top: 12px; left: 12px; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; }
     .button { padding: 8px 14px; border-radius: 999px; background: #123a58; color: #fff; text-decoration: none; font-weight: 700; font-size: .85rem; border: 0; cursor: pointer; }
     .button.secondary { background: rgba(255,255,255,.85); color: #123a58; }
+    .button:focus-visible, .claw-move:focus-visible, .claw-drop:focus-visible, .claw-machine:focus-visible { outline: 3px solid #123a58; outline-offset: 2px; }
     .hero { padding: 78px 20px 30px; text-align: center; color: #fff; background: linear-gradient(160deg, #0d2c44, #2a78a8); }
     .hero .eyebrow { color: #ecd7a0; font-size: 1rem; font-family: var(--font-display); font-style: italic; }
     .hero h1 { margin: 10px 0 8px; font-size: clamp(2rem, 7vw, 3.2rem); font-weight: 400; }
@@ -28,7 +28,7 @@
     .panel { padding: clamp(16px, 4vw, 24px); border-radius: 22px; background: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 50px rgba(20,63,95,.13); text-align: center; }
     .claw-machine { position: relative; height: 360px; border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, #fdf3ff 0%, #ffe3f1 55%, #ffd3e8 100%); border: 3px solid #123a58; box-shadow: inset 0 0 0 4px rgba(255,255,255,.6); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     .claw-rail { position: absolute; top: 0; left: 0; right: 0; height: 16px; background: #123a58; }
-    .claw-assembly { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); transition: left .65s ease; display: flex; flex-direction: column; align-items: center; z-index: 6; pointer-events: none; }
+    .claw-assembly { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); transition: left .25s ease; display: flex; flex-direction: column; align-items: center; z-index: 6; pointer-events: none; }
     .claw-carriage { width: 44px; height: 18px; border-radius: 6px; background: #d9a521; border: 2px solid #123a58; }
     .claw-cable { width: 3px; height: 34px; background: #123a58; transition: height .85s ease; }
     .claw-head { font-size: 1.7rem; line-height: 1; color: #123a58; }
@@ -40,7 +40,7 @@
     .claw-controls { display: flex; gap: 10px; justify-content: center; align-items: stretch; margin-top: 16px; }
     .claw-move { flex: 1; min-height: 56px; border: 2px solid #fff; border-radius: 16px; background: linear-gradient(135deg, #e8f6fb, #fffefa); color: #123a58; font: 700 1.4rem var(--font-body); box-shadow: 0 9px 22px rgba(23,72,102,.14); cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
     .claw-drop { flex: 1.4; min-height: 56px; border: 0; border-radius: 16px; background: #d9a521; color: #123a58; font: 700 1.15rem var(--font-body); box-shadow: 0 9px 22px rgba(23,72,102,.2); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-    .claw-drop:disabled { opacity: .55; cursor: default; }
+    .claw-drop:disabled, .claw-refill:disabled { opacity: .55; cursor: default; }
     .status { min-height: 1.4em; margin: 16px 0 0; color: #73591f; font-weight: 700; line-height: 1.5; }
     .claw-refill { margin-top: 12px; }
     .claw-shelf-wrap { margin-top: 22px; text-align: left; }
@@ -56,6 +56,9 @@
     @media (max-width: 480px) {
       .claw-machine { height: 320px; }
       .claw-plushie { font-size: 2rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .claw-assembly, .claw-cable, .claw-held, .claw-plushie { transition: none; }
     }
   </style>
 </head>
@@ -76,7 +79,7 @@
       <span class="pill">🪙 Tokens: <span id="tokenCount">0</span></span>
     </div>
     <div class="panel">
-      <div class="claw-machine" id="clawMachine" aria-label="Claw machine. Tap the glass to move the claw.">
+      <div class="claw-machine" id="clawMachine" tabindex="0" role="application" aria-label="Claw machine. Tap the glass to move the claw.">
         <div class="claw-rail"></div>
         <div class="claw-assembly" id="clawAssembly">
           <div class="claw-carriage"></div>
@@ -92,7 +95,7 @@
         <button class="claw-drop" id="clawDrop" type="button">DROP! 🪝</button>
         <button class="claw-move" id="clawRight" type="button" aria-label="Move claw right">▶</button>
       </div>
-      <div class="status" id="clawStatus">Hold ◀ or ▶ to move the claw — or tap the glass — then hit DROP!</div>
+      <div class="status" id="clawStatus" role="status" aria-live="polite">Hold ◀ or ▶ to move the claw — or tap the glass — then hit DROP!</div>
       <button class="button secondary claw-refill" id="clawRefill" type="button">↻ Refill the pile</button>
       <div class="claw-shelf-wrap">
         <h2>Your plushie shelf</h2>
@@ -101,8 +104,8 @@
       <p class="howto">How it works: move the claw so it sits right over the middle of a plushie, then drop it. Dead centre always holds on; a glancing grab might slip. Caught plushies land on your shelf and stay there, and the sparkly rare ones — the unicorn and the golden teddy — earn 5 tokens instead of 1. Can you collect all 12 kinds?</p>
     </div>
   </main>
-  <script src="assets/js/avatar.js"></script>
-  <script type="module" src="assets/js/plushie-claw.js?v=1"></script>
-  <script defer src="assets/js/stickers-overlay.js"></script>
+  <script src="assets/js/avatar.js?v=2"></script>
+  <script type="module" src="assets/js/plushie-claw.js?v=2"></script>
+  <script defer src="assets/js/stickers-overlay.js?v=2"></script>
 </body>
 </html>

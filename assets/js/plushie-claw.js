@@ -2,105 +2,256 @@
 // for your shelf. Free plays, no timer. Your collection saves on this
 // device (per user); catches earn tokens through the same playful-award
 // route the other games use, and that call just fails quietly on preview.
+// Rebuilt by Claude 2026-12-15 (fresh chat, bot account): pile/drop/refill
+// flaws fixed, keyboard + drag-to-aim added. Head adapted to the rebuilt
+// site pattern; tokens use the local playful-award pattern (there is no
+// shared tokens.js module).
 
 export const PLUSHIES = [
-  { id: 'bear', emoji: '🧸', name: 'Teddy bear', rare: false },
-  { id: 'bunny', emoji: '🐰', name: 'Bunny', rare: false },
-  { id: 'cat', emoji: '🐱', name: 'Kitty', rare: false },
-  { id: 'panda', emoji: '🐼', name: 'Panda', rare: false },
-  { id: 'frog', emoji: '🐸', name: 'Froggy', rare: false },
-  { id: 'pig', emoji: '🐷', name: 'Piggy', rare: false },
-  { id: 'penguin', emoji: '🐧', name: 'Penguin', rare: false },
-  { id: 'koala', emoji: '🐨', name: 'Koala', rare: false },
-  { id: 'fox', emoji: '🦊', name: 'Fox', rare: false },
-  { id: 'octopus', emoji: '🐙', name: 'Octopus', rare: false },
-  { id: 'unicorn', emoji: '🦄', name: 'Unicorn', rare: true },
-  { id: 'golden-bear', emoji: '🌟', name: 'Golden teddy', rare: true },
+  { id: 'teddy', name: 'Teddy', emoji: '🧸', rare: false },
+  { id: 'bunny', name: 'Bunny', emoji: '🐰', rare: false },
+  { id: 'frog', name: 'Frog', emoji: '🐸', rare: false },
+  { id: 'panda', name: 'Panda', emoji: '🐼', rare: false },
+  { id: 'cat', name: 'Cat', emoji: '🐱', rare: false },
+  { id: 'fox', name: 'Fox', emoji: '🦊', rare: false },
+  { id: 'penguin', name: 'Penguin', emoji: '🐧', rare: false },
+  { id: 'koala', name: 'Koala', emoji: '🐨', rare: false },
+  { id: 'duck', name: 'Duck', emoji: '🦆', rare: false },
+  { id: 'dino', name: 'Dino', emoji: '🦕', rare: false },
+  { id: 'unicorn', name: 'Unicorn', emoji: '🦄', rare: true },
+  { id: 'golden-teddy', name: 'Golden Teddy', emoji: '🧸', rare: true },
 ];
 
-export const PILE_SIZE = 14;
-export const CATCH_TOKENS = 1;
-export const RARE_TOKENS = 5;
+export const RARE_IDS = PLUSHIES.filter((p) => p.rare).map((p) => p.id);
+export const PLUSHIE_IDS = PLUSHIES.map((p) => p.id);
 
-// Pick a plushie for the pile. Rares are uncommon but not impossible:
-// each rare has a ~4% chance, the rest share the remainder.
-export function pickPlushie(rng = Math.random) {
-  const roll = rng();
-  const rares = PLUSHIES.filter((p) => p.rare);
-  const commons = PLUSHIES.filter((p) => !p.rare);
-  if (roll < rares.length * 0.04) {
-    return rares[Math.min(rares.length - 1, Math.floor((roll / 0.04)))];
+const COMMON_PLUSHIES = PLUSHIES.filter((p) => !p.rare);
+
+export const STORAGE_KEY = 'charlotte-plushies';
+export const SHELF_KEY = 'charlotte-plushie-shelf';
+export const SHELF_VERSION_KEY = 'charlotte-plushie-shelf-version';
+export const CURRENT_SHELF_VERSION = 1;
+export const RARE_TOKEN_REWARD = 5;
+export const TOKEN_REWARD = 1;
+export const IDLE_MS = 12000;
+export const MAX_PLUSHIES_ON_PILE = 8;
+export const MIN_PLUSHIES_ON_PILE = 5;
+export const REFILL_MESSAGE = 'Fresh pile!';
+export const CLAW_Y = 62;
+export const HINT_MESSAGE = 'Hold ◀ or ▶ to move the claw — or tap the glass — then hit DROP!';
+
+const MIN_GAP = 13;
+const CABLE_HOME = '34px';
+const CABLE_DROPPED = '210px';
+
+function findSpot(taken, random) {
+  for (let guard = 0; guard < 300; guard += 1) {
+    const x = 6 + random() * 80;
+    const y = 36 + random() * 52;
+    if (taken.every((p) => Math.hypot(p.x - x, p.y - y) > MIN_GAP)) return { x, y };
   }
-  return commons[Math.min(commons.length - 1, Math.floor(rng() * commons.length))];
+  return null;
 }
 
-// How likely the claw is to hold on, based on how centred it is over the
-// plushie (distance in % of machine width). Dead centre always holds;
-// a glancing grab usually slips. Generous on purpose — this is a treat,
-// not a real arcade machine.
-export function holdChance(distance) {
-  const d = Math.abs(distance);
-  if (d <= 3) return 1;
-  if (d >= 12) return 0;
-  return 1 - (d - 3) / 9 * 0.85;
+function makeItem(spot, index, random) {
+  return { id: `${index}-${Math.floor(random() * 1e9)}`, plushie: randomPlushie(random), x: spot.x, y: spot.y };
 }
 
-export function grabSucceeds(distance, rng = Math.random) {
-  return rng() < holdChance(distance);
-}
-
-export function tokensFor(plushie) {
-  return plushie && plushie.rare ? RARE_TOKENS : CATCH_TOKENS;
-}
-
-// Collection is { [plushieId]: count }.
-export function collectionTotals(collection) {
-  const counts = collection || {};
-  let total = 0;
-  let unique = 0;
-  for (const p of PLUSHIES) {
-    const n = counts[p.id] || 0;
-    if (n > 0) { total += n; unique += 1; }
+export function createPile(random = Math.random) {
+  const count = MIN_PLUSHIES_ON_PILE + Math.floor(random() * 4);
+  const pile = [];
+  while (pile.length < count) {
+    const spot = findSpot(pile, random);
+    if (!spot) break;
+    pile.push(makeItem(spot, pile.length, random));
   }
-  return { total, unique, kinds: PLUSHIES.length };
+  return pile;
 }
 
-if (typeof document !== 'undefined') {
+/** Adds new plushies (never overlapping) until the pile has `min` items; never exceeds the maximum. */
+export function topUpPile(pile, random = Math.random, min = MIN_PLUSHIES_ON_PILE) {
+  const next = [...pile];
+  const target = Math.min(min, MAX_PLUSHIES_ON_PILE);
+  while (next.length < target) {
+    const spot = findSpot(next, random);
+    if (!spot) break;
+    next.push(makeItem(spot, next.length, random));
+  }
+  return next;
+}
+
+export function randomPlushie(random = Math.random) {
+  if (random() < 0.03) return getPlushieById('unicorn');
+  if (random() < 0.03) return getPlushieById('golden-teddy');
+  return COMMON_PLUSHIES[Math.floor(random() * COMMON_PLUSHIES.length)];
+}
+
+export function tokenRewardFor(plushie) {
+  return plushie.rare ? RARE_TOKEN_REWARD : TOKEN_REWARD;
+}
+
+export function gripChanceFor(distance) {
+  if (distance <= 6) return 1;
+  if (distance <= 12) return 0.75;
+  if (distance <= 18) return 0.45;
+  if (distance <= 24) return 0.2;
+  return 0;
+}
+
+/** Finds the pile item nearest the claw. `item` is the pile entry, `plushie` its catalogue entry. */
+export function pickPlushie(pile, clawX, clawY) {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const item of pile) {
+    const distance = Math.hypot(item.x - clawX, item.y - clawY);
+    if (distance < bestDistance) { bestDistance = distance; best = item; }
+  }
+  if (!best) return null;
+  return { item: best, plushie: best.plushie, distance: bestDistance, chance: gripChanceFor(bestDistance) };
+}
+
+export function shouldHold(distance, random = Math.random) {
+  const chance = gripChanceFor(distance);
+  if (chance <= 0) return false;
+  if (chance >= 1) return true;
+  return random() < chance;
+}
+
+export function getPlushieById(id) {
+  return PLUSHIES.find((p) => p.id === id) || null;
+}
+
+export function plushiesFromShelf(shelf) {
+  if (!Array.isArray(shelf)) return [];
+  return shelf.map((entry) => {
+    const plushie = entry && getPlushieById(entry.id);
+    if (!plushie || typeof entry.count !== 'number' || entry.count <= 0) return null;
+    return { id: entry.id, name: plushie.name, emoji: plushie.emoji, rare: plushie.rare, count: Math.floor(entry.count) };
+  }).filter(Boolean);
+}
+
+export function updateShelf(shelf, plushieId) {
+  if (shelf.some((e) => e.id === plushieId)) {
+    return shelf.map((e) => (e.id === plushieId ? { ...e, count: e.count + 1 } : e));
+  }
+  return [...shelf, { id: plushieId, count: 1 }];
+}
+
+export function applyCatch(shelf, plushieId) {
+  const updated = updateShelf(shelf, plushieId);
+  const plushie = getPlushieById(plushieId);
+  return { shelf: updated, reward: plushie ? tokenRewardFor(plushie) : 0 };
+}
+
+export function loadShelf() {
+  try {
+    const raw = localStorage.getItem(SHELF_KEY);
+    if (!raw) return [];
+    if (localStorage.getItem(SHELF_VERSION_KEY) !== String(CURRENT_SHELF_VERSION)) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((e) => e && typeof e.id === 'string' && typeof e.count === 'number' && e.count > 0 && getPlushieById(e.id))
+      .map((e) => ({ id: e.id, count: Math.floor(e.count) }));
+  } catch { return []; }
+}
+
+export function saveShelf(shelf) {
+  try {
+    localStorage.setItem(SHELF_KEY, JSON.stringify(shelf));
+    localStorage.setItem(SHELF_VERSION_KEY, String(CURRENT_SHELF_VERSION));
+  } catch { /* ignore */ }
+}
+
+export function loadPlushies() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id) => typeof id === 'string' && getPlushieById(id));
+  } catch { return []; }
+}
+
+export function savePlushies(ids) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ids)); } catch { /* ignore */ }
+}
+
+export function migratePlushiesToShelf() {
+  const legacy = loadPlushies();
+  if (!legacy.length) return null;
+  const shelf = legacy.reduce((acc, id) => updateShelf(acc, id), []);
+  saveShelf(shelf);
+  try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+  return shelf;
+}
+
+export function loadLegacyPlushies() { return loadPlushies(); }
+
+export function shelfTotal(shelf) { return shelf.reduce((sum, e) => sum + e.count, 0); }
+export function shelfUnique(shelf) { return shelf.length; }
+
+export function clawGameState() {
+  return { clawX: 50, pile: createPile(), busy: false, lastInteraction: Date.now() };
+}
+
+export function clampClaw(x) { return Math.max(4, Math.min(96, x)); }
+
+export function clawPositionFromEvent(event, rect) {
+  return clampClaw(((event.clientX - rect.left) / rect.width) * 100);
+}
+
+export function moveClaw(state, direction, step = 6) {
+  state.clawX = clampClaw(state.clawX + direction * step);
+  state.lastInteraction = Date.now();
+  return state.clawX;
+}
+
+export function clawYFromPercent(percent) {
+  return (percent / 100) * 320;
+}
+
+/* ---------- Page wiring (browser only) ---------- */
+
+function init() {
+  if (!localStorage.getItem('charlotte-user')) { location.href = 'login.html'; return; }
+
+  const $ = (id) => document.getElementById(id);
+  const machine = $('clawMachine');
+  const pileEl = $('clawPile');
+  const assemblyEl = $('clawAssembly');
+  const cableEl = $('clawCable');
+  const heldEl = $('clawHeld');
+  const statusEl = $('clawStatus');
+  const totalEl = $('clawTotal');
+  const uniqueEl = $('clawUnique');
+  const tokenEl = $('tokenCount');
+  const shelfEl = $('clawShelf');
+  const dropBtn = $('clawDrop');
+  const leftBtn = $('clawLeft');
+  const rightBtn = $('clawRight');
+  const refillBtn = $('clawRefill');
+
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, reduceMotion ? 0 : ms));
+
   const user = (localStorage.getItem('charlotte-user') || 'Unknown').trim() || 'Unknown';
-  const storageKey = 'charlotte-claw-collection-' + user.toLowerCase();
 
-  const machineEl = document.getElementById('clawMachine');
-  const pileEl = document.getElementById('clawPile');
-  const clawEl = document.getElementById('clawAssembly');
-  const cableEl = document.getElementById('clawCable');
-  const heldEl = document.getElementById('clawHeld');
-  const statusEl = document.getElementById('clawStatus');
-  const dropBtn = document.getElementById('clawDrop');
-  const leftBtn = document.getElementById('clawLeft');
-  const rightBtn = document.getElementById('clawRight');
-  const refillBtn = document.getElementById('clawRefill');
-  const shelfEl = document.getElementById('clawShelf');
-  const totalEl = document.getElementById('clawTotal');
-  const uniqueEl = document.getElementById('clawUnique');
-  const tokenEl = document.getElementById('tokenCount');
+  let shelf = loadShelf();
+  if (!shelf.length) shelf = migratePlushiesToShelf() || shelf;
+  const state = clawGameState();
+  let holdTimer = null;
+  let statusTimer = null;
 
-  let clawX = 50; // % across the machine
-  let pile = []; // { plushie, x, row, el }
-  let busy = false;
-  let moveTimer = null;
+  // Tokens — same playful-award route the other games use (there is no
+  // shared tokens.js module). Awards are counted locally, then flushed
+  // to the room in one POST; the call just fails quietly on preview.
   let tokenBalance = 0;
   let pendingTokens = 0;
   let flushTimer = null;
 
-  let collection = {};
-  try { collection = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch (e) { collection = {}; }
-
-  function saveCollection() {
-    try { localStorage.setItem(storageKey, JSON.stringify(collection)); } catch (e) {}
-  }
-
-  function setStatus(text) { if (statusEl) statusEl.textContent = text; }
-  function updateTokenCount() { if (tokenEl) tokenEl.textContent = tokenBalance; }
+  const renderTokens = () => { tokenEl.textContent = String(tokenBalance); };
+  const getTokens = () => tokenBalance;
 
   function flushTokens() {
     if (pendingTokens <= 0) return;
@@ -109,176 +260,197 @@ if (typeof document !== 'undefined') {
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
     fetch('/api/question-room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'playful-award', user, amount: Math.min(amount, 50) }) })
       .then((r) => r.json())
-      .then((j) => { if (j && j.state) { tokenBalance = (j.state.tokens && j.state.tokens[user]) || 0; updateTokenCount(); } })
+      .then((j) => { if (j && j.state) { tokenBalance = (j.state.tokens && j.state.tokens[user]) || 0; renderTokens(); } })
       .catch(() => { pendingTokens += amount; });
   }
+
   function addTokens(n) {
     tokenBalance += n;
     pendingTokens += n;
-    updateTokenCount();
+    renderTokens();
     if (flushTimer) clearTimeout(flushTimer);
     flushTimer = setTimeout(flushTokens, 800);
   }
+
   function loadTokens() {
     fetch('/api/question-room?view=playful-state', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((s) => { tokenBalance = (s.tokens && s.tokens[user]) || 0; updateTokenCount(); })
+      .then((s) => { tokenBalance = (s.tokens && s.tokens[user]) || 0; renderTokens(); })
       .catch(() => {});
   }
   window.addEventListener('beforeunload', flushTokens);
 
+  const positionAssembly = () => { assemblyEl.style.left = `${state.clawX}%`; };
+
+  function setStatus(message) {
+    statusEl.textContent = message;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { statusEl.textContent = HINT_MESSAGE; }, 3000);
+  }
+
+  function setBusy(busy) {
+    state.busy = busy;
+    dropBtn.disabled = busy;
+    refillBtn.disabled = busy;
+  }
+
+  function renderPile() {
+    pileEl.replaceChildren(...state.pile.map((item, i) => {
+      const el = document.createElement('div');
+      el.className = 'claw-plushie' + (item.plushie.rare ? ' rare' : '');
+      el.textContent = item.plushie.emoji;
+      el.style.left = `${item.x}%`;
+      el.style.top = `${item.y}%`;
+      el.style.transform = `translate(-50%, -50%) rotate(${((i * 37) % 30) - 15}deg)`;
+      el.dataset.itemId = item.id;
+      el.dataset.plushieId = item.plushie.id;
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', item.plushie.name);
+      return el;
+    }));
+  }
+
   function renderShelf() {
-    const totals = collectionTotals(collection);
-    if (totalEl) totalEl.textContent = totals.total;
-    if (uniqueEl) uniqueEl.textContent = totals.unique + ' of ' + totals.kinds;
-    if (!shelfEl) return;
-    shelfEl.innerHTML = '';
-    if (totals.total === 0) {
+    const items = plushiesFromShelf(shelf);
+    totalEl.textContent = String(shelfTotal(shelf));
+    uniqueEl.textContent = `${shelfUnique(shelf)} of ${PLUSHIES.length}`;
+    if (!items.length) {
       const empty = document.createElement('p');
       empty.className = 'claw-shelf-empty';
-      empty.textContent = 'Your shelf is empty — grab your first plushie!';
-      shelfEl.appendChild(empty);
+      empty.textContent = 'No plushies yet — win one and it will live here!';
+      shelfEl.replaceChildren(empty);
       return;
     }
-    for (const p of PLUSHIES) {
-      const n = collection[p.id] || 0;
-      if (!n) continue;
-      const item = document.createElement('div');
-      item.className = 'claw-shelf-item' + (p.rare ? ' rare' : '');
-      item.title = p.name;
-      item.innerHTML = '<span class="claw-shelf-emoji"></span><span class="claw-shelf-name"></span><span class="claw-shelf-count"></span>';
-      item.querySelector('.claw-shelf-emoji').textContent = p.emoji;
-      item.querySelector('.claw-shelf-name').textContent = p.name;
-      item.querySelector('.claw-shelf-count').textContent = '×' + n;
-      shelfEl.appendChild(item);
-    }
+    shelfEl.replaceChildren(...items.map((item) => {
+      const card = document.createElement('div');
+      card.className = 'claw-shelf-item' + (item.rare ? ' rare' : '');
+      const parts = [['claw-shelf-emoji', item.emoji], ['claw-shelf-name', item.name], ['claw-shelf-count', `×${item.count}`]].map(([cls, text]) => {
+        const span = document.createElement('span');
+        span.className = cls;
+        span.textContent = text;
+        return span;
+      });
+      card.append(...parts);
+      return card;
+    }));
   }
-
-  function fillPile() {
-    pile = [];
-    pileEl.innerHTML = '';
-    for (let i = 0; i < PILE_SIZE; i += 1) {
-      const plushie = pickPlushie();
-      const x = 8 + Math.random() * 84;
-      const row = i % 3;
-      const el = document.createElement('span');
-      el.className = 'claw-plushie' + (plushie.rare ? ' rare' : '');
-      el.textContent = plushie.emoji;
-      el.style.left = x + '%';
-      el.style.bottom = (6 + row * 34) + 'px';
-      el.style.zIndex = String(3 - row);
-      el.style.transform = 'translateX(-50%) rotate(' + (Math.random() * 24 - 12).toFixed(1) + 'deg)';
-      pileEl.appendChild(el);
-      pile.push({ plushie, x, row, el });
-    }
-  }
-
-  function setClawX(x) {
-    clawX = Math.max(6, Math.min(94, x));
-    clawEl.style.left = clawX + '%';
-  }
-
-  function startMoving(dir) {
-    if (busy) return;
-    stopMoving();
-    setClawX(clawX + dir * 2);
-    moveTimer = setInterval(() => setClawX(clawX + dir * 1.6), 50);
-  }
-  function stopMoving() {
-    if (moveTimer) { clearInterval(moveTimer); moveTimer = null; }
-  }
-
-  for (const [btn, dir] of [[leftBtn, -1], [rightBtn, 1]]) {
-    if (!btn) continue;
-    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); startMoving(dir); });
-    btn.addEventListener('pointerup', stopMoving);
-    btn.addEventListener('pointerleave', stopMoving);
-    btn.addEventListener('pointercancel', stopMoving);
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft') startMoving(-1);
-    if (e.key === 'ArrowRight') startMoving(1);
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); dropClaw(); }
-  });
-  document.addEventListener('keyup', (e) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') stopMoving();
-  });
-  // Tap or drag on the glass to line the claw up.
-  machineEl.addEventListener('pointerdown', (e) => {
-    if (busy) return;
-    const rect = machineEl.getBoundingClientRect();
-    setClawX(((e.clientX - rect.left) / rect.width) * 100);
-  });
-
-  function wait(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
   async function dropClaw() {
-    if (busy) return;
-    if (!pile.length) { setStatus('The machine is empty — tap Refill for more plushies!'); return; }
-    busy = true;
-    stopMoving();
-    dropBtn.disabled = true;
-    setStatus('Down it goes…');
-
-    // Nearest plushie to the claw, preferring the top of the pile.
-    let target = null;
-    for (const item of pile) {
-      const distance = Math.abs(item.x - clawX);
-      const score = distance - item.row * 1.5;
-      if (!target || score < target.score) target = { item, distance, score };
-    }
-
-    cableEl.style.height = 'calc(100% - 150px)';
-    await wait(900);
-
-    const caught = target && grabSucceeds(target.distance);
-    if (caught) {
-      heldEl.textContent = target.item.plushie.emoji;
+    if (state.busy) return;
+    setBusy(true);
+    state.lastInteraction = Date.now();
+    try {
+      setStatus('Dropping…');
+      cableEl.style.height = CABLE_DROPPED;
+      await wait(900);
+      const target = pickPlushie(state.pile, state.clawX, CLAW_Y);
+      if (!target) {
+        await wait(500);
+        cableEl.style.height = CABLE_HOME;
+        setStatus('The pile is empty — refill it!');
+        return;
+      }
+      if (!shouldHold(target.distance)) {
+        await wait(500);
+        cableEl.style.height = CABLE_HOME;
+        setStatus('So close — it slipped away!');
+        return;
+      }
+      const { item, plushie } = target;
+      const el = pileEl.querySelector(`[data-item-id="${item.id}"]`);
+      heldEl.textContent = plushie.emoji;
       heldEl.style.opacity = '1';
-      target.item.el.style.opacity = '0';
-    }
-    cableEl.style.height = '34px';
-    await wait(900);
-
-    if (caught) {
-      // Carry it to the chute on the left and drop it in.
-      const homeX = clawX;
-      setClawX(10);
+      if (el) el.style.opacity = '0';
+      setStatus(`Grabbed the ${plushie.name}! Lifting…`);
       await wait(700);
-      heldEl.style.opacity = '0';
-      pile = pile.filter((item) => item !== target.item);
-      target.item.el.remove();
-      const p = target.item.plushie;
-      collection[p.id] = (collection[p.id] || 0) + 1;
-      saveCollection();
-      renderShelf();
-      const tokens = tokensFor(p);
-      addTokens(tokens);
-      setStatus(p.rare
-        ? '✨ A rare ' + p.name + '! +' + tokens + ' tokens — what a grab!'
-        : 'You got the ' + p.name + ' ' + p.emoji + ' +' + tokens + ' token. It is on your shelf!');
-      if (!pile.length) setStatus('You cleared the whole machine! Tap Refill for a fresh pile.');
-      setClawX(homeX);
-      await wait(500);
-    } else if (target && target.distance < 12) {
-      setStatus('So close — it slipped out! Line the claw up right over the middle and try again.');
-    } else {
-      setStatus('The claw grabbed air that time. Move it right over a plushie and drop again!');
-    }
+      cableEl.style.height = CABLE_HOME;
+      await wait(900);
 
-    busy = false;
-    dropBtn.disabled = false;
+      state.pile = state.pile.filter((p) => p.id !== item.id);
+      const result = applyCatch(shelf, plushie.id);
+      shelf = result.shelf;
+      saveShelf(shelf);
+      addTokens(result.reward);
+      heldEl.style.opacity = '0';
+      heldEl.textContent = '';
+      setStatus(plushie.rare
+        ? `✨ Rare! ${plushie.name} caught — +${result.reward} tokens!`
+        : `${plushie.name} caught! +${result.reward} token${result.reward === 1 ? '' : 's'}!`);
+      if (state.pile.length < 3) state.pile = topUpPile(state.pile);
+      renderTokens();
+      renderShelf();
+      renderPile();
+    } finally {
+      cableEl.style.height = CABLE_HOME;
+      setBusy(false);
+      state.lastInteraction = Date.now();
+    }
   }
 
-  dropBtn.addEventListener('click', dropClaw);
-  refillBtn.addEventListener('click', () => {
-    if (busy) return;
-    fillPile();
-    setStatus('Fresh pile of plushies loaded. Good luck!');
-  });
+  function refillPile() {
+    if (state.busy) return;
+    state.pile = createPile();
+    state.lastInteraction = Date.now();
+    renderPile();
+    setStatus(REFILL_MESSAGE);
+  }
 
-  setClawX(50);
-  fillPile();
+  function moveClawBy(direction) {
+    if (state.busy) return;
+    moveClaw(state, direction);
+    positionAssembly();
+  }
+
+  function stopHold() { clearInterval(holdTimer); holdTimer = null; }
+  function startHold(direction) {
+    stopHold();
+    if (state.busy) return;
+    moveClawBy(direction);
+    holdTimer = setInterval(() => moveClawBy(direction), 90);
+  }
+
+  function bindHold(btn, direction) {
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); startHold(direction); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((type) => btn.addEventListener(type, stopHold));
+  }
+
+  function aimAt(event) {
+    if (state.busy) return;
+    state.clawX = clawPositionFromEvent(event, machine.getBoundingClientRect());
+    state.lastInteraction = Date.now();
+    positionAssembly();
+  }
+
+  bindHold(leftBtn, -1);
+  bindHold(rightBtn, 1);
+  dropBtn.addEventListener('click', dropClaw);
+  refillBtn.addEventListener('click', refillPile);
+  machine.addEventListener('pointerdown', (event) => {
+    aimAt(event);
+    try { machine.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+  });
+  machine.addEventListener('pointermove', (event) => { if (event.buttons) aimAt(event); });
+  machine.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowLeft') { event.preventDefault(); moveClawBy(-1); }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); moveClawBy(1); }
+    else if (event.key === 'ArrowDown' || event.key === ' ' || event.key === 'Enter') { event.preventDefault(); dropClaw(); }
+  });
+  window.addEventListener('blur', stopHold);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopHold(); });
+
+  setInterval(() => {
+    if (!state.busy && Date.now() - state.lastInteraction > IDLE_MS && state.pile.length < MIN_PLUSHIES_ON_PILE) {
+      state.pile = topUpPile(state.pile);
+      state.lastInteraction = Date.now();
+      renderPile();
+    }
+  }, 1000);
+
+  renderPile();
   renderShelf();
+  renderTokens();
   loadTokens();
+  positionAssembly();
 }
+
+if (typeof document !== 'undefined' && document.getElementById('clawMachine')) init();
