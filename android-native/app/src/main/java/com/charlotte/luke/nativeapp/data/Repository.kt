@@ -1190,6 +1190,14 @@ class CharlotteRepository(
     suspend fun twoTruthsState(user: String): Result<TwoTruthsState> = runCatching {
         val res = api.twoTruthsState(user = user)
         if (res.error != null) throw IllegalStateException(res.error)
+        // The real room always answers with both players' slots,
+        // even when empty; a reply without them is the wrong view
+        // (e.g. the old Worker, or another view's JSON) and must
+        // fail into demo mode instead of painting an empty "Live"
+        // game.
+        if (!res.sets.containsKey("Luke") || !res.sets.containsKey("Charlotte")) {
+            throw IllegalStateException("Live two-truths is not available yet.")
+        }
         res
     }
 

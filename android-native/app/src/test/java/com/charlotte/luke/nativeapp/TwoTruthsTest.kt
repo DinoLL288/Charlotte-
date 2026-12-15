@@ -223,4 +223,41 @@ class TwoTruthsTest {
             applyLocalTwoTruthsGuess(defaultTwoTruthsState(), "Luke", pick = 3).error,
         )
     }
+
+    @Test
+    fun localGuessWithHiddenLieFailsPlainly() {
+        // A live state hides the other person's lie (null): demo
+        // guessing it would burn the round showing "The lie was:
+        // null", so it is refused instead and nothing is recorded.
+        val start = defaultTwoTruthsState().copy(
+            sets = mapOf("Charlotte" to sampleSet(lie = null)),
+        )
+        val result = applyLocalTwoTruthsGuess(start, "Luke", pick = 0)
+        assertFalse(result.ok)
+        assertEquals("Can't check this one offline.", result.error)
+        assertNull(result.state)
+        assertNull(result.lieStatement)
+    }
+
+    @Test
+    fun localSetAfterGuessedRoundStartsANewRound() {
+        // Write, get guessed, then write again — a second round
+        // must be allowed once the first one is guessed.
+        val first = applyLocalTwoTruthsSet(
+            defaultTwoTruthsState(), "Luke",
+            listOf("one", "two", "three"), lie = 2,
+            at = "2026-12-15T01:00:00Z", random = scriptedRandom(0.0, 0.0),
+        )
+        assertTrue(first.ok)
+        val guessed = applyLocalTwoTruthsGuess(first.state!!, "Charlotte", pick = 1, at = "2026-12-15T02:00:00Z")
+        assertTrue(guessed.ok)
+        val second = applyLocalTwoTruthsSet(
+            guessed.state!!, "Luke",
+            listOf("a", "b", "c"), lie = 0,
+            at = "2026-12-15T03:00:00Z", random = scriptedRandom(0.0, 0.0),
+        )
+        assertTrue(second.ok)
+        assertEquals(listOf("a", "b", "c"), second.state!!.sets["Luke"]!!.statements)
+        assertNull(second.state.sets["Luke"]!!.guessed)
+    }
 }

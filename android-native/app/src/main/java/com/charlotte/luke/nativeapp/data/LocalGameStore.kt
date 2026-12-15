@@ -4,7 +4,6 @@ import android.content.Context
 import com.charlotte.luke.nativeapp.logic.AskTheHeartRecentEntry
 import com.charlotte.luke.nativeapp.logic.ShelfEntry
 import com.charlotte.luke.nativeapp.logic.getPlushieById
-import com.charlotte.luke.nativeapp.data.TwoTruthsState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -250,10 +249,12 @@ class LocalGameStore(context: Context) {
             .apply()
     }
 
-    // Two truths & a lie last-known state (two-truths.js
+    // Two truths & a lie last-known LIVE state (two-truths.js
     // 'two-truths-local-v1'). The screen paints the saved game
-    // immediately, then tries the live fetch; in demo mode this is
-    // the whole game, stored on this device only.
+    // immediately, then tries the live fetch. The demo game has its
+    // own key below — a live state hides the other person's lie, so
+    // it must never be the demo game (guessing it offline would
+    // burn the round showing "The lie was: null").
     fun loadTwoTruthsState(): TwoTruthsState? {
         val raw = prefs.getString(TWO_TRUTHS_KEY, null) ?: return null
         return runCatching { siteJson.decodeFromString(TwoTruthsState.serializer(), raw) }.getOrNull()
@@ -262,6 +263,21 @@ class LocalGameStore(context: Context) {
     fun saveTwoTruthsState(state: TwoTruthsState) {
         prefs.edit().putString(
             TWO_TRUTHS_KEY,
+            siteJson.encodeToString(TwoTruthsState.serializer(), state),
+        ).apply()
+    }
+
+    // Demo-mode (per-device) game, kept apart from the live cache
+    // above: demo sets always carry their lie, live states hide it
+    // from the guesser, and the two must never mix.
+    fun loadTwoTruthsDemoState(): TwoTruthsState? {
+        val raw = prefs.getString(TWO_TRUTHS_DEMO_KEY, null) ?: return null
+        return runCatching { siteJson.decodeFromString(TwoTruthsState.serializer(), raw) }.getOrNull()
+    }
+
+    fun saveTwoTruthsDemoState(state: TwoTruthsState) {
+        prefs.edit().putString(
+            TWO_TRUTHS_DEMO_KEY,
             siteJson.encodeToString(TwoTruthsState.serializer(), state),
         ).apply()
     }
@@ -285,6 +301,7 @@ class LocalGameStore(context: Context) {
         const val ASK_THE_HEART_RECENT_KEY = "ask-the-heart-recent"
         const val PLUSHIE_SHELF_VERSION = "1"
         const val TWO_TRUTHS_KEY = "two-truths-local-v1"
+        const val TWO_TRUTHS_DEMO_KEY = "two-truths-local-demo-v1"
         fun plushieShelfKey(user: String) = "charlotte-plushie-shelf-$user"
         fun plushieShelfVersionKey(user: String) = "charlotte-plushie-shelf-version-$user"
         fun ballCourseKey(user: String) = "charlotte-ball-course-$user"

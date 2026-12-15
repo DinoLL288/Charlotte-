@@ -240,9 +240,15 @@ fun applyLocalTwoTruthsGuess(
     if (set.guessed != null) {
         return TwoTruthsGuessResult(false, error = "You already guessed this one.")
     }
+    // A set with no lie is a live state the room hid from the
+    // guesser — it cannot be checked offline, and guessing it
+    // would burn the round showing "The lie was: null".
+    if (set.lie == null) {
+        return TwoTruthsGuessResult(false, error = "Can't check this one offline.")
+    }
     val lie = set.lie
-    val correct = lie != null && set.order[pick] == lie
-    val lieStatement = lie?.let { set.statements[it] }
+    val correct = set.order[pick] == lie
+    val lieStatement = set.statements[lie]
     val guessed = TwoTruthsGuessed(by = person, pick = pick, correct = correct, at = at)
     val sets = next.sets.toMutableMap()
     sets[other] = set.copy(guessed = guessed)
