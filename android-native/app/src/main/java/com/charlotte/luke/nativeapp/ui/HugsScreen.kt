@@ -72,33 +72,28 @@ fun HugsScreen(repository: CharlotteRepository, user: String) {
     var sending by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var showBurst by remember { mutableStateOf(false) }
+    // The last-seen time from the previous visit, remembered so a
+    // Try again after a failed first load still computes waiting
+    // against it (below) instead of losing the banner.
+    var previousSeen by remember { mutableStateOf(gameStore.loadHugsLastSeen()) }
 
+    // Waiting hugs are computed against the PREVIOUS last-seen, then
+    // this visit is recorded — exactly like the site's localStorage
+    // 'our-hugs-last-seen' (hugs.js loadState). The visit is only
+    // recorded when the fetch succeeds: on a failed load the saved
+    // last-seen stays put, so the next Try again can still show the
+    // waiting banner.
     fun load() {
         loading = true
         error = null
         scope.launch {
             try {
-                repository.hugs().onSuccess { state = it }.onFailure { error = it.message ?: "Could not load hugs." }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.message ?: "Could not load hugs."
-            } finally {
-                loading = false
-            }
-        }
-    }
-
-    // Waiting hugs are computed against the PREVIOUS last-seen, then
-    // this visit is recorded — exactly like the site's localStorage
-    // 'our-hugs-last-seen' (hugs.js loadState).
-    LaunchedEffect(Unit) {
-        val previousSeen = gameStore.loadHugsLastSeen()
-        scope.launch {
-            try {
                 repository.hugs().onSuccess {
                     state = it
                     waiting = waitingHugs(it.log, user, previousSeen)
+                    val nowIso = Instant.now().toString()
+                    gameStore.saveHugsLastSeen(nowIso)
+                    previousSeen = nowIso
                 }.onFailure { error = it.message ?: "Could not load hugs." }
             } catch (e: CancellationException) {
                 throw e
@@ -108,8 +103,9 @@ fun HugsScreen(repository: CharlotteRepository, user: String) {
                 loading = false
             }
         }
-        gameStore.saveHugsLastSeen(Instant.now().toString())
     }
+
+    LaunchedEffect(Unit) { load() }
 
     // The heart burst only lives for a moment, then clears itself.
     LaunchedEffect(showBurst) {

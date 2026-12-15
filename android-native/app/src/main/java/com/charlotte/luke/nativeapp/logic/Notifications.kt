@@ -65,11 +65,48 @@ fun friendlyAgo(iso: String, nowEpochMs: Long = System.currentTimeMillis()): Str
 fun unreadBadgeText(unread: Int): String = if (unread > 99) "99+" else unread.toString()
 
 /**
- * Which app route a notification link opens. The site's links are page
- * files ("hugs.html", "wishes.html"); anything else goes to the hub.
+ * Every route in MainActivity's NavHost. Keep this in step with the
+ * NavHost when a screen is added or renamed — notificationRoute
+ * below uses it to decide whether a website page has an app screen.
  */
-fun notificationRoute(link: String): String = when {
-    link.endsWith("hugs.html") || link == "hugs" || link == "/hugs" -> "hugs"
-    link.endsWith("wishes.html") || link == "wishes" || link == "/wishes" -> "wishes"
-    else -> "hub"
+val APP_ROUTES = setOf(
+    "hub", "calendar", "mood", "plant", "gallery",
+    "advent", "wyr", "secrets", "open-when", "vault", "messages",
+    "apart", "bathroom", "question-night",
+    "games", "four-in-a-row", "bubble-pop", "color-tap", "ball-course",
+    "memory-match", "our-word", "save-the-heart", "ask-the-heart",
+    "plushie-claw", "two-truths", "whiteboard",
+    "spinner", "love", "hugs", "wishes", "love-store", "discoveries",
+    "videos", "video-upload", "stickers", "achievements", "stats",
+    "about", "rules", "privacy", "terms", "watch", "journal",
+    "wishlist", "bucket", "milestones", "timeline", "story", "profile",
+)
+
+/**
+ * Website page names whose slug differs from the app route: the
+ * site's index is the hub, and a few pages were renamed on the app
+ * side. Everything else is checked against APP_ROUTES directly.
+ */
+private val NOTIFICATION_ROUTE_ALIASES = mapOf(
+    "index" to "hub",
+    "bucket-list" to "bucket",
+    "date-spinner" to "spinner",
+    "would-you-rather" to "wyr",
+    "more-games" to "games",
+    "play" to "games",
+)
+
+/**
+ * Which app route a notification link opens. The site's links are
+ * page files ("hugs.html", "wishes.html", "/calendar.html"); the
+ * slug is checked against the app's real routes, and anything
+ * without a screen — a retired page, the login page, a page the app
+ * folds into the hub — lands on the hub.
+ */
+fun notificationRoute(link: String): String {
+    val slug = link.substringAfterLast("/")
+        .substringBefore("?")
+        .substringBefore("#")
+        .removeSuffix(".html")
+    return NOTIFICATION_ROUTE_ALIASES[slug] ?: if (slug in APP_ROUTES) slug else "hub"
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -263,8 +264,14 @@ private fun CharlotteApp(
         // fullscreen board along with the bottom nav.
         topBar = {
             if (!whiteboardFullscreen) {
+                // statusBarsPadding: with targetSdk 36 the app is
+                // edge-to-edge on Android 15+, so without it the
+                // title and bell sit under the status bar. On older
+                // Android it adds nothing — the window is already
+                // inset there. The background paints behind the
+                // status bar, the content sits below it.
                 Row(
-                    modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -274,7 +281,9 @@ private fun CharlotteApp(
                         color = SiteNavyHeading,
                         fontSize = 16.sp,
                     )
-                    NotificationBell(repository, user, onNavigate = { route -> navController.navigate(route) })
+                    NotificationBell(repository, user, onNavigate = { route ->
+                        navController.navigate(route) { launchSingleTop = true }
+                    })
                 }
             }
         },

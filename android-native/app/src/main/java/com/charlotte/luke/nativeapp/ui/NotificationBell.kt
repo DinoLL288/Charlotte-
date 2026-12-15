@@ -107,7 +107,7 @@ fun NotificationBell(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 // Silent: same as a failed fetch above.
             }
         }
@@ -124,7 +124,7 @@ fun NotificationBell(
     // Refresh when the app comes back to the foreground, like the
     // site's visibilitychange refresh.
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, user) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) refresh()
         }
@@ -185,14 +185,24 @@ fun NotificationBell(
                                         )
                                         .clickable {
                                             panelOpen = false
-                                            scope.launch {
-                                                runCatching {
+                                            // Already-read items are not
+                                            // re-marked: the server 404s
+                                            // for them. And the local
+                                            // read state only changes when
+                                            // the request succeeds, so a
+                                            // failed mark doesn't zero the
+                                            // badge until the next poll
+                                            // puts it back.
+                                            if (!item.read) {
+                                                scope.launch {
                                                     repository.markNotificationRead(item.id, user)
+                                                        .onSuccess {
+                                                            bellItems = bellItems.map {
+                                                                if (it.id == item.id) it.copy(read = true) else it
+                                                            }
+                                                            unread = unreadCount(bellItems, user)
+                                                        }
                                                 }
-                                                bellItems = bellItems.map {
-                                                    if (it.id == item.id) it.copy(read = true) else it
-                                                }
-                                                unread = unreadCount(bellItems, user)
                                             }
                                             onNavigate(notificationRoute(item.link))
                                         }
@@ -224,9 +234,10 @@ fun NotificationBell(
                         Button(
                             onClick = {
                                 scope.launch {
-                                    repository.markAllNotificationsRead(user)
-                                    bellItems = bellItems.map { it.copy(read = true) }
-                                    unread = 0
+                                    repository.markAllNotificationsRead(user).onSuccess {
+                                        bellItems = bellItems.map { it.copy(read = true) }
+                                        unread = 0
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),

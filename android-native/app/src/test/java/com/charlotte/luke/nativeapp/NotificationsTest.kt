@@ -103,7 +103,22 @@ class NotificationsTest {
         assertEquals("hugs", notificationRoute("hugs.html"))
         assertEquals("hugs", notificationRoute("/hugs"))
         assertEquals("wishes", notificationRoute("wishes.html"))
+        assertEquals("calendar", notificationRoute("calendar.html"))
+        assertEquals("calendar", notificationRoute("/calendar"))
+        // Website page names that differ from the app route.
+        assertEquals("bucket", notificationRoute("bucket-list.html"))
+        assertEquals("spinner", notificationRoute("date-spinner.html"))
+        assertEquals("wyr", notificationRoute("would-you-rather.html"))
+        assertEquals("hub", notificationRoute("index.html"))
+        assertEquals("games", notificationRoute("more-games.html"))
+        // No screen for these: they land on the hub.
         assertEquals("hub", notificationRoute(""))
-        assertEquals("hub", notificationRoute("calendar.html"))
+        assertEquals("hub", notificationRoute("tiktok.html"))
+        assertEquals("hub", notificationRoute("our-life.html"))
+        assertEquals("hub", notificationRoute("love-wordle.html"))
+        assertEquals("hub", notificationRoute("some-page-that-does-not-exist.html"))
+        // Full URL and query strings still resolve.
+        assertEquals("hugs", notificationRoute("https://charlotte-3ts.pages.dev/hugs.html"))
+        assertEquals("wishes", notificationRoute("wishes.html?from=bell"))
     }
 }

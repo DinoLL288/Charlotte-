@@ -11,7 +11,8 @@ import java.time.ZonedDateTime
 // YYYY-MM-DD string version is perthTodayKey — same Perth date, string form.
 
 /** Today's date in Perth (where Luke and Charlotte both are), as YYYY-MM-DD. */
-fun perthTodayKey(now: ZonedDateTime = perthNow()): String = now.toLocalDate().toString()
+fun perthTodayKey(now: ZonedDateTime = perthNow()): String =
+    now.withZoneSameInstant(PERTH).toLocalDate().toString()
 
 /** The Perth date (YYYY-MM-DD) an ISO timestamp falls on. */
 fun perthDateOf(iso: String): String {
