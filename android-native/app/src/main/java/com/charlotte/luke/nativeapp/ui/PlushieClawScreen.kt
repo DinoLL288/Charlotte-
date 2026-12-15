@@ -3,7 +3,7 @@ package com.charlotte.luke.nativeapp.ui
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitPointerEventScope
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +58,9 @@ import com.charlotte.luke.nativeapp.logic.CLAW_Y
 import com.charlotte.luke.nativeapp.logic.EMPTY_SHELF_MESSAGE
 import com.charlotte.luke.nativeapp.logic.HINT_MESSAGE
 import com.charlotte.luke.nativeapp.logic.IDLE_MS
+import com.charlotte.luke.nativeapp.logic.MIN_PLUSHIES_ON_PILE
 import com.charlotte.luke.nativeapp.logic.MISS_MESSAGE
+import com.charlotte.luke.nativeapp.logic.PLUSHIES
 import com.charlotte.luke.nativeapp.logic.PileItem
 import com.charlotte.luke.nativeapp.logic.REFILL_MESSAGE
 import com.charlotte.luke.nativeapp.logic.applyCatch
@@ -67,8 +76,10 @@ import com.charlotte.luke.nativeapp.logic.topUpPile
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /**
@@ -83,11 +94,11 @@ import kotlin.math.roundToInt
 fun PlushieClawScreen(repository: CharlotteRepository, user: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val gameStore = remember { LocalGameStore(context) }
+    val gameStore = remember(user) { LocalGameStore(context) }
 
     var pile by remember { mutableStateOf(createPile()) }
     var clawX by remember { mutableStateOf(50.0) }
-    var shelf by remember { mutableStateOf(gameStore.loadPlushieShelf(user)) }
+    var shelf by remember(user) { mutableStateOf(gameStore.loadPlushieShelf(user)) }
     var tokens by remember { mutableStateOf(0) }
     var status by remember { mutableStateOf(HINT_MESSAGE) }
     var busy by remember { mutableStateOf(false) }
@@ -95,17 +106,31 @@ fun PlushieClawScreen(repository: CharlotteRepository, user: String) {
     var heldPlushie by remember { mutableStateOf<PileItem?>(null) }
     var lastInteraction by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
+    // Hardware keyboard: the machine takes focus when tapped, then
+    // arrows move the claw and down/space/enter drops — like the site.
+    val clawFocus = remember { FocusRequester() }
+
+    // Like the website, a status message reverts to the hint after 3s.
+    LaunchedEffect(status) {
+        if (status != HINT_MESSAGE) {
+            delay(3000)
+            status = HINT_MESSAGE
+        }
+    }
+
     LaunchedEffect(Unit) {
         repository.playfulTokens(user).onSuccess { tokens = it }
     }
 
     // Idle top-up, like the site: every 1s, when idle for over 12s
-    // and the pile is under 5, add non-overlapping plushies.
+    // and the pile is under MIN_PLUSHIES_ON_PILE, add non-overlapping
+    // plushies and restart the idle clock.
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
-            if (!busy && pile.size < 5 && System.currentTimeMillis() - lastInteraction > IDLE_MS) {
+            if (!busy && pile.size < MIN_PLUSHIES_ON_PILE && System.currentTimeMillis() - lastInteraction > IDLE_MS) {
                 pile = topUpPile(pile)
+                lastInteraction = System.currentTimeMillis()
             }
         }
     }
@@ -140,41 +165,56 @@ fun PlushieClawScreen(repository: CharlotteRepository, user: String) {
         status = "Dropping…"
         touch()
         scope.launch {
-            delay(900)
-            val picked = pickPlushie(pile, clawX, CLAW_Y)
-            if (picked == null) {
+            try {
+                delay(900)
+                val picked = pickPlushie(pile, clawX, CLAW_Y)
+                if (picked == null) {
+                    status = MISS_MESSAGE
+                    return@launch
+                }
+                if (!shouldHold(picked.distance)) {
+                    status = MISS_MESSAGE
+                    return@launch
+                }
+                // Caught: commit it now, before any more delays. If
+                // the player navigates away mid-lift, the catch is
+                // already on the shelf and paid; only the animation
+                // is left, and busy always resets in the finally.
+                heldPlushie = picked.item
+                val result = applyCatch(shelf, picked.plushie.id)
+                shelf = result.shelf
+                gameStore.savePlushieShelf(user, result.shelf)
+                // Take it out of the pile at grab time, like the
+                // website hides the pile element — so it is not
+                // drawn twice during the lift.
+                pile = pile.filter { it.id != picked.item.id }
+                // Auto top-up when the pile drops under 3 after a catch.
+                if (pile.size < 3) pile = topUpPile(pile, min = MIN_PLUSHIES_ON_PILE)
+                // Optimistic, like the website: add the tokens now,
+                // reconcile with the server value when it answers.
+                tokens += result.reward
+                status = if (picked.plushie.rare) {
+                    "✨ Rare! ${picked.plushie.name} caught — +${result.reward} tokens!"
+                } else {
+                    "${picked.plushie.name} caught! +${result.reward} token${if (result.reward == 1) "" else "s"}!"
+                }
+                // Tell the server even if the screen goes away
+                // mid-lift: NonCancellable so navigation can't
+                // drop the award (awardTokens posts straight to
+                // the worker, it does not go via the offline queue).
+                scope.launch {
+                    withContext(NonCancellable) {
+                        repository.awardTokens(user, result.reward).onSuccess { tokens = it }
+                    }
+                }
+                delay(700)
                 cableDropped = false
-                busy = false
-                status = MISS_MESSAGE
-                return@launch
-            }
-            if (!shouldHold(picked.distance)) {
+                delay(900)
+            } finally {
                 cableDropped = false
+                heldPlushie = null
                 busy = false
-                status = MISS_MESSAGE
-                return@launch
             }
-            // Caught: lift it with the claw, then put it on the shelf.
-            heldPlushie = picked.item
-            status = if (picked.plushie.rare) {
-                "✨ Rare! ${picked.plushie.name} caught — +5 tokens!"
-            } else {
-                "${picked.plushie.name} caught! +1 token!"
-            }
-            cableDropped = false
-            delay(700)
-            val result = applyCatch(shelf, picked.plushie.id)
-            shelf = result.shelf
-            gameStore.savePlushieShelf(user, result.shelf)
-            pile = pile.filter { it.id != picked.item.id }
-            // Auto top-up when the pile drops under 3 after a catch.
-            if (pile.size < 3) pile = topUpPile(pile, min = 5)
-            scope.launch {
-                repository.awardTokens(user, result.reward).onSuccess { tokens = it }
-            }
-            delay(900)
-            heldPlushie = null
-            busy = false
         }
     }
 
@@ -201,7 +241,7 @@ fun PlushieClawScreen(repository: CharlotteRepository, user: String) {
                     modifier = Modifier.background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(999.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
                 )
                 Text(
-                    "🧸 ${shelfTotal(shelf)} plushies · ${shelfUnique(shelf)} of 12",
+                    "🧸 ${shelfTotal(shelf)} plushies · ${shelfUnique(shelf)} of ${PLUSHIES.size}",
                     color = SiteNavyHeading,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
@@ -221,6 +261,17 @@ fun PlushieClawScreen(repository: CharlotteRepository, user: String) {
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0xFFDCEEF7))
                             .border(2.dp, Color(0xFFB7D6E8), RoundedCornerShape(14.dp))
+                            .focusRequester(clawFocus)
+                            .focusable()
+                            .onKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                                when (event.key) {
+                                    Key.DirectionLeft -> { moveClaw(-1); true }
+                                    Key.DirectionRight -> { moveClaw(1); true }
+                                    Key.DirectionDown, Key.Spacebar, Key.Enter -> { drop(); true }
+                                    else -> false
+                                }
+                            }
                             .pointerInput(Unit) {
                                 awaitPointerEventScope {
                                     while (true) {
@@ -228,6 +279,7 @@ fun PlushieClawScreen(repository: CharlotteRepository, user: String) {
                                         if (event.type == PointerEventType.Press || event.type == PointerEventType.Move) {
                                             val change = event.changes.firstOrNull() ?: continue
                                             if (change.pressed) {
+                                                clawFocus.requestFocus()
                                                 aimAt(change.position.x / size.width.toFloat())
                                                 change.consume()
                                             }
@@ -242,8 +294,8 @@ fun PlushieClawScreen(repository: CharlotteRepository, user: String) {
                             Box(
                                 modifier = Modifier.offset {
                                     IntOffset(
-                                        (widthPx * item.x / 100.0).roundToInt() - 20,
-                                        (heightPx * item.y / 100.0).roundToInt() - 20,
+                                        (widthPx * item.x / 100.0).roundToInt() - 20.dp.roundToPx(),
+                                        (heightPx * item.y / 100.0).roundToInt() - 20.dp.roundToPx(),
                                     )
                                 }.size(40.dp),
                                 contentAlignment = Alignment.Center,
@@ -257,7 +309,7 @@ fun PlushieClawScreen(repository: CharlotteRepository, user: String) {
                         // Claw assembly: cable + hook, riding at clawX%.
                         Column(
                             modifier = Modifier.offset {
-                                IntOffset((widthPx * clawX / 100.0).roundToInt() - 20, 0)
+                                IntOffset((widthPx * clawX / 100.0).roundToInt() - 20.dp.roundToPx(), 0)
                             }.width(40.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -293,13 +345,6 @@ fun PlushieClawScreen(repository: CharlotteRepository, user: String) {
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD5E3EC), contentColor = SiteNavyHeading),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Refill pile ↻") }
-                    Text(
-                        HINT_MESSAGE,
-                        color = SiteMuted,
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                     Text(
                         status,
                         color = Color(0xFF73591F),

@@ -2,7 +2,6 @@ package com.charlotte.luke.nativeapp
 
 import com.charlotte.luke.nativeapp.logic.COMMON_PLUSHIES
 import com.charlotte.luke.nativeapp.logic.PileItem
-import com.charlotte.luke.nativeapp.logic.Plushie
 import com.charlotte.luke.nativeapp.logic.ShelfEntry
 import com.charlotte.luke.nativeapp.logic.applyCatch
 import com.charlotte.luke.nativeapp.logic.clampClaw

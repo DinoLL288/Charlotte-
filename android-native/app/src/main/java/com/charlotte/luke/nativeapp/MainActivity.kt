@@ -76,6 +76,7 @@ import com.charlotte.luke.nativeapp.ui.MilestonesScreen
 import com.charlotte.luke.nativeapp.ui.MoodScreen
 import com.charlotte.luke.nativeapp.ui.OpenWhenScreen
 import com.charlotte.luke.nativeapp.ui.PlantScreen
+import com.charlotte.luke.nativeapp.ui.PlushieClawScreen
 import com.charlotte.luke.nativeapp.ui.ProfileScreen
 import com.charlotte.luke.nativeapp.ui.QuestionNightScreen
 import com.charlotte.luke.nativeapp.ui.SecretsScreen
@@ -85,6 +86,7 @@ import com.charlotte.luke.nativeapp.ui.StatsScreen
 import com.charlotte.luke.nativeapp.ui.StickersScreen
 import com.charlotte.luke.nativeapp.ui.StoryScreen
 import com.charlotte.luke.nativeapp.ui.TimelineScreen
+import com.charlotte.luke.nativeapp.ui.TwoTruthsScreen
 import com.charlotte.luke.nativeapp.ui.VaultScreen
 import com.charlotte.luke.nativeapp.ui.WatchScreen
 import com.charlotte.luke.nativeapp.ui.BallCourseScreen
