@@ -4,26 +4,36 @@ A little site for Charlotte. Now split into a hub with multiple sections.
 
 **Live Site:** [https://charlotte-3ts.pages.dev](https://charlotte-3ts.pages.dev)
 
+The site was rebuilt from the ground up in December 2026 — same features, clean structure, one light theme, no reaction line — so adding things follows one clear pattern (see "Adding a feature" below).
+
 ## Structure
-- `index.html` - Hub page to navigate between sections
+- `index.html` - Hub page to navigate between sections (Pinned, Us, Plans & dates, Memories, Mood & wins, Hidden fun, Play, Care & quiet)
 - `app-shell.html` - Persistent site frame for animated page transitions and shared music
 - `assets/js/site-shell-guard.js`, `assets/js/site-frame.js`, `assets/js/site-shell.js` - Route pages through the persistent app shell
-- `assets/css/theme.css` - The calm base design: colour, type and spacing tokens, plus shared components (see "Design and motion" below)
+- `assets/css/site-bundle.css` - The one shared stylesheet: colour, type and spacing tokens, plus shared components (see "Design and motion" below)
+- `assets/css/theme.css` - The single light theme tokens
 - `assets/css/site-polish.css` - Shared layer that brings every inner page onto the same header, surfaces, buttons and form controls
 - `assets/css/motion.css`, `motion.js` - All animation for the site, in one place
+- `wishes.html` - Wish upon a star: a shared night sky of wishes, grantable so they turn gold
 - `love.html` - The heart (draws itself once, tap for a little more) + photo memory
-- `messages.html`, `gallery.html`, `timeline.html` - Extra sections
+- `messages.html`, `gallery.html`, `timeline.html` - Notes we leave for each other, photos, and our timeline
 - `rules.html` - Shared rules & boundaries, saved to `data/rules.json` via `/api/rules`
 - `assets/js/avatar.js` - Shared top-right profile picture button that links to Settings
+- `assets/js/dialog.js` - The shared popup used across the site
+- `assets/js/format-time.js` - Shared time formatting (Perth time, day-first dates)
 - `tiktok.html` - Save TikTok links and plan dance dates (dates auto-sync to the calendar)
-- `messages.html` - Notes we leave for each other
 - `functions/api/heart.js` - Saves shared keepsakes to `data/heart.json` through the configured GitHub token
 - `play.html` - Inside jokes, bingo, and clue hunts
 - `our-life.html` - Shared recipes, books and films, monthly awards, and projects
 - `question-night.html` - An anytime question room that reveals only when both people are online and ready
-- `presence.js` - Shared online indicator, editable playlist, and on-page Spotify player
+- `presence.js` - Shared background music: the playlist and Spotify player, kept in sync between both browsers
 - `bathroom.html` - Shared bathroom check-ins with each person's profile picture and activity history
 - `vault.html`, `vault.js` - Our little safe: shared logins encrypted in the browser and saved as ciphertext through `/api/vault`
+- `tests/` - Node test suite (`npm test`, 805 tests) covering the pages, scripts and endpoints
+
+## Adding a feature
+
+One feature is one page, one script and (if it stores anything) one endpoint, all sharing a name — see `wishes` (`wishes.html`, `assets/js/wishes.js`, `functions/api/wishes.js`, `data/wishes.json`) for a complete small example. The page holds the look only; all behaviour lives in its script. Shared bits (shell, styles, dialogs, avatars, time formatting) are already there to use, not rebuild. New data is saved the same way the bucket list saves it, through the GitHub contents API. Add a row to `parity-sheet.md` and a test, then run `npm test`. The full guide is in [docs/how-to-add-a-feature.md](docs/how-to-add-a-feature.md).
 
 ## Design and motion
 
@@ -32,10 +42,10 @@ The site is deliberately low-stimulation, because busy screens are tiring. The i
 - **One focal point per screen.** One soft background, one accent colour, very little decoration. Cards are flat; a card inside a card becomes a quiet inset instead of a second card.
 - **Chunk, don't stack.** The hub groups its rooms into seven sections (Us, Plans & dates, Memories, Mood & wins, Hidden fun, Play, Care & quiet). Optional tools (like calendar sync) sit in a folded section (`details.fold`) instead of above the main content.
 - **Readable by default.** Dark ink on light surfaces, 16px+ text, 44px tap targets, no white text on pale backgrounds.
-- **Floating buttons stay out of the way.** The online indicator shows briefly and then rests as a small dot (tap it to read it again). The reaction and music buttons are small and neutral, and slide away while scrolling.
+- **Floating buttons stay out of the way.** The music button is small and neutral, and slides away while scrolling.
 - **Nothing moves on its own.** Most animation runs once, when a page opens, when something new appears, or when you touch something. A few small ambient effects loop quietly while they are visible: the floating surprise emojis, the loading shimmer on the hub, and the win pulse in Four in a Row.
 
-Everything is driven by tokens at the top of `assets/css/theme.css` (colours, radii, shadows, type, easing), so the whole look can be re-tuned from one place. The accent follows the colour chosen in Settings.
+Everything is driven by tokens in the shared styles (colours, radii, shadows, type, easing), so the whole look can be re-tuned from one place.
 
 Motion lives in `assets/css/motion.css` and `motion.js`: page arrival, newly added items, scroll reveals (`class="reveal"`), press feedback, dialogs, month changes on the calendar, and the pointer glow on hub rows (`class="glow"`). It switches off completely when the device has "reduce motion" on, or when **Reduce animations and movement** is ticked in Settings.
 
