@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { onRequestGet, onRequestPost } from '../functions/api/daily-questions.js';
-import { QUESTIONS, questionForDateKey } from '../assets/js/daily-question.js';
+import { QUESTIONS, questionForDateKey, perthDateKey } from '../assets/js/daily-question.js';
+
+// Dates move with the day the suite runs, so the today-only rule
+// does not make the tests pass only on the day they were written.
+const TODAY = perthDateKey(new Date());
+const TOMORROW = perthDateKey(new Date(Date.now() + 86400000));
+const YESTERDAY = perthDateKey(new Date(Date.now() - 86400000));
 
 // The daily-questions API talks to GitHub; here fetch is stubbed so
 // the handler can be exercised end to end.
@@ -59,7 +65,7 @@ test('GET returns the stored days with both answers', async function () {
   const store = {
     items: [
       {
-        date: '2026-12-16',
+        date: TODAY,
         question: QUESTIONS[0],
         answers: [
           { by: 'Luke', text: 'My answer', at: '2026-12-16T00:00:00.000Z' },
@@ -88,12 +94,12 @@ test('answer creates the day with the question, then adds the second answer to i
   try {
     const first = await onRequestPost({
       env: ctx.env,
-      request: postRequest({ action: 'answer', date: '2026-12-16', question: questionForDateKey('2026-12-16'), text: '  My answer  ', answeredBy: 'Luke' })
+      request: postRequest({ action: 'answer', date: TODAY, question: questionForDateKey(TODAY), text: '  My answer  ', answeredBy: 'Luke' })
     });
     assert.equal(first.status, 200);
     let saved = mock.savedStore();
     assert.equal(saved.items.length, 1);
-    assert.equal(saved.items[0].date, '2026-12-16');
+    assert.equal(saved.items[0].date, TODAY);
     assert.equal(saved.items[0].question, QUESTIONS[0]);
     assert.equal(saved.items[0].answers.length, 1);
     assert.equal(saved.items[0].answers[0].text, 'My answer');
@@ -101,7 +107,7 @@ test('answer creates the day with the question, then adds the second answer to i
 
     const second = await onRequestPost({
       env: ctx.env,
-      request: postRequest({ action: 'answer', date: '2026-12-16', question: 'A different question?', text: 'Her answer', answeredBy: 'Charlotte' })
+      request: postRequest({ action: 'answer', date: TODAY, question: 'A different question?', text: 'Her answer', answeredBy: 'Charlotte' })
     });
     assert.equal(second.status, 200);
     saved = mock.savedStore();
@@ -116,7 +122,7 @@ test('answer creates the day with the question, then adds the second answer to i
 test('answering again replaces your own answer and keeps the other one', async function () {
   const store = {
     items: [{
-      date: '2026-12-16',
+      date: TODAY,
       question: QUESTIONS[0],
       answers: [
         { by: 'Luke', text: 'Old answer', at: '2026-12-16T00:00:00.000Z' },
@@ -129,7 +135,7 @@ test('answering again replaces your own answer and keeps the other one', async f
   try {
     const res = await onRequestPost({
       env: ctx.env,
-      request: postRequest({ action: 'answer', date: '2026-12-16', question: QUESTIONS[0], text: 'New answer', answeredBy: 'Luke' })
+      request: postRequest({ action: 'answer', date: TODAY, question: QUESTIONS[0], text: 'New answer', answeredBy: 'Luke' })
     });
     assert.equal(res.status, 200);
     const saved = mock.savedStore();
@@ -144,7 +150,7 @@ test('answering again replaces your own answer and keeps the other one', async f
 test('remove deletes only your answer and keeps the day', async function () {
   const store = {
     items: [{
-      date: '2026-12-16',
+      date: TODAY,
       question: QUESTIONS[0],
       answers: [
         { by: 'Luke', text: 'My answer', at: '2026-12-16T00:00:00.000Z' },
@@ -157,7 +163,7 @@ test('remove deletes only your answer and keeps the day', async function () {
   try {
     const res = await onRequestPost({
       env: ctx.env,
-      request: postRequest({ action: 'remove', date: '2026-12-16', answeredBy: 'Luke' })
+      request: postRequest({ action: 'remove', date: TODAY, answeredBy: 'Luke' })
     });
     assert.equal(res.status, 200);
     const saved = mock.savedStore();
@@ -172,12 +178,12 @@ test('remove deletes only your answer and keeps the day', async function () {
 test('bad input is rejected: bad date, unknown person, empty answer, missing question, unknown action', async function () {
   const cases = [
     { payload: { action: 'answer', date: '16/12/2026', question: QUESTIONS[0], text: 'Hi', answeredBy: 'Luke' }, status: 400 },
-    { payload: { action: 'answer', date: '2026-12-16', question: QUESTIONS[0], text: 'Hi', answeredBy: 'Nobody' }, status: 400 },
-    { payload: { action: 'answer', date: '2026-12-16', question: QUESTIONS[0], text: '   ', answeredBy: 'Luke' }, status: 400 },
-    { payload: { action: 'answer', date: '2026-12-16', text: 'Hi', answeredBy: 'Luke' }, status: 400 },
-    { payload: { action: 'answer', date: '2026-12-16', question: QUESTIONS[0], answeredBy: 'Luke' }, status: 400 },
-    { payload: { action: 'dance', date: '2026-12-16', answeredBy: 'Luke' }, status: 400 },
-    { payload: { action: 'remove', date: '2026-12-16', answeredBy: 'Luke' }, status: 404 },
+    { payload: { action: 'answer', date: TODAY, question: QUESTIONS[0], text: 'Hi', answeredBy: 'Nobody' }, status: 400 },
+    { payload: { action: 'answer', date: TODAY, question: QUESTIONS[0], text: '   ', answeredBy: 'Luke' }, status: 400 },
+    { payload: { action: 'answer', date: TODAY, text: 'Hi', answeredBy: 'Luke' }, status: 400 },
+    { payload: { action: 'answer', date: TODAY, question: QUESTIONS[0], answeredBy: 'Luke' }, status: 400 },
+    { payload: { action: 'dance', date: TODAY, answeredBy: 'Luke' }, status: 400 },
+    { payload: { action: 'remove', date: TODAY, answeredBy: 'Luke' }, status: 404 },
     { payload: { action: 'remove', date: 'bad', answeredBy: 'Luke' }, status: 400 }
   ];
   for (const { payload, status } of cases) {
@@ -195,14 +201,14 @@ test('bad input is rejected: bad date, unknown person, empty answer, missing que
 test('GET normalises stored days: bad entries dropped, duplicate answers deduped', async function () {
   const store = {
     items: [
-      { date: '2026-12-16', question: QUESTIONS[0], answers: [
+      { date: TODAY, question: QUESTIONS[0], answers: [
         { by: 'Luke', text: 'First', at: '2026-12-16T00:00:00.000Z' },
         { by: 'Luke', text: 'Second copy', at: '2026-12-16T01:00:00.000Z' },
         { by: 'Nobody', text: 'Not a person', at: '2026-12-16T02:00:00.000Z' },
         { by: 'Charlotte', text: '   ', at: '2026-12-16T03:00:00.000Z' }
       ] },
       { date: 'not-a-date', question: QUESTIONS[1], answers: [] },
-      { date: '2026-12-17', question: '   ', answers: [] },
+      { date: TOMORROW, question: '   ', answers: [] },
       null
     ]
   };
@@ -233,5 +239,114 @@ test('GET returns an empty list when the store file does not exist yet', async f
     assert.deepEqual(json.items, []);
   } finally {
     globalThis.fetch = realFetch;
+  }
+});
+
+test('a write conflict retries and keeps the other person\'s answer', async function () {
+  let current = { items: [{ date: TODAY, question: questionForDateKey(TODAY), answers: [] }] };
+  let puts = 0;
+  const fetchStub = async function (url, options) {
+    const method = (options && options.method) || 'GET';
+    if (method === 'GET') {
+      return new Response(JSON.stringify({
+        content: b64(JSON.stringify(current)),
+        sha: 'sha' + puts
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    puts++;
+    if (puts === 1) {
+      // Someone else saved in between: her answer lands now, and our
+      // first write is rejected as stale.
+      current = { items: [{ date: TODAY, question: questionForDateKey(TODAY), answers: [{ by: 'Charlotte', text: 'Her answer', at: '2026-12-16T01:00:00.000Z' }] }] };
+      return new Response(JSON.stringify({ message: 'Conflict' }), { status: 409 });
+    }
+    const saved = JSON.parse(options.body);
+    current = JSON.parse(Buffer.from(saved.content, 'base64').toString('utf8'));
+    return new Response(JSON.stringify({ content: { sha: 'newsha' } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const ctx = context(fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'answer', date: TODAY, question: questionForDateKey(TODAY), text: 'My answer', answeredBy: 'Luke' })
+    });
+    assert.equal(res.status, 200);
+    assert.equal(puts, 2, 'the save was not retried after the conflict');
+    const json = await res.json();
+    assert.equal(json.items[0].answers.length, 2, 'the retry erased the other answer');
+    assert.equal(json.items[0].answers.find(a => a.by === 'Charlotte').text, 'Her answer');
+    assert.equal(json.items[0].answers.find(a => a.by === 'Luke').text, 'My answer');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('a damaged store file fails instead of wiping the history', async function () {
+  for (const damaged of [{}, { items: 'nope' }, { items: null }]) {
+    const mock = makeFetch(damaged);
+    const ctx = context(mock.fetchStub);
+    try {
+      const get = await onRequestGet({ env: ctx.env, request: getRequest() });
+      assert.equal(get.status, 500, JSON.stringify(damaged));
+      const post = await onRequestPost({
+        env: ctx.env,
+        request: postRequest({ action: 'answer', date: TODAY, question: questionForDateKey(TODAY), text: 'Hi', answeredBy: 'Luke' })
+      });
+      assert.equal(post.status, 500, JSON.stringify(damaged));
+      const json = await post.json();
+      assert.match(json.error, /try again/);
+    } finally {
+      ctx.restore();
+    }
+  }
+});
+
+test('only today can be answered or removed', async function () {
+  const mock = makeFetch({ items: [] });
+  const ctx = context(mock.fetchStub);
+  try {
+    const past = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'answer', date: YESTERDAY, question: questionForDateKey(YESTERDAY), text: 'Hi', answeredBy: 'Luke' })
+    });
+    assert.equal(past.status, 400);
+    assert.match((await past.json()).error, /reload the page/);
+    const future = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'answer', date: TOMORROW, question: questionForDateKey(TOMORROW), text: 'Hi', answeredBy: 'Luke' })
+    });
+    assert.equal(future.status, 400);
+    const removePast = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'remove', date: YESTERDAY, answeredBy: 'Luke' })
+    });
+    assert.equal(removePast.status, 400);
+    const today = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'answer', date: TODAY, question: questionForDateKey(TODAY), text: 'Hi', answeredBy: 'Luke' })
+    });
+    assert.equal(today.status, 200);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('an emoji at the 500-character limit is saved whole', async function () {
+  const mock = makeFetch({ items: [] });
+  const ctx = context(mock.fetchStub);
+  try {
+    const text = 'x'.repeat(499) + '😀';
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'answer', date: TODAY, question: questionForDateKey(TODAY), text, answeredBy: 'Luke' })
+    });
+    assert.equal(res.status, 200);
+    const saved = mock.savedStore();
+    assert.ok(saved.items[0].answers[0].text.endsWith('😀'), 'emoji split in half');
+    assert.equal([...saved.items[0].answers[0].text].length, 500);
+  } finally {
+    ctx.restore();
   }
 });

@@ -78,6 +78,11 @@ test('cleanAnswer trims and caps at 500 characters', function () {
   assert.equal(cleanAnswer('  hello  '), 'hello');
   assert.equal(cleanAnswer('x'.repeat(600)).length, 500);
   assert.equal(cleanAnswer(null), '');
+  // An emoji at the limit is dropped whole, never cut in half.
+  const atLimit = cleanAnswer('x'.repeat(499) + '😀');
+  assert.equal([...atLimit].length, 500);
+  assert.ok(atLimit.endsWith('😀'), 'emoji split in half at the limit');
+  assert.equal([...cleanAnswer('😀'.repeat(600))].length, 500);
 });
 
 test('upsertAnswer creates the day and both answers, and replaces your own', function () {
@@ -136,7 +141,8 @@ test('pastDays lists answered past days newest first, never today', function () 
     { date: '2026-12-16', question: QUESTIONS[0], answers: [{ by: 'Luke', text: 'a', at: 'x' }] },
     { date: '2026-12-17', question: QUESTIONS[1], answers: [{ by: 'Charlotte', text: 'b', at: 'x' }] },
     { date: '2026-12-18', question: QUESTIONS[2], answers: [] },
-    { date: '2026-12-19', question: QUESTIONS[3], answers: [{ by: 'Luke', text: 'c', at: 'x' }] }
+    { date: '2026-12-19', question: QUESTIONS[3], answers: [{ by: 'Luke', text: 'c', at: 'x' }] },
+    { date: '2026-12-20', question: QUESTIONS[4], answers: [{ by: 'Luke', text: 'd', at: 'x' }] }
   ];
   assert.deepEqual(pastDays(days, '2026-12-19').map(d => d.date), ['2026-12-17', '2026-12-16']);
   assert.deepEqual(pastDays([], '2026-12-19'), []);

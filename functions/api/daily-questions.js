@@ -4,7 +4,9 @@
 // holds the question that was asked and each person's answer to it.
 // The question itself is picked client-side from a fixed list by Perth
 // date, so both phones agree; the endpoint only stores what the client
-// sends, first-wins per day.
+// sends, first-wins per day. Writes are read-modify-write against the
+// GitHub file, so a save retries (re-reading first) when someone else
+// saved in the same moment, and only today's Perth date is accepted.
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -42,6 +44,13 @@ function encodeContent(text) {
   return btoa(binary);
 }
 
+// Slice by code point, so an emoji at the limit is dropped whole
+// instead of being cut in half into a replacement character.
+function truncate(value, max) {
+  const chars = [...String(value || '')];
+  return chars.length <= max ? chars.join('') : chars.slice(0, max).join('');
+}
+
 function normalizePerson(value) {
   return value === 'Luke' || value === 'Charlotte' ? value : 'Unknown';
 }
@@ -50,13 +59,25 @@ function isDateKey(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
+// Perth calendar date for a Date, as YYYY-MM-DD.
+function perthDateKey(date) {
+  const when = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(when.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Australia/Perth',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(when);
+}
+
 // Answers are capped so one long paste cannot blow up the store.
 function cleanAnswer(value) {
-  return String(value || '').trim().slice(0, 500);
+  return truncate(String(value || '').trim(), 500);
 }
 
 function cleanQuestion(value) {
-  return String(value || '').trim().slice(0, 300);
+  return truncate(String(value || '').trim(), 300);
 }
 
 function normalizeAnswer(value) {
@@ -93,6 +114,15 @@ function normalizeDay(value) {
 
 const STORE_PATH = 'data/daily-questions.json';
 
+// An expected client error: bad input, or something that is not
+// there. The handler returns its status and message as-is.
+function fail(status, message) {
+  const error = new Error(message);
+  error.status = status;
+  error.expected = true;
+  throw error;
+}
+
 async function getStore(context) {
   const { env } = context;
   const repo = env.GITHUB_REPO;
@@ -120,7 +150,12 @@ async function getStore(context) {
   } catch {
     throw new Error(`Could not parse ${STORE_PATH}`);
   }
-  const items = Array.isArray(data.items) ? data.items.map(normalizeDay).filter(Boolean) : [];
+  // A damaged file must fail loudly: silently treating it as empty
+  // would let the next save wipe the whole history.
+  if (!data || typeof data !== 'object' || !Array.isArray(data.items)) {
+    throw new Error(`${STORE_PATH} is damaged — it has no answers list`);
+  }
+  const items = data.items.map(normalizeDay).filter(Boolean);
   return { items, sha: json.sha };
 }
 
@@ -142,9 +177,60 @@ async function saveStore(context, store, message) {
   );
   const json = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(json.message || 'GitHub API error');
+    const error = new Error(json.message || 'GitHub API error');
+    error.status = response.status;
+    throw error;
   }
   return json.content?.sha || null;
+}
+
+// Apply one answer or remove to an already-read store. Throws fail()
+// errors for bad input; returns the commit message and result.
+function applyAction(store, body, today) {
+  const action = body.action || '';
+
+  if (action === 'answer') {
+    const date = body.date;
+    if (!isDateKey(date)) fail(400, 'A valid date is required');
+    if (date < today) fail(400, "That day has passed — reload the page for today's question");
+    if (date > today) fail(400, "That day hasn't come yet — reload the page for today's question");
+    const by = normalizePerson(body.answeredBy);
+    if (by === 'Unknown') fail(400, 'A known person is required');
+    const text = cleanAnswer(body.text);
+    if (!text) fail(400, 'Write your answer first');
+    let day = store.items.find(d => d && d.date === date);
+    if (!day) {
+      const question = cleanQuestion(body.question);
+      if (!question) fail(400, 'A question is required for a new day');
+      day = { date, question, answers: [] };
+      store.items.push(day);
+    }
+    const existing = day.answers.find(a => a && a.by === by);
+    if (existing) {
+      existing.text = text;
+      existing.at = new Date().toISOString();
+    } else {
+      day.answers.push({ by, text, at: new Date().toISOString() });
+    }
+    return { message: `Question of the day: ${by} answered for ${date}`, result: { date, by } };
+  }
+
+  if (action === 'remove') {
+    const date = body.date;
+    if (!isDateKey(date)) fail(400, 'A valid date is required');
+    if (date < today) fail(400, "That day has passed — reload the page for today's question");
+    if (date > today) fail(400, "That day hasn't come yet — reload the page for today's question");
+    const by = normalizePerson(body.answeredBy);
+    if (by === 'Unknown') fail(400, 'A known person is required');
+    const day = store.items.find(d => d && d.date === date);
+    if (!day) fail(404, 'No answers for that day');
+    const index = day.answers.findIndex(a => a && a.by === by);
+    if (index === -1) fail(404, 'No answer to remove');
+    day.answers.splice(index, 1);
+    return { message: `Question of the day: ${by} removed an answer for ${date}`, result: { date, by } };
+  }
+
+  fail(400, 'Unknown action');
 }
 
 export async function onRequestGet(context) {
@@ -176,65 +262,27 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: 'Invalid request body' }, 400);
     }
 
-    const store = await getStore(context);
-    const action = body.action || '';
-    let message = '';
-    let result = {};
-
-    if (action === 'answer') {
-      const date = body.date;
-      if (!isDateKey(date)) {
-        return jsonResponse({ error: 'A valid date is required' }, 400);
+    const today = perthDateKey(new Date());
+    // Read-modify-write against GitHub: if someone else saved in
+    // between, our write is rejected as stale. Re-read and re-apply
+    // (up to three tries) instead of failing — retrying only the PUT
+    // would erase the other person's answer.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const store = await getStore(context);
+      const outcome = applyAction(store, body, today);
+      try {
+        const sha = await saveStore(context, store, outcome.message);
+        return jsonResponse({ ok: true, sha, items: store.items, ...outcome.result });
+      } catch (e) {
+        const conflict = e.status === 409 || (e.status === 422 && !store.sha);
+        if (!conflict || attempt === 3) throw e;
+        await new Promise(resolve => setTimeout(resolve, 100 * attempt));
       }
-      const by = normalizePerson(body.answeredBy);
-      if (by === 'Unknown') {
-        return jsonResponse({ error: 'A known person is required' }, 400);
-      }
-      const text = cleanAnswer(body.text);
-      if (!text) {
-        return jsonResponse({ error: 'Write your answer first' }, 400);
-      }
-      let day = store.items.find(d => d && d.date === date);
-      if (!day) {
-        const question = cleanQuestion(body.question);
-        if (!question) {
-          return jsonResponse({ error: 'A question is required for a new day' }, 400);
-        }
-        day = { date, question, answers: [] };
-        store.items.push(day);
-      }
-      const existing = day.answers.find(a => a && a.by === by);
-      if (existing) {
-        existing.text = text;
-        existing.at = new Date().toISOString();
-      } else {
-        day.answers.push({ by, text, at: new Date().toISOString() });
-      }
-      message = `Question of the day: ${by} answered for ${date}`;
-      result = { date, by };
-    } else if (action === 'remove') {
-      const date = body.date;
-      if (!isDateKey(date)) {
-        return jsonResponse({ error: 'A valid date is required' }, 400);
-      }
-      const by = normalizePerson(body.answeredBy);
-      if (by === 'Unknown') {
-        return jsonResponse({ error: 'A known person is required' }, 400);
-      }
-      const day = store.items.find(d => d && d.date === date);
-      if (!day) return jsonResponse({ error: 'No answers for that day' }, 404);
-      const index = day.answers.findIndex(a => a && a.by === by);
-      if (index === -1) return jsonResponse({ error: 'No answer to remove' }, 404);
-      day.answers.splice(index, 1);
-      message = `Question of the day: ${by} removed an answer for ${date}`;
-      result = { date, by };
-    } else {
-      return jsonResponse({ error: 'Unknown action', received: action }, 400);
     }
-
-    const sha = await saveStore(context, store, message);
-    return jsonResponse({ ok: true, sha, items: store.items, ...result });
+    // Unreachable: the loop either returns or throws.
+    return jsonResponse({ error: 'Could not save — please try again' }, 500);
   } catch (e) {
-    return jsonResponse({ error: e.message || 'Internal server error' }, 500);
+    if (e.expected) return jsonResponse({ error: e.message }, e.status);
+    return jsonResponse({ error: 'Could not save — please try again' }, 500);
   }
 }

@@ -80,8 +80,15 @@ export function normalizePerson(value) {
   return value === 'Luke' || value === 'Charlotte' ? value : 'Unknown';
 }
 
+// Slice by code point, so an emoji at the limit is dropped whole
+// instead of being cut in half into a replacement character.
+function truncate(value, max) {
+  const chars = [...String(value || '')];
+  return chars.length <= max ? chars.join('') : chars.slice(0, max).join('');
+}
+
 export function cleanAnswer(value) {
-  return String(value || '').trim().slice(0, 500);
+  return truncate(String(value || '').trim(), 500);
 }
 
 // Find a day entry by date, or null.
@@ -109,7 +116,7 @@ export function upsertAnswer(days, dateKey, question, person, text) {
   if (!isDateKey(dateKey) || !clean || normalizePerson(person) === 'Unknown') return list;
   let day = list.find(d => d && d.date === dateKey);
   if (!day) {
-    day = { date: dateKey, question: String(question || '').trim().slice(0, 300) || questionForDateKey(dateKey), answers: [] };
+    day = { date: dateKey, question: truncate(String(question || '').trim(), 300) || questionForDateKey(dateKey), answers: [] };
     list.push(day);
   }
   const at = new Date().toISOString();
@@ -137,11 +144,12 @@ export function removeAnswer(days, dateKey, person) {
   return list;
 }
 
-// Past days with at least one answer, newest first.
+// Past days with at least one answer, newest first. Only days
+// before today count — a future-dated day is not a past day.
 export function pastDays(days, todayKey) {
   const list = Array.isArray(days) ? [...days] : [];
   return list
-    .filter(day => day && day.date && day.date !== todayKey && Array.isArray(day.answers) && day.answers.length > 0)
+    .filter(day => day && day.date && day.date < todayKey && Array.isArray(day.answers) && day.answers.length > 0)
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 
