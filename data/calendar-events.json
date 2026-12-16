@@ -1161,6 +1161,17 @@
         "for": "Luke",
         "id": "298cceaf-e645-4d53-8a7b-29418ca55478"
       }
+    ],
+    "2026-12-23": [
+      {
+        "title": "Luke's job shift",
+        "startTime": "08:00",
+        "endTime": "12:00",
+        "time": "",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "54d1dea2-5936-42cd-8dd3-6ee1de0d2638"
+      }
     ]
   }
 }
