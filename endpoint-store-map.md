@@ -13,6 +13,7 @@
 | calendar-feed.ics | JSON: `data/calendar-events.json` (read only, assumed) | Nothing of its own; builds an iCalendar feed from events | Output must stay stable because phones subscribe to it. Check whether it reads anything beyond events. Verify in code. |
 | calendar-sync | External calendar service (verify in code) plus `data/calendar-events.json` | Sync state or tokens (verify in code) | Check which provider, and where its tokens or sync markers are kept. |
 | custom-moods | JSON: `data/custom-moods.json` | Custom mood definitions | Name match. Mood history may be stored elsewhere. Verify in code. |
+| daily-questions | JSON: `data/daily-questions.json` | One question and both answers per day | Name match. Question picked client-side by Perth date. |
 | gallery | External (Google Photos) and B2; metadata store verify in code | Photo and video records and references; the files live in B2 or Google Photos | Known: involves Google Photos and B2. Check where the photo list or index is kept. |
 | gallery-auth | D1 (assumed, verify in code) | Gallery access check or the encrypted Google credentials | The Google refresh token is encrypted in D1. Verify whether this endpoint reads or writes it, or only gates access. |
 | google-auth | External (Google OAuth) plus D1 | The Google refresh token, encrypted, in D1 | Known: token is encrypted in D1. Do not change the encryption method or key handling. Verify in code. |
