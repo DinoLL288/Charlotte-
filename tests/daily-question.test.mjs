@@ -110,6 +110,10 @@ test('upsertAnswer does not mutate its input and rejects bad input', function ()
   assert.deepEqual(upsertAnswer(days, '2026-12-16', QUESTIONS[0], 'Luke', '   '), days);
   assert.deepEqual(upsertAnswer(days, '16/12/2026', QUESTIONS[0], 'Luke', 'Nope'), days);
   assert.equal(JSON.stringify(days), snapshot, 'upsertAnswer mutated its input');
+  // Editing your own answer must not rewrite the input either.
+  const edited = upsertAnswer(days, '2026-12-16', QUESTIONS[0], 'Luke', 'Changed');
+  assert.equal(answerFor(edited, '2026-12-16', 'Luke').text, 'Changed');
+  assert.equal(JSON.stringify(days), snapshot, 'upsertAnswer mutated its input while editing');
 });
 
 test('removeAnswer removes only that person and keeps the day', function () {

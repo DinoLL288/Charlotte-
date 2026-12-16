@@ -103,7 +103,7 @@ export function answerFor(days, dateKey, person) {
 export function upsertAnswer(days, dateKey, question, person, text) {
   const list = Array.isArray(days) ? days.map(day => ({
     ...day,
-    answers: Array.isArray(day.answers) ? [...day.answers] : []
+    answers: Array.isArray(day.answers) ? day.answers.map(a => ({ ...a })) : []
   })) : [];
   const clean = cleanAnswer(text);
   if (!isDateKey(dateKey) || !clean || normalizePerson(person) === 'Unknown') return list;
