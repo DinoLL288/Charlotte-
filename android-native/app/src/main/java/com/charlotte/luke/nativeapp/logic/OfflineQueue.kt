@@ -5,6 +5,7 @@ import com.charlotte.luke.nativeapp.data.BathroomStatus
 import com.charlotte.luke.nativeapp.data.MoodEntry
 import java.io.IOException
 import kotlinx.serialization.Serializable
+import retrofit2.HttpException
 
 // Offline outbox for bathroom + mood only (nothing else queues in
 // this round). One op per write the user made while offline, stored
@@ -47,6 +48,20 @@ data class QueuedOp(
  * dropped instead of queued, or it fails loudly.
  */
 fun isNetworkError(e: Throwable): Boolean = e is IOException
+
+/**
+ * True when a failed queue op must be dropped instead of kept for
+ * the next flush: the server answered with a definite rejection —
+ * HTTP 400/422 — or the worker answered with an error reply, which
+ * the post* helpers surface as an IllegalStateException. Anything
+ * else (no connection, a 5xx, a timeout, a malformed reply) is
+ * temporary: the op stays queued and the flush stops there.
+ */
+fun isPermanentQueueRejection(e: Throwable): Boolean = when (e) {
+    is HttpException -> e.code() == 400 || e.code() == 422
+    is IllegalStateException -> true
+    else -> false
+}
 
 /**
  * Add an op to the queue, collapsing where the result is the same:

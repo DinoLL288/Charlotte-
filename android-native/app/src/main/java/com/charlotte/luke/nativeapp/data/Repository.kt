@@ -58,6 +58,7 @@ import com.charlotte.luke.nativeapp.logic.applyMoodLogToCache
 import com.charlotte.luke.nativeapp.logic.collapseOps
 import com.charlotte.luke.nativeapp.logic.enqueueOp
 import com.charlotte.luke.nativeapp.logic.isNetworkError
+import com.charlotte.luke.nativeapp.logic.isPermanentQueueRejection
 import java.time.Instant
 import java.util.UUID
 import okhttp3.MediaType.Companion.toMediaType
@@ -108,6 +109,17 @@ class CharlotteRepository(
     // Connectivity callbacks can fire in bursts; one flush at a time
     // stops two syncs racing over the same saved queue.
     private val offlineSyncMutex = Mutex()
+
+    /**
+     * Removes queued ops matching [predicate] from a freshly loaded
+     * queue. Call only while holding [offlineSyncMutex]: every queue
+     * read-modify-write — the flush and every enqueue path — goes
+     * through this lock, so a save made mid-flush can never be
+     * erased by a flush that snapshotted the queue before it.
+     */
+    private fun removeQueuedOpsLocked(predicate: (QueuedOp) -> Boolean) {
+        offlineStore.saveQueue(offlineStore.loadQueue().filterNot(predicate))
+    }
 
     private fun refreshPendingCount() {
         _offlinePendingCount.value = offlineStore.loadQueue().size
@@ -244,7 +256,13 @@ class CharlotteRepository(
         val res = api.calendarAction(body)
         if (!res.ok) throw IllegalStateException(res.error ?: "Could not save that event.")
         // Refetch through calendar() so the last-known copy is refreshed too.
-        calendar().getOrThrow()
+        // The write already landed: if only the refetch fails, report the
+        // cached events as a success instead of failing and inviting a
+        // retry that would save a duplicate.
+        calendar().getOrElse { refetchError ->
+            val cached = offlineStore.loadCachedCalendar() ?: throw refetchError
+            CalendarResponse(events = cached)
+        }
     }
 
     suspend fun plant(): Result<PlantResponse> = runCatching { api.plant() }
@@ -273,7 +291,9 @@ class CharlotteRepository(
      * the cached entries so the screen shows it straight away, and
      * reports queued = true. Any other failure (bad date, bad mood)
      * still fails loudly — the write itself is wrong, not the
-     * connection.
+     * connection. A timeout after the server already saved the mood
+     * can still duplicate it: fixing that needs the website to
+     * deduplicate on a client id, which it doesn't yet.
      */
     suspend fun saveMood(
         user: String,
@@ -300,7 +320,12 @@ class CharlotteRepository(
                 entryId = tempId,
                 createdAt = System.currentTimeMillis(),
             )
-            offlineStore.saveQueue(enqueueOp(offlineStore.loadQueue(), op))
+            // Under the queue mutex, like the flush: an enqueue that
+            // lands mid-flush must not be erased by the flush's
+            // snapshot of the queue from before it.
+            offlineSyncMutex.withLock {
+                offlineStore.saveQueue(enqueueOp(offlineStore.loadQueue(), op))
+            }
             refreshPendingCount()
             val entries = applyMoodLogToCache(
                 offlineStore.loadCachedMood().orEmpty(), op, Instant.now().toString(),
@@ -318,6 +343,33 @@ class CharlotteRepository(
      * gone, so a queued delete never fails as stale.
      */
     suspend fun deleteMood(user: String, date: String, id: String): Result<MoodWriteResult> {
+        // A mood that only exists as a queued offline log was never
+        // seen by the server: cancel that log locally instead of
+        // posting a delete for an id the server doesn't know — the
+        // worker answers ok for unknown ids, so the delete would
+        // "succeed" and the queued log would post later, bringing
+        // the "deleted" mood back. Under the queue mutex, so a flush
+        // can't post the log between the check and the cancel.
+        val cancelledQueuedLog = offlineSyncMutex.withLock {
+            val queue = offlineStore.loadQueue()
+            if (queue.none { it.kind == QUEUE_KIND_MOOD_LOG && it.entryId == id }) return@withLock false
+            val cancel = QueuedOp(
+                id = UUID.randomUUID().toString(),
+                kind = QUEUE_KIND_MOOD_DELETE,
+                user = user,
+                date = date,
+                entryId = id,
+                createdAt = System.currentTimeMillis(),
+            )
+            offlineStore.saveQueue(enqueueOp(queue, cancel))
+            refreshPendingCount()
+            true
+        }
+        if (cancelledQueuedLog) {
+            val entries = applyMoodDeleteToCache(offlineStore.loadCachedMood().orEmpty(), user, date, id)
+            offlineStore.saveCachedMood(entries)
+            return Result.success(MoodWriteResult(entries, queued = false))
+        }
         return try {
             val entries = postMoodDelete(user, date, id)
             offlineStore.saveCachedMood(entries)
@@ -332,7 +384,9 @@ class CharlotteRepository(
                 entryId = id,
                 createdAt = System.currentTimeMillis(),
             )
-            offlineStore.saveQueue(enqueueOp(offlineStore.loadQueue(), op))
+            offlineSyncMutex.withLock {
+                offlineStore.saveQueue(enqueueOp(offlineStore.loadQueue(), op))
+            }
             refreshPendingCount()
             val entries = applyMoodDeleteToCache(offlineStore.loadCachedMood().orEmpty(), user, date, id)
             offlineStore.saveCachedMood(entries)
@@ -677,10 +731,18 @@ class CharlotteRepository(
             val end = minOf(offset + YOUTUBE_UPLOAD_CHUNK_BYTES, total)
             try {
                 val result = putYoutubeChunk(http, accessToken, uploadUrl, file, contentType, offset, end, total, onProgress)
-                recoveries = 0
                 when {
-                    result.code == 308 -> offset = end
+                    result.code == 308 -> {
+                        // Only a real receipt resets the recovery
+                        // count: an error answer must not.
+                        recoveries = 0
+                        // The Range header says how much actually
+                        // landed — a partial chunk must resume from
+                        // there, not from the end of the chunk.
+                        offset = parseResumeOffset(result.range) ?: 0L
+                    }
                     result.code in 200..299 -> {
+                        recoveries = 0
                         return parseYoutubeUploadVideoId(result.body)
                             ?: throw IllegalStateException("YouTube finished receiving the file but did not return its video ID.")
                     }
@@ -1406,6 +1468,18 @@ class CharlotteRepository(
         api.stickerState(user = user)
     }
 
+    /**
+     * The sticker actions answer {ok: true, ...} on success; a 200
+     * with ok: false is a rejection, not a success — check it the
+     * way placeSticker does instead of returning the raw reply.
+     */
+    private fun requireStickerOk(res: JsonObject, fallback: String): JsonObject {
+        if (res["ok"]?.jsonPrimitive?.content != "true") {
+            throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: fallback)
+        }
+        return res
+    }
+
     suspend fun placeSticker(user: String, kind: String, stickerId: String, x: Double, y: Double): Result<String> = runCatching {
         val res = api.questionRoomPost(buildJsonObject {
             put("action", "sticker-place")
@@ -1425,38 +1499,46 @@ class CharlotteRepository(
     }
 
     suspend fun moveSticker(user: String, placementId: String, x: Double, y: Double, size: Double? = null): Result<Unit> = runCatching {
-        api.questionRoomPost(buildJsonObject {
+        requireStickerOk(api.questionRoomPost(buildJsonObject {
             put("action", "sticker-move")
             put("user", user)
             put("placementId", placementId)
             put("x", x)
             put("y", y)
             if (size != null) put("size", size)
-        })
+        }), "Could not move that sticker.")
     }
 
     suspend fun removeStickerPlacement(user: String, placementId: String): Result<Unit> = runCatching {
-        api.questionRoomPost(buildJsonObject {
+        requireStickerOk(api.questionRoomPost(buildJsonObject {
             put("action", "sticker-remove"); put("user", user); put("placementId", placementId)
-        })
+        }), "Could not remove that sticker.")
     }
 
     suspend fun deleteImportedSticker(user: String, stickerId: String): Result<Unit> = runCatching {
-        api.questionRoomPost(buildJsonObject {
+        requireStickerOk(api.questionRoomPost(buildJsonObject {
             put("action", "sticker-delete"); put("user", user); put("stickerId", stickerId)
-        })
+        }), "Could not delete that sticker.")
     }
 
     suspend fun unlockSticker(user: String, stickerId: String): Result<Unit> = runCatching {
-        api.questionRoomPost(buildJsonObject {
+        requireStickerOk(api.questionRoomPost(buildJsonObject {
             put("action", "sticker-unlock"); put("user", user); put("stickerId", stickerId)
-        })
+        }), "Could not unlock that sticker.")
     }
 
     suspend fun importSticker(user: String, name: String, dataUrl: String): Result<ImportedSticker> = runCatching {
-        val res = api.questionRoomPost(buildJsonObject {
-            put("action", "sticker-import"); put("user", user); put("name", name); put("dataUrl", dataUrl)
-        })
+        val res = try {
+            api.questionRoomPost(buildJsonObject {
+                put("action", "sticker-import"); put("user", user); put("name", name); put("dataUrl", dataUrl)
+            })
+        } catch (e: retrofit2.HttpException) {
+            // Retrofit throws before the body is ever seen, so a 413
+            // arrives as bare "HTTP 413" — the size ladder only steps
+            // down on "too large", so translate it here.
+            if (e.code() == 413) throw IllegalStateException("That sticker is too large to save.")
+            throw e
+        }
         if (res["ok"]?.jsonPrimitive?.content != "true") {
             throw IllegalStateException(res["error"]?.jsonPrimitive?.content ?: "Could not save that sticker.")
         }
@@ -1645,7 +1727,9 @@ class CharlotteRepository(
 
     // --- Batch C: messages / notes (functions/api/notes.js) ---
 
-    suspend fun notes(): Result<NotesResponse> = runCatching { api.notes() }
+    suspend fun notes(): Result<NotesResponse> = runCatching {
+        api.notes().also { runCatching { offlineStore.saveCachedNotes(it.notes) } }
+    }
 
     suspend fun addNote(title: String, body: String, author: String, sha: String?): Result<NotesResponse> {
         return runCatching {
@@ -1660,7 +1744,14 @@ class CharlotteRepository(
                 if (sha != null) put("sha", sha)
             })
             if (res.error != null) throw IllegalStateException(res.error)
-            api.notes()
+            // The note already saved: if only the refetch fails,
+            // report the cached notes as a success instead of
+            // failing and inviting a retry that would save a
+            // duplicate. notes() refreshes the cache on success.
+            notes().getOrElse { refetchError ->
+                val cached = offlineStore.loadCachedNotes() ?: throw refetchError
+                NotesResponse(notes = cached)
+            }
         }
     }
 
@@ -1756,9 +1847,21 @@ class CharlotteRepository(
      */
     suspend fun saveBathroomCheckIn(active: Boolean): Result<BathroomWriteResult> {
         val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
+        val flippedAt = System.currentTimeMillis()
         return try {
             val data = postBathroomState(user, active)
             offlineStore.saveCachedBathroom(data)
+            // A queued desired state from before this flip is stale
+            // now: a later flush replaying it would override this
+            // newer online state (and the partner's newer flips)
+            // with the old one. Only ops created before the flip go;
+            // anything queued during it is newer and stays.
+            offlineSyncMutex.withLock {
+                removeQueuedOpsLocked { op ->
+                    op.kind == QUEUE_KIND_BATHROOM_STATE && op.user == user && op.createdAt < flippedAt
+                }
+            }
+            refreshPendingCount()
             Result.success(BathroomWriteResult(data, queued = false))
         } catch (e: Exception) {
             if (!isNetworkError(e)) return Result.failure(e)
@@ -1769,7 +1872,9 @@ class CharlotteRepository(
                 active = active,
                 createdAt = System.currentTimeMillis(),
             )
-            offlineStore.saveQueue(enqueueOp(offlineStore.loadQueue(), op))
+            offlineSyncMutex.withLock {
+                offlineStore.saveQueue(enqueueOp(offlineStore.loadQueue(), op))
+            }
             refreshPendingCount()
             val data = applyBathroomStateToCache(
                 offlineStore.loadCachedBathroom(), user, active, Instant.now().toString(),
@@ -1785,23 +1890,45 @@ class CharlotteRepository(
             put("action", "bathroom"); put("user", user); put("active", active)
         })
         if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
-        return api.bathroom()
+        // Only the POST decides whether this flip is queued: the
+        // flip already landed, so a failed refetch must not queue a
+        // replay that could override the partner's newer flip.
+        // Return the cached state with the flip applied instead.
+        return try {
+            api.bathroom()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            applyBathroomStateToCache(offlineStore.loadCachedBathroom(), user, active, Instant.now().toString())
+        }
     }
 
     /**
-     * Flush the bathroom/mood outbox, in order. A network failure
-     * mid-flush stops the flush and keeps the rest for the next
-     * reconnection; a write the server rejects (bad data) is dropped
-     * so one bad op can never block the queue forever. When the queue
-     * empties, the mood entries and bathroom state are refetched —
-     * the server is the source of truth, and the refetch also picks
-     * up anything the other person did while we were offline.
+     * Flush the bathroom/mood outbox, in order. Holds the queue mutex
+     * for the whole flush, so nothing can enqueue mid-flush and be
+     * erased by a stale snapshot: each op is removed by its own id
+     * from a freshly loaded queue the moment it lands (or is dropped
+     * as a definite rejection), so a cancelled or killed flush never
+     * replays a mood already sent. A temporary failure (no connection,
+     * a 5xx, a timeout) stops the flush and keeps the op — only known
+     * permanent rejections (HTTP 400/422, worker error replies) are
+     * dropped, so one bad op can never block the queue forever and a
+     * shaky connection never eats a good one. When the queue empties,
+     * the mood entries and bathroom state are refetched — the server
+     * is the source of truth, and the refetch also picks up anything
+     * the other person did while we were offline.
      */
     suspend fun syncOfflineQueue(): OfflineSyncResult = offlineSyncMutex.withLock {
-        val ops = collapseOps(offlineStore.loadQueue())
+        val stored = offlineStore.loadQueue()
+        val ops = collapseOps(stored)
+        // collapseOps can discard ops (an older bathroom state, a log
+        // cancelled by a later delete): drop those ids from the stored
+        // queue now, from a freshly loaded copy.
+        val discardedIds = stored.map { it.id }.toSet() - ops.map { it.id }.toSet()
+        if (discardedIds.isNotEmpty()) {
+            removeQueuedOpsLocked { it.id in discardedIds }
+        }
         var synced = 0
         var dropped = 0
-        var remaining = ops
         for (op in ops) {
             try {
                 when (op.kind) {
@@ -1811,16 +1938,19 @@ class CharlotteRepository(
                     else -> Unit
                 }
                 synced++
-                remaining = remaining - op
+                removeQueuedOpsLocked { it.id == op.id }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (isNetworkError(e)) break
-                dropped++
-                remaining = remaining - op
+                if (isPermanentQueueRejection(e)) {
+                    dropped++
+                    removeQueuedOpsLocked { it.id == op.id }
+                } else {
+                    break
+                }
             }
         }
-        offlineStore.saveQueue(remaining)
+        val remaining = offlineStore.loadQueue()
         refreshPendingCount()
         if (remaining.isEmpty() && synced > 0) {
             for (u in ops.map { it.user }.distinct()) {
@@ -1841,7 +1971,13 @@ class CharlotteRepository(
                 put("returnAt", returnAt ?: "")
             })
             if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
-            api.bathroom()
+            // The session already saved: if only the refetch fails,
+            // report the cached bathroom state as a success instead
+            // of failing and inviting a retry that would save a
+            // duplicate. bathroom() refreshes the cache on success.
+            bathroom().getOrElse { refetchError ->
+                offlineStore.loadCachedBathroom() ?: throw refetchError
+            }
         }
     }
 

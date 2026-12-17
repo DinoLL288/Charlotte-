@@ -11,13 +11,17 @@ import com.charlotte.luke.nativeapp.logic.applyMoodLogToCache
 import com.charlotte.luke.nativeapp.logic.collapseOps
 import com.charlotte.luke.nativeapp.logic.enqueueOp
 import com.charlotte.luke.nativeapp.logic.isNetworkError
+import com.charlotte.luke.nativeapp.logic.isPermanentQueueRejection
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 
 class OfflineQueueTest {
 
@@ -137,5 +141,27 @@ class OfflineQueueTest {
         assertTrue(isNetworkError(IOException("broken pipe")))
         assertFalse(isNetworkError(IllegalStateException("server said no")))
         assertFalse(isNetworkError(RuntimeException("boom")))
+    }
+
+    private fun httpError(code: Int) =
+        HttpException(Response.error<Any>(code, "".toResponseBody(null)))
+
+    @Test
+    fun permanentRejectionsAre400s422sAndWorkerErrors() {
+        // Definite rejections: the server will never accept these.
+        assertTrue(isPermanentQueueRejection(httpError(400)))
+        assertTrue(isPermanentQueueRejection(httpError(422)))
+        assertTrue(isPermanentQueueRejection(IllegalStateException("Choose a valid account")))
+    }
+
+    @Test
+    fun temporaryFailuresAreNotPermanentRejections() {
+        // No connection, a 5xx, a timeout: keep the op for next time.
+        assertFalse(isPermanentQueueRejection(IOException("no route")))
+        assertFalse(isPermanentQueueRejection(SocketTimeoutException("timed out")))
+        assertFalse(isPermanentQueueRejection(httpError(500)))
+        assertFalse(isPermanentQueueRejection(httpError(503)))
+        assertFalse(isPermanentQueueRejection(httpError(401)))
+        assertFalse(isPermanentQueueRejection(RuntimeException("boom")))
     }
 }

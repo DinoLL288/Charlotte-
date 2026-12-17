@@ -7,7 +7,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 
 /**
- * Durable offline storage for bathroom + mood + calendar — the same
+ * Durable offline storage for bathroom + mood + calendar + notes — the same
  * plain-SharedPreferences + JSON pattern the app already uses for
  * game state (LocalGameStore), so no new dependency for this alone.
  * SharedPreferences writes are atomic per edit and survive app
@@ -105,10 +105,32 @@ class OfflineStore(context: Context) {
         }
     }
 
+    /**
+     * Last-known notes, saved on every successful notes fetch — the
+     * same pattern as the calendar cache, so a note whose write
+     * landed but whose refetch failed can still report success with
+     * the last-known list instead of failing and inviting a retry
+     * that would save a duplicate.
+     */
+    fun loadCachedNotes(): List<Note>? = runCatching {
+        val raw = prefs?.getString(CACHED_NOTES_KEY, null) ?: return@runCatching null
+        siteJson.decodeFromString(ListSerializer(Note.serializer()), raw)
+    }.getOrNull()
+
+    fun saveCachedNotes(notes: List<Note>) {
+        runCatching {
+            prefs?.edit()?.putString(
+                CACHED_NOTES_KEY,
+                siteJson.encodeToString(ListSerializer(Note.serializer()), notes),
+            )?.apply()
+        }
+    }
+
     companion object {
         const val QUEUE_KEY = "offline_queue_v1"
         const val CACHED_MOOD_KEY = "cached_mood_v1"
         const val CACHED_BATHROOM_KEY = "cached_bathroom_v1"
         const val CACHED_CALENDAR_KEY = "cached_calendar_v1"
+        const val CACHED_NOTES_KEY = "cached_notes_v1"
     }
 }
