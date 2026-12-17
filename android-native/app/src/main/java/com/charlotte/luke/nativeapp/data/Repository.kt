@@ -292,8 +292,10 @@ class CharlotteRepository(
      * reports queued = true. Any other failure (bad date, bad mood)
      * still fails loudly — the write itself is wrong, not the
      * connection. A timeout after the server already saved the mood
-     * can still duplicate it: fixing that needs the website to
-     * deduplicate on a client id, which it doesn't yet.
+     * used to duplicate it; the save now carries one client id per
+     * attempt, made before the post, and the Worker answers ok
+     * without logging a second mood when it sees that id again —
+     * so a queued retry of the same attempt replays safely.
      */
     suspend fun saveMood(
         user: String,
@@ -302,13 +304,17 @@ class CharlotteRepository(
         intensity: Int,
         note: String,
     ): Result<MoodWriteResult> {
+        // One id per save attempt, made before the post: the online
+        // post and any queued retry of it carry the same id, so the
+        // Worker recognises the retry instead of logging it twice.
+        val clientId = UUID.randomUUID().toString()
         return try {
-            val entries = postMoodLog(user, date, mood, intensity, note)
+            val entries = postMoodLog(user, date, mood, intensity, note, clientId)
             offlineStore.saveCachedMood(entries)
             Result.success(MoodWriteResult(entries, queued = false))
         } catch (e: Exception) {
             if (!isNetworkError(e)) return Result.failure(e)
-            val tempId = UUID.randomUUID().toString()
+            val tempId = clientId
             val op = QueuedOp(
                 id = tempId,
                 kind = QUEUE_KIND_MOOD_LOG,
@@ -401,6 +407,7 @@ class CharlotteRepository(
         mood: String,
         intensity: Int,
         note: String,
+        clientId: String,
     ): Map<String, Map<String, List<MoodEntry>>> {
         val body = buildJsonObject {
             put("action", "mood")
@@ -409,6 +416,7 @@ class CharlotteRepository(
             put("mood", mood)
             put("intensity", intensity)
             put("note", note)
+            put("clientId", clientId)
         }
         return normalizeMoodData(api.moodAction(body))
     }
@@ -1932,7 +1940,7 @@ class CharlotteRepository(
         for (op in ops) {
             try {
                 when (op.kind) {
-                    QUEUE_KIND_MOOD_LOG -> postMoodLog(op.user, op.date, op.mood, op.intensity, op.note)
+                    QUEUE_KIND_MOOD_LOG -> postMoodLog(op.user, op.date, op.mood, op.intensity, op.note, op.entryId)
                     QUEUE_KIND_MOOD_DELETE -> postMoodDelete(op.user, op.date, op.entryId)
                     QUEUE_KIND_BATHROOM_STATE -> postBathroomState(op.user, op.active)
                     else -> Unit
