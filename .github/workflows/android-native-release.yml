@@ -85,6 +85,10 @@ jobs:
         working-directory: android-native
         run: ./gradlew assembleRelease
 
+      - name: Build release AAB (Google Play)
+        working-directory: android-native
+        run: ./gradlew bundleRelease
+
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -92,10 +96,11 @@ jobs:
         run: |
           tag="native-v$VERSION_CODE"
           apk="android-native/app/build/outputs/apk/release/app-release.apk"
+          aab="android-native/app/build/outputs/bundle/release/app-release.aab"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$apk" --clobber
+            gh release upload "$tag" "$apk" "$aab" --clobber
           else
-            gh release create "$tag" "$apk" \
+            gh release create "$tag" "$apk" "$aab" \
               --title "Charlotte & Luke native v$VERSION_CODE" \
               --notes "Automatic release build from feature/android-native."
           fi
