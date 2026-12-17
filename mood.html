@@ -617,7 +617,10 @@
             date: selectedDate,
             mood: selectedMood,
             intensity: Number(intensity.value),
-            note: note.value.trim()
+            note: note.value.trim(),
+            // One id per save attempt: if the reply is lost and the save is
+            // retried, the server recognises it and does not log it twice.
+            clientId: crypto.randomUUID()
           })
         });
         const j = await r.json();

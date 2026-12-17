@@ -1165,6 +1165,7 @@ export class QuestionNightRoom {
         const mood = String(body.mood || '').slice(0, 8);
         const intensity = Math.max(1, Math.min(5, Number(body.intensity) || 3));
         const note = String(body.note || '').slice(0, 300);
+        const clientId = String(body.clientId || '').slice(0, 64);
         if (!['Charlotte', 'Luke'].includes(user) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !mood) return Response.json({ error: 'Choose a valid date and mood.' }, { status: 400 });
         const all = await this.ctx.storage.get('moodData') || {};
         if (!all[user]) all[user] = {};
@@ -1173,7 +1174,13 @@ export class QuestionNightRoom {
           if (all[user][date] && typeof all[user][date] === 'object') all[user][date] = [all[user][date]];
           else all[user][date] = [];
         }
-        all[user][date].push({ id: crypto.randomUUID(), mood, intensity, note, time: new Date().toISOString() });
+        // Idempotency: a save whose reply was lost (timeout, then retry or
+        // offline-queue replay) arrives again with the same clientId. The
+        // first save already landed, so answer ok without adding a duplicate.
+        if (clientId && all[user][date].some(e => e && e.clientId === clientId)) {
+          return Response.json({ ok: true, deduped: true, entries: all, moods: all[user] });
+        }
+        all[user][date].push({ id: crypto.randomUUID(), mood, intensity, note, time: new Date().toISOString(), ...(clientId ? { clientId } : {}) });
         if (all[user][date].length > 20) all[user][date] = all[user][date].slice(-20);
         await this.ctx.storage.put('moodData', all);
         await this.broadcastRefresh();
