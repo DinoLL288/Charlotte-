@@ -4,8 +4,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -278,7 +278,7 @@ fun normalizeMoodData(raw: JsonObject): Map<String, Map<String, List<MoodEntry>>
     }
 
     // One day's value: an array of entries, a single entry object, or a
-    // bare emoji string (old format).
+    // bare emoji string (old format). A JSON null is not a mood.
     fun parseDayValue(el: JsonElement): List<MoodEntry> = when (el) {
         is JsonArray -> el.mapNotNull { parseMoodEntry(it) }
         is JsonObject -> listOfNotNull(parseMoodEntry(el))
@@ -286,14 +286,19 @@ fun normalizeMoodData(raw: JsonObject): Map<String, Map<String, List<MoodEntry>>
         else -> emptyList()
     }
 
-    val root = raw["entries"]?.jsonObject ?: raw["moods"]?.jsonObject ?: raw
+    // "entries" (POST reply) or "moods" (GET reply) hold the per-user
+    // map; anything else is treated as the map itself. A non-object
+    // value is ignored instead of throwing (the old ?.jsonObject
+    // threw when entries was ever an array).
+    val root = (raw["entries"] as? JsonObject) ?: (raw["moods"] as? JsonObject) ?: raw
     val dateKeyPattern = Regex("""^\d{4}-\d{2}-\d{2}$""")
     for ((key, value) in root) {
-        if (value !is JsonObject) continue
         if (dateKeyPattern.matches(key)) {
             // Single-user shape: {date: dayValue} — person unknown.
+            // Check the date first: the value may be an array, and
+            // the old JsonObject check dropped the whole day.
             add("", key, parseDayValue(value))
-        } else {
+        } else if (value is JsonObject) {
             // Per-user shape: {person: {date: dayValue}}.
             for ((date, dayEl) in value) {
                 add(key, date, parseDayValue(dayEl))
@@ -305,21 +310,29 @@ fun normalizeMoodData(raw: JsonObject): Map<String, Map<String, List<MoodEntry>>
 
 private fun parseMoodEntry(item: JsonElement): MoodEntry? {
     return when (item) {
+        // A JSON null is not a mood — and JsonNull is a JsonPrimitive
+        // whose .content is the string "null", so it must be excluded
+        // before the string branch below.
+        is JsonNull -> null
         // Old format: the entry is just the emoji string.
         is kotlinx.serialization.json.JsonPrimitive -> {
             val emoji = item.content
             if (emoji.isBlank()) null else MoodEntry(mood = emoji)
         }
         is JsonObject -> runCatching {
-            val mood = item["mood"]?.jsonPrimitive?.content?.ifBlank { null }
-                ?: item["emoji"]?.jsonPrimitive?.content
+            // contentOrNull, not content: a null field (e.g. "note":
+            // null) must read as missing, not as the string "null" —
+            // a null id broke delete and dedupe, a null note showed
+            // the word "null" on screen.
+            val mood = item["mood"]?.jsonPrimitive?.contentOrNull?.ifBlank { null }
+                ?: item["emoji"]?.jsonPrimitive?.contentOrNull
                 ?: ""
             MoodEntry(
                 mood = mood,
-                intensity = item["intensity"]?.jsonPrimitive?.content?.toIntOrNull() ?: 3,
-                note = item["note"]?.jsonPrimitive?.content ?: "",
-                time = item["time"]?.jsonPrimitive?.content ?: "",
-                id = item["id"]?.jsonPrimitive?.content ?: "",
+                intensity = item["intensity"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()?.toInt() ?: 3,
+                note = item["note"]?.jsonPrimitive?.contentOrNull ?: "",
+                time = item["time"]?.jsonPrimitive?.contentOrNull ?: "",
+                id = item["id"]?.jsonPrimitive?.contentOrNull ?: "",
             )
         }.getOrNull()?.takeIf { it.mood.isNotEmpty() }
         else -> null

@@ -120,6 +120,45 @@ class ApiParsingTest {
     }
 
     @Test
+    fun moodDataSkipsJsonNulls() {
+        // A JSON null is not a mood: JsonNull.jsonPrimitive.content is
+        // the string "null", so a null mood/id used to become a mood
+        // called "null" that broke delete and dedupe.
+        val nulls = siteJson.parseToJsonElement(
+            """{"moods":{"Luke":{"2026-12-03":[{"mood":null,"intensity":3,"note":"","time":"t","id":null}]}}}"""
+        ).jsonObject
+        assertEquals(0, normalizeMoodData(nulls)["Luke"]?.get("2026-12-03").orEmpty().size)
+
+        // A bare null day value is not a day with a mood called "null".
+        val nullDay = siteJson.parseToJsonElement(
+            """{"moods":{"Luke":{"2026-12-03":null}}}"""
+        ).jsonObject
+        assertEquals(0, normalizeMoodData(nullDay)["Luke"]?.get("2026-12-03").orEmpty().size)
+
+        // A null user value is skipped, not turned into a "null" user.
+        val nullUser = siteJson.parseToJsonElement(
+            """{"moods":{"Luke":null}}"""
+        ).jsonObject
+        assertTrue(normalizeMoodData(nullUser).isEmpty())
+
+        // "entries" as an array (not an object) must not throw.
+        val arrayEntries = siteJson.parseToJsonElement(
+            """{"entries":[{"mood":"😊"}]}"""
+        ).jsonObject
+        assertTrue(normalizeMoodData(arrayEntries).isEmpty())
+    }
+
+    @Test
+    fun moodIntensityReadsDecimal() {
+        // The server writes intensity as a JSON number; 4.0 used to
+        // fall back to 3 because "4.0".toIntOrNull() is null.
+        val shape = siteJson.parseToJsonElement(
+            """{"moods":{"Luke":{"2026-12-03":[{"mood":"😊","intensity":4.0,"note":"","time":"t","id":"a"}]}}}"""
+        ).jsonObject
+        assertEquals(4, normalizeMoodData(shape)["Luke"]?.get("2026-12-03")?.first()?.intensity)
+    }
+
+    @Test
     fun galleryUploaderFallsBackLikeWebsite() {
         // gallery.js: photo.uploadedBy || photo.uploader || 'One of us'.
         val photo = siteJson.decodeFromString<com.charlotte.luke.nativeapp.data.GalleryPhoto>(

@@ -108,9 +108,14 @@ fun QuestionNightScreen(repository: CharlotteRepository, user: String) {
         QuestionRoomSocket(
             sessionStore = SessionStore(context),
             onState = { onlineList, readyMap, open ->
-                online = onlineList
-                ready = readyMap
-                roomOpen = open
+                // onMessage runs on the OkHttp thread; hop onto the
+                // screen's scope like the other screens do — writing
+                // Compose state from a background thread is not safe.
+                scope.launch {
+                    online = onlineList
+                    ready = readyMap
+                    roomOpen = open
+                }
             },
             onRefresh = {
                 scope.launch {
@@ -119,7 +124,7 @@ fun QuestionNightScreen(repository: CharlotteRepository, user: String) {
                     if (roomOpen) loadQuestions()
                 }
             },
-            onStatus = { connectionStatus = it },
+            onStatus = { value -> scope.launch { connectionStatus = value } },
         )
     }
 

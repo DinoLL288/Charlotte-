@@ -1,4 +1,4 @@
-﻿package com.charlotte.luke.nativeapp
+package com.charlotte.luke.nativeapp
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -29,9 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -40,12 +37,9 @@ import com.charlotte.luke.nativeapp.data.AppUpdateChecker
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.DownloadState
 import com.charlotte.luke.nativeapp.data.OfflineConnectivity
-import com.charlotte.luke.nativeapp.data.OfflineStore
 import com.charlotte.luke.nativeapp.data.ReleaseDownloader
 import com.charlotte.luke.nativeapp.data.SessionStore
-import com.charlotte.luke.nativeapp.data.VaultAutoLock
 import com.charlotte.luke.nativeapp.data.canInstallUnknownApps
-import com.charlotte.luke.nativeapp.data.createCharlotteApi
 import com.charlotte.luke.nativeapp.data.installApk
 import com.charlotte.luke.nativeapp.data.openUnknownSourcesSettings
 import com.charlotte.luke.nativeapp.logic.ReleaseCheckOutcome
@@ -110,24 +104,13 @@ import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // App-wide vault auto-lock: the moment the app goes to the
-        // background, the safe locks — even though the vault screen
-        // only tracked in-screen idling before. ProcessLifecycleOwner
-        // fires on a real backgrounding, not on a screen rotation.
-        ProcessLifecycleOwner.get().lifecycle.addObserver(
-            object : DefaultLifecycleObserver {
-                override fun onStop(owner: LifecycleOwner) {
-                    VaultAutoLock.lockNow()
-                }
-            },
-        )
-        val sessionStore = SessionStore(applicationContext)
-        val offlineStore = OfflineStore(applicationContext)
-        val repository = CharlotteRepository(createCharlotteApi(sessionStore), sessionStore, offlineStore)
-        val updateChecker = AppUpdateChecker()
+        // The repository and its stores live in the Application (one
+        // per process) so a rotation can't build a second one with a
+        // second offline-sync mutex.
+        val app = application as CharlotteApplication
         setContent {
             CharlotteLukeTheme {
-                CharlotteApp(repository, sessionStore, updateChecker)
+                CharlotteApp(app.repository, app.sessionStore, app.updateChecker)
             }
         }
     }
@@ -149,7 +132,6 @@ private fun CharlotteApp(
     updateChecker: AppUpdateChecker,
 ) {
     var signedInUser by remember { mutableStateOf(sessionStore.user?.takeIf { sessionStore.isSignedIn }) }
-    val navController = rememberNavController()
 
     if (signedInUser == null) {
         LoginScreen(
@@ -160,6 +142,22 @@ private fun CharlotteApp(
     }
 
     val user = signedInUser ?: return
+    // The NavController lives below the sign-in return on purpose:
+    // signing out forgets it, so signing back in starts with a fresh
+    // empty back stack instead of the old one.
+    val navController = rememberNavController()
+
+    // One way to move between screens: a double-tap can't stack the
+    // same screen twice, and a link the app has no screen for (a
+    // retired page in a notification) is ignored instead of crashing.
+    fun go(route: String) {
+        try {
+            navController.navigate(route) { launchSingleTop = true }
+        } catch (_: IllegalArgumentException) {
+            // Unknown route — stay where we are.
+        }
+    }
+
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val releaseDownloader = remember { ReleaseDownloader() }
@@ -192,6 +190,8 @@ private fun CharlotteApp(
     // progress. Never downloads from anywhere except a `native-v*`
     // release asset on this repo (ReleaseDownloader enforces that).
     fun startReleaseDownload(info: ReleaseInfo) {
+        // A double-tap must not start two downloads writing the same file.
+        if (downloadState is DownloadState.Downloading) return
         scope.launch {
             downloadState = DownloadState.Downloading(0f)
             try {
@@ -283,9 +283,7 @@ private fun CharlotteApp(
                         color = SiteNavyHeading,
                         fontSize = 16.sp,
                     )
-                    NotificationBell(repository, user, onNavigate = { route ->
-                        navController.navigate(route) { launchSingleTop = true }
-                    })
+                    NotificationBell(repository, user, onNavigate = ::go)
                 }
             }
         },
@@ -299,6 +297,13 @@ private fun CharlotteApp(
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
+                                // Land on the tab itself, not back inside
+                                // a child screen: without this, tapping
+                                // Games while a game is open restores the
+                                // saved [games, game] stack and the tab
+                                // feels stuck. The child's saved state is
+                                // discarded — each screen reloads its own.
+                                navController.popBackStack(tab.route, inclusive = false)
                                 navController.navigate(tab.route) {
                                     popUpTo(navController.graph.startDestinationId) { saveState = true }
                                     launchSingleTop = true
@@ -332,7 +337,7 @@ private fun CharlotteApp(
                         repository.signOut()
                         signedInUser = null
                     },
-                    onNavigate = { route -> navController.navigate(route) },
+                    onNavigate = ::go,
                     updateAvailable = updateNotice,
                     releaseAvailable = releaseNotice,
                     downloadState = downloadState,
@@ -346,7 +351,7 @@ private fun CharlotteApp(
             composable(Tab.Plant.route) { PlantScreen(repository, user) }
             composable(Tab.Gallery.route) { GalleryScreen(repository) }
             // Full screens reached from hub panels (not bottom tabs).
-            composable("advent") { AdventScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
+            composable("advent") { AdventScreen(repository, user, onNavigate = ::go) }
             composable("wyr") { WouldYouRatherScreen(repository, user) }
             composable("secrets") { SecretsScreen(repository, user) }
             composable("open-when") { OpenWhenScreen(repository, user) }
@@ -357,7 +362,7 @@ private fun CharlotteApp(
             composable("question-night") { QuestionNightScreen(repository, user) }
             // Batch D: games + whiteboard (games.html, ball-course.html,
             // hangman.html, whiteboard.html).
-            composable("games") { GamesScreen(onNavigate = { route -> navController.navigate(route) }) }
+            composable("games") { GamesScreen(onNavigate = ::go) }
             composable("four-in-a-row") { FourInARowScreen(repository, user) }
             composable("bubble-pop") { BubblePopScreen(repository, user) }
             composable("color-tap") { ColorTapScreen() }
@@ -374,16 +379,16 @@ private fun CharlotteApp(
             composable("hugs") { HugsScreen(repository, user) }
             composable("wishes") { WishesScreen(repository, user) }
             composable("love-store") { LoveStoreScreen(repository, user) }
-            composable("discoveries") { DiscoveriesScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
-            composable("videos") { VideosScreen(repository, user, onNavigate = { route -> navController.navigate(route) }) }
+            composable("discoveries") { DiscoveriesScreen(repository, user, onNavigate = ::go) }
+            composable("videos") { VideosScreen(repository, user, onNavigate = ::go) }
             composable("video-upload") { VideoUploadScreen(repository) }
             composable("stickers") { StickersScreen(repository, user) }
             composable("achievements") { AchievementsScreen(repository, user) }
             composable("stats") { StatsScreen(repository, user) }
-            composable("about") { InfoScreen(repository, user, "about", onNavigate = { route -> navController.navigate(route) }) }
+            composable("about") { InfoScreen(repository, user, "about", onNavigate = ::go) }
             composable("rules") { InfoScreen(repository, user, "rules") }
-            composable("privacy") { InfoScreen(repository, user, "privacy", onNavigate = { route -> navController.navigate(route) }) }
-            composable("terms") { InfoScreen(repository, user, "terms", onNavigate = { route -> navController.navigate(route) }) }
+            composable("privacy") { InfoScreen(repository, user, "privacy", onNavigate = ::go) }
+            composable("terms") { InfoScreen(repository, user, "terms", onNavigate = ::go) }
             composable("watch") { WatchScreen(repository, user) }
             composable("journal") { JournalScreen(repository, user) }
             composable("wishlist") { WishlistScreen(repository, user) }

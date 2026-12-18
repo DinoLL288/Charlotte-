@@ -1,16 +1,19 @@
 package com.charlotte.luke.nativeapp.data
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import java.util.concurrent.TimeUnit
 
 /**
  * The question-night live room (question-night.html connectRoom).
@@ -53,17 +56,31 @@ class QuestionRoomSocket(
     private val onBathroom: (JsonObject) -> Unit = {},
     private val onTwoTruths: (JsonObject) -> Unit = {},
 ) {
-    private val client = OkHttpClient()
     private var socket: WebSocket? = null
     private var user: String = ""
     private var sessionDate: String = ""
+    @Volatile
     private var closed = false
+    private val reconnectPolicy = SocketReconnectPolicy()
 
     fun connect(user: String, sessionDate: String) {
+        // A second connect replaces the first: close the old socket
+        // so it can't keep delivering refresh callbacks alongside
+        // the new one. The screens already close first; this is the
+        // safety net for any caller that doesn't.
+        close()
         this.user = user
         this.sessionDate = sessionDate
         closed = false
-        val url = "wss://charlotte-3ts.pages.dev/api/question-room?user=$user&sessionDate=$sessionDate"
+        reconnectPolicy.reset()
+        val url = HttpUrl.Builder()
+            .scheme("wss")
+            .host("charlotte-3ts.pages.dev")
+            .addPathSegment("api")
+            .addPathSegment("question-room")
+            .addQueryParameter("user", user)
+            .addQueryParameter("sessionDate", sessionDate)
+            .build()
         val request = Request.Builder()
             .url(url)
             .header("Origin", ORIGIN_HEADER)
@@ -73,18 +90,21 @@ class QuestionRoomSocket(
             }
             .build()
         onStatus("Connecting to our shared room…")
-        socket = client.newWebSocket(request, object : WebSocketListener() {
+        socket = sharedClient.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                reconnectPolicy.onOpened()
                 onStatus("Live room connected.")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
+                // One odd message must never kill the socket: OkHttp
+                // fails the whole connection when a listener throws,
+                // so only the parsing is guarded — a bad shape is
+                // ignored and the socket stays up.
                 val json = runCatching { siteJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
                 when (liveMessageType(json)) {
                     "state" -> {
-                        val online = json["online"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
-                        val ready = json["ready"]?.jsonObject?.mapValues { it.value.jsonPrimitive.contentOrNull == "true" || it.value.jsonPrimitive.booleanOrNull == true } ?: emptyMap()
-                        val open = json["open"]?.jsonPrimitive?.booleanOrNull ?: false
+                        val (online, ready, open) = parseRoomState(json)
                         onState(online, ready, open)
                     }
                     "refresh" -> onRefresh()
@@ -95,13 +115,30 @@ class QuestionRoomSocket(
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                if (!closed) onStatus("Room disconnected. Reconnecting…")
+                onDropped()
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (!closed) onStatus("Room disconnected. Reconnecting…")
+                onDropped()
             }
         })
+    }
+
+    /**
+     * A dropped connection. The screens watch for "Reconnecting…" in
+     * the status and re-connect themselves, so this only has to say
+     * the right thing: keep retrying while the room is worth it, and
+     * give up plainly when it never opened — a room that fails to
+     * open again and again (the Worker isn't deployed yet) would
+     * otherwise retry forever and never show the demo.
+     */
+    private fun onDropped() {
+        if (closed) return
+        if (reconnectPolicy.onFailed()) {
+            onStatus("Room disconnected. Reconnecting…")
+        } else {
+            onStatus("Couldn't reach the live room.")
+        }
     }
 
     fun sendReady(ready: Boolean) {
@@ -121,6 +158,45 @@ class QuestionRoomSocket(
         socket?.close(1000, "leaving")
         socket = null
     }
+
+    companion object {
+        // One client for every room socket: OkHttp reuses its
+        // connections instead of opening a pool per screen, and the
+        // ping notices a silently dead connection — without it a
+        // half-open socket is never detected and the live updates
+        // just stop.
+        private val sharedClient: OkHttpClient = OkHttpClient.Builder()
+            .pingInterval(30, TimeUnit.SECONDS)
+            .build()
+    }
+}
+
+/**
+ * How many failed connects a room tolerates before giving up. The
+ * screens re-connect whenever the status says "Reconnecting…", so a
+ * room that never opens (the Worker isn't deployed yet) would
+ * otherwise retry forever; a room that opened once and dropped is a
+ * live session worth keeping on retrying, so it never gives up.
+ */
+class SocketReconnectPolicy(private val maxInitialFailures: Int = 5) {
+    private var failures = 0
+    private var opened = false
+
+    fun onOpened() {
+        opened = true
+        failures = 0
+    }
+
+    fun reset() {
+        failures = 0
+        opened = false
+    }
+
+    /** True while the socket should keep showing "Reconnecting…". */
+    fun onFailed(): Boolean {
+        failures++
+        return opened || failures <= maxInitialFailures
+    }
 }
 
 // The dummy room dates the site uses for its always-on sockets
@@ -139,22 +215,32 @@ fun liveMessageType(json: JsonObject): String? =
  * The event ids carried by a {type: "bathroom"} message: the worker
  * sends one event object for a single check-in, or an array of them
  * for a history session added with both times (broadcastBathroom).
- * Empty when the message carries no event.
+ * Empty when the message carries no event. Never throws: an odd
+ * shape is ignored instead of killing the socket that delivered it.
  */
 fun parseBathroomMessage(json: JsonObject): List<String> {
     val event = json["event"] ?: return emptyList()
     val elements = when (event) {
-        is kotlinx.serialization.json.JsonArray -> event
+        is JsonArray -> event
         is JsonObject -> listOf(event)
         else -> return emptyList()
     }
-    return elements.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.takeIf { id -> id.isNotBlank() } }
+    return elements.mapNotNull { element ->
+        (element as? JsonObject)?.get("id")
+            ?.let { it as? JsonPrimitive }?.contentOrNull?.takeIf { it.isNotBlank() }
+    }
 }
 
 // Parse the room "state" message shape without a socket, for tests.
+// Never throws: a wrongly-shaped field reads as its empty default
+// instead of failing the socket that delivered the message.
 fun parseRoomState(json: JsonObject): Triple<List<String>, Map<String, Boolean>, Boolean> {
-    val online = json["online"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
-    val ready = json["ready"]?.jsonObject?.mapValues { it.value.jsonPrimitive.booleanOrNull ?: false } ?: emptyMap()
-    val open = json["open"]?.jsonPrimitive?.booleanOrNull ?: false
+    val online = (json["online"] as? JsonArray)
+        ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: emptyList()
+    val ready = (json["ready"] as? JsonObject)?.mapValues { (_, value) ->
+        val primitive = value as? JsonPrimitive
+        primitive?.contentOrNull == "true" || primitive?.booleanOrNull == true
+    } ?: emptyMap()
+    val open = (json["open"] as? JsonPrimitive)?.booleanOrNull ?: false
     return Triple(online, ready, open)
 }

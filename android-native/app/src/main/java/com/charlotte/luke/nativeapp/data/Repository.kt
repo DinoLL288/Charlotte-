@@ -1066,22 +1066,24 @@ class CharlotteRepository(
     ): Result<TimelineMoment> {
         val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
         return runCatching {
-            val res = api.timelineAction(buildJsonObject {
-                put("moment", buildJsonObject {
-                    put("date", date)
-                    put("title", title)
-                    put("body", body)
-                    put("photo", "")
-                    if (photoRef != null) {
-                        put("photoRef", buildJsonObject {
-                            put("id", photoRef.id)
-                            put("provider", photoRef.provider)
-                            if (photoRef.mediaItemId.isNotBlank()) put("mediaItemId", photoRef.mediaItemId)
-                        })
-                    }
-                    put("author", user)
+            val res = withServerError {
+                api.timelineAction(buildJsonObject {
+                    put("moment", buildJsonObject {
+                        put("date", date)
+                        put("title", title)
+                        put("body", body)
+                        put("photo", "")
+                        if (photoRef != null) {
+                            put("photoRef", buildJsonObject {
+                                put("id", photoRef.id)
+                                put("provider", photoRef.provider)
+                                if (photoRef.mediaItemId.isNotBlank()) put("mediaItemId", photoRef.mediaItemId)
+                            })
+                        }
+                        put("author", user)
+                    })
                 })
-            })
+            }
             if (!res.ok || res.moment == null) throw IllegalStateException(res.error ?: "Could not add that moment.")
             res.moment
         }
@@ -1090,12 +1092,14 @@ class CharlotteRepository(
     suspend fun deleteTimelineMoment(id: String, sha: String?): Result<Unit> {
         val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
         return runCatching {
-            val res = api.timelineAction(buildJsonObject {
-                put("action", "delete")
-                put("id", id)
-                put("currentUser", user)
-                if (sha != null) put("sha", sha)
-            })
+            val res = withServerError {
+                api.timelineAction(buildJsonObject {
+                    put("action", "delete")
+                    put("id", id)
+                    put("currentUser", user)
+                    if (sha != null) put("sha", sha)
+                })
+            }
             if (!res.ok) throw IllegalStateException(res.error ?: "Could not delete that moment.")
         }
     }
@@ -1104,7 +1108,7 @@ class CharlotteRepository(
 
     /** Avatar URL for a person, or null when they have none set. */
     suspend fun profileAvatarUrl(user: String): Result<String?> = runCatching {
-        api.profile(user).url
+        withServerError { api.profile(user) }.url
     }
 
     /** Upload a new avatar the way profile.html does: multipart form. */
@@ -1118,7 +1122,7 @@ class CharlotteRepository(
             "avatar", fileName, bytes.toRequestBody(contentType.toMediaType())
         )
         val userBody = user.toRequestBody("text/plain".toMediaType())
-        val res = api.uploadAvatar(userBody, part)
+        val res = withServerError { api.uploadAvatar(userBody, part) }
         if (res.error != null) throw IllegalStateException(res.error)
         res.url
     }
@@ -1246,15 +1250,35 @@ class CharlotteRepository(
     // answers a bad set or guess with 400 {error}, which Retrofit
     // surfaces as an HttpException — read the plain-word error out
     // of the body so the screen can show it, instead of the generic
-    // "HTTP 400" text.
+    // "HTTP 400" text. The same applies to every endpoint that
+    // answers non-2xx with a plain-word error: question-night
+    // questions (423 when the room isn't open yet), notes (403/404/
+    // 409/400), timeline and apart (403/404/400), profile (400/500).
+    // The other endpoints always answer 200 with {error} in the
+    // body, which the callers already check — they need no wrapping.
 
-    /** The plain-word error the worker put in a failed reply, if any. */
-    private fun questionRoomErrorMessage(e: Throwable): String? {
+    /** The plain-word error the server put in a failed reply, if any. */
+    private fun serverErrorMessage(e: Throwable): String? {
         val http = e as? retrofit2.HttpException ?: return null
         val body = runCatching { http.response()?.errorBody()?.string() }.getOrNull() ?: return null
         return runCatching {
             siteJson.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.contentOrNull
         }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * Run an API call, turning an HTTP failure into the server's
+     * plain-word error instead of the bare "HTTP 423" text. Only for
+     * calls whose server answers non-2xx — calendar(), moodAction,
+     * questionRoomPost and customMoodAction keep their existing
+     * behaviour (cache fallback and offline-queue retry).
+     */
+    private suspend fun <T> withServerError(block: suspend () -> T): T {
+        try {
+            return block()
+        } catch (e: retrofit2.HttpException) {
+            throw IllegalStateException(serverErrorMessage(e) ?: "HTTP ${e.code()}")
+        }
     }
 
     suspend fun twoTruthsState(user: String): Result<TwoTruthsState> = runCatching {
@@ -1284,7 +1308,7 @@ class CharlotteRepository(
             }
             siteJson.decodeFromJsonElement(TwoTruthsState.serializer(), res)
         }.recoverCatching { e ->
-            throw IllegalStateException(questionRoomErrorMessage(e) ?: e.message ?: "Could not save your three.")
+            throw IllegalStateException(serverErrorMessage(e) ?: e.message ?: "Could not save your three.")
         }
     }
 
@@ -1300,7 +1324,7 @@ class CharlotteRepository(
             }
             siteJson.decodeFromJsonElement(TwoTruthsGuessResponse.serializer(), res)
         }.recoverCatching { e ->
-            throw IllegalStateException(questionRoomErrorMessage(e) ?: e.message ?: "Could not guess.")
+            throw IllegalStateException(serverErrorMessage(e) ?: e.message ?: "Could not guess.")
         }
     }
 
@@ -1741,16 +1765,18 @@ class CharlotteRepository(
 
     suspend fun addNote(title: String, body: String, author: String, sha: String?): Result<NotesResponse> {
         return runCatching {
-            val res = api.notesAction(buildJsonObject {
-                put("note", buildJsonObject {
-                    put("id", "${System.currentTimeMillis()}-${(0..999999).random()}")
-                    put("title", title)
-                    put("body", body)
-                    put("date", java.time.Instant.now().toString())
-                    put("author", author)
+            val res = withServerError {
+                api.notesAction(buildJsonObject {
+                    put("note", buildJsonObject {
+                        put("id", "${System.currentTimeMillis()}-${(0..999999).random()}")
+                        put("title", title)
+                        put("body", body)
+                        put("date", java.time.Instant.now().toString())
+                        put("author", author)
+                    })
+                    if (sha != null) put("sha", sha)
                 })
-                if (sha != null) put("sha", sha)
-            })
+            }
             if (res.error != null) throw IllegalStateException(res.error)
             // The note already saved: if only the refetch fails,
             // report the cached notes as a success instead of
@@ -1766,13 +1792,15 @@ class CharlotteRepository(
     suspend fun editNote(id: String, title: String, body: String, sha: String?): Result<NotesResponse> {
         val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
         return runCatching {
-            val res = api.notesAction(buildJsonObject {
-                put("action", "edit")
-                put("id", id)
-                put("note", buildJsonObject { put("title", title); put("body", body) })
-                put("currentUser", user)
-                if (sha != null) put("sha", sha)
-            })
+            val res = withServerError {
+                api.notesAction(buildJsonObject {
+                    put("action", "edit")
+                    put("id", id)
+                    put("note", buildJsonObject { put("title", title); put("body", body) })
+                    put("currentUser", user)
+                    if (sha != null) put("sha", sha)
+                })
+            }
             if (res.error != null) throw IllegalStateException(res.error)
             api.notes()
         }
@@ -1781,13 +1809,15 @@ class CharlotteRepository(
     suspend fun deleteNote(note: Note, sha: String?): Result<NotesResponse> {
         val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
         return runCatching {
-            val res = api.notesAction(buildJsonObject {
-                put("action", "delete")
-                put("id", note.id)
-                put("note", siteJson.encodeToJsonElement(Note.serializer(), note))
-                put("currentUser", user)
-                if (sha != null) put("sha", sha)
-            })
+            val res = withServerError {
+                api.notesAction(buildJsonObject {
+                    put("action", "delete")
+                    put("id", note.id)
+                    put("note", siteJson.encodeToJsonElement(Note.serializer(), note))
+                    put("currentUser", user)
+                    if (sha != null) put("sha", sha)
+                })
+            }
             if (res.error != null) throw IllegalStateException(res.error)
             api.notes()
         }
@@ -1796,12 +1826,14 @@ class CharlotteRepository(
     suspend fun setNoteLock(note: Note, lock: Boolean, sha: String?): Result<NotesResponse> {
         val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
         return runCatching {
-            val res = api.notesAction(buildJsonObject {
-                put("action", if (lock) "lock" else "unlock")
-                put("id", note.id)
-                put("currentUser", user)
-                if (sha != null) put("sha", sha)
-            })
+            val res = withServerError {
+                api.notesAction(buildJsonObject {
+                    put("action", if (lock) "lock" else "unlock")
+                    put("id", note.id)
+                    put("currentUser", user)
+                    if (sha != null) put("sha", sha)
+                })
+            }
             if (res.error != null) throw IllegalStateException(res.error)
             api.notes()
         }
@@ -1814,12 +1846,14 @@ class CharlotteRepository(
     suspend fun addApart(from: String, until: String, note: String, sha: String?): Result<ApartResponse> {
         val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
         return runCatching {
-            val res = api.apartAction(buildJsonObject {
-                put("entry", buildJsonObject {
-                    put("from", from); put("until", until); put("note", note); put("author", user)
+            val res = withServerError {
+                api.apartAction(buildJsonObject {
+                    put("entry", buildJsonObject {
+                        put("from", from); put("until", until); put("note", note); put("author", user)
+                    })
+                    if (sha != null) put("sha", sha)
                 })
-                if (sha != null) put("sha", sha)
-            })
+            }
             if (!res.ok && res.error != null) throw IllegalStateException(res.error)
             res
         }
@@ -1828,10 +1862,12 @@ class CharlotteRepository(
     suspend fun deleteApart(id: String, sha: String?): Result<ApartResponse> {
         val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
         return runCatching {
-            val res = api.apartAction(buildJsonObject {
-                put("action", "delete"); put("id", id); put("currentUser", user)
-                if (sha != null) put("sha", sha)
-            })
+            val res = withServerError {
+                api.apartAction(buildJsonObject {
+                    put("action", "delete"); put("id", id); put("currentUser", user)
+                    if (sha != null) put("sha", sha)
+                })
+            }
             if (!res.ok && res.error != null) throw IllegalStateException(res.error)
             res
         }
@@ -2027,7 +2063,9 @@ class CharlotteRepository(
     }
 
     suspend fun questionNightQuestions(sessionDate: String): Result<QuestionNightQuestionsResponse> = runCatching {
-        api.questionNightQuestions(sessionDate = sessionDate)
+        // 423 when the room isn't open yet — surface the worker's
+        // "We both need to be online and ready first", not "HTTP 423".
+        withServerError { api.questionNightQuestions(sessionDate = sessionDate) }
     }
 
     suspend fun addQuestionNightQuestion(body: String): Result<Unit> {

@@ -7,15 +7,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Query
+import java.util.concurrent.TimeUnit
 
 const val SITE_BASE_URL = "https://charlotte-3ts.pages.dev/"
 const val ORIGIN_HEADER = "https://charlotte-3ts.pages.dev"
@@ -344,8 +342,13 @@ interface GooglePhotosApi {
 }
 
 fun createCharlotteApi(sessionStore: SessionStore): CharlotteApi {
+    // Generous timeouts: the 10-second defaults cut off avatar,
+    // gallery and sticker uploads on a slow connection.
     val client = OkHttpClient.Builder()
         .addInterceptor(AuthInterceptor(sessionStore))
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
         .build()
     return Retrofit.Builder()
         .baseUrl(SITE_BASE_URL)
