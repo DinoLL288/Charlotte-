@@ -42,14 +42,20 @@ class SessionStore(context: Context) {
         return try {
             encryptedPrefs()
         } catch (_: Exception) {
-            // The saved keyset may no longer match the Keystore key.
-            // Drop only this session store and retry with a new alias;
-            // worst case Luke signs in again instead of seeing a crash.
-            runCatching { appContext.deleteSharedPreferences(PREFS_NAME) }
+            // Retry once before wiping anything: a transient Keystore
+            // hiccup should not cost the saved session.
             try {
-                encryptedPrefs(RECOVERY_KEY_ALIAS)
+                encryptedPrefs()
             } catch (_: Exception) {
-                null
+                // The saved keyset may no longer match the Keystore key.
+                // Drop only this session store and retry with a new alias;
+                // worst case Luke signs in again instead of seeing a crash.
+                runCatching { appContext.deleteSharedPreferences(PREFS_NAME) }
+                try {
+                    encryptedPrefs(RECOVERY_KEY_ALIAS)
+                } catch (_: Exception) {
+                    null
+                }
             }
         }
     }
@@ -64,7 +70,12 @@ class SessionStore(context: Context) {
             prefs?.getString(key, null)
         } catch (_: Exception) {
             // A value that cannot be decrypted is not a usable session.
-            runCatching { prefs?.edit()?.clear()?.apply() }
+            // Drop only the session keys: the fingerprint credential
+            // is a device-level "remember me" and must survive a
+            // corrupt session value.
+            runCatching {
+                prefs?.edit()?.remove("user")?.remove("gallery_session")?.apply()
+            }
             null
         }
     }
@@ -148,15 +159,40 @@ class SessionStore(context: Context) {
         get() = readBiometricString("biometric_password_data")
         set(value) = writeBiometricString("biometric_password_data", value)
 
+    /** The user who tapped "Not now" on the fingerprint offer — the offer stays quiet for them until they sign out and sign back in. */
+    var biometricOfferDeclinedFor: String?
+        get() = readBiometricString("biometric_offer_declined_for")
+        set(value) = writeBiometricString("biometric_offer_declined_for", value)
+
+    /**
+     * Save a whole fingerprint credential in one write. Returns
+     * false when the save did not stick, so the caller can say so
+     * instead of leaving a half-saved credential behind.
+     */
+    fun saveBiometric(user: String, iv: String, data: String): Boolean {
+        return try {
+            ensurePrefs()?.edit()
+                ?.putString("biometric_user", user)
+                ?.putString("biometric_password_iv", iv)
+                ?.putString("biometric_password_data", data)
+                ?.putBoolean("biometric_enabled", true)
+                ?.commit() ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** Forget the fingerprint unlock. The password form still works. */
     fun clearBiometric() {
         try {
+            // commit(), not apply(): turning it off must be durable
+            // before the screen reports it as off.
             prefs?.edit()
                 ?.remove("biometric_enabled")
                 ?.remove("biometric_user")
                 ?.remove("biometric_password_iv")
                 ?.remove("biometric_password_data")
-                ?.apply()
+                ?.commit()
         } catch (_: Exception) {
             // Nothing stored is fine — unlock is off either way.
         }
@@ -164,8 +200,21 @@ class SessionStore(context: Context) {
 
     val isSignedIn: Boolean get() = !user.isNullOrBlank() && !gallerySession.isNullOrBlank()
 
+    /**
+     * Sign out of the session: drop the user and the session cookie.
+     * The fingerprint credential is NOT wiped — it is a device-level
+     * "remember me" gated by biometrics, and turning it off stays an
+     * explicit disable(). The persisted "Not now" on the fingerprint
+     * offer is reset, so the next sign-in offers it again.
+     */
     fun clear() {
-        runCatching { prefs?.edit()?.clear()?.apply() }
+        runCatching {
+            prefs?.edit()
+                ?.remove("user")
+                ?.remove("gallery_session")
+                ?.remove("biometric_offer_declined_for")
+                ?.apply()
+        }
     }
 
     private companion object {

@@ -478,7 +478,7 @@ fun ProfileScreen(
                             ) { Text("Turn off") }
                         } else {
                             Text(
-                                "Off — sign in with your password to turn it back on.",
+                                "Off — sign out and sign in with your password to set it up.",
                                 color = SiteMuted,
                                 fontSize = 13.sp,
                             )

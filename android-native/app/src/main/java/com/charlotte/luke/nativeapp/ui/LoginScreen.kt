@@ -77,6 +77,11 @@ fun LoginScreen(
     // The name waiting on the fingerprint offer, after a password
     // sign-in. While it is set, the offer replaces the sign-in button.
     var offerBiometric by remember { mutableStateOf<String?>(null) }
+    // The password from the sign-in that just succeeded. The offer
+    // encrypts this, not the live field: the fields stay editable
+    // while the offer is up, so reading them then could save an
+    // edited (wrong) password and break every later unlock.
+    var signedInPassword by remember { mutableStateOf<String?>(null) }
     var biometricBusy by remember { mutableStateOf(false) }
     var biometricError by remember { mutableStateOf<String?>(null) }
     var biometricOn by remember { mutableStateOf(biometricAuth.isEnabled) }
@@ -84,7 +89,7 @@ fun LoginScreen(
     fun signInWithPassword(name: String) {
         // Offer fingerprint unlock once after a password sign-in,
         // when the phone can do it and it isn't already on for them.
-        if (activity != null && biometricAuth.isAvailable() && biometricAuth.storedUser != name) {
+        if (activity != null && biometricAuth.shouldOfferUnlock(name)) {
             offerBiometric = name
         } else {
             onSignedIn(name)
@@ -94,46 +99,76 @@ fun LoginScreen(
     fun unlockWithBiometric() {
         val act = activity ?: return
         val stored = biometricAuth.storedUser ?: return
+        // A double-tap must not open two system prompts.
+        if (biometricBusy) return
         biometricBusy = true
         error = null
         biometricError = null
-        biometricAuth.authenticateToUnlock(act) { result ->
-            biometricBusy = false
-            when (result) {
-                is BiometricResult.Success -> {
-                    busy = true
-                    scope.launch {
-                        repository.login(stored, result.value)
-                            .onSuccess { onSignedIn(it) }
-                            .onFailure { error = it.message ?: "Could not sign in." }
-                        busy = false
+        scope.launch {
+            try {
+                when (val result = biometricAuth.authenticateToUnlock(act)) {
+                    is BiometricResult.Success -> {
+                        busy = true
+                        try {
+                            repository.login(stored, result.value)
+                                .onSuccess { onSignedIn(it) }
+                                .onFailure { failure ->
+                                    val message = failure.message ?: ""
+                                    // The saved password is stale (it
+                                    // changed on the website): drop the
+                                    // credential instead of failing
+                                    // every unlock with it.
+                                    if (message.contains("Username or password is incorrect") ||
+                                        message.contains("Wrong username or password")
+                                    ) {
+                                        biometricAuth.disable()
+                                        biometricOn = false
+                                        error = "Your password changed, so fingerprint unlock was turned off. Sign in with your password."
+                                    } else {
+                                        error = failure.message ?: "Could not sign in."
+                                    }
+                                }
+                        } finally {
+                            busy = false
+                        }
+                    }
+                    BiometricResult.Cancelled -> Unit
+                    is BiometricResult.Error -> {
+                        error = result.message
+                        biometricOn = biometricAuth.isEnabled
                     }
                 }
-                BiometricResult.Cancelled -> Unit
-                is BiometricResult.Error -> {
-                    error = result.message
-                    biometricOn = biometricAuth.isEnabled
-                }
+            } finally {
+                biometricBusy = false
             }
         }
     }
 
     fun enableBiometric(name: String) {
-        val act = activity ?: run { offerBiometric = null; onSignedIn(name); return }
+        val act = activity ?: run { offerBiometric = null; signedInPassword = null; onSignedIn(name); return }
+        // The password is the one from the sign-in that just
+        // succeeded (see signedInPassword), never the live field.
+        val captured = signedInPassword ?: password
+        // A double-tap must not open two system prompts.
+        if (biometricBusy) return
         biometricBusy = true
         biometricError = null
-        biometricAuth.authenticateToEnable(act, name, password) { result ->
-            biometricBusy = false
-            when (result) {
-                is BiometricResult.Success -> {
-                    biometricOn = true
-                    offerBiometric = null
-                    onSignedIn(name)
+        scope.launch {
+            try {
+                when (val result = biometricAuth.authenticateToEnable(act, name, captured)) {
+                    is BiometricResult.Success -> {
+                        biometricOn = true
+                        offerBiometric = null
+                        signedInPassword = null
+                        onSignedIn(name)
+                    }
+                    // Backing out of the prompt leaves the offer up, so
+                    // they can retry it or tap "Not now" to continue.
+                    BiometricResult.Cancelled -> Unit
+                    is BiometricResult.Error -> biometricError = result.message
                 }
-                // Backing out of the prompt leaves the offer up, so
-                // they can retry it or tap "Not now" to continue.
-                BiometricResult.Cancelled -> Unit
-                is BiometricResult.Error -> biometricError = result.message
+            } finally {
+                biometricBusy = false
             }
         }
     }
@@ -198,7 +233,12 @@ fun LoginScreen(
                         if (biometricBusy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp) else Text("Yes, set it up")
                     }
                     TextButton(
-                        onClick = { offerBiometric = null; onSignedIn(pendingName) },
+                        onClick = {
+                            biometricAuth.markOfferDeclined(pendingName)
+                            offerBiometric = null
+                            signedInPassword = null
+                            onSignedIn(pendingName)
+                        },
                         enabled = !biometricBusy,
                     ) { Text("Not now", color = SiteBlue) }
                 } else {
@@ -206,16 +246,26 @@ fun LoginScreen(
                         onClick = {
                             val name = user.trim()
                             if (name != "Luke" && name != "Charlotte") { error = "Pick Luke or Charlotte."; return@Button }
+                            // Capture the typed password now: the
+                            // fields stay live while the request runs,
+                            // and the offer must encrypt the password
+                            // that actually signed in.
+                            val typedPassword = password
                             busy = true
                             error = null
                             scope.launch {
-                                repository.login(name, password)
-                                    .onSuccess { signInWithPassword(it) }
-                                    .onFailure { error = it.message ?: "Could not sign in." }
-                                busy = false
+                                try {
+                                    repository.login(name, typedPassword)
+                                        .onSuccess { signedInPassword = typedPassword; signInWithPassword(it) }
+                                        .onFailure { error = it.message ?: "Could not sign in." }
+                                } finally {
+                                    busy = false
+                                }
                             }
                         },
-                        enabled = !busy && !biometricBusy && password.isNotBlank(),
+                        // Gated on busy only: a stuck biometric prompt
+                        // must never leave the password path dead.
+                        enabled = !busy && password.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
