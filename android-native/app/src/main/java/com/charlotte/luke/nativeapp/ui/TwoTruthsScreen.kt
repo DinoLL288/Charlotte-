@@ -51,6 +51,7 @@ import com.charlotte.luke.nativeapp.logic.validateTwoTruthsStatements
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -155,7 +156,15 @@ fun TwoTruthsScreen(repository: CharlotteRepository, user: String) {
     LaunchedEffect(live, connectKey) {
         socket.close()
         if (!live) return@LaunchedEffect
-        socket.connect(user, TWO_TRUTHS_SESSION_DATE)
+        // connect() never throws (it guards itself), but a failure
+        // here must still never crash the screen.
+        try {
+            socket.connect(user, TWO_TRUTHS_SESSION_DATE, fresh = connectKey == 0)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            liveStatus = "Couldn't reach the live room."
+        }
         while (true) {
             delay(25_000)
             socket.sendPing()

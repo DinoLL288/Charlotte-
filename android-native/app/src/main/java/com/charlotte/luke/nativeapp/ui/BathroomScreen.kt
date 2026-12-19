@@ -58,6 +58,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -101,31 +102,51 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
 
     fun loadAvatars() {
         scope.launch {
-            val found = mutableMapOf<String, String>()
-            for (name in listOf("Charlotte", "Luke")) {
-                repository.profileAvatarUrl(name).onSuccess { url ->
-                    if (!url.isNullOrBlank()) found[name] = url
+            try {
+                val found = mutableMapOf<String, String>()
+                for (name in listOf("Charlotte", "Luke")) {
+                    repository.profileAvatarUrl(name).onSuccess { url ->
+                        if (!url.isNullOrBlank()) found[name] = url
+                    }
                 }
+                if (found.isNotEmpty()) avatars = avatars + found
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Avatars are decoration; a failure leaves the
+                // initials fallback in place.
             }
-            if (found.isNotEmpty()) avatars = avatars + found
         }
     }
 
     fun load() {
         loading = true
         scope.launch {
-            // Flush anything queued while offline first, then fetch.
-            repository.syncOfflineQueue()
-            repository.bathroom()
-                .onSuccess { data = it; status = null }
-                .onFailure {
-                    // Offline: show the last saved check-ins instead of an empty screen.
-                    repository.cachedBathroom()?.let { cached ->
-                        data = cached
-                        status = "You're offline — showing the last saved check-ins."
-                    } ?: run { status = "Could not load our check-ins" }
-                }
-            loading = false
+            try {
+                // Flush anything queued while offline first, then fetch.
+                repository.syncOfflineQueue()
+                repository.bathroom()
+                    .onSuccess { data = it; status = null }
+                    .onFailure {
+                        // Offline: show the last saved check-ins instead of an empty screen.
+                        repository.cachedBathroom()?.let { cached ->
+                            data = cached
+                            status = "You're offline — showing the last saved check-ins."
+                        } ?: run { status = "Could not load our check-ins" }
+                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // An unexpected throw (e.g. the flush failing oddly)
+                // must not leave the spinner up forever: fall back
+                // to the last saved check-ins like the offline path.
+                repository.cachedBathroom()?.let { cached ->
+                    data = cached
+                    status = "You're offline — showing the last saved check-ins."
+                } ?: run { status = "Could not load our check-ins" }
+            } finally {
+                loading = false
+            }
         }
     }
 
@@ -135,9 +156,15 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
     // and the reload is one small GET with no loading spinner.
     fun reloadLive() {
         scope.launch {
-            repository.bathroom()
-                .onSuccess { data = it }
-                .onFailure { /* keep the last good check-ins; the next live event retries */ }
+            try {
+                repository.bathroom()
+                    .onSuccess { data = it }
+                    .onFailure { /* keep the last good check-ins; the next live event retries */ }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keep the last good check-ins; the next live event retries.
+            }
         }
     }
 
@@ -158,7 +185,16 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
     }
     LaunchedEffect(connectKey) {
         socket.close()
-        socket.connect(user, BATHROOM_ROOM_SESSION_DATE)
+        // connect() never throws (it guards itself), but a failure
+        // here must still never crash the screen: say the room is
+        // unreachable and let the ping loop carry on.
+        try {
+            socket.connect(user, BATHROOM_ROOM_SESSION_DATE, fresh = connectKey == 0)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            liveStatus = "Couldn't reach the live room."
+        }
         while (true) {
             delay(25_000)
             socket.sendPing()
@@ -183,17 +219,24 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
         busy = true
         status = null
         scope.launch {
-            repository.saveBathroomCheckIn(active)
-                .onSuccess { result ->
-                    data = result.data
-                    status = when {
-                        result.queued -> "Saved — will sync when you're back online."
-                        active -> "Our bathroom check-in is saved."
-                        else -> "We’re back together. Return recorded."
+            try {
+                repository.saveBathroomCheckIn(active)
+                    .onSuccess { result ->
+                        data = result.data
+                        status = when {
+                            result.queued -> "Saved — will sync when you're back online."
+                            active -> "Our bathroom check-in is saved."
+                            else -> "We’re back together. Return recorded."
+                        }
                     }
-                }
-                .onFailure { status = it.message ?: "Could not save our check-in" }
-            busy = false
+                    .onFailure { status = it.message ?: "Could not save our check-in" }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                status = e.message ?: "Could not save our check-in"
+            } finally {
+                busy = false
+            }
         }
     }
 
@@ -205,7 +248,7 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
         val leftAt = parseLocalDateTime(laterStart)
         if (leftAt == null) { laterStatus = "Choose when we stepped away."; return }
         val returnedAt = if (laterReturn.isBlank()) null else parseLocalDateTime(laterReturn)
-        if (laterReturn.isNotBlank() && returnedAt == null) { laterStatus = "The return time needs to be after the leaving time."; return }
+        if (laterReturn.isNotBlank() && returnedAt == null) { laterStatus = "The return time doesn't look right — use a time like 2026-12-03T14:45."; return }
         if (returnedAt != null && !returnedAt.isAfter(leftAt)) {
             laterStatus = "The return time needs to be after the leaving time."
             return
@@ -213,32 +256,46 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
         busy = true
         laterStatus = "Saving our earlier check-in…"
         scope.launch {
-            repository.addBathroomHistorySession(leftAt.toString(), returnedAt?.toString())
-                .onSuccess {
-                    data = it
-                    laterStatus = if (returnedAt != null) "Both times were added to our break history."
-                    else "Leaving time added. We can record the return later."
-                    laterStart = ""
-                    laterReturn = ""
-                }
-                .onFailure { laterStatus = it.message ?: "Could not save our check-in." }
-            busy = false
+            try {
+                repository.addBathroomHistorySession(leftAt.toString(), returnedAt?.toString())
+                    .onSuccess {
+                        data = it
+                        laterStatus = if (returnedAt != null) "Both times were added to our break history."
+                        else "Leaving time added. We can record the return later."
+                        laterStart = ""
+                        laterReturn = ""
+                    }
+                    .onFailure { laterStatus = it.message ?: "Could not save our check-in." }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                laterStatus = e.message ?: "Could not save our check-in."
+            } finally {
+                busy = false
+            }
         }
     }
 
-    val breaks = data?.let {
-        buildBathroomBreaks(it.events.map { e ->
-            com.charlotte.luke.nativeapp.logic.BathroomEvent(e.id, e.user, e.action, e.at, e.addedLater)
-        })
-    } ?: emptyList()
-    val counts = data?.let { bathroomLeaderboardCounts(it.stats.daily, it.stats.allTime, period, today) }
-        ?: mapOf("Charlotte" to 0, "Luke" to 0)
+    // Breaks, counts and day groups are pure work over the fetched
+    // data: remember them so a recomposition (a ticking clock, a
+    // status line) doesn't rebuild the whole history each time.
+    val breaks = remember(data) {
+        data?.let {
+            buildBathroomBreaks(it.events.map { e ->
+                com.charlotte.luke.nativeapp.logic.BathroomEvent(e.id, e.user, e.action, e.at, e.addedLater)
+            })
+        } ?: emptyList()
+    }
+    val counts = remember(data, period, today) {
+        data?.let { bathroomLeaderboardCounts(it.stats.daily, it.stats.allTime, period, today) }
+            ?: mapOf("Charlotte" to 0, "Luke" to 0)
+    }
     val max = counts.values.maxOrNull() ?: 0
     val tied = counts["Charlotte"] == counts["Luke"]
     val ranking = listOf("Charlotte", "Luke").sortedWith(
         compareByDescending<String> { counts[it] ?: 0 }.thenBy { listOf("Charlotte", "Luke").indexOf(it) }
     )
-    val groups = breaks.groupBy { bathroomDayKey(it.startAt ?: it.endAt ?: "") }
+    val groups = remember(breaks) { breaks.groupBy { bathroomDayKey(it.startAt ?: it.endAt ?: "") } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),

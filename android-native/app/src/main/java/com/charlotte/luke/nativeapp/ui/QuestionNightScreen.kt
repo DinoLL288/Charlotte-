@@ -47,6 +47,7 @@ import com.charlotte.luke.nativeapp.logic.perthToday
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
@@ -144,7 +145,15 @@ fun QuestionNightScreen(repository: CharlotteRepository, user: String) {
     // Live room: connect, ping every 20s, reconnect when it drops.
     LaunchedEffect(connectKey) {
         socket.close()
-        socket.connect(user, sessionDate)
+        // connect() never throws (it guards itself), but a failure
+        // here must still never crash the screen.
+        try {
+            socket.connect(user, sessionDate, fresh = connectKey == 0)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            connectionStatus = "Couldn't reach the live room."
+        }
         while (true) {
             delay(20_000)
             socket.sendPing()

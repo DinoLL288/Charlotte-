@@ -49,14 +49,24 @@ fun buildBathroomBreaks(events: List<BathroomEvent>): List<BathroomBreak> {
         val list = mutableListOf<BathroomBreak>()
         for (event in mine) {
             if (event.action == "start") {
-                if (open != null) open = open.copy(returnMissing = true)
+                // A start while one is still open closes the old
+                // break as "Return not recorded": the copy has to be
+                // written back into the list — the old code only
+                // copied the local variable, so the list kept the
+                // open break. lastIndexOf, not indexOf: two breaks
+                // can hold identical fields, and the open one is
+                // always the most recently added.
+                if (open != null) {
+                    val idx = list.lastIndexOf(open)
+                    if (idx >= 0) list[idx] = open.copy(returnMissing = true)
+                }
                 open = BathroomBreak(user = name, startAt = event.at, endAt = null, returnMissing = false, startAddedLater = event.addedLater)
                 list.add(open)
             } else if (event.action == "return") {
                 if (open != null) {
-                    val idx = list.indexOf(open)
+                    val idx = list.lastIndexOf(open)
                     val finished = open.copy(endAt = event.at, returnMissing = false, endAddedLater = event.addedLater)
-                    list[idx] = finished
+                    if (idx >= 0) list[idx] = finished
                     open = null
                 } else {
                     list.add(BathroomBreak(user = name, startAt = null, endAt = event.at, returnMissing = false, endAddedLater = event.addedLater))
@@ -64,8 +74,8 @@ fun buildBathroomBreaks(events: List<BathroomEvent>): List<BathroomBreak> {
             }
         }
         if (open != null) {
-            val idx = list.indexOf(open)
-            list[idx] = open.copy(returnMissing = true)
+            val idx = list.lastIndexOf(open)
+            if (idx >= 0) list[idx] = open.copy(returnMissing = true)
         }
         perUser[name] = list
     }

@@ -10,6 +10,7 @@ import com.charlotte.luke.nativeapp.logic.applyMoodDeleteToCache
 import com.charlotte.luke.nativeapp.logic.applyMoodLogToCache
 import com.charlotte.luke.nativeapp.logic.collapseOps
 import com.charlotte.luke.nativeapp.logic.enqueueOp
+import com.charlotte.luke.nativeapp.logic.WorkerErrorException
 import com.charlotte.luke.nativeapp.logic.isNetworkError
 import com.charlotte.luke.nativeapp.logic.isPermanentQueueRejection
 import java.io.IOException
@@ -151,7 +152,7 @@ class OfflineQueueTest {
         // Definite rejections: the server will never accept these.
         assertTrue(isPermanentQueueRejection(httpError(400)))
         assertTrue(isPermanentQueueRejection(httpError(422)))
-        assertTrue(isPermanentQueueRejection(IllegalStateException("Choose a valid account")))
+        assertTrue(isPermanentQueueRejection(WorkerErrorException("Unknown question-room action")))
     }
 
     @Test
@@ -163,5 +164,9 @@ class OfflineQueueTest {
         assertFalse(isPermanentQueueRejection(httpError(503)))
         assertFalse(isPermanentQueueRejection(httpError(401)))
         assertFalse(isPermanentQueueRejection(RuntimeException("boom")))
+        // A plain IllegalStateException can be a temporary OkHttp
+        // failure too — only a WorkerErrorException is a definite
+        // rejection from the worker.
+        assertFalse(isPermanentQueueRejection(IllegalStateException("Choose a valid account")))
     }
 }

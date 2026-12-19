@@ -1,5 +1,6 @@
 package com.charlotte.luke.nativeapp.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -63,65 +64,95 @@ class QuestionRoomSocket(
     private var closed = false
     private val reconnectPolicy = SocketReconnectPolicy()
 
-    fun connect(user: String, sessionDate: String) {
-        // A second connect replaces the first: close the old socket
-        // so it can't keep delivering refresh callbacks alongside
-        // the new one. The screens already close first; this is the
-        // safety net for any caller that doesn't.
-        close()
-        this.user = user
-        this.sessionDate = sessionDate
-        closed = false
-        reconnectPolicy.reset()
-        val url = HttpUrl.Builder()
-            .scheme("wss")
-            .host("charlotte-3ts.pages.dev")
-            .addPathSegment("api")
-            .addPathSegment("question-room")
-            .addQueryParameter("user", user)
-            .addQueryParameter("sessionDate", sessionDate)
-            .build()
-        val request = Request.Builder()
-            .url(url)
-            .header("Origin", ORIGIN_HEADER)
-            .apply {
-                val token = sessionStore.gallerySession
-                if (!token.isNullOrBlank()) header("Cookie", "gallery_session=$token")
-            }
-            .build()
-        onStatus("Connecting to our shared room…")
-        socket = sharedClient.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                reconnectPolicy.onOpened()
-                onStatus("Live room connected.")
-            }
-
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                // One odd message must never kill the socket: OkHttp
-                // fails the whole connection when a listener throws,
-                // so only the parsing is guarded — a bad shape is
-                // ignored and the socket stays up.
-                val json = runCatching { siteJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
-                when (liveMessageType(json)) {
-                    "state" -> {
-                        val (online, ready, open) = parseRoomState(json)
-                        onState(online, ready, open)
-                    }
-                    "refresh" -> onRefresh()
-                    "bathroom" -> onBathroom(json)
-                    "two-truths" -> onTwoTruths(json)
-                    else -> Unit
+    /**
+     * Open (or replace) the socket for a room. Never throws: a bad
+     * URL or a closed client must never crash the screen that asked
+     * to connect — the room just reports itself unreachable and the
+     * screen's reconnect loop (or the user) retries.
+     *
+     * [fresh] is true for a genuinely new open (the screen just
+     * appeared) and false for a reconnect retry: only a fresh open
+     * resets the give-up count, so five failed retries in a row
+     * still reach "Couldn't reach the live room" instead of
+     * looping forever offline.
+     */
+    fun connect(user: String, sessionDate: String, fresh: Boolean = true) {
+        try {
+            // A second connect replaces the first: close the old socket
+            // so it can't keep delivering refresh callbacks alongside
+            // the new one. The screens already close first; this is the
+            // safety net for any caller that doesn't.
+            close()
+            this.user = user
+            this.sessionDate = sessionDate
+            closed = false
+            if (fresh) reconnectPolicy.reset()
+            // OkHttp's HttpUrl only accepts "http" or "https" — a
+            // "wss" scheme throws IllegalArgumentException here, which
+            // used to crash the screen that called connect(). OkHttp
+            // upgrades an https URL to a WebSocket itself.
+            val url = HttpUrl.Builder()
+                .scheme("https")
+                .host("charlotte-3ts.pages.dev")
+                .addPathSegment("api")
+                .addPathSegment("question-room")
+                .addQueryParameter("user", user)
+                .addQueryParameter("sessionDate", sessionDate)
+                .build()
+            val request = Request.Builder()
+                .url(url)
+                .header("Origin", ORIGIN_HEADER)
+                .apply {
+                    val token = sessionStore.gallerySession
+                    if (!token.isNullOrBlank()) header("Cookie", "gallery_session=$token")
                 }
-            }
+                .build()
+            onStatus("Connecting to our shared room…")
+            socket = sharedClient.newWebSocket(request, object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    reconnectPolicy.onOpened()
+                    onStatus("Live room connected.")
+                }
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                onDropped()
-            }
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    // One odd message must never kill the socket: OkHttp
+                    // fails the whole connection when a listener throws,
+                    // so only the parsing is guarded — a bad shape is
+                    // ignored and the socket stays up.
+                    val json = runCatching { siteJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
+                    when (liveMessageType(json)) {
+                        "state" -> {
+                            val (online, ready, open) = parseRoomState(json)
+                            onState(online, ready, open)
+                        }
+                        "refresh" -> onRefresh()
+                        "bathroom" -> onBathroom(json)
+                        "two-truths" -> onTwoTruths(json)
+                        else -> Unit
+                    }
+                }
 
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                onDropped()
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    onDropped()
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    onDropped()
+                }
+            })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The socket never opened (bad URL, closed client, ...):
+            // count it like a dropped connection so the retry policy
+            // still gives up after repeated failures instead of
+            // looping, and say so plainly.
+            if (reconnectPolicy.onFailed()) {
+                onStatus("Room disconnected. Reconnecting…")
+            } else {
+                onStatus("Couldn't reach the live room.")
             }
-        })
+        }
     }
 
     /**

@@ -50,16 +50,26 @@ data class QueuedOp(
 fun isNetworkError(e: Throwable): Boolean = e is IOException
 
 /**
+ * A definite rejection from the worker: the server answered with an
+ * error reply (bad request, unknown action, ...), so retrying the op
+ * will never help. Distinct from a plain IllegalStateException on
+ * purpose — OkHttp/Retrofit can throw those for temporary reasons
+ * too, and a temporary failure must keep the op queued, not drop it.
+ */
+class WorkerErrorException(message: String) : Exception(message)
+
+/**
  * True when a failed queue op must be dropped instead of kept for
  * the next flush: the server answered with a definite rejection —
  * HTTP 400/422 — or the worker answered with an error reply, which
- * the post* helpers surface as an IllegalStateException. Anything
- * else (no connection, a 5xx, a timeout, a malformed reply) is
- * temporary: the op stays queued and the flush stops there.
+ * the post* helpers surface as a [WorkerErrorException]. Anything
+ * else (no connection, a 5xx, a timeout, a malformed reply, a plain
+ * IllegalStateException) is temporary: the op stays queued and the
+ * flush stops there.
  */
 fun isPermanentQueueRejection(e: Throwable): Boolean = when (e) {
     is HttpException -> e.code() == 400 || e.code() == 422
-    is IllegalStateException -> true
+    is WorkerErrorException -> true
     else -> false
 }
 

@@ -69,6 +69,7 @@ import com.charlotte.luke.nativeapp.ui.theme.SiteWash
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -145,7 +146,15 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
     }
     LaunchedEffect(connectKey) {
         socket.close()
-        socket.connect(user, MOOD_ROOM_SESSION_DATE)
+        // connect() never throws (it guards itself), but a failure
+        // here must still never crash the screen.
+        try {
+            socket.connect(user, MOOD_ROOM_SESSION_DATE, fresh = connectKey == 0)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            liveStatus = "Couldn't reach the live room."
+        }
         while (true) {
             delay(20_000)
             socket.sendPing()

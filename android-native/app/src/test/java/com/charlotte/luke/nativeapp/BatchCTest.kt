@@ -253,6 +253,27 @@ class BatchCTest {
     }
 
     @Test
+    fun bathroomBreakStartAfterStartMarksFirstReturnMissing() {
+        // A start followed by another start (no return in between):
+        // the first break must show "Return not recorded", not stay
+        // open forever — the old code only copied the local variable
+        // and never wrote it back into the list.
+        val events = listOf(
+            BathroomEvent("1", "Luke", "start", "2026-12-03T10:00:00Z"),
+            BathroomEvent("2", "Luke", "start", "2026-12-03T11:00:00Z"),
+            BathroomEvent("3", "Luke", "return", "2026-12-03T11:05:00Z"),
+        )
+        val breaks = buildBathroomBreaks(events)
+        assertEquals(2, breaks.size)
+        val first = breaks.first { it.startAt == "2026-12-03T10:00:00Z" }
+        assertTrue(first.returnMissing)
+        assertEquals(null, first.endAt)
+        val second = breaks.first { it.startAt == "2026-12-03T11:00:00Z" }
+        assertFalse(second.returnMissing)
+        assertEquals("2026-12-03T11:05:00Z", second.endAt)
+    }
+
+    @Test
     fun bathroomLeaderboardCounts() {
         val daily = mapOf(
             "2026-12-03" to mapOf("Charlotte" to 2, "Luke" to 1),

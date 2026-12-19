@@ -52,6 +52,7 @@ import com.charlotte.luke.nativeapp.logic.QUEUE_KIND_BATHROOM_STATE
 import com.charlotte.luke.nativeapp.logic.QUEUE_KIND_MOOD_DELETE
 import com.charlotte.luke.nativeapp.logic.QUEUE_KIND_MOOD_LOG
 import com.charlotte.luke.nativeapp.logic.QueuedOp
+import com.charlotte.luke.nativeapp.logic.WorkerErrorException
 import com.charlotte.luke.nativeapp.logic.applyBathroomStateToCache
 import com.charlotte.luke.nativeapp.logic.applyMoodDeleteToCache
 import com.charlotte.luke.nativeapp.logic.applyMoodLogToCache
@@ -1878,8 +1879,18 @@ class CharlotteRepository(
     // event; like the calendar, the app refetches after a write so what
     // it shows is always the server's record.
 
-    suspend fun bathroom(): Result<BathroomResponse> = runCatching {
-        api.bathroom().also { offlineStore.saveCachedBathroom(it) }
+    suspend fun bathroom(): Result<BathroomResponse> {
+        return try {
+            val res = api.bathroom()
+            // The cache write encodes the whole response: keep it
+            // off the main thread, where the screens call this from.
+            withContext(Dispatchers.IO) { offlineStore.saveCachedBathroom(res) }
+            Result.success(res)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     /**
@@ -1907,6 +1918,8 @@ class CharlotteRepository(
             }
             refreshPendingCount()
             Result.success(BathroomWriteResult(data, queued = false))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (!isNetworkError(e)) return Result.failure(e)
             val op = QueuedOp(
@@ -1933,7 +1946,7 @@ class CharlotteRepository(
         val res = api.questionRoomPost(buildJsonObject {
             put("action", "bathroom"); put("user", user); put("active", active)
         })
-        if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
+        if (res["error"] != null) throw WorkerErrorException(res["error"]!!.jsonPrimitive.content)
         // Only the POST decides whether this flip is queued: the
         // flip already landed, so a failed refetch must not queue a
         // replay that could override the partner's newer flip.
@@ -1998,30 +2011,57 @@ class CharlotteRepository(
         refreshPendingCount()
         if (remaining.isEmpty() && synced > 0) {
             for (u in ops.map { it.user }.distinct()) {
-                runCatching { moodEntries(u) }
+                try {
+                    moodEntries(u)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A failed refetch leaves the last-known entries in place.
+                }
             }
-            runCatching { bathroom() }
+            try {
+                bathroom()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // A failed refetch leaves the last-known check-ins in place.
+            }
         }
         OfflineSyncResult(synced = synced, dropped = dropped, remaining = remaining.size)
     }
 
     suspend fun addBathroomHistorySession(startAt: String, returnAt: String?): Result<BathroomResponse> {
         val user = requireUser() ?: return Result.failure(IllegalStateException("Sign in first."))
-        return runCatching {
+        return try {
             val res = api.questionRoomPost(buildJsonObject {
                 put("action", "bathroom-history-session")
                 put("user", user)
                 put("startAt", startAt)
                 put("returnAt", returnAt ?: "")
             })
-            if (res["error"] != null) throw IllegalStateException(res["error"]!!.jsonPrimitive.content)
+            if (res["error"] != null) throw WorkerErrorException(res["error"]!!.jsonPrimitive.content)
             // The session already saved: if only the refetch fails,
             // report the cached bathroom state as a success instead
             // of failing and inviting a retry that would save a
             // duplicate. bathroom() refreshes the cache on success.
-            bathroom().getOrElse { refetchError ->
-                offlineStore.loadCachedBathroom() ?: throw refetchError
-            }
+            Result.success(
+                bathroom().getOrElse { refetchError ->
+                    offlineStore.loadCachedBathroom() ?: throw refetchError
+                }
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: retrofit2.HttpException) {
+            // A worker 400 used to surface as the bare "HTTP 400":
+            // show the worker's own error instead, or a plain
+            // fallback when it has none.
+            Result.failure(
+                WorkerErrorException(
+                    serverErrorMessage(e) ?: "That break couldn't be saved — check the times and try again."
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
