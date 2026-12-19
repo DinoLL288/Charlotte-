@@ -65,7 +65,9 @@ export function bestScores(attempts) {
   const list = Array.isArray(attempts) ? attempts : [];
   for (const a of list) {
     if (!a || normalizePerson(a.user) === 'Unknown' || normalizePerson(a.about) === 'Unknown') continue;
+    if (a.user === a.about) continue;
     if (!Number.isInteger(a.score) || !Number.isInteger(a.total) || a.total <= 0) continue;
+    if (a.score < 0 || a.score > a.total) continue;
     const key = `${a.user}|${a.about}`;
     if (!best[key] || a.score > best[key].score) {
       best[key] = { user: a.user, about: a.about, score: a.score, total: a.total, at: a.at || null };

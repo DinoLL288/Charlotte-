@@ -100,7 +100,7 @@ test('answer creates the day with the question, then adds the second answer to i
     let saved = mock.savedStore();
     assert.equal(saved.items.length, 1);
     assert.equal(saved.items[0].date, TODAY);
-    assert.equal(saved.items[0].question, QUESTIONS[0]);
+    assert.equal(saved.items[0].question, questionForDateKey(TODAY));
     assert.equal(saved.items[0].answers.length, 1);
     assert.equal(saved.items[0].answers[0].text, 'My answer');
     assert.equal(saved.items[0].answers[0].by, 'Luke');
@@ -112,7 +112,7 @@ test('answer creates the day with the question, then adds the second answer to i
     assert.equal(second.status, 200);
     saved = mock.savedStore();
     assert.equal(saved.items.length, 1, 'a second day was created for the same date');
-    assert.equal(saved.items[0].question, QUESTIONS[0], 'the day question changed on the second answer');
+    assert.equal(saved.items[0].question, questionForDateKey(TODAY), 'the day question changed on the second answer');
     assert.equal(saved.items[0].answers.length, 2);
   } finally {
     ctx.restore();
