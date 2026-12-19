@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PERFECT_TOKENS,
+  MIN_TOKENS_TOTAL,
   STARTER_QUESTIONS,
   normalizePerson,
   isOptionIndex,
@@ -10,13 +11,20 @@ import {
   unansweredQuestions,
   scorePicks,
   bestScores,
-  isValidQuestion
+  isValidQuestion,
+  isTokenEligible
 } from '../assets/js/know-me-quiz.js';
 
 const QUESTIONS = STARTER_QUESTIONS;
 const ANSWERS = {
   Luke: { 'q-luke-colour': 1, 'q-luke-holiday': 0, 'q-luke-food': 2 },
   Charlotte: { 'q-charlotte-movie': 3 }
+};
+// What the server sends back: only the ids each person answered,
+// never the other person's answer values.
+const ANSWERED = {
+  Luke: ['q-luke-colour', 'q-luke-holiday', 'q-luke-food'],
+  Charlotte: ['q-charlotte-movie']
 };
 
 test('the starter set is 8 questions, 4 about each person, each with 4 options', function () {
@@ -43,22 +51,25 @@ test('isOptionIndex only accepts 0 to 3', function () {
   assert.equal(isOptionIndex(null), false);
 });
 
-test('answered and unanswered questions split on whether the about-person set an answer', function () {
+test('answered and unanswered questions split on the answered ids list', function () {
   assert.deepEqual(
-    answeredQuestions(QUESTIONS, ANSWERS, 'Luke').map(q => q.id),
+    answeredQuestions(QUESTIONS, ANSWERED, 'Luke').map(q => q.id),
     ['q-luke-colour', 'q-luke-holiday', 'q-luke-food']
   );
   assert.deepEqual(
-    unansweredQuestions(QUESTIONS, ANSWERS, 'Luke').map(q => q.id),
+    unansweredQuestions(QUESTIONS, ANSWERED, 'Luke').map(q => q.id),
     ['q-luke-song']
   );
   assert.deepEqual(
-    answeredQuestions(QUESTIONS, ANSWERS, 'Charlotte').map(q => q.id),
+    answeredQuestions(QUESTIONS, ANSWERED, 'Charlotte').map(q => q.id),
     ['q-charlotte-movie']
   );
   // No answers at all: everything is unanswered, nothing is asked.
-  assert.equal(answeredQuestions(QUESTIONS, { Luke: {}, Charlotte: {} }, 'Luke').length, 0);
-  assert.equal(unansweredQuestions(QUESTIONS, { Luke: {}, Charlotte: {} }, 'Luke').length, 4);
+  assert.equal(answeredQuestions(QUESTIONS, { Luke: [], Charlotte: [] }, 'Luke').length, 0);
+  assert.equal(unansweredQuestions(QUESTIONS, { Luke: [], Charlotte: [] }, 'Luke').length, 4);
+  // Missing or junk answered maps behave like no answers.
+  assert.equal(answeredQuestions(QUESTIONS, null, 'Luke').length, 0);
+  assert.equal(unansweredQuestions(QUESTIONS, null, 'Luke').length, 4);
 });
 
 test('scoring only counts questions the about-person answered', function () {
@@ -95,6 +106,35 @@ test('best scores keep only the best per (user, about) pair and allow retakes', 
   assert.deepEqual(bestScores(null), {});
 });
 
+test('best scores compare ratios, and the newest wins a tie on ratio', function () {
+  // 3/3 beats 4/6 even though 4 is the bigger raw score.
+  const attempts = [
+    { user: 'Luke', about: 'Charlotte', score: 4, total: 6, at: '2026-12-19T00:00:00.000Z' },
+    { user: 'Luke', about: 'Charlotte', score: 3, total: 3, at: '2026-12-19T01:00:00.000Z' }
+  ];
+  assert.deepEqual(bestScores(attempts)['Luke|Charlotte'], { user: 'Luke', about: 'Charlotte', score: 3, total: 3, at: '2026-12-19T01:00:00.000Z' });
+  // The other way round, the 3/3 still wins.
+  assert.deepEqual(bestScores([...attempts].reverse())['Luke|Charlotte'], { user: 'Luke', about: 'Charlotte', score: 3, total: 3, at: '2026-12-19T01:00:00.000Z' });
+  // An equal ratio is a tie, and the newest attempt wins it.
+  const tied = [
+    { user: 'Luke', about: 'Charlotte', score: 2, total: 4, at: '2026-12-19T00:00:00.000Z' },
+    { user: 'Luke', about: 'Charlotte', score: 4, total: 8, at: '2026-12-19T01:00:00.000Z' }
+  ];
+  assert.deepEqual(bestScores(tied)['Luke|Charlotte'], { user: 'Luke', about: 'Charlotte', score: 4, total: 8, at: '2026-12-19T01:00:00.000Z' });
+});
+
+test('tokens need a perfect score on at least 3 questions', function () {
+  assert.equal(MIN_TOKENS_TOTAL, 3);
+  assert.equal(isTokenEligible(3, 3), true);
+  assert.equal(isTokenEligible(4, 4), true);
+  // A perfect score on 1 or 2 questions is mostly a guess.
+  assert.equal(isTokenEligible(2, 2), false);
+  assert.equal(isTokenEligible(1, 1), false);
+  // Not perfect, no tokens however many were asked.
+  assert.equal(isTokenEligible(2, 3), false);
+  assert.equal(isTokenEligible(0, 0), false);
+});
+
 test('a custom question is only valid with text, four options, about yourself', function () {
   const options = ['One', 'Two', 'Three', 'Four'];
   assert.equal(isValidQuestion('What is my favourite?', options, 'Luke', 'Luke'), true);
@@ -103,6 +143,9 @@ test('a custom question is only valid with text, four options, about yourself', 
   assert.equal(isValidQuestion('What?', ['One', 'Two', 'Three'], 'Luke', 'Luke'), false);
   assert.equal(isValidQuestion('What?', ['One', 'Two', '', 'Four'], 'Luke', 'Luke'), false);
   assert.equal(isValidQuestion('What?', options, 'Unknown', 'Unknown'), false);
+  // Two identical options would make the right answer ambiguous.
+  assert.equal(isValidQuestion('What?', ['One', 'Two', 'One', 'Four'], 'Luke', 'Luke'), false);
+  assert.equal(isValidQuestion('What?', ['One ', 'Two', 'One', 'Four'], 'Luke', 'Luke'), false);
 });
 
 test('normalizePerson only knows Luke and Charlotte', function () {

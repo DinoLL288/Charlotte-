@@ -5,6 +5,9 @@
 // stored (see functions/api/bucket-list.js). Writes are
 // read-modify-write against the GitHub file, so a save retries
 // (re-reading first) when someone else saved in the same moment.
+// Answers are never sent to the other person: each response carries
+// only the caller's own answers, plus the list of question ids each
+// person has answered — the answer values are the key to the quiz.
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -71,11 +74,17 @@ function normalizeQuestion(value) {
   if (!value || typeof value !== 'object') return null;
   const about = normalizePerson(value.about);
   if (about === 'Unknown') return null;
+  if (typeof value.text !== 'string') return null;
   const text = cleanText(value.text, 200);
   if (!text) return null;
   if (!Array.isArray(value.options) || value.options.length !== 4) return null;
+  // Options must be real strings — coercing anything else would
+  // store "[object Object]" as an answer choice.
+  if (!value.options.every(o => typeof o === 'string')) return null;
   const options = value.options.map(o => cleanText(o, 80));
   if (options.some(o => !o)) return null;
+  // Two identical options would make the right answer ambiguous.
+  if (new Set(options).size !== options.length) return null;
   return {
     id: typeof value.id === 'string' && value.id ? value.id : newId(),
     text,
@@ -113,32 +122,71 @@ function normalizeAttempt(value) {
   };
 }
 
+// Is this attempt better than the stored best for its pair? Ratios
+// are compared, so 3/3 beats 4/6; on an equal ratio the newer one
+// wins, so a retake can replace a tie.
+function isBetterAttempt(candidate, current) {
+  if (!current) return true;
+  return candidate.score * current.total >= current.score * candidate.total;
+}
+
 function normalizeStore(data) {
-  const questions = Array.isArray(data.questions)
-    ? data.questions.map(normalizeQuestion).filter(Boolean)
-    : [];
-  // One question per id — first one wins if the store ever holds two.
+  const rawQuestions = Array.isArray(data.questions) ? data.questions : [];
+  const questions = rawQuestions.map(normalizeQuestion).filter(Boolean);
+  // A question that fails validation is not silently dropped: the
+  // next save would erase it for good, so fail loudly instead.
+  if (questions.length !== rawQuestions.length) {
+    throw new Error(`${STORE_PATH} has ${rawQuestions.length - questions.length} question(s) that could not be read — fix the file instead of saving over it`);
+  }
+  // One question per id — a duplicate id is hand damage, not a
+  // second question, so fail loudly too.
   const seen = new Set();
-  const unique = questions.filter(q => {
-    if (seen.has(q.id)) return false;
+  for (const q of questions) {
+    if (seen.has(q.id)) {
+      throw new Error(`${STORE_PATH} has two questions with the id ${q.id} — fix the file instead of saving over it`);
+    }
     seen.add(q.id);
-    return true;
-  });
+  }
   const answers = normalizeAnswers(data.answers);
   // Drop answers that point at questions that no longer exist.
-  const ids = new Set(unique.map(q => q.id));
+  const ids = new Set(questions.map(q => q.id));
   for (const person of ['Luke', 'Charlotte']) {
     for (const qid of Object.keys(answers[person])) {
       if (!ids.has(qid)) delete answers[person][qid];
     }
   }
-  const attempts = Array.isArray(data.attempts)
-    ? data.attempts.map(normalizeAttempt).filter(Boolean)
-    : [];
-  return { questions: unique, answers, attempts };
+  const rawAttempts = Array.isArray(data.attempts) ? data.attempts : [];
+  const attempts = rawAttempts.map(normalizeAttempt).filter(Boolean);
+  if (attempts.length !== rawAttempts.length) {
+    throw new Error(`${STORE_PATH} has ${rawAttempts.length - attempts.length} attempt(s) that could not be read — fix the file instead of saving over it`);
+  }
+  // Keep only the best attempt per (user, about) pair — older
+  // attempts are superseded, not lost data, so the store stays tiny.
+  const bestByPair = {};
+  for (const a of attempts) {
+    const key = `${a.user}|${a.about}`;
+    if (!bestByPair[key] || isBetterAttempt(a, bestByPair[key])) bestByPair[key] = a;
+  }
+  return { questions, answers, attempts: Object.values(bestByPair) };
 }
 
 const STORE_PATH = 'data/know-me-quiz.json';
+
+// The 8 starter questions, seeded when the store file does not exist
+// yet — the same set committed in data/know-me-quiz.json. The first
+// save after a seed persists them, so the file is recreated.
+const STARTER_QUESTIONS = [
+  { id: 'q-luke-colour', text: "What is Luke's favourite colour?", options: ['Red', 'Blue', 'Green', 'Purple'], about: 'Luke' },
+  { id: 'q-luke-holiday', text: "What is Luke's dream holiday?", options: ['Beach resort', 'Mountain cabin', 'City adventure', 'Road trip'], about: 'Luke' },
+  { id: 'q-luke-food', text: "What is Luke's favourite food?", options: ['Pizza', 'Pasta', 'Sushi', 'Burgers'], about: 'Luke' },
+  { id: 'q-luke-song', text: "What kind of song is Luke's go-to right now?", options: ['Something pop', 'Something K-pop', 'Something chill', 'Something old-school'], about: 'Luke' },
+  { id: 'q-charlotte-movie', text: "What is Charlotte's favourite kind of movie?", options: ['A comedy', 'A romance', 'An action film', 'An animated film'], about: 'Charlotte' },
+  { id: 'q-charlotte-pizza', text: "What is Charlotte's best pizza topping?", options: ['Pepperoni', 'Ham & pineapple', 'Mushroom', 'Extra cheese'], about: 'Charlotte' },
+  { id: 'q-charlotte-pet', text: "What is Charlotte's dream pet?", options: ['Dog', 'Cat', 'Rabbit', 'Axolotl'], about: 'Charlotte' },
+  { id: 'q-charlotte-season', text: "What is Charlotte's favourite season?", options: ['Summer', 'Autumn', 'Winter', 'Spring'], about: 'Charlotte' }
+];
+
+const MAX_QUESTIONS_PER_PERSON = 20;
 
 // An expected client error: bad input, or something that is not
 // there. The handler returns its status and message as-is.
@@ -161,7 +209,15 @@ async function getStore(context) {
   const url = `https://api.github.com/repos/${repo}/contents/${STORE_PATH}?ref=${encodeURIComponent(branch)}`;
   const response = await fetch(url, { headers });
   if (response.status === 404) {
-    return { questions: [], answers: { Luke: {}, Charlotte: {} }, attempts: [], sha: null };
+    // No store file yet — start from the starter questions. They
+    // are only saved when the first change lands, so a read alone
+    // never creates the file.
+    return {
+      questions: STARTER_QUESTIONS.map(normalizeQuestion).filter(Boolean),
+      answers: { Luke: {}, Charlotte: {} },
+      attempts: [],
+      sha: null
+    };
   }
   if (!response.ok) {
     throw new Error(`GitHub read failed (${response.status})`);
@@ -242,7 +298,7 @@ function applyAction(store, body) {
     if (question.about !== about) fail(400, 'That question is not about you');
     if (!isOptionIndex(body.optionIndex)) fail(400, 'Pick one of the four options');
     store.answers[about][question.id] = body.optionIndex;
-    return { message: `Know me quiz: ${about} set an answer`, result: { id: question.id, about } };
+    return { message: `Know me quiz: ${about} set an answer`, result: { id: question.id, about }, changed: true };
   }
 
   // Either person can add a question about themselves, with four
@@ -259,11 +315,13 @@ function applyAction(store, body) {
       about
     });
     if (!question) fail(400, 'Write a question with four options');
-    store.questions.push(question);
-    if (isOptionIndex(body.optionIndex)) {
-      store.answers[about][question.id] = body.optionIndex;
+    if (!isOptionIndex(body.optionIndex)) fail(400, 'Pick which option is your answer');
+    if (store.questions.filter(q => q.about === about).length >= MAX_QUESTIONS_PER_PERSON) {
+      fail(400, `You already have ${MAX_QUESTIONS_PER_PERSON} questions — that is the limit for now`);
     }
-    return { message: `Know me quiz: ${about} added a question`, result: { id: question.id, question } };
+    store.questions.push(question);
+    store.answers[about][question.id] = body.optionIndex;
+    return { message: `Know me quiz: ${about} added a question`, result: { id: question.id, question }, changed: true };
   }
 
   // Record a quiz attempt. The score is worked out server-side from
@@ -279,34 +337,62 @@ function applyAction(store, body) {
     const { score, total } = scorePicks(store, about, body.picks);
     if (total === 0) fail(400, `${about} hasn't answered any questions yet`);
     const attempt = { user, about, score, total, at: new Date().toISOString() };
-    store.attempts.push(attempt);
+    // Only a better attempt is kept — the store holds at most one
+    // attempt per (user, about) pair, so retakes cannot grow it.
+    const previous = store.attempts.find(a => a.user === user && a.about === about) || null;
+    const improved = isBetterAttempt(attempt, previous);
+    if (improved) {
+      store.attempts = store.attempts.filter(a => !(a.user === user && a.about === about));
+      store.attempts.push(attempt);
+    }
     const perfect = score === total ? ' — a perfect score!' : '';
-    return { message: `Know me quiz: ${user} scored ${score}/${total} about ${about}${perfect}`, result: { attempt, score, total } };
+    return { message: `Know me quiz: ${user} scored ${score}/${total} about ${about}${perfect}`, result: { attempt, score, total }, changed: improved };
   }
 
   fail(400, 'Unknown action');
 }
 
+// What one caller is allowed to see: their own answers, and for
+// each person only the ids of the questions they have answered —
+// never the other person's answer values, which would be the key
+// to the quiz.
+function answeredIds(store) {
+  return {
+    Luke: Object.keys(store.answers.Luke || {}),
+    Charlotte: Object.keys(store.answers.Charlotte || {})
+  };
+}
+
+function publicStore(store, caller) {
+  return {
+    questions: store.questions,
+    answers: {
+      Luke: caller === 'Luke' ? store.answers.Luke : {},
+      Charlotte: caller === 'Charlotte' ? store.answers.Charlotte : {}
+    },
+    answered: answeredIds(store),
+    attempts: store.attempts,
+    sha: store.sha
+  };
+}
+
 export async function onRequestGet(context) {
   try {
-    const { env } = context;
+    const { env, request } = context;
     if (!env.GITHUB_REPO || !env.GITHUB_TOKEN) {
       return jsonResponse({
-        questions: [], answers: { Luke: {}, Charlotte: {} }, attempts: [],
-        error: 'Missing GitHub configuration'
+        questions: [], answers: { Luke: {}, Charlotte: {} }, answered: { Luke: [], Charlotte: [] }, attempts: [],
+        error: 'The quiz could not load right now'
       }, 500);
     }
+    const caller = normalizePerson(request ? new URL(request.url).searchParams.get('user') : null);
     const store = await getStore(context);
-    return jsonResponse({
-      questions: store.questions,
-      answers: store.answers,
-      attempts: store.attempts,
-      sha: store.sha
-    });
+    return jsonResponse(publicStore(store, caller));
   } catch (e) {
+    console.error('know-me-quiz GET failed:', e);
     return jsonResponse({
-      questions: [], answers: { Luke: {}, Charlotte: {} }, attempts: [],
-      error: e.message
+      questions: [], answers: { Luke: {}, Charlotte: {} }, answered: { Luke: [], Charlotte: [] }, attempts: [],
+      error: 'The quiz could not load right now'
     }, 500);
   }
 }
@@ -315,7 +401,7 @@ export async function onRequestPost(context) {
   try {
     const { request, env } = context;
     if (!env.GITHUB_REPO || !env.GITHUB_TOKEN) {
-      return jsonResponse({ error: 'Missing GITHUB_REPO or GITHUB_TOKEN' }, 500);
+      return jsonResponse({ error: 'Could not save — please try again' }, 500);
     }
     let body;
     try {
@@ -326,6 +412,7 @@ export async function onRequestPost(context) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return jsonResponse({ error: 'Invalid request body' }, 400);
     }
+    const caller = normalizePerson(body.by || body.user);
 
     // Read-modify-write against GitHub: if someone else saved in
     // between, our write is rejected as stale. Re-read and re-apply
@@ -334,26 +421,33 @@ export async function onRequestPost(context) {
     for (let attempt = 1; attempt <= 3; attempt++) {
       const store = await getStore(context);
       const outcome = applyAction(store, body);
+      if (!outcome.changed) {
+        // Nothing to save — the attempt did not beat the stored best.
+        return jsonResponse({
+          ok: true,
+          ...publicStore(store, caller),
+          ...outcome.result
+        });
+      }
       try {
         const sha = await saveStore(context, store, outcome.message);
         return jsonResponse({
           ok: true,
+          ...publicStore(store, caller),
           sha,
-          questions: store.questions,
-          answers: store.answers,
-          attempts: store.attempts,
           ...outcome.result
         });
       } catch (e) {
         const conflict = e.status === 409 || (e.status === 422 && !store.sha);
         if (!conflict || attempt === 3) throw e;
-        await new Promise(resolve => setTimeout(resolve, 100 * attempt));
+        await new Promise(resolve => setTimeout(resolve, 500 * attempt));
       }
     }
     // Unreachable: the loop either returns or throws.
     return jsonResponse({ error: 'Could not save — please try again' }, 500);
   } catch (e) {
     if (e.expected) return jsonResponse({ error: e.message }, e.status);
+    console.error('know-me-quiz POST failed:', e);
     return jsonResponse({ error: 'Could not save — please try again' }, 500);
   }
 }

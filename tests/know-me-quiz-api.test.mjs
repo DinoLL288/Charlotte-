@@ -10,6 +10,7 @@ function b64(text) {
 
 function makeFetch(initialStore) {
   let saved = null;
+  let putCalls = 0;
   let current = initialStore;
   const fetchStub = async function (url, options) {
     const method = (options && options.method) || 'GET';
@@ -19,6 +20,7 @@ function makeFetch(initialStore) {
         sha: 'abc123'
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
+    putCalls += 1;
     saved = JSON.parse(options.body);
     current = JSON.parse(Buffer.from(saved.content, 'base64').toString('utf8'));
     return new Response(JSON.stringify({ content: { sha: 'newsha' } }), {
@@ -27,6 +29,7 @@ function makeFetch(initialStore) {
   };
   return {
     fetchStub,
+    putCount: function () { return putCalls; },
     savedStore: function () {
       return JSON.parse(Buffer.from(saved.content, 'base64').toString('utf8'));
     }
@@ -42,8 +45,9 @@ function context(stub) {
   };
 }
 
-function getRequest() {
-  return new Request('https://example.com/api/know-me-quiz', { method: 'GET' });
+function getRequest(user) {
+  const url = 'https://example.com/api/know-me-quiz' + (user ? '?user=' + encodeURIComponent(user) : '');
+  return new Request(url, { method: 'GET' });
 }
 
 function postRequest(payload) {
@@ -65,16 +69,76 @@ function starterStore() {
   };
 }
 
-test('GET returns the stored questions, answers and attempts', async function () {
+test('GET returns the stored questions, the caller\'s own answers only, and who answered what', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest('Luke') });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(json.questions.length, 2);
+    // Luke sees his own answer, not Charlotte's key — and the
+    // answered lists say who has answered which question.
+    assert.deepEqual(json.answers, { Luke: { q1: 1 }, Charlotte: {} });
+    assert.deepEqual(json.answered, { Luke: ['q1'], Charlotte: [] });
+    assert.deepEqual(json.attempts, []);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('GET without a caller returns no answer values, only the answered lists', async function () {
   const mock = makeFetch(starterStore());
   const ctx = context(mock.fetchStub);
   try {
     const res = await onRequestGet({ env: ctx.env, request: getRequest() });
     const json = await res.json();
     assert.equal(res.status, 200);
+    assert.deepEqual(json.answers, { Luke: {}, Charlotte: {} });
+    assert.deepEqual(json.answered, { Luke: ['q1'], Charlotte: [] });
     assert.equal(json.questions.length, 2);
-    assert.deepEqual(json.answers, { Luke: { q1: 1 }, Charlotte: {} });
-    assert.deepEqual(json.attempts, []);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('GET seeds the starter questions when the store file does not exist yet', async function () {
+  const fetchStub = async function (url, options) {
+    return new Response(JSON.stringify({ message: 'Not Found' }), {
+      status: 404, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const ctx = context(fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest('Luke') });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(json.questions.length, 8);
+    assert.equal(json.questions.filter(q => q.about === 'Luke').length, 4);
+    assert.equal(json.questions.filter(q => q.about === 'Charlotte').length, 4);
+    assert.deepEqual(json.answers, { Luke: {}, Charlotte: {} });
+    assert.deepEqual(json.answered, { Luke: [], Charlotte: [] });
+    assert.equal(json.sha, null);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('POST responses only carry the caller\'s own answers', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'answer', about: 'Charlotte', by: 'Charlotte', id: 'q2', optionIndex: 2 })
+    });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    // The saved store holds both answers, but the response to
+    // Charlotte carries only hers — Luke's key is not in it.
+    assert.deepEqual(json.answers, { Luke: {}, Charlotte: { q2: 2 } });
+    assert.deepEqual(json.answered, { Luke: ['q1'], Charlotte: ['q2'] });
+    assert.equal(mock.savedStore().answers.Luke.q1, 1);
   } finally {
     ctx.restore();
   }
@@ -166,6 +230,70 @@ test('adding a question about yourself works, with your answer set; about the ot
   }
 });
 
+test('adding a question rejects a missing answer, duplicate options, non-string options and the cap', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const noAnswer = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({
+        action: 'add-question', about: 'Luke', by: 'Luke',
+        text: 'No answer?', options: ['A', 'B', 'C', 'D']
+      })
+    });
+    assert.equal(noAnswer.status, 400);
+    const badIndex = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({
+        action: 'add-question', about: 'Luke', by: 'Luke',
+        text: 'Bad answer?', options: ['A', 'B', 'C', 'D'], optionIndex: 9
+      })
+    });
+    assert.equal(badIndex.status, 400);
+    const dupes = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({
+        action: 'add-question', about: 'Luke', by: 'Luke',
+        text: 'Dupes?', options: ['A', 'B', 'A', 'D'], optionIndex: 0
+      })
+    });
+    assert.equal(dupes.status, 400);
+    const notStrings = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({
+        action: 'add-question', about: 'Luke', by: 'Luke',
+        text: 'Objects?', options: ['A', { toString: () => 'B' }, 'C', 'D'], optionIndex: 0
+      })
+    });
+    assert.equal(notStrings.status, 400);
+    // Nothing above was saved — no PUT landed at all.
+    assert.equal(mock.putCount(), 0);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('adding a question stops at 20 questions per person', async function () {
+  const many = Array.from({ length: 20 }, (_, i) => ({
+    id: 'q-cap-' + i, text: 'Question ' + i + '?', options: ['A', 'B', 'C', 'D'], about: 'Luke'
+  }));
+  const mock = makeFetch({ questions: many, answers: { Luke: {}, Charlotte: {} }, attempts: [] });
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({
+        action: 'add-question', about: 'Luke', by: 'Luke',
+        text: 'One too many?', options: ['A', 'B', 'C', 'D'], optionIndex: 0
+      })
+    });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /20/);
+  } finally {
+    ctx.restore();
+  }
+});
+
 test('an attempt is scored server-side against the stored answers, and only answered questions count', async function () {
   const mock = makeFetch(starterStore());
   const ctx = context(mock.fetchStub);
@@ -196,6 +324,52 @@ test('an attempt is scored server-side against the stored answers, and only answ
     });
     const json2 = await res2.json();
     assert.deepEqual({ score: json2.score, total: json2.total }, { score: 0, total: 1 });
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('only a better attempt is stored, so the store never grows past one attempt per pair', async function () {
+  const store = {
+    questions: [
+      { id: 'q1', text: "What is Luke's favourite colour?", options: ['Red', 'Blue', 'Green', 'Purple'], about: 'Luke' },
+      { id: 'q3', text: "What is Luke's favourite food?", options: ['Pizza', 'Pasta', 'Sushi', 'Burgers'], about: 'Luke' }
+    ],
+    answers: { Luke: { q1: 1, q3: 0 }, Charlotte: {} },
+    attempts: []
+  };
+  const mock = makeFetch(store);
+  const ctx = context(mock.fetchStub);
+  try {
+    // 1/2 is stored.
+    const first = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'attempt', user: 'Charlotte', about: 'Luke', picks: { q1: 1, q3: 2 } })
+    });
+    assert.equal(first.status, 200);
+    assert.equal(mock.savedStore().attempts.length, 1);
+    assert.equal(mock.savedStore().attempts[0].score, 1);
+    // 2/2 replaces it — still one attempt in the store.
+    const better = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'attempt', user: 'Charlotte', about: 'Luke', picks: { q1: 1, q3: 0 } })
+    });
+    const betterJson = await better.json();
+    assert.equal(better.status, 200);
+    assert.deepEqual({ score: betterJson.score, total: betterJson.total }, { score: 2, total: 2 });
+    assert.equal(mock.savedStore().attempts.length, 1);
+    assert.equal(mock.savedStore().attempts[0].score, 2);
+    // 1/2 again does not beat the stored best — the score is still
+    // reported, but nothing is saved and no new commit lands.
+    const worse = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'attempt', user: 'Charlotte', about: 'Luke', picks: { q1: 1, q3: 2 } })
+    });
+    const worseJson = await worse.json();
+    assert.equal(worse.status, 200);
+    assert.deepEqual({ score: worseJson.score, total: worseJson.total }, { score: 1, total: 2 });
+    assert.equal(mock.savedStore().attempts.length, 1);
+    assert.equal(mock.savedStore().attempts[0].score, 2);
   } finally {
     ctx.restore();
   }
@@ -232,7 +406,55 @@ test('a damaged store fails loudly instead of being wiped by the next save', asy
     const res = await onRequestGet({ env: ctx.env, request: getRequest() });
     const json = await res.json();
     assert.equal(res.status, 500);
-    assert.match(json.error, /damaged/);
+    // The client sees a generic message; the real error is logged
+    // server-side instead of leaking GitHub details.
+    assert.equal(json.error, 'The quiz could not load right now');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('a question that fails validation fails the read instead of being dropped and erased', async function () {
+  const bad = starterStore();
+  bad.questions.push({ id: 'q-bad', text: 'Too few?', options: ['A', 'B'], about: 'Luke' });
+  const mock = makeFetch(bad);
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest('Luke') });
+    assert.equal(res.status, 500);
+    assert.equal((await res.json()).error, 'The quiz could not load right now');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('two questions with the same id fail the read', async function () {
+  const dup = starterStore();
+  dup.questions.push({ id: 'q1', text: 'Copy?', options: ['A', 'B', 'C', 'D'], about: 'Luke' });
+  const mock = makeFetch(dup);
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest('Luke') });
+    assert.equal(res.status, 500);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('missing GitHub configuration gives a generic error, not the config detail', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const noConfig = { GITHUB_REPO: '', GITHUB_TOKEN: '', GITHUB_BRANCH: 'main' };
+    const getRes = await onRequestGet({ env: noConfig, request: getRequest('Luke') });
+    assert.equal(getRes.status, 500);
+    assert.equal((await getRes.json()).error, 'The quiz could not load right now');
+    const postRes = await onRequestPost({
+      env: noConfig,
+      request: postRequest({ action: 'answer', about: 'Luke', by: 'Luke', id: 'q1', optionIndex: 0 })
+    });
+    assert.equal(postRes.status, 500);
+    assert.equal((await postRes.json()).error, 'Could not save — please try again');
   } finally {
     ctx.restore();
   }

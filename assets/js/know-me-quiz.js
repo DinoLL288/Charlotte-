@@ -8,6 +8,13 @@
 
 export const PERFECT_TOKENS = 5;
 export const AWARD_KEY = 'know-me-quiz-awarded-';
+// Tokens only for a perfect score on at least this many questions —
+// with one or two questions a perfect score is mostly a guess.
+export const MIN_TOKENS_TOTAL = 3;
+
+export function isTokenEligible(score, total) {
+  return score === total && total >= MIN_TOKENS_TOTAL;
+}
 
 export const STARTER_QUESTIONS = [
   { id: 'q-luke-colour', text: "What is Luke's favourite colour?", options: ['Red', 'Blue', 'Green', 'Purple'], about: 'Luke' },
@@ -35,22 +42,25 @@ export function questionsAbout(questions, about) {
 }
 
 // Questions the about-person has answered — the only ones a quiz
-// can ask. The rest are skipped, with a note saying so.
-export function answeredQuestions(questions, answers, about) {
-  const mine = answers && typeof answers === 'object' ? answers[about] || {} : {};
-  return questionsAbout(questions, about).filter(q => isOptionIndex(mine[q.id]));
+// can ask. The rest are skipped, with a note saying so. `answered`
+// maps each person to the ids of the questions they have answered;
+// the server never sends the other person's answer values.
+export function answeredQuestions(questions, answered, about) {
+  const ids = answered && typeof answered === 'object' ? answered[about] || [] : [];
+  return questionsAbout(questions, about).filter(q => ids.includes(q.id));
 }
 
-export function unansweredQuestions(questions, answers, about) {
-  const mine = answers && typeof answers === 'object' ? answers[about] || {} : {};
-  return questionsAbout(questions, about).filter(q => !isOptionIndex(mine[q.id]));
+export function unansweredQuestions(questions, answered, about) {
+  const ids = answered && typeof answered === 'object' ? answered[about] || [] : [];
+  return questionsAbout(questions, about).filter(q => !ids.includes(q.id));
 }
 
 // Score a set of picks against the about-person's stored answers.
 // Only answered questions count; unanswered ones are never scored.
 export function scorePicks(questions, answers, about, picks) {
-  const asked = answeredQuestions(questions, answers, about);
   const mine = answers && typeof answers === 'object' ? answers[about] || {} : {};
+  const answered = { [about]: Object.keys(mine).filter(id => isOptionIndex(mine[id])) };
+  const asked = answeredQuestions(questions, answered, about);
   let score = 0;
   for (const q of asked) {
     if (picks && picks[q.id] === mine[q.id]) score += 1;
@@ -59,7 +69,9 @@ export function scorePicks(questions, answers, about, picks) {
 }
 
 // Best score per (user, about) pair, newest attempt winning a tie
-// on the score — retakes count, but only the best is kept.
+// on the score — retakes count, but only the best is kept. Ratios
+// are compared, so 3/3 beats 4/6; on an equal ratio the newer
+// attempt wins.
 export function bestScores(attempts) {
   const best = {};
   const list = Array.isArray(attempts) ? attempts : [];
@@ -69,7 +81,7 @@ export function bestScores(attempts) {
     if (!Number.isInteger(a.score) || !Number.isInteger(a.total) || a.total <= 0) continue;
     if (a.score < 0 || a.score > a.total) continue;
     const key = `${a.user}|${a.about}`;
-    if (!best[key] || a.score > best[key].score) {
+    if (!best[key] || a.score * best[key].total >= best[key].score * a.total) {
       best[key] = { user: a.user, about: a.about, score: a.score, total: a.total, at: a.at || null };
     }
   }
@@ -83,7 +95,9 @@ export function isValidQuestion(text, options, about, by) {
   if (about !== by) return false;
   if (typeof text !== 'string' || text.trim() === '') return false;
   if (!Array.isArray(options) || options.length !== 4) return false;
-  return options.every(o => typeof o === 'string' && o.trim() !== '');
+  if (!options.every(o => typeof o === 'string' && o.trim() !== '')) return false;
+  // Two identical options would make the right answer ambiguous.
+  return new Set(options.map(o => o.trim())).size === options.length;
 }
 
 function escapeHtml(value) {
@@ -97,7 +111,9 @@ function escapeHtml(value) {
 // --- Browser wiring: set my answers, add a question, take the quiz. ---
 if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
   (function initKnowMeQuiz() {
-    const user = localStorage.getItem('charlotte-user') || 'Unknown';
+    let storedUser = null;
+    try { storedUser = localStorage.getItem('charlotte-user'); } catch (e) { storedUser = null; }
+    const user = storedUser || 'Unknown';
     const other = user === 'Luke' ? 'Charlotte' : user === 'Charlotte' ? 'Luke' : 'Unknown';
 
     const myAnswersEl = document.getElementById('quizMyAnswers');
@@ -117,7 +133,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
     const tokenEl = document.getElementById('quizTokens');
     if (!myAnswersEl || !takeButtonsEl) return;
 
-    let store = { questions: [], answers: { Luke: {}, Charlotte: {} }, attempts: [] };
+    let store = { questions: [], answers: { Luke: {}, Charlotte: {} }, answered: { Luke: [], Charlotte: [] }, attempts: [] };
     let quizAbout = null;
     let tokenBalance = 0;
 
@@ -144,16 +160,22 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
     }
 
     // A perfect score earns 5 tokens, once per person per
-    // about-person — the same playful-award call and once-only flag
-    // would-you-rather uses. If the call fails the flag stays unset,
-    // so it retries the next time a perfect score lands.
+    // about-person. The award is this quiz's own once-only flag
+    // (know-me-quiz-awarded-<user>-<about>); the playful-award call
+    // itself is the same one would-you-rather uses. Resolves to
+    // 'awarded', 'already' or 'failed' — the flag stays unset when
+    // the call fails, so it retries the next time a perfect score
+    // lands. An in-flight award is shared, so two quick perfect
+    // results cannot both POST.
+    const awarding = {};
     function awardPerfectTokens(about) {
-      if (user === 'Unknown') return;
+      if (user === 'Unknown') return Promise.resolve('failed');
       const flag = AWARD_KEY + user + '-' + about;
       try {
-        if (localStorage.getItem(flag)) return;
-      } catch (e) { return; }
-      fetch('/api/question-room', {
+        if (localStorage.getItem(flag)) return Promise.resolve('already');
+      } catch (e) { return Promise.resolve('failed'); }
+      if (awarding[flag]) return awarding[flag];
+      const pending = fetch('/api/question-room', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'playful-award', user: user, amount: PERFECT_TOKENS })
@@ -164,9 +186,14 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
             tokenBalance = j.state.tokens[user] || 0;
             if (tokenEl) tokenEl.textContent = tokenBalance;
             try { localStorage.setItem(flag, '1'); } catch (e) {}
+            return 'awarded';
           }
+          return 'failed';
         })
-        .catch(function () { /* Flag stays unset, so it retries next time. */ });
+        .catch(function () { return 'failed'; });
+      awarding[flag] = pending;
+      pending.then(function () { delete awarding[flag]; }, function () { delete awarding[flag]; });
+      return pending;
     }
 
     function renderMyAnswers() {
@@ -183,7 +210,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       myAnswersEl.innerHTML = mine.map(function (q) {
         const picked = mySet[q.id];
         const buttons = q.options.map(function (opt, i) {
-          const selected = picked === i ? ' aria-pressed="true" class="option selected"' : ' class="option"';
+          const selected = picked === i ? ' aria-pressed="true" class="option selected"' : ' aria-pressed="false" class="option"';
           return `<button type="button"${selected} data-qid="${escapeHtml(q.id)}" data-index="${i}">${escapeHtml(opt)}</button>`;
         }).join('');
         const state = isOptionIndex(picked)
@@ -200,6 +227,12 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
           try {
             await post({ action: 'answer', about: user, by: user, id: qid, optionIndex: index });
             if (myStatusEl) myStatusEl.textContent = 'Saved — that is the answer the quiz scores against.';
+            // post() re-rendered the buttons, so the tapped one is a
+            // new element — move focus back to it.
+            try {
+              const next = myAnswersEl.querySelector(`button[data-qid="${CSS.escape(qid)}"][data-index="${index}"]`);
+              if (next) next.focus();
+            } catch (e) {}
           } catch (e) {
             if (myStatusEl) myStatusEl.textContent = e.message || 'Could not save it';
           } finally {
@@ -231,19 +264,30 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
         takeButtonsEl.innerHTML = '<p class="muted">Sign in first, then pick who the quiz is about.</p>';
         return;
       }
+      // Only the other person can be quizzed — quizzing yourself
+      // would only fail server-side after the whole form is filled in.
       takeButtonsEl.innerHTML =
-        `<button class="button" type="button" data-about="Charlotte">Answer about Charlotte</button>` +
-        `<button class="button" type="button" data-about="Luke">Answer about Luke</button>`;
+        `<button class="button" type="button" data-about="${escapeHtml(other)}">Answer about ${escapeHtml(other)}</button>`;
       takeButtonsEl.querySelectorAll('button[data-about]').forEach(function (btn) {
         btn.addEventListener('click', function () { startQuiz(btn.getAttribute('data-about')); });
       });
     }
 
-    function startQuiz(about) {
+    async function startQuiz(about) {
       quizAbout = about;
       if (resultEl) resultEl.innerHTML = '';
-      const asked = answeredQuestions(store.questions, store.answers, about);
-      const skipped = unansweredQuestions(store.questions, store.answers, about);
+      // Re-read the store first: the other person may have answered
+      // or added a question since this page loaded, and the server
+      // scores against what is answered now.
+      if (takeStatusEl) takeStatusEl.textContent = 'Loading the latest questions…';
+      let loaded = false;
+      try { loaded = await load(); } catch (e) { loaded = false; }
+      if (!loaded) {
+        if (takeSectionEl) takeSectionEl.hidden = true;
+        return;
+      }
+      const asked = answeredQuestions(store.questions, store.answered, about);
+      const skipped = unansweredQuestions(store.questions, store.answered, about);
       if (takeTitleEl) takeTitleEl.textContent = `How well do you know ${about}?`;
       if (takeNoteEl) {
         takeNoteEl.textContent = skipped.length
@@ -262,7 +306,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
             return `<fieldset class="quiz-question"><legend>${qi + 1}. ${escapeHtml(q.text)}</legend><div class="options">${buttons}</div></fieldset>`;
           }).join('');
         }
-        if (takeSubmitEl) takeSubmitEl.hidden = false;
+        if (takeSubmitEl) { takeSubmitEl.hidden = false; takeSubmitEl.disabled = false; }
       }
       if (takeSectionEl) takeSectionEl.hidden = false;
       if (takeStatusEl) takeStatusEl.textContent = '';
@@ -275,21 +319,37 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       renderTakeButtons();
     }
 
+    function loadError(message) {
+      const text = message && message.indexOf('The quiz could not load') === 0
+        ? message
+        : `The quiz could not load — ${message || 'it may need the live site, not this preview.'}`;
+      const html = `<p class="muted">${escapeHtml(text)}</p>` +
+        '<button class="button secondary" type="button" data-quiz-retry>Try again</button>';
+      if (myAnswersEl) myAnswersEl.innerHTML = html;
+      if (scoresEl) scoresEl.innerHTML = html;
+      if (takeButtonsEl) takeButtonsEl.innerHTML = html;
+      document.querySelectorAll('[data-quiz-retry]').forEach(function (btn) {
+        btn.addEventListener('click', function () { load(); });
+      });
+    }
+
     async function load() {
       try {
-        const res = await fetch('/api/know-me-quiz', { cache: 'no-store' });
+        const res = await fetch('/api/know-me-quiz?user=' + encodeURIComponent(user), { cache: 'no-store' });
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Could not load the quiz');
         store = {
           questions: Array.isArray(json.questions) ? json.questions : [],
           answers: json.answers || { Luke: {}, Charlotte: {} },
+          answered: json.answered || { Luke: [], Charlotte: [] },
           attempts: Array.isArray(json.attempts) ? json.attempts : []
         };
       } catch (e) {
-        myAnswersEl.innerHTML = `<p class="muted">The quiz could not load — ${escapeHtml(e.message || 'it may need the live site, not this preview.')}</p>`;
-        return;
+        loadError(e.message);
+        return false;
       }
       render();
+      return true;
     }
 
     async function post(payload) {
@@ -302,12 +362,29 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       if (!res.ok) throw new Error(json.error || 'Could not save');
       if (Array.isArray(json.questions)) store.questions = json.questions;
       if (json.answers) store.answers = json.answers;
+      if (json.answered) store.answered = json.answered;
       if (Array.isArray(json.attempts)) store.attempts = json.attempts;
       render();
       return json;
     }
 
+    const addAnswerSelect = document.getElementById('quizAddAnswer');
+    // The "which one is your answer?" select shows the option text
+    // as it is typed, so the choice is never just "Option 1–4".
+    function syncAddAnswerLabels() {
+      if (!addAnswerSelect) return;
+      [1, 2, 3, 4].forEach(function (n) {
+        const input = document.getElementById('quizAddOption' + n);
+        const label = (input && input.value.trim()) || ('Option ' + n);
+        if (addAnswerSelect.options[n - 1]) addAnswerSelect.options[n - 1].textContent = label;
+      });
+    }
+
     if (addForm) {
+      [1, 2, 3, 4].forEach(function (n) {
+        const input = document.getElementById('quizAddOption' + n);
+        if (input) input.addEventListener('input', syncAddAnswerLabels);
+      });
       addForm.addEventListener('submit', async function (event) {
         event.preventDefault();
         const text = document.getElementById('quizAddText').value.trim();
@@ -316,7 +393,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
         });
         const answerIndex = Number(document.getElementById('quizAddAnswer').value);
         if (!isValidQuestion(text, options, user, user)) {
-          if (addStatusEl) addStatusEl.textContent = 'Write a question with four options first.';
+          if (addStatusEl) addStatusEl.textContent = 'Write a question with four different options first.';
           return;
         }
         if (!isOptionIndex(answerIndex)) {
@@ -329,6 +406,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
         try {
           await post({ action: 'add-question', about: user, by: user, text, options, optionIndex: answerIndex });
           addForm.reset();
+          syncAddAnswerLabels();
           if (addStatusEl) addStatusEl.textContent = 'Question added — and your answer is set.';
         } catch (e) {
           if (addStatusEl) addStatusEl.textContent = e.message || 'Could not add it';
@@ -342,11 +420,11 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       takeFormEl.addEventListener('submit', async function (event) {
         event.preventDefault();
         if (!quizAbout) return;
-        const asked = answeredQuestions(store.questions, store.answers, quizAbout);
+        const asked = answeredQuestions(store.questions, store.answered, quizAbout);
         const picks = {};
         let missing = 0;
         for (const q of asked) {
-          const picked = takeFormEl.querySelector(`input[name="q-${q.id}"]:checked`);
+          const picked = takeFormEl.querySelector(`input[name="q-${CSS.escape(q.id)}"]:checked`);
           if (!picked) { missing += 1; continue; }
           picks[q.id] = Number(picked.value);
         }
@@ -361,18 +439,29 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
           const score = json.score;
           const total = json.total;
           const perfect = score === total && total > 0;
-          if (perfect) awardPerfectTokens(quizAbout);
+          let awardNote = '';
+          if (perfect && isTokenEligible(score, total)) {
+            const outcome = await awardPerfectTokens(quizAbout);
+            if (outcome === 'awarded') awardNote = ` +${PERFECT_TOKENS} tokens 🪙`;
+            else if (outcome === 'already') awardNote = ' (You already earned the tokens for this one.)';
+            else awardNote = ' (The tokens could not be added this time — they will be tried again next time.)';
+          } else if (perfect) {
+            awardNote = ` (Answer at least ${MIN_TOKENS_TOTAL} questions to earn tokens.)`;
+          }
           if (resultEl) {
             resultEl.innerHTML = `<p class="score-value">${escapeHtml(score)}/${escapeHtml(total)}</p>` +
-              `<p>${perfect ? `Perfect score — you know ${escapeHtml(quizAbout)} so well! +${PERFECT_TOKENS} tokens 🪙` : `You got ${escapeHtml(score)} out of ${escapeHtml(total)} about ${escapeHtml(quizAbout)}.`}</p>` +
+              `<p>${perfect ? `Perfect score — you know ${escapeHtml(quizAbout)} so well!${escapeHtml(awardNote)}` : `You got ${escapeHtml(score)} out of ${escapeHtml(total)} about ${escapeHtml(quizAbout)}.`}</p>` +
               `<button class="button secondary" type="button" id="quizRetake">Take it again</button>`;
             const retake = document.getElementById('quizRetake');
             if (retake) retake.addEventListener('click', function () { startQuiz(quizAbout); });
+            resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }
+          // The answers are in — keep the form locked until "Take it
+          // again", so the same picks cannot be resubmitted.
+          takeFormEl.querySelectorAll('input').forEach(function (input) { input.disabled = true; });
           if (takeStatusEl) takeStatusEl.textContent = '';
         } catch (e) {
           if (takeStatusEl) takeStatusEl.textContent = e.message || 'Could not save your score';
-        } finally {
           if (takeSubmitEl) takeSubmitEl.disabled = false;
         }
       });

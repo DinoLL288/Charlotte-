@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#0d2c44">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Charlotte">
-  <script>if (!localStorage.getItem('charlotte-user')) location.href = 'login.html';</script>
+  <script>try { if (!localStorage.getItem('charlotte-user')) location.href = 'login.html'; } catch (e) {}</script>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   <style>
     body { margin: 0; min-height: 100vh; font-family: var(--font-body); background: linear-gradient(160deg, #edf8ff, #badff5 100%); color: #123a58; }
@@ -21,7 +21,7 @@
     .shell { width: min(980px, calc(100% - 32px)); margin: -28px auto 70px; }
     .panel { padding: 18px; border-radius: 20px; background: rgba(255,255,255,.88); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 10px 30px rgba(29,90,128,.12); margin-bottom: 14px; }
     .panel h2, .panel h3 { font-family: var(--font-display); margin: 0 0 12px; }
-    .top-bar { position: absolute; }
+    .top-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
 
     .button { padding: 10px 16px; border-radius: 999px; background: #123a58; color: #fff; text-decoration: none; font-weight: 700; font-size: .9rem; border: 0; cursor: pointer; }
     .button.secondary { background: #edf4f8; color: #123a58; }
@@ -29,11 +29,11 @@
     .button:disabled { opacity: .55; cursor: default; }
 
     .status { min-height: 1.4em; margin: 8px 0 0; color: #73591f; font-weight: 700; }
-    .muted { color: #6a8292; }
+    .muted { color: #587186; }
 
     .token-line { margin: 0 0 14px; font-weight: 700; }
 
-    .quiz-question { border: 0; border-top: 1px solid #d5e3ec; padding: 14px 0 4px; margin: 14px 0 0; }
+    .quiz-question { border: 0; border-top: 1px solid #d5e3ec; padding: 14px 0 4px; margin: 14px 0 0; min-width: 0; }
     .quiz-question:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
     .quiz-question h3, .quiz-question legend { font-size: 1.05rem; font-family: var(--font-display); padding: 0; }
     .options { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
@@ -44,13 +44,13 @@
 
     .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .score-card { background: #eff5f8; border-radius: 14px; padding: 14px; }
-    .score-who { margin: 0 0 6px; font-size: .8rem; color: #6a8292; font-weight: 700; }
+    .score-who { margin: 0 0 6px; font-size: .8rem; color: #587186; font-weight: 700; }
     .score-value { margin: 0; font-family: var(--font-display); font-size: 1.6rem; }
 
     .take-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 
     .add-form input, .add-form select { width: 100%; border: 1px solid #d5e3ec; border-radius: 12px; padding: 10px 12px; font: inherit; box-sizing: border-box; margin-bottom: 8px; }
-    .add-form label { display: block; font-size: .85rem; font-weight: 700; color: #6a8292; margin: 4px 0; }
+    .add-form label { display: block; font-size: .85rem; font-weight: 700; color: #587186; margin: 4px 0; }
 
     @media (max-width: 720px) {
       .shell { width: calc(100% - 20px); }
@@ -69,7 +69,7 @@
 
   <main class="shell">
     <section class="panel">
-      <p class="token-line">🪙 Tokens: <span id="quizTokens">0</span></p>
+      <p class="token-line">🪙 Tokens: <span id="quizTokens">—</span></p>
       <h2>Best scores</h2>
       <div class="scores" id="quizScores"><p class="muted">Loading scores…</p></div>
     </section>
@@ -114,12 +114,12 @@
     <section class="panel" id="quizTake" hidden>
       <h2 id="quizTakeTitle">How well do you know them?</h2>
       <p class="muted" id="quizTakeNote"></p>
-      <form id="quizTakeForm">
+      <form id="quizTakeForm" novalidate>
         <div id="quizTakeQuestions"></div>
         <button class="button" id="quizTakeSubmit" type="submit">See my score</button>
       </form>
       <p class="status" id="quizTakeStatus" role="status"></p>
-      <div id="quizResult"></div>
+      <div id="quizResult" aria-live="polite"></div>
     </section>
   </main>
 
