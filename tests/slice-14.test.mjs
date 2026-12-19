@@ -136,7 +136,7 @@ test('bathroom 10-minute added-later fix is on this branch’s worker copy', () 
   // 2026-12-15, additions only — nothing was removed from the bathroom
   // behaviour). Those actions need their own Worker deploy before
   // live play works.
-  for (const marker of ['two-truths-set', 'two-truths-guess', "'two-truths': { handler: 'viewTwoTruths'", 'TWO_TRUTHS_SESSION', 'getTwoTruthsData', 'broadcastTwoTruths']) {
+  for (const marker of ['two-truths-set', 'two-truths-guess', "'two-truths': { handler: 'viewTwoTruths'", 'TWO_TRUTHS_SESSION', 'getTwoTruthsData', 'TWO_TRUTHS_ONLY']) {
     assert.ok(worker.includes(marker), `worker should contain ${marker}`);
   }
 });

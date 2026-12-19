@@ -77,7 +77,7 @@ test('a deduped retry does not broadcast a refresh', async () => {
   const storage = new Map();
   const ctx = makeContext(storage);
   const room = new QuestionNightRoom(ctx, {});
-  room.broadcastRefresh = async () => { broadcasts += 1; };
+  room.sendAll = msg => { if (msg && msg.type === 'refresh') broadcasts += 1; };
   const body = { action: 'mood', user: 'Luke', date: '2026-12-17', mood: '😊', intensity: 4, note: '', clientId: 'client-1' };
   await post(room, body);
   assert.equal(broadcasts, 1);

@@ -128,7 +128,35 @@ function normalizeWave(value) {
   const n = Number(value);
   return Number.isFinite(n) ? Math.max(0, Math.min(40, n)) : 40;
 }
+const REFRESH = { type: 'refresh' };
+const FOUR_ONLY = attachment => attachment.sessionDate === FOUR_SESSION;
+const WORD_ONLY = attachment => attachment.sessionDate === WORD_SESSION;
+const TWO_TRUTHS_ONLY = attachment => attachment.sessionDate === TWO_TRUTHS_SESSION;
 
+class Skip {
+  constructor(response) { this.response = response; }
+}
+
+function skip(response) { return new Skip(response); }
+
+function normaliseBouncy(s) {
+  const shopIds = ['trails', 'theme-sunset', 'theme-ocean', 'gravity-moon', 'shape-star', 'shape-heart'];
+  return {
+    tokens: Math.max(0, Number(s.tokens) || 0),
+    // Spawning balls is free — there is no upgradeCost any more.
+    // spawnBatch is a free setting (1–12 balls per spawn tick).
+    spawnBatch: Math.max(1, Math.min(12, Number(s.spawnBatch) || 3)),
+    collected: Math.max(0, Number(s.collected) || 0),
+    wave: Math.max(1, Number(s.wave) || 1),
+    waveRemaining: normalizeWave(s.waveRemaining),
+    pile: Array.isArray(s.pile) ? s.pile.slice(0, 80) : [],
+    theme: ['classic', 'sunset', 'ocean'].includes(s.theme) ? s.theme : 'classic',
+    trails: s.trails === true,
+    gravity: ['earth', 'moon'].includes(s.gravity) ? s.gravity : 'earth',
+    shape: ['round', 'star', 'heart'].includes(s.shape) ? s.shape : 'round',
+    unlocks: Array.isArray(s.unlocks) ? s.unlocks.filter(id => shopIds.includes(id)) : []
+  };
+}
 // --- Four in a Row (live two-player game) ---
 // One shared game for Luke & Charlotte. The board, the turn, the wins
 // tally and the disc colours all live in the room, so both phones see
@@ -503,10 +531,8 @@ export class QuestionNightRoom {
     server.serializeAttachment({ user, sessionDate });
     this.ctx.acceptWebSocket(server);
 
-    const ready = await this.ctx.storage.get(`ready:${sessionDate}`) || {};
-    ready[user] = false;
-    await this.ctx.storage.put(`ready:${sessionDate}`, ready);
-    await this.broadcast(sessionDate);
+await this.update(`ready:${sessionDate}`, {}, ready => { ready[user] = false; });
+this.sendAll(await this.getState(sessionDate), attachment => attachment.sessionDate === sessionDate);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -917,17 +943,24 @@ export class QuestionNightRoom {
     return bathroom;
   }
 
-  recordBathroomEvent(bathroom, event) {
-    bathroom.events.push(event);
-    bathroom.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    bathroom.events = bathroom.events.slice(0, 5000);
-    if (event.action === 'start') {
-      bathroom.stats.allTime[event.user] = (Number(bathroom.stats.allTime[event.user]) || 0) + 1;
-      const day = bathroomDayKey(event.at);
-      bathroom.stats.daily[day] ||= { Charlotte: 0, Luke: 0 };
-      bathroom.stats.daily[day][event.user] = (Number(bathroom.stats.daily[day][event.user]) || 0) + 1;
-    }
+// Add one event to the history (newest first, capped at 5000) and count a start in the stats.
+// { dedupe: true } refuses an event in a minute that already has one.
+// { dryRun: true } only answers whether the event would be added.
+addBathroomEvent(bathroom, event, { dedupe = false, dryRun = false } = {}) {
+  const minute = Math.floor(Date.parse(event.at) / 60_000);
+  if (dedupe && bathroom.events.some(item => item.user === event.user && item.action === event.action && Math.floor(Date.parse(item.at) / 60_000) === minute)) return false;
+  if (dryRun) return true;
+  bathroom.events.push(event);
+  bathroom.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  bathroom.events = bathroom.events.slice(0, 5000);
+  if (event.action === 'start') {
+    bathroom.stats.allTime[event.user] = (Number(bathroom.stats.allTime[event.user]) || 0) + 1;
+    const day = bathroomDayKey(event.at);
+    bathroom.stats.daily[day] ||= { Charlotte: 0, Luke: 0 };
+    bathroom.stats.daily[day][event.user] = (Number(bathroom.stats.daily[day][event.user]) || 0) + 1;
   }
+  return true;
+}
 
   async getFourInARowData() {
     const state = await this.ctx.storage.get('fourInARow');
@@ -942,15 +975,6 @@ export class QuestionNightRoom {
     return fresh;
   }
 
-  async broadcastFourInARow(state) {
-    const message = JSON.stringify({ type: 'four-in-a-row', state });
-    for (const socket of this.ctx.getWebSockets()) {
-      const attachment = socket.deserializeAttachment();
-      if (attachment && attachment.sessionDate === FOUR_SESSION) {
-        try { socket.send(message); } catch { /* closed socket */ }
-      }
-    }
-  }
 
   async getOurWordData() {
     const today = bathroomDayKey(new Date());
@@ -973,15 +997,6 @@ export class QuestionNightRoom {
     };
   }
 
-  async broadcastOurWord(data) {
-    const message = JSON.stringify({ type: 'our-word', ...data });
-    for (const socket of this.ctx.getWebSockets()) {
-      const attachment = socket.deserializeAttachment();
-      if (attachment && attachment.sessionDate === WORD_SESSION) {
-        try { socket.send(message); } catch { /* closed socket */ }
-      }
-    }
-  }
 
   async getTwoTruthsData() {
     const stored = await this.ctx.storage.get('twoTruths');
@@ -994,18 +1009,6 @@ export class QuestionNightRoom {
     return { ...twoTruthsPublicState(state, user), online };
   }
 
-  async broadcastTwoTruths(state) {
-    // Each socket gets its own public view: the lie is hidden from
-    // the guesser but visible to the author, so one shared message
-    // cannot carry the answer.
-    for (const socket of this.ctx.getWebSockets()) {
-      const attachment = socket.deserializeAttachment();
-      if (attachment && attachment.sessionDate === TWO_TRUTHS_SESSION) {
-        const view = twoTruthsPublicState(state, attachment.user);
-        try { socket.send(JSON.stringify({ type: 'two-truths', state: view })); } catch { /* closed socket */ }
-      }
-    }
-  }
 
   async getTruthDareData() {
     return await this.ctx.storage.get('truthDareData') || {
@@ -1092,53 +1095,18 @@ export class QuestionNightRoom {
   }
 
   async savePlayfulPoints(user, points) {
-    const all = await this.ctx.storage.get('playfulPoints') || {};
-    all[user] = Math.max(0, Number(points) || 0);
-    await this.ctx.storage.put('playfulPoints', all);
+await this.update('playfulPoints', {}, all => { all[user] = Math.max(0, Number(points) || 0); });
   }
 
 
-  async getBouncyBallsState(user) {
-    const all = await this.ctx.storage.get('bouncyBallsState') || {};
-    const s = all[user] || {};
-    const shopIds = ['trails', 'theme-sunset', 'theme-ocean', 'gravity-moon', 'shape-star', 'shape-heart'];
-    return {
-      tokens: Math.max(0, Number(s.tokens) || 0),
-      // Spawning balls is free — there is no upgradeCost any more.
-      // spawnBatch is a free setting (1–12 balls per spawn tick).
-      spawnBatch: Math.max(1, Math.min(12, Number(s.spawnBatch) || 3)),
-      collected: Math.max(0, Number(s.collected) || 0),
-      wave: Math.max(1, Number(s.wave) || 1),
-      waveRemaining: normalizeWave(s.waveRemaining),
-      pile: Array.isArray(s.pile) ? s.pile.slice(0, 80) : [],
-      theme: ['classic', 'sunset', 'ocean'].includes(s.theme) ? s.theme : 'classic',
-      trails: s.trails === true,
-      gravity: ['earth', 'moon'].includes(s.gravity) ? s.gravity : 'earth',
-      shape: ['round', 'star', 'heart'].includes(s.shape) ? s.shape : 'round',
-      unlocks: Array.isArray(s.unlocks) ? s.unlocks.filter(id => shopIds.includes(id)) : []
-    };
-  }
+async getBouncyBallsState(user) {
+  const all = await this.ctx.storage.get('bouncyBallsState') || {};
+  return normaliseBouncy(all[user] || {});
+}
 
-  async saveBouncyBallsState(user, state) {
-    const all = await this.ctx.storage.get('bouncyBallsState') || {};
-    const shopIds = ['trails', 'theme-sunset', 'theme-ocean', 'gravity-moon', 'shape-star', 'shape-heart'];
-    all[user] = {
-      tokens: Math.max(0, Number(state.tokens) || 0),
-      // Spawning balls is free — there is no upgradeCost any more.
-      // spawnBatch is a free setting (1–12 balls per spawn tick).
-      spawnBatch: Math.max(1, Math.min(12, Number(state.spawnBatch) || 3)),
-      collected: Math.max(0, Number(state.collected) || 0),
-      wave: Math.max(1, Number(state.wave) || 1),
-      waveRemaining: normalizeWave(state.waveRemaining),
-      pile: Array.isArray(state.pile) ? state.pile.slice(0, 80) : [],
-      theme: ['classic', 'sunset', 'ocean'].includes(state.theme) ? state.theme : 'classic',
-      trails: state.trails === true,
-      gravity: ['earth', 'moon'].includes(state.gravity) ? state.gravity : 'earth',
-      shape: ['round', 'star', 'heart'].includes(state.shape) ? state.shape : 'round',
-      unlocks: Array.isArray(state.unlocks) ? state.unlocks.filter(id => shopIds.includes(id)) : []
-    };
-    await this.ctx.storage.put('bouncyBallsState', all);
-  }
+async saveBouncyBallsState(user, state) {
+  await this.update('bouncyBallsState', {}, all => { all[user] = normaliseBouncy(state); });
+}
 
   // Secrets puzzle progress: which discovery ids this user has found.
   // (The secrets page calls GET view=discoveries and POST action=discover;
@@ -1161,12 +1129,11 @@ export class QuestionNightRoom {
         if (entry.guard !== false && !validUser(body.user)) return Response.json({ error: entry.guardError || 'Choose a valid account' }, { status: entry.guardStatus || 400 });
         if (!entry.questionData) return await this[entry.run](body);
         // Question-bank actions: load, let the handler change `data` (or return an error Response), then save and refresh, as the old shared tail did.
-        const data = await this.getQuestionData();
-        const early = await this[entry.run](body, data);
-        if (early) return early;
-        await this.ctx.storage.put('questionData', data);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true });
+return await this.update('questionData', () => this.getQuestionData(), async data => {
+  const early = await this[entry.run](body, data);
+  if (early) return skip(early);
+  return Response.json({ ok: true });
+}, { broadcast: true });
       }
       return Response.json({ error: 'Unknown question-room action' }, { status: 400 });
     } catch (error) {
@@ -1174,21 +1141,19 @@ export class QuestionNightRoom {
     }
   }
 
-  async mutateTruthDare(body) {
-    const data = await this.getTruthDareData();
-    const user = ['Charlotte', 'Luke'].includes(body.user) ? body.user : '';
-    if (!user) return Response.json({ error: 'Choose our own profile first' }, { status: 400 });
-    if (typeof body.operation === 'string' && Object.hasOwn(TRUTH_DARE_ACTIONS, body.operation)) {
-      const entry = TRUTH_DARE_ACTIONS[body.operation];
-      const early = await this[entry.run](body, data, user);
-      if (early) return early;
-    } else {
-      return Response.json({ error: 'Unknown Truth or Dare action.' }, { status: 400 });
-    }
-    await this.ctx.storage.put('truthDareData', data);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, data: await this.getTruthDareView(user, data) });
+async mutateTruthDare(body) {
+  const user = ['Charlotte', 'Luke'].includes(body.user) ? body.user : '';
+  if (!user) return Response.json({ error: 'Choose our own profile first' }, { status: 400 });
+  if (!(typeof body.operation === 'string' && Object.hasOwn(TRUTH_DARE_ACTIONS, body.operation))) {
+    return Response.json({ error: 'Unknown Truth or Dare action.' }, { status: 400 });
   }
+  const entry = TRUTH_DARE_ACTIONS[body.operation];
+  return await this.update('truthDareData', () => this.getTruthDareData(), async data => {
+    const early = await this[entry.run](body, data, user);
+    if (early) return skip(early);
+    return Response.json({ ok: true, data: await this.getTruthDareView(user, data) });
+  }, { broadcast: true });
+}
 
   async tdRules(body, data) {
     const maxDaresInRow = Number(body.rules?.maxDaresInRow);
@@ -1223,15 +1188,14 @@ export class QuestionNightRoom {
     const homeLayout = ['calm', 'doors', 'dyslexia-a', 'dyslexia-b', 'dyslexia-c', 'dyslexia-d', 'dyslexia-e'].includes(body.preferences?.homeLayout) ? body.preferences.homeLayout : 'calm';
     const playfulExtras = body.preferences?.playfulExtras !== false;
     if (!theme || !accent || ![0, 1, 3, 7, 14].includes(reminderLeadDays) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTime) || !textSize) return Response.json({ error: 'Choose a valid theme, accent, text size, and reminder time.' }, { status: 400 });
-    const all = await this.ctx.storage.get('profilePreferences') || {};
-    all[user] = {
-      theme, accent, birthdayReminders: true, reminderLeadDays, reminderTime, textSize, homeLayout, playfulExtras,
-      reducedMotion: Boolean(body.preferences?.reducedMotion), compactLayout: Boolean(body.preferences?.compactLayout),
-      showReactions: body.preferences?.showReactions !== false, showPresence: body.preferences?.showPresence !== false
-    };
-    await this.ctx.storage.put('profilePreferences', all);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, preferences: all[user] });
+return await this.update('profilePreferences', {}, all => {
+  all[user] = {
+    theme, accent, birthdayReminders: true, reminderLeadDays, reminderTime, textSize, homeLayout, playfulExtras,
+    reducedMotion: Boolean(body.preferences?.reducedMotion), compactLayout: Boolean(body.preferences?.compactLayout),
+    showReactions: body.preferences?.showReactions !== false, showPresence: body.preferences?.showPresence !== false
+  };
+  return Response.json({ ok: true, preferences: all[user] });
+}, { broadcast: true });
   }
 
   async actJournalSave(body) {
@@ -1243,50 +1207,46 @@ export class QuestionNightRoom {
     const tags = Array.isArray(entry.tags) ? entry.tags.map(t => String(t).slice(0, 30)).slice(0, 10) : [];
     const photo = typeof entry.photo === 'string' ? entry.photo.slice(0, 500) : '';
     const date = String(entry.date || new Date().toISOString());
-    const journal = await this.getJournalData();
-    const newEntry = { id: crypto.randomUUID(), user, title, body: bodyText, mood, tags, photo, date, createdAt: new Date().toISOString() };
-    journal.entries.unshift(newEntry);
-    if (journal.entries.length > 500) journal.entries = journal.entries.slice(0, 500);
-    await this.ctx.storage.put('journalData', journal);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, entries: journal.entries });
+const newEntry = { id: crypto.randomUUID(), user, title, body: bodyText, mood, tags, photo, date, createdAt: new Date().toISOString() };
+return await this.update('journalData', () => this.getJournalData(), journal => {
+  journal.entries.unshift(newEntry);
+  if (journal.entries.length > 500) journal.entries = journal.entries.slice(0, 500);
+  return Response.json({ ok: true, entries: journal.entries });
+}, { broadcast: true });
   }
 
   async actJournalDelete(body) {
     const user = body.user;
     const id = String(body.id || '');
     if (!['Charlotte', 'Luke'].includes(user) || !id) return Response.json({ error: 'Choose a valid entry' }, { status: 400 });
-    const journal = await this.getJournalData();
-    journal.entries = journal.entries.filter(e => !(e.id === id && e.user === user));
-    await this.ctx.storage.put('journalData', journal);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, entries: journal.entries });
+return await this.update('journalData', () => this.getJournalData(), journal => {
+  journal.entries = journal.entries.filter(e => !(e.id === id && e.user === user));
+  return Response.json({ ok: true, entries: journal.entries });
+}, { broadcast: true });
   }
 
   async actStickerPlace(body) {
     const user = body.user;
     const placement = body.placement || {};
-    const all = await this.ctx.storage.get('stickerData') || {};
-    if (!all.placements) all.placements = [];
-    const placementId = crypto.randomUUID();
-    all.placements.push({ id: placementId, user, stickerId: String(placement.stickerId || placement.id || '').slice(0, 60), kind: placement.kind === 'image' ? 'image' : 'emoji', page: String(placement.page || 'stickers').slice(0, 60), size: Math.max(0.4, Math.min(4, Number(placement.size) || 1)), x: Number(placement.x) || 0, y: Number(placement.y) || 0, at: new Date().toISOString() });
-    if (all.placements.length > 500) all.placements = all.placements.slice(-500);
-    await this.ctx.storage.put('stickerData', all);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, placementId });
+const placementId = crypto.randomUUID();
+return await this.update('stickerData', {}, all => {
+  if (!all.placements) all.placements = [];
+  all.placements.push({ id: placementId, user, stickerId: String(placement.stickerId || placement.id || '').slice(0, 60), kind: placement.kind === 'image' ? 'image' : 'emoji', page: String(placement.page || 'stickers').slice(0, 60), size: Math.max(0.4, Math.min(4, Number(placement.size) || 1)), x: Number(placement.x) || 0, y: Number(placement.y) || 0, at: new Date().toISOString() });
+  if (all.placements.length > 500) all.placements = all.placements.slice(-500);
+  return Response.json({ ok: true, placementId });
+}, { broadcast: true });
   }
 
   async actStickerUnlock(body) {
     const user = body.user;
     const stickerId = String(body.stickerId || '').slice(0, 30);
     if (!['Charlotte', 'Luke'].includes(user) || !stickerId) return Response.json({ error: 'Choose a valid sticker' }, { status: 400 });
-    const all = await this.ctx.storage.get('stickerData') || {};
-    if (!all.owned) all.owned = {};
-    if (!all.owned[user]) all.owned[user] = [];
-    if (!all.owned[user].includes(stickerId)) all.owned[user].push(stickerId);
-    await this.ctx.storage.put('stickerData', all);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, owned: all.owned[user] });
+return await this.update('stickerData', {}, all => {
+  if (!all.owned) all.owned = {};
+  if (!all.owned[user]) all.owned[user] = [];
+  if (!all.owned[user].includes(stickerId)) all.owned[user].push(stickerId);
+  return Response.json({ ok: true, owned: all.owned[user] });
+}, { broadcast: true });
   }
 
   async actStickerImport(body) {
@@ -1303,8 +1263,8 @@ export class QuestionNightRoom {
     if (existing.size >= 80) return Response.json({ error: 'Sticker library is full.' }, { status: 413 });
     const id = crypto.randomUUID();
     const sticker = { id, name, dataUrl, addedBy: user, addedAt: new Date().toISOString() };
-    await this.ctx.storage.put(`waSticker:${id}`, sticker);
-    await this.broadcastRefresh();
+await this.ctx.storage.put(`waSticker:${id}`, sticker);
+this.sendAll(REFRESH);
     return Response.json({ ok: true, sticker });
   }
 
@@ -1313,47 +1273,51 @@ export class QuestionNightRoom {
     const stickerId = String(body.stickerId || '');
     if (!['Charlotte', 'Luke'].includes(user) || !stickerId) return Response.json({ error: 'Choose a valid sticker' }, { status: 400 });
     await this.ctx.storage.delete(`waSticker:${stickerId}`);
-    const all = await this.ctx.storage.get('stickerData') || {};
-    if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => p.stickerId !== stickerId || p.kind !== 'image');
-    await this.ctx.storage.put('stickerData', all);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true });
+return await this.update('stickerData', {}, all => {
+  if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => p.stickerId !== stickerId || p.kind !== 'image');
+  return Response.json({ ok: true });
+}, { broadcast: true });
   }
 
   async actStickerRemove(body) {
     const user = body.user;
     const placementId = String(body.placementId || '');
     if (!['Charlotte', 'Luke'].includes(user) || !placementId) return Response.json({ error: 'Choose a valid placement' }, { status: 400 });
-    const all = await this.ctx.storage.get('stickerData') || {};
-    if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => p.id !== placementId);
-    await this.ctx.storage.put('stickerData', all);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true });
+return await this.update('stickerData', {}, all => {
+  if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => p.id !== placementId);
+  return Response.json({ ok: true });
+}, { broadcast: true });
   }
 
   async actStickerMove(body) {
     const user = body.user;
     const placementId = String(body.placementId || '');
     if (!['Charlotte', 'Luke'].includes(user) || !placementId) return Response.json({ error: 'Choose a valid placement' }, { status: 400 });
-    const all = await this.ctx.storage.get('stickerData') || {};
-    if (Array.isArray(all.placements)) {
-      const p = all.placements.find(item => item.id === placementId);
-      if (p) { const toCoord = v => (v === null || v === undefined || v === '' || typeof v === 'boolean') ? NaN : Number(v); const newX = toCoord(body.x); if (Number.isFinite(newX)) p.x = newX; const newY = toCoord(body.y); if (Number.isFinite(newY)) p.y = newY; if (body.size !== undefined) p.size = Math.max(0.4, Math.min(4, Number(body.size) || p.size || 1)); p.movedAt = new Date().toISOString(); }
+return await this.update('stickerData', {}, all => {
+  if (Array.isArray(all.placements)) {
+    const p = all.placements.find(item => item.id === placementId);
+    if (p) {
+      const toCoord = v => (v === null || v === undefined || v === '' || typeof v === 'boolean') ? NaN : Number(v);
+      const newX = toCoord(body.x);
+      if (Number.isFinite(newX)) p.x = newX;
+      const newY = toCoord(body.y);
+      if (Number.isFinite(newY)) p.y = newY;
+      if (body.size !== undefined) p.size = Math.max(0.4, Math.min(4, Number(body.size) || p.size || 1));
+      p.movedAt = new Date().toISOString();
     }
-    await this.ctx.storage.put('stickerData', all);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true });
+  }
+  return Response.json({ ok: true });
+}, { broadcast: true });
   }
 
   async actStickerClearPage(body) {
     const user = body.user;
     const page = String(body.page || '').slice(0, 60);
     if (!['Charlotte', 'Luke'].includes(user) || !page) return Response.json({ error: 'Choose a valid page.' }, { status: 400 });
-    const all = await this.ctx.storage.get('stickerData') || {};
-    if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => (p.page || 'stickers') !== page);
-    await this.ctx.storage.put('stickerData', all);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true });
+return await this.update('stickerData', {}, all => {
+  if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => (p.page || 'stickers') !== page);
+  return Response.json({ ok: true });
+}, { broadcast: true });
   }
 
   async actDiscover(body) {
@@ -1366,7 +1330,7 @@ export class QuestionNightRoom {
       found.push(id);
       await this.ctx.storage.put(key, found.slice(0, 100));
     }
-    await this.broadcastRefresh();
+this.sendAll(REFRESH);
     return Response.json({ ok: true, found: Array.isArray(found) ? found : [] });
   }
 
@@ -1378,24 +1342,23 @@ export class QuestionNightRoom {
     const note = String(body.note || '').slice(0, 300);
     const clientId = String(body.clientId || '').slice(0, 64);
     if (!['Charlotte', 'Luke'].includes(user) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !mood) return Response.json({ error: 'Choose a valid date and mood.' }, { status: 400 });
-    const all = await this.ctx.storage.get('moodData') || {};
-    if (!all[user]) all[user] = {};
-    if (!Array.isArray(all[user][date])) {
-      // migrate single object -> array
-      if (all[user][date] && typeof all[user][date] === 'object') all[user][date] = [all[user][date]];
-      else all[user][date] = [];
-    }
-    // Idempotency: a save whose reply was lost (timeout, then retry or
-    // offline-queue replay) arrives again with the same clientId. The
-    // first save already landed, so answer ok without adding a duplicate.
-    if (clientId && all[user][date].some(e => e && e.clientId === clientId)) {
-      return Response.json({ ok: true, deduped: true, entries: all, moods: all[user] });
-    }
-    all[user][date].push({ id: crypto.randomUUID(), mood, intensity, note, time: new Date().toISOString(), ...(clientId ? { clientId } : {}) });
-    if (all[user][date].length > 20) all[user][date] = all[user][date].slice(-20);
-    await this.ctx.storage.put('moodData', all);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, entries: all, moods: all[user] });
+return await this.update('moodData', {}, all => {
+  if (!all[user]) all[user] = {};
+  if (!Array.isArray(all[user][date])) {
+    // migrate single object -> array
+    if (all[user][date] && typeof all[user][date] === 'object') all[user][date] = [all[user][date]];
+    else all[user][date] = [];
+  }
+  // Idempotency: a save whose reply was lost (timeout, then retry or
+  // offline-queue replay) arrives again with the same clientId. The
+  // first save already landed, so answer ok without adding a duplicate.
+  if (clientId && all[user][date].some(e => e && e.clientId === clientId)) {
+    return skip(Response.json({ ok: true, deduped: true, entries: all, moods: all[user] }));
+  }
+  all[user][date].push({ id: crypto.randomUUID(), mood, intensity, note, time: new Date().toISOString(), ...(clientId ? { clientId } : {}) });
+  if (all[user][date].length > 20) all[user][date] = all[user][date].slice(-20);
+  return Response.json({ ok: true, entries: all, moods: all[user] });
+}, { broadcast: true });
   }
 
   async actMoodDelete(body) {
@@ -1403,59 +1366,54 @@ export class QuestionNightRoom {
     const date = String(body.date || '').slice(0, 10);
     const id = String(body.id || '');
     if (!['Charlotte', 'Luke'].includes(user) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !id) return Response.json({ error: 'Choose a valid entry.' }, { status: 400 });
-    const all = await this.ctx.storage.get('moodData') || {};
-    if (all[user] && Array.isArray(all[user][date])) {
-      all[user][date] = all[user][date].filter(e => e.id !== id);
-      if (all[user][date].length === 0) delete all[user][date];
-    }
-    await this.ctx.storage.put('moodData', all);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, entries: all, moods: (all[user] || {}) });
+return await this.update('moodData', {}, all => {
+  if (all[user] && Array.isArray(all[user][date])) {
+    all[user][date] = all[user][date].filter(e => e.id !== id);
+    if (all[user][date].length === 0) delete all[user][date];
+  }
+  return Response.json({ ok: true, entries: all, moods: (all[user] || {}) });
+}, { broadcast: true });
   }
 
   async actPlayfulFind(body) {
     const user = body.user;
-    const state = await this.getPlayfulState();
-    const rare = Boolean(body.rare);
-    const amount = rare ? 3 : 1;
-    state.tokens[user] = (state.tokens[user] || 0) + amount;
-    state.finds.push({ user, emoji: String(body.emoji || ''), rare, at: new Date().toISOString() });
-    if (state.finds.length > 500) state.finds = state.finds.slice(-500);
-    await this.ctx.storage.put('playfulState', state);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, state });
+const rare = Boolean(body.rare);
+const amount = rare ? 3 : 1;
+return await this.update('playfulState', () => this.getPlayfulState(), state => {
+  state.tokens[user] = (state.tokens[user] || 0) + amount;
+  state.finds.push({ user, emoji: String(body.emoji || ''), rare, at: new Date().toISOString() });
+  if (state.finds.length > 500) state.finds = state.finds.slice(-500);
+  return Response.json({ ok: true, state });
+}, { broadcast: true });
   }
 
   async actPlayfulFidget(body) {
     const user = body.user;
-    const state = await this.getPlayfulState();
-    state.fidget = { x: Number(body.x) || 0, y: Number(body.y) || 0, size: Math.max(0.5, Math.min(4, Number(body.size) || 1)), user, at: new Date().toISOString() };
-    await this.ctx.storage.put('playfulState', state);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, fidget: state.fidget });
+return await this.update('playfulState', () => this.getPlayfulState(), state => {
+  state.fidget = { x: Number(body.x) || 0, y: Number(body.y) || 0, size: Math.max(0.5, Math.min(4, Number(body.size) || 1)), user, at: new Date().toISOString() };
+  return Response.json({ ok: true, fidget: state.fidget });
+}, { broadcast: true });
   }
 
   async actPlayfulSpend(body) {
     const user = body.user;
     const amount = Number(body.amount);
     if (!['Charlotte', 'Luke'].includes(user) || ![1, 2, 3, 5, 10].includes(amount)) return Response.json({ error: 'Choose a valid spend' }, { status: 400 });
-    const state = await this.getPlayfulState();
-    if ((state.tokens[user] || 0) < amount) return Response.json({ error: 'Not enough tokens' }, { status: 400 });
-    state.tokens[user] -= amount;
-    await this.ctx.storage.put('playfulState', state);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, state });
+return await this.update('playfulState', () => this.getPlayfulState(), state => {
+  if ((state.tokens[user] || 0) < amount) return skip(Response.json({ error: 'Not enough tokens' }, { status: 400 }));
+  state.tokens[user] -= amount;
+  return Response.json({ ok: true, state });
+}, { broadcast: true });
   }
 
   async actPlayfulAward(body) {
     const user = body.user;
     const amount = Number(body.amount);
     if (!['Charlotte', 'Luke'].includes(user) || !Number.isFinite(amount) || amount < 1 || amount > 50) return Response.json({ error: 'Choose a valid award' }, { status: 400 });
-    const state = await this.getPlayfulState();
-    state.tokens[user] = (state.tokens[user] || 0) + Math.floor(amount);
-    await this.ctx.storage.put('playfulState', state);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, state });
+return await this.update('playfulState', () => this.getPlayfulState(), state => {
+  state.tokens[user] = (state.tokens[user] || 0) + Math.floor(amount);
+  return Response.json({ ok: true, state });
+}, { broadcast: true });
   }
 
   async actPlayfulPoints(body) {
@@ -1553,7 +1511,7 @@ export class QuestionNightRoom {
     tasksState.tasks.push(task);
 
     await this.ctx.storage.put('loveTasks', tasksState);
-    await this.broadcastRefresh();
+this.sendAll(REFRESH);
 
     return Response.json({
       ok: true,
@@ -1565,34 +1523,33 @@ export class QuestionNightRoom {
   async actLoveComplete(body) {
     const user = body.user;
     const id = String(body.id || '');
-    const tasksState = await this.getLoveTasks();
-    const task = tasksState.tasks.find(t => t.id === id);
-    if (!task) return Response.json({ error: 'Task not found' }, { status: 404 });
-    if (task.assignee !== user) return Response.json({ error: 'Only the assigned person can complete this' }, { status: 403 });
-    task.status = 'done';
-    task.completedAt = new Date().toISOString();
-    await this.ctx.storage.put('loveTasks', tasksState);
-    await this.broadcastRefresh();
-    return Response.json({ ok: true, task });
+return await this.update('loveTasks', () => this.getLoveTasks(), tasksState => {
+  const task = tasksState.tasks.find(t => t.id === id);
+  if (!task) return skip(Response.json({ error: 'Task not found' }, { status: 404 }));
+  if (task.assignee !== user) return skip(Response.json({ error: 'Only the assigned person can complete this' }, { status: 403 }));
+  task.status = 'done';
+  task.completedAt = new Date().toISOString();
+  return Response.json({ ok: true, task });
+}, { broadcast: true });
   }
 
   async actBathroom(body, data) {
     const user = body.user;
-    const bathroom = await this.getBathroomData();
-    const active = Boolean(body.active);
-    const previous = bathroom.status[user] || { active: false };
-    const openHistory = bathroomHasOpenBreak(bathroom.events, user);
-    const shouldRecordReturn = !active && !previous.active && openHistory;
-    if (Boolean(previous.active) !== active || shouldRecordReturn) {
-      const at = new Date().toISOString();
-      const newEvent = { id: crypto.randomUUID(), user, action: active ? 'start' : 'return', at };
-      bathroom.status[user] = active ? { active: true, startedAt: at } : { active: false, startedAt: null, returnedAt: at };
-      this.recordBathroomEvent(bathroom, newEvent);
-      await this.ctx.storage.put('bathroomData', bathroom);
-      await this.broadcastBathroom(bathroom, newEvent);
-      return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, event: newEvent });
-    }
-    return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
+const active = Boolean(body.active);
+let newEvent = null;
+return await this.update('bathroomData', () => this.getBathroomData(), bathroom => {
+  const previous = bathroom.status[user] || { active: false };
+  const openHistory = bathroomHasOpenBreak(bathroom.events, user);
+  const shouldRecordReturn = !active && !previous.active && openHistory;
+  if (Boolean(previous.active) === active && !shouldRecordReturn) {
+    return skip(Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats } }));
+  }
+  const at = new Date().toISOString();
+  newEvent = { id: crypto.randomUUID(), user, action: active ? 'start' : 'return', at };
+  bathroom.status[user] = active ? { active: true, startedAt: at } : { active: false, startedAt: null, returnedAt: at };
+  this.addBathroomEvent(bathroom, newEvent);
+  return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, event: newEvent });
+}, { broadcast: (bathroom, result) => this.sendAll({ type: 'bathroom', status: bathroom.status, stats: bathroom.stats, event: newEvent }) });
   }
 
   async actBathroomHistorySession(body, data) {
@@ -1603,21 +1560,14 @@ export class QuestionNightRoom {
     if (!['Charlotte', 'Luke'].includes(user) || Number.isNaN(startAt.getTime()) || startAt.getTime() > Date.now() + 5 * 60 * 1000 || startAt.getTime() < lowerBound || (returnAt && (Number.isNaN(returnAt.getTime()) || returnAt.getTime() <= startAt.getTime() || returnAt.getTime() > Date.now() + 5 * 60 * 1000 || returnAt.getTime() < lowerBound))) {
       return Response.json({ error: 'Choose a valid time for when we left and, if known, when we got back.' }, { status: 400 });
     }
-    const bathroom = await this.getBathroomData();
-    const duplicateAt = (action, time) => bathroom.events.some(event => event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
-    if (duplicateAt('start', startAt) || (returnAt && duplicateAt('return', returnAt))) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
-    const newEvents = [];
-    const startEvent = { id: crypto.randomUUID(), user, action: 'start', at: startAt.toISOString(), ...(bathroomAddedLater(startAt) ? { addedLater: true } : {}) };
-    this.recordBathroomEvent(bathroom, startEvent);
-    newEvents.push(startEvent);
-    if (returnAt) {
-      const returnEvent = { id: crypto.randomUUID(), user, action: 'return', at: returnAt.toISOString(), ...(bathroomAddedLater(returnAt) ? { addedLater: true } : {}) };
-      this.recordBathroomEvent(bathroom, returnEvent);
-      newEvents.push(returnEvent);
-    }
-    await this.ctx.storage.put('bathroomData', bathroom);
-    await this.broadcastBathroom(bathroom, newEvents.length === 1 ? newEvents[0] : newEvents);
-    return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, events: newEvents });
+const events = [{ id: crypto.randomUUID(), user, action: 'start', at: startAt.toISOString(), ...(bathroomAddedLater(startAt) ? { addedLater: true } : {}) }, ...(returnAt ? [{ id: crypto.randomUUID(), user, action: 'return', at: returnAt.toISOString(), ...(bathroomAddedLater(returnAt) ? { addedLater: true } : {}) }] : [])];
+return await this.update('bathroomData', () => this.getBathroomData(), bathroom => {
+  if (events.some(event => !this.addBathroomEvent(bathroom, event, { dedupe: true, dryRun: true }))) {
+    return skip(Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } }));
+  }
+  for (const event of events) this.addBathroomEvent(bathroom, event);
+  return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, events });
+}, { broadcast: (bathroom, result) => this.sendAll({ type: 'bathroom', status: bathroom.status, stats: bathroom.stats, event: events.length === 1 ? events[0] : events }) });
   }
 
   async actBathroomEditSession(body, data) {
@@ -1635,40 +1585,39 @@ export class QuestionNightRoom {
     if (!['Charlotte', 'Luke'].includes(user) || (hasStart && badTime(startAt)) || (hasEnd && badTime(returnAt)) || (hasStart && hasEnd && returnAt.getTime() <= startAt.getTime())) {
       return Response.json({ error: 'Choose a valid time for when we left and, if known, when we got back.' }, { status: 400 });
     }
-    const bathroom = await this.getBathroomData();
-    const startEvent = body.startEventId ? bathroom.events.find(event => event.id === body.startEventId) : null;
-    const endEvent = body.endEventId ? bathroom.events.find(event => event.id === body.endEventId) : null;
-    if (!startEvent && !endEvent) return Response.json({ error: 'That check-in is no longer in our history.' }, { status: 404 });
-    if ((startEvent && startEvent.user !== user) || (endEvent && endEvent.user !== user)) return Response.json({ error: 'You can only change your own check-in times.' }, { status: 403 });
-    if ((startEvent && startEvent.action !== 'start') || (endEvent && endEvent.action !== 'return')) return Response.json({ error: 'That check-in does not look like a break we can edit.' }, { status: 400 });
-    const clash = (action, time, skipId) => bathroom.events.some(event => event.id !== skipId && event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
-    if (startEvent && clash('start', startAt, startEvent.id)) return Response.json({ error: 'There is already a leaving time at that minute.' }, { status: 400 });
-    if (endEvent && returnAt && clash('return', returnAt, endEvent.id)) return Response.json({ error: 'There is already a return time at that minute.' }, { status: 400 });
-    const updated = [];
-    if (startEvent) {
-      // A start that moves to another day moves its leaderboard
-      // count with it; the all-time total does not change.
-      const oldDay = bathroomDayKey(startEvent.at);
-      const newDay = bathroomDayKey(startAt.toISOString());
-      if (oldDay !== newDay) {
-        bathroom.stats.daily[oldDay] ||= { Charlotte: 0, Luke: 0 };
-        bathroom.stats.daily[oldDay][user] = Math.max(0, (Number(bathroom.stats.daily[oldDay][user]) || 0) - 1);
-        bathroom.stats.daily[newDay] ||= { Charlotte: 0, Luke: 0 };
-        bathroom.stats.daily[newDay][user] = (Number(bathroom.stats.daily[newDay][user]) || 0) + 1;
-      }
-      if (bathroom.status[user]?.active && bathroom.status[user].startedAt === startEvent.at) bathroom.status[user].startedAt = startAt.toISOString();
-      startEvent.at = startAt.toISOString();
-      updated.push(startEvent);
+const updated = [];
+return await this.update('bathroomData', () => this.getBathroomData(), bathroom => {
+  const startEvent = body.startEventId ? bathroom.events.find(event => event.id === body.startEventId) : null;
+  const endEvent = body.endEventId ? bathroom.events.find(event => event.id === body.endEventId) : null;
+  if (!startEvent && !endEvent) return skip(Response.json({ error: 'That check-in is no longer in our history.' }, { status: 404 }));
+  if ((startEvent && startEvent.user !== user) || (endEvent && endEvent.user !== user)) return skip(Response.json({ error: 'You can only change your own check-in times.' }, { status: 403 }));
+  if ((startEvent && startEvent.action !== 'start') || (endEvent && endEvent.action !== 'return')) return skip(Response.json({ error: 'That check-in does not look like a break we can edit.' }, { status: 400 }));
+  const clash = (action, time, skipId) => bathroom.events.some(event => event.id !== skipId && event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
+  if (startEvent && clash('start', startAt, startEvent.id)) return skip(Response.json({ error: 'There is already a leaving time at that minute.' }, { status: 400 }));
+  if (endEvent && returnAt && clash('return', returnAt, endEvent.id)) return skip(Response.json({ error: 'There is already a return time at that minute.' }, { status: 400 }));
+  if (startEvent) {
+    // A start that moves to another day moves its leaderboard
+    // count with it; the all-time total does not change.
+    const oldDay = bathroomDayKey(startEvent.at);
+    const newDay = bathroomDayKey(startAt.toISOString());
+    if (oldDay !== newDay) {
+      bathroom.stats.daily[oldDay] ||= { Charlotte: 0, Luke: 0 };
+      bathroom.stats.daily[oldDay][user] = Math.max(0, (Number(bathroom.stats.daily[oldDay][user]) || 0) - 1);
+      bathroom.stats.daily[newDay] ||= { Charlotte: 0, Luke: 0 };
+      bathroom.stats.daily[newDay][user] = (Number(bathroom.stats.daily[newDay][user]) || 0) + 1;
     }
-    if (endEvent && returnAt) {
-      if (!bathroom.status[user]?.active && bathroom.status[user]?.returnedAt === endEvent.at) bathroom.status[user].returnedAt = returnAt.toISOString();
-      endEvent.at = returnAt.toISOString();
-      updated.push(endEvent);
-    }
-    bathroom.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    await this.ctx.storage.put('bathroomData', bathroom);
-    await this.broadcastBathroom(bathroom, updated.length === 1 ? updated[0] : updated);
-    return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, events: updated });
+    if (bathroom.status[user]?.active && bathroom.status[user].startedAt === startEvent.at) bathroom.status[user].startedAt = startAt.toISOString();
+    startEvent.at = startAt.toISOString();
+    updated.push(startEvent);
+  }
+  if (endEvent && returnAt) {
+    if (!bathroom.status[user]?.active && bathroom.status[user]?.returnedAt === endEvent.at) bathroom.status[user].returnedAt = returnAt.toISOString();
+    endEvent.at = returnAt.toISOString();
+    updated.push(endEvent);
+  }
+  bathroom.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, events: updated });
+}, { broadcast: (bathroom, result) => this.sendAll({ type: 'bathroom', status: bathroom.status, stats: bathroom.stats, event: updated.length === 1 ? updated[0] : updated }) });
   }
 
   async actBathroomHistory(body, data) {
@@ -1678,15 +1627,15 @@ export class QuestionNightRoom {
     if (!['Charlotte', 'Luke'].includes(user) || !action || Number.isNaN(at.getTime()) || at.getTime() > Date.now() + 5 * 60 * 1000 || at.getTime() < Date.now() - 10 * 365 * 24 * 60 * 60 * 1000) {
       return Response.json({ error: 'Choose whether we stepped away or came back, and enter a valid recent date and time.' }, { status: 400 });
     }
-    const bathroom = await this.getBathroomData();
-    const atIso = at.toISOString();
-    const duplicate = bathroom.events.some(event => event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(at.getTime() / 60_000));
-    if (duplicate) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
-    const newEvent = { id: crypto.randomUUID(), user, action, at: atIso, ...(bathroomAddedLater(at) ? { addedLater: true } : {}) };
-    this.recordBathroomEvent(bathroom, newEvent);
-    await this.ctx.storage.put('bathroomData', bathroom);
-    await this.broadcastBathroom(bathroom, newEvent);
-    return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, event: newEvent });
+const atIso = at.toISOString();
+const newEvent = { id: crypto.randomUUID(), user, action, at: atIso, ...(bathroomAddedLater(at) ? { addedLater: true } : {}) };
+return await this.update('bathroomData', () => this.getBathroomData(), bathroom => {
+  if (this.addBathroomEvent(bathroom, newEvent, { dedupe: true, dryRun: true }) === false) {
+    return skip(Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } }));
+  }
+  this.addBathroomEvent(bathroom, newEvent);
+  return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, event: newEvent });
+}, { broadcast: (bathroom, result) => this.sendAll({ type: 'bathroom', status: bathroom.status, stats: bathroom.stats, event: newEvent }) });
   }
 
   async actFourInARowMove(body, data) {
@@ -1695,39 +1644,38 @@ export class QuestionNightRoom {
     const user = body.user;
     const col = Number(body.col);
     if (!Number.isInteger(col) || col < 0 || col >= FOUR_COLS) return Response.json({ error: 'Pick a column from 1 to 7.' }, { status: 400 });
-    const state = await this.getFourInARowData();
-    if (state.over) return Response.json({ error: 'That game is over — tap Play again for a rematch.' }, { status: 400 });
-    if (state.current !== user) return Response.json({ error: `It's ${state.current}'s turn — wait for them to drop.` }, { status: 400 });
-    const row = fourLowestEmptyRow(state.board, col);
-    if (row < 0) return Response.json({ error: 'That column is full — pick another one.' }, { status: 400 });
-    state.board[row][col] = user;
-    state.moves += 1;
-    state.lastMove = { row, col, player: user };
-    state.updatedAt = new Date().toISOString();
-    let tokens = null;
-    const winner = fourFindWinner(state.board);
-    if (winner) {
-      state.over = true;
-      state.winner = winner.player;
-      state.winningCells = winner.cells;
-      state.wins[winner.player] = (Number(state.wins[winner.player]) || 0) + 1;
-      const playful = await this.getPlayfulState();
+let tokens = null;
+return await this.update('fourInARow', () => this.getFourInARowData(), async state => {
+  if (state.over) return skip(Response.json({ error: 'That game is over — tap Play again for a rematch.' }, { status: 400 }));
+  if (state.current !== user) return skip(Response.json({ error: `It's ${state.current}'s turn — wait for them to drop.` }, { status: 400 }));
+  const row = fourLowestEmptyRow(state.board, col);
+  if (row < 0) return skip(Response.json({ error: 'That column is full — pick another one.' }, { status: 400 }));
+  state.board[row][col] = user;
+  state.moves += 1;
+  state.lastMove = { row, col, player: user };
+  state.updatedAt = new Date().toISOString();
+  const winner = fourFindWinner(state.board);
+  if (winner) {
+    state.over = true;
+    state.winner = winner.player;
+    state.winningCells = winner.cells;
+    state.wins[winner.player] = (Number(state.wins[winner.player]) || 0) + 1;
+    await this.update('playfulState', () => this.getPlayfulState(), playful => {
       playful.tokens[winner.player] = (Number(playful.tokens[winner.player]) || 0) + FOUR_WIN_TOKENS;
-      await this.ctx.storage.put('playfulState', playful);
       tokens = playful.tokens;
-    } else if (fourBoardFull(state.board)) {
-      state.over = true;
-      state.winner = null;
-      const playful = await this.getPlayfulState();
+    });
+  } else if (fourBoardFull(state.board)) {
+    state.over = true;
+    state.winner = null;
+    await this.update('playfulState', () => this.getPlayfulState(), playful => {
       playful.tokens[user] = (Number(playful.tokens[user]) || 0) + FOUR_DRAW_TOKENS;
-      await this.ctx.storage.put('playfulState', playful);
       tokens = playful.tokens;
-    } else {
-      state.current = user === 'Luke' ? 'Charlotte' : 'Luke';
-    }
-    await this.ctx.storage.put('fourInARow', state);
-    await this.broadcastFourInARow(state);
-    return Response.json({ ok: true, state, tokens });
+    });
+  } else {
+    state.current = user === 'Luke' ? 'Charlotte' : 'Luke';
+  }
+  return Response.json({ ok: true, state, tokens });
+}, { broadcast: (state, result) => this.sendAll({ type: 'four-in-a-row', state }, FOUR_ONLY) });
   }
 
   async actFourInARowNew(body, data) {
@@ -1742,8 +1690,8 @@ export class QuestionNightRoom {
     const next = fourFreshGame(state.startingPlayer === 'Luke' ? 'Charlotte' : 'Luke');
     next.wins = state.wins;
     next.colours = state.colours;
-    await this.ctx.storage.put('fourInARow', next);
-    await this.broadcastFourInARow(next);
+await this.ctx.storage.put('fourInARow', next);
+this.sendAll({ type: 'four-in-a-row', state: next }, FOUR_ONLY);
     return Response.json({ ok: true, state: next });
   }
 
@@ -1752,22 +1700,20 @@ export class QuestionNightRoom {
     const user = body.user;
     const colour = String(body.colour || '');
     if (!/^#[0-9a-fA-F]{6}$/.test(colour)) return Response.json({ error: 'Pick a valid disc colour.' }, { status: 400 });
-    const state = await this.getFourInARowData();
-    state.colours[user] = colour;
-    state.updatedAt = new Date().toISOString();
-    await this.ctx.storage.put('fourInARow', state);
-    await this.broadcastFourInARow(state);
-    return Response.json({ ok: true, state });
+return await this.update('fourInARow', () => this.getFourInARowData(), state => {
+  state.colours[user] = colour;
+  state.updatedAt = new Date().toISOString();
+  return Response.json({ ok: true, state });
+}, { broadcast: (state, result) => this.sendAll({ type: 'four-in-a-row', state }, FOUR_ONLY) });
   }
 
   async actFourInARowResetTally(body, data) {
     const user = body.user;
-    const state = await this.getFourInARowData();
-    state.wins = { Luke: 0, Charlotte: 0 };
-    state.updatedAt = new Date().toISOString();
-    await this.ctx.storage.put('fourInARow', state);
-    await this.broadcastFourInARow(state);
-    return Response.json({ ok: true, state });
+return await this.update('fourInARow', () => this.getFourInARowData(), state => {
+  state.wins = { Luke: 0, Charlotte: 0 };
+  state.updatedAt = new Date().toISOString();
+  return Response.json({ ok: true, state });
+}, { broadcast: (state, result) => this.sendAll({ type: 'four-in-a-row', state }, FOUR_ONLY) });
   }
 
   async actOurWordGuess(body, data) {
@@ -1792,14 +1738,14 @@ export class QuestionNightRoom {
     player.guesses.push(guess);
     if (status !== 'playing') {
       player.status = status;
-      const streaks = await this.ctx.storage.get('ourWordStreaks') || {};
-      const streak = { ...ourWordEmptyStreak(), ...(streaks[user] || {}) };
-      streaks[user] = status === 'won' ? ourWordRecordWin(streak, today) : ourWordRecordLoss(streak);
-      await this.ctx.storage.put('ourWordStreaks', streaks);
+await this.update('ourWordStreaks', {}, streaks => {
+  const streak = { ...ourWordEmptyStreak(), ...(streaks[user] || {}) };
+  streaks[user] = status === 'won' ? ourWordRecordWin(streak, today) : ourWordRecordLoss(streak);
+});
     }
     await this.ctx.storage.put('ourWord', wordData);
     const view = await this.getOurWordData();
-    await this.broadcastOurWord(view);
+this.sendAll({ type: 'our-word', ...view }, WORD_ONLY);
     return Response.json({ ok: true, ...view });
   }
 
@@ -1810,7 +1756,7 @@ export class QuestionNightRoom {
     const result = twoTruthsApplySet(await this.getTwoTruthsData(), user, body.statements, body.lie);
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
     await this.ctx.storage.put('twoTruths', result.state);
-    await this.broadcastTwoTruths(result.state);
+this.sendAll(attachment => ({ type: 'two-truths', state: twoTruthsPublicState(result.state, attachment.user) }), TWO_TRUTHS_ONLY);
     return Response.json({ ok: true, ...twoTruthsPublicState(result.state, user) });
   }
 
@@ -1823,7 +1769,7 @@ export class QuestionNightRoom {
     const result = twoTruthsApplyGuess(await this.getTwoTruthsData(), user, pick);
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
     await this.ctx.storage.put('twoTruths', result.state);
-    await this.broadcastTwoTruths(result.state);
+this.sendAll(attachment => ({ type: 'two-truths', state: twoTruthsPublicState(result.state, attachment.user) }), TWO_TRUTHS_ONLY);
     const other = twoTruthsOtherUser(user);
     const set = result.state.sets[other];
     return Response.json({ ok: true, correct: result.correct, lieStatement: set ? set.statements[set.lie] : null, ...twoTruthsPublicState(result.state, user) });
@@ -1954,93 +1900,86 @@ export class QuestionNightRoom {
     data.current = null;
   }
 
-  async webSocketMessage(socket, message) {
-    let payload;
-    try { payload = JSON.parse(message); } catch { return; }
-    const attachment = socket.deserializeAttachment();
-    if (!attachment) return;
-    if (payload.type === 'ping') {
-      socket.send(JSON.stringify({ type: 'pong' }));
-      await this.broadcastMusic();
-      return;
-    }
-    if (payload.type === 'ready') {
-      const ready = await this.ctx.storage.get(`ready:${attachment.sessionDate}`) || {};
-      ready[attachment.user] = Boolean(payload.ready);
-      await this.ctx.storage.put(`ready:${attachment.sessionDate}`, ready);
-      await this.broadcast(attachment.sessionDate);
-    }
-    if (payload.type === 'music') {
-      const music = {
-        trackId: String(payload.trackId || ''),
-        position: Math.max(0, Number(payload.position) || 0),
-        paused: Boolean(payload.paused),
-        user: attachment.user,
-        updatedAt: Date.now()
-      };
-      await this.ctx.storage.put('sharedMusic', music);
-      await this.broadcastMusic();
-    }
-    if (payload.type === 'spotify-playlist') {
-      let playlist = '';
-      try {
-        const url = new URL(String(payload.url || ''));
-        const match = url.hostname === 'open.spotify.com' && url.pathname.match(/^\/playlist\/([A-Za-z0-9]+)\/?$/);
-        if (match) playlist = `https://open.spotify.com/playlist/${match[1]}`;
-      } catch { /* invalid playlist link */ }
-      if (playlist) {
-        await this.ctx.storage.put('spotifyPlaylist', playlist);
-        await this.broadcastSpotifyPlaylist(playlist);
-      }
-    }
-    if (payload.type === 'spotify-play-request') {
-      await this.broadcastSpotifyPlayback({ type: 'spotify-play-request', user: attachment.user });
-    }
-    if (payload.type === 'game-move') {
-      const game = String(payload.game || '').slice(0, 30);
-      const move = payload.move && typeof payload.move === 'object' ? payload.move : {};
-      if (game) {
-        await this.broadcastGameMove({ type: 'game-move', game, user: attachment.user, move, sentAt: Date.now() });
-      }
-      return;
-    }
-    if (payload.type === 'game-reset') {
-      const game = String(payload.game || '').slice(0, 30);
-      if (game) {
-        await this.broadcastGameMove({ type: 'game-reset', game, user: attachment.user, sentAt: Date.now() });
-      }
-      return;
-    }
-    if (payload.type === 'spotify-playback') {
-      const music = {
-        trackId: String(payload.track || '').slice(0, 200),
-        position: Math.min(86400, Math.max(0, Number(payload.position) || 0)),
-        paused: !Boolean(payload.playing),
-        user: attachment.user,
-        updatedAt: Date.now()
-      };
-      await this.ctx.storage.put('sharedMusic', music);
-      await this.broadcastSpotifyPlayback({
-        type: 'spotify-playback',
-        ...music,
-        playing: !music.paused,
-        track: music.trackId
-      });
-    }
-    if (payload.type === 'refresh') {
-      await this.broadcast(attachment.sessionDate);
-      await this.broadcastRefresh();
+async webSocketMessage(socket, message) {
+  let payload;
+  try { payload = JSON.parse(message); } catch { return; }
+  const attachment = socket.deserializeAttachment();
+  if (!attachment) return;
+  if (payload.type === 'ping') {
+    socket.send(JSON.stringify({ type: 'pong' }));
+    const music = await this.ctx.storage.get('sharedMusic');
+    this.sendAll({ type: 'music', music });
+    return;
+  }
+  if (payload.type === 'ready') {
+    await this.update(`ready:${attachment.sessionDate}`, {}, ready => { ready[attachment.user] = Boolean(payload.ready); });
+    this.sendAll(await this.getState(attachment.sessionDate), other => other.sessionDate === attachment.sessionDate);
+  }
+  if (payload.type === 'music') {
+    const newMusic = {
+      trackId: String(payload.trackId || ''),
+      position: Math.max(0, Number(payload.position) || 0),
+      paused: Boolean(payload.paused),
+      user: attachment.user,
+      updatedAt: Date.now()
+    };
+    await this.ctx.storage.put('sharedMusic', newMusic);
+    const music = await this.ctx.storage.get('sharedMusic');
+    this.sendAll({ type: 'music', music });
+  }
+  if (payload.type === 'spotify-playlist') {
+    let newPlaylist = '';
+    try {
+      const url = new URL(String(payload.url || ''));
+      const match = url.hostname === 'open.spotify.com' && url.pathname.match(/^\/playlist\/([A-Za-z0-9]+)\/?$/);
+      if (match) newPlaylist = `https://open.spotify.com/playlist/${match[1]}`;
+    } catch { /* invalid playlist link */ }
+    if (newPlaylist) {
+      await this.ctx.storage.put('spotifyPlaylist', newPlaylist);
+      this.sendAll({ type: 'spotify-playlist', url: newPlaylist });
     }
   }
+  if (payload.type === 'spotify-play-request') {
+    await this.sendAll({ type: 'spotify-play-request', user: attachment.user });
+  }
+  if (payload.type === 'game-move') {
+    const game = String(payload.game || '').slice(0, 30);
+    const move = payload.move && typeof payload.move === 'object' ? payload.move : {};
+    if (game) {
+      this.sendAll({ type: 'game-move', game, user: attachment.user, move, sentAt: Date.now() });
+    }
+    return;
+  }
+  if (payload.type === 'game-reset') {
+    const game = String(payload.game || '').slice(0, 30);
+    if (game) {
+      this.sendAll({ type: 'game-reset', game, user: attachment.user, sentAt: Date.now() });
+    }
+    return;
+  }
+  if (payload.type === 'spotify-playback') {
+    const newMusic = {
+      trackId: String(payload.track || '').slice(0, 200),
+      position: Math.min(86400, Math.max(0, Number(payload.position) || 0)),
+      paused: !Boolean(payload.playing),
+      user: attachment.user,
+      updatedAt: Date.now()
+    };
+    await this.ctx.storage.put('sharedMusic', newMusic);
+    this.sendAll({ type: 'spotify-playback', ...newMusic, playing: !newMusic.paused, track: newMusic.trackId });
+  }
+  if (payload.type === 'refresh') {
+    this.sendAll(await this.getState(attachment.sessionDate), other => other.sessionDate === attachment.sessionDate);
+    this.sendAll(REFRESH);
+  }
+}
 
-  async webSocketClose(socket) {
-    const attachment = socket.deserializeAttachment();
-    if (!attachment) return;
-    const ready = await this.ctx.storage.get(`ready:${attachment.sessionDate}`) || {};
-    ready[attachment.user] = false;
-    await this.ctx.storage.put(`ready:${attachment.sessionDate}`, ready);
-    await this.broadcast(attachment.sessionDate);
-  }
+async webSocketClose(socket) {
+  const attachment = socket.deserializeAttachment();
+  if (!attachment) return;
+  await this.update(`ready:${attachment.sessionDate}`, {}, ready => { ready[attachment.user] = false; });
+  this.sendAll(await this.getState(attachment.sessionDate), other => other.sessionDate === attachment.sessionDate);
+}
 
   async webSocketError(socket) {
     await this.webSocketClose(socket);
@@ -2060,58 +1999,33 @@ export class QuestionNightRoom {
     return { type: 'state', sessionDate, online: [...online], ready, open, music, spotifyPlaylist };
   }
 
-  async broadcast(sessionDate) {
-    const state = JSON.stringify(await this.getState(sessionDate));
-    for (const socket of this.ctx.getWebSockets()) {
-      const attachment = socket.deserializeAttachment();
-      if (attachment && attachment.sessionDate === sessionDate) {
-        try { socket.send(state); } catch { /* closed socket */ }
-      }
-    }
+// The one sender. `msg` is an object (sent as the same JSON to every socket) or a function of a
+// socket's attachment that returns that socket's own message. `filter(attachment)` limits who gets
+// it; with a filter, a socket that has no attachment is skipped.
+sendAll(msg, filter) {
+  const perSocket = typeof msg === 'function';
+  const shared = perSocket ? null : JSON.stringify(msg);
+  for (const socket of this.ctx.getWebSockets()) {
+    const attachment = (filter || perSocket) ? socket.deserializeAttachment() : null;
+    if (filter && !(attachment && filter(attachment))) continue;
+    const own = perSocket ? JSON.stringify(msg(attachment)) : null;
+    try { socket.send(perSocket ? own : shared); } catch { /* closed socket */ }
   }
+}
 
-  async broadcastMusic() {
-    const music = await this.ctx.storage.get('sharedMusic');
-    const message = JSON.stringify({ type: 'music', music });
-    for (const socket of this.ctx.getWebSockets()) {
-      try { socket.send(message); } catch { /* closed socket */ }
-    }
-  }
-
-  async broadcastSpotifyPlaylist(url) {
-    const message = JSON.stringify({ type: 'spotify-playlist', url });
-    for (const socket of this.ctx.getWebSockets()) {
-      try { socket.send(message); } catch { /* closed socket */ }
-    }
-  }
-
-  async broadcastSpotifyPlayback(state) {
-    const message = JSON.stringify(state);
-    for (const socket of this.ctx.getWebSockets()) {
-      try { socket.send(message); } catch { /* closed socket */ }
-    }
-  }
-
-  async broadcastBathroom(bathroom, event = null) {
-    const message = JSON.stringify({ type: 'bathroom', status: bathroom.status, stats: bathroom.stats, event });
-    for (const socket of this.ctx.getWebSockets()) {
-      try { socket.send(message); } catch { /* closed socket */ }
-    }
-  }
-
-  async broadcastRefresh() {
-    const message = JSON.stringify({ type: 'refresh' });
-    for (const socket of this.ctx.getWebSockets()) {
-      try { socket.send(message); } catch { /* closed socket */ }
-    }
-  }
-
-  async broadcastGameMove(msg) {
-    const message = JSON.stringify(msg);
-    for (const socket of this.ctx.getWebSockets()) {
-      try { socket.send(message); } catch { /* closed socket */ }
-    }
-  }
+// Load a store, let `mutate` change it, save it, then optionally tell everyone.
+// `load` is the fallback for `get(key) || fallback`, or a function that loads (and normalises) the store itself.
+// Whatever `mutate` returns is returned to the caller; return skip(response) to leave without saving or broadcasting.
+// `broadcast: true` sends a refresh; a function is called with (data, result) after the save.
+async update(key, load, mutate, { broadcast } = {}) {
+  const data = typeof load === 'function' ? await load() : ((await this.ctx.storage.get(key)) || load);
+  const result = await mutate(data);
+  if (result instanceof Skip) return result.response;
+  await this.ctx.storage.put(key, data);
+  if (broadcast === true) this.sendAll(REFRESH);
+  else if (broadcast) await broadcast(data, result);
+  return result;
+}
 }
 
 export default {
