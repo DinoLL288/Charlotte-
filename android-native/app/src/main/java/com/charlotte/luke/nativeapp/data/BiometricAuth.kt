@@ -194,8 +194,14 @@ class BiometricAuth(context: Context, private val sessionStore: SessionStore) {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     // Use the cipher from the result: it is the one
-                    // the biometric just unlocked.
+                    // the biometric just unlocked. (CryptoObject's
+                    // cipher is nullable in the Java API, so guard it
+                    // rather than passing a nullable cipher on.)
                     val cipher = result.cryptoObject?.cipher ?: cryptoObject.cipher
+                    if (cipher == null) {
+                        onResult(BiometricResult.Error("Fingerprint unlock didn't work. Try again."))
+                        return
+                    }
                     onResult(BiometricResult.Success(cipher))
                 }
 
