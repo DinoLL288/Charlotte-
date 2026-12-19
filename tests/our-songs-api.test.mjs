@@ -1,0 +1,345 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { onRequestGet, onRequestPost } from '../functions/api/our-songs.js';
+
+// The our-songs API talks to GitHub; here fetch is stubbed so
+// the handler can be exercised end to end.
+function b64(text) {
+  return Buffer.from(text, 'utf8').toString('base64');
+}
+
+function makeFetch(initialStore) {
+  let saved = null;
+  let putCalls = 0;
+  let current = initialStore;
+  const fetchStub = async function (url, options) {
+    const method = (options && options.method) || 'GET';
+    if (method === 'GET') {
+      return new Response(JSON.stringify({
+        content: b64(JSON.stringify(current)),
+        sha: 'abc123'
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    putCalls += 1;
+    saved = JSON.parse(options.body);
+    current = JSON.parse(Buffer.from(saved.content, 'base64').toString('utf8'));
+    return new Response(JSON.stringify({ content: { sha: 'newsha' } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  return {
+    fetchStub,
+    putCount: function () { return putCalls; },
+    savedStore: function () {
+      return JSON.parse(Buffer.from(saved.content, 'base64').toString('utf8'));
+    }
+  };
+}
+
+function context(stub) {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = stub;
+  return {
+    env: { GITHUB_REPO: 'DinoLL288/Charlotte-', GITHUB_TOKEN: 'test-token', GITHUB_BRANCH: 'main' },
+    restore: function () { globalThis.fetch = realFetch; }
+  };
+}
+
+function getRequest() {
+  return new Request('https://example.com/api/our-songs', { method: 'GET' });
+}
+
+function postRequest(payload) {
+  return new Request('https://example.com/api/our-songs', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+function starterStore() {
+  return {
+    songs: [
+      { id: 's1', title: 'First Song', artist: 'Singer One', note: 'Our first dance', from: 'Luke', at: '2026-12-18T10:00:00.000Z' },
+      { id: 's2', title: 'Second Song', artist: 'Singer Two', note: '', from: 'Charlotte', at: '2026-12-19T10:00:00.000Z' }
+    ]
+  };
+}
+
+test('GET returns the stored songs', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest() });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(json.songs.length, 2);
+    assert.equal(json.songs[0].title, 'First Song');
+    assert.equal(json.songs[1].from, 'Charlotte');
+    assert.equal(json.sha, 'abc123');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('GET starts empty when the store file does not exist yet', async function () {
+  const fetchStub = async function (url, options) {
+    return new Response(JSON.stringify({ message: 'Not Found' }), {
+      status: 404, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const ctx = context(fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest() });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.deepEqual(json.songs, []);
+    assert.equal(json.sha, null);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('adding a song saves it with the dedicator and the time', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Charlotte', title: 'New Song', artist: 'New Singer', note: 'For the drive' })
+    });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(json.ok, true);
+    const saved = mock.savedStore();
+    assert.equal(saved.songs.length, 3);
+    const added = saved.songs[2];
+    assert.equal(added.title, 'New Song');
+    assert.equal(added.artist, 'New Singer');
+    assert.equal(added.note, 'For the drive');
+    assert.equal(added.from, 'Charlotte');
+    assert.ok(added.id);
+    assert.ok(added.at);
+    assert.equal(json.id, added.id);
+    assert.equal(json.song.title, 'New Song');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('adding a song works without a note, and trims the fields', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', title: '  Spaced Song  ', artist: '  The Band  ' })
+    });
+    assert.equal(res.status, 200);
+    const added = mock.savedStore().songs[2];
+    assert.equal(added.title, 'Spaced Song');
+    assert.equal(added.artist, 'The Band');
+    assert.equal(added.note, '');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('adding a song rejects a missing title, a missing artist and an unknown person', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const noTitle = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', title: '   ', artist: 'Singer' })
+    });
+    assert.equal(noTitle.status, 400);
+    const noArtist = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', title: 'Song', artist: '' })
+    });
+    assert.equal(noArtist.status, 400);
+    const stranger = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Alex', title: 'Song', artist: 'Singer' })
+    });
+    assert.equal(stranger.status, 400);
+    const unknown = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'mystery', by: 'Luke' })
+    });
+    assert.equal(unknown.status, 400);
+    // Nothing above was saved — no PUT landed at all.
+    assert.equal(mock.putCount(), 0);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('adding a song stops at 100 songs', async function () {
+  const many = Array.from({ length: 100 }, (_, i) => ({
+    id: 's-cap-' + i, title: 'Song ' + i, artist: 'Singer', note: '', from: 'Luke', at: '2026-12-19T00:00:00.000Z'
+  }));
+  const mock = makeFetch({ songs: many });
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', title: 'One too many', artist: 'Singer' })
+    });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /100/);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('removing a song works for the dedicator, and nobody else can', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'remove', by: 'Charlotte', id: 's2' })
+    });
+    const json = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(json.ok, true);
+    assert.deepEqual(mock.savedStore().songs.map(s => s.id), ['s1']);
+
+    // Luke removes his own song too — the list is empty now.
+    const own = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'remove', by: 'Luke', id: 's1' })
+    });
+    assert.equal(own.status, 200);
+    assert.deepEqual(mock.savedStore().songs.map(s => s.id), []);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('removing someone else\'s song fails, and a missing song is a 404', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const notYours = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'remove', by: 'Luke', id: 's2' })
+    });
+    assert.equal(notYours.status, 400);
+    const missing = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'remove', by: 'Luke', id: 'nope' })
+    });
+    assert.equal(missing.status, 404);
+    // Neither failed remove saved anything.
+    assert.equal(mock.putCount(), 0);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('a damaged store fails loudly instead of being wiped by the next save', async function () {
+  const mock = makeFetch({ nope: true });
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest() });
+    const json = await res.json();
+    assert.equal(res.status, 500);
+    // The client sees a generic message; the real error is logged
+    // server-side instead of leaking GitHub details.
+    assert.equal(json.error, 'The songs could not load right now');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('a song that fails validation fails the read instead of being dropped and erased', async function () {
+  const bad = starterStore();
+  bad.songs.push({ id: 's-bad', title: '', artist: 'X', from: 'Luke', at: '' });
+  const mock = makeFetch(bad);
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest() });
+    assert.equal(res.status, 500);
+    assert.equal((await res.json()).error, 'The songs could not load right now');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('two songs with the same id fail the read', async function () {
+  const dup = starterStore();
+  dup.songs.push({ id: 's1', title: 'Copy', artist: 'X', note: '', from: 'Luke', at: '' });
+  const mock = makeFetch(dup);
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest() });
+    assert.equal(res.status, 500);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('missing GitHub configuration gives a generic error, not the config detail', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const noConfig = { GITHUB_REPO: '', GITHUB_TOKEN: '', GITHUB_BRANCH: 'main' };
+    const getRes = await onRequestGet({ env: noConfig, request: getRequest() });
+    assert.equal(getRes.status, 500);
+    assert.equal((await getRes.json()).error, 'The songs could not load right now');
+    const postRes = await onRequestPost({
+      env: noConfig,
+      request: postRequest({ action: 'add', by: 'Luke', title: 'Song', artist: 'Singer' })
+    });
+    assert.equal(postRes.status, 500);
+    assert.equal((await postRes.json()).error, 'Could not save — please try again');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('a stale write retries after re-reading, so the other person\'s save survives', async function () {
+  let current = starterStore();
+  let putCalls = 0;
+  const fetchStub = async function (url, options) {
+    const method = (options && options.method) || 'GET';
+    if (method === 'GET') {
+      return new Response(JSON.stringify({
+        content: b64(JSON.stringify(current)),
+        sha: 'abc123'
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    putCalls += 1;
+    if (putCalls === 1) {
+      // Someone else saved between our read and our write: the PUT
+      // is rejected as stale, and the other save lands meanwhile.
+      current = {
+        songs: [...current.songs, { id: 's3', title: 'Their Song', artist: 'Singer', note: '', from: 'Charlotte', at: '2026-12-19T11:00:00.000Z' }]
+      };
+      return new Response(JSON.stringify({ message: 'sha mismatch' }), {
+        status: 409, headers: { 'content-type': 'application/json' }
+      });
+    }
+    const saved = JSON.parse(options.body);
+    current = JSON.parse(Buffer.from(saved.content, 'base64').toString('utf8'));
+    return new Response(JSON.stringify({ content: { sha: 'newsha' } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const ctx = context(fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', title: 'My Song', artist: 'Singer' })
+    });
+    assert.equal(res.status, 200);
+    assert.equal(putCalls, 2);
+    // Both saves survived the clash.
+    assert.deepEqual(current.songs.map(s => s.title), ['First Song', 'Second Song', 'Their Song', 'My Song']);
+  } finally {
+    ctx.restore();
+  }
+});
