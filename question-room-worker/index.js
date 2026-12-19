@@ -1,4 +1,102 @@
 const DEFAULT_SPOTIFY_PLAYLIST = 'https://open.spotify.com/playlist/0nd5Ut2ixgw4RfV0EfQHwx';
+const VALID_USERS = ['Charlotte', 'Luke'];
+
+function validUser(user) {
+  return VALID_USERS.includes(user);
+}
+
+const GET_VIEWS = {
+  meta: { handler: 'viewMeta', user: true },
+  bathroom: { handler: 'viewBathroom', user: false },
+  'truth-dare': { handler: 'viewTruthDare', user: true },
+  preferences: { handler: 'viewPreferences', user: true },
+  journal: { handler: 'viewJournal', user: false },
+  discoveries: { handler: 'viewDiscoveries', user: true },
+  mood: { handler: 'viewMood', user: true },
+  stickers: { handler: 'viewStickers', user: true },
+  'playful-state': { handler: 'viewPlayfulState', user: false },
+  'playful-points': { handler: 'viewPlayfulPoints', user: true },
+  'bouncy-balls': { handler: 'viewBouncyBalls', user: true },
+  'love-tasks': { handler: 'viewLoveTasks', user: false },
+  'four-in-a-row': { handler: 'viewFourInARow', user: false },
+  'our-word': { handler: 'viewOurWord', user: false },
+  'two-truths': { handler: 'viewTwoTruths', user: 'optional' },
+  questions: { handler: 'viewQuestions', user: false },
+  history: { handler: 'viewHistory', user: false }
+};
+
+const GALLERY_ACTIONS = {
+  'get-calendar-feed-link': { run: 'galCalendarFeedLink' },
+  'rotate-calendar-feed-link': { run: 'galCalendarFeedLink' },
+  'verify-calendar-feed-link': { run: 'galVerifyCalendarFeedLink' },
+  'get-shared-accounts': { run: 'galSharedAccountsGet' },
+  'save-shared-accounts': { run: 'galSharedAccountsSave' },
+  'save-vault': { run: 'galVaultSave' },
+  'erase-vault': { run: 'galVaultErase' },
+  'get-youtube-client-id': { run: 'galYoutubeClientIdGet' },
+  'set-youtube-client-id': { run: 'galYoutubeClientIdSet' },
+  'get-youtube-videos': { run: 'galYoutubeVideosGet' },
+  'add-youtube-video': { run: 'galYoutubeVideoAdd' },
+  'move-youtube-video-to-album': { run: 'galYoutubeVideoMoveToAlbum' },
+  'attempt-login': { run: 'galAttemptLogin' },
+  'begin-upload': { run: 'galBeginUpload' },
+  'complete-upload': { run: 'galCompleteUpload' },
+  'register-google-photo': { run: 'galRegisterGooglePhoto' },
+  'cancel-upload': { run: 'galCancelUpload' },
+  'copy-to-album': { run: 'galCopyToAlbum' },
+  'seed-migration': { run: 'galSeedMigration' }
+};
+
+const ACTIONS = {
+  'truth-dare': { run: 'actTruthDare', guard: false, questionData: false },
+  preferences: { run: 'actPreferences', questionData: false },
+  'journal-save': { run: 'actJournalSave', questionData: false },
+  'journal-delete': { run: 'actJournalDelete', questionData: false, guardError: 'Choose a valid entry' },
+  'sticker-place': { run: 'actStickerPlace', questionData: false },
+  'sticker-unlock': { run: 'actStickerUnlock', questionData: false, guardError: 'Choose a valid sticker' },
+  'sticker-import': { run: 'actStickerImport', questionData: false },
+  'sticker-delete': { run: 'actStickerDelete', questionData: false, guardError: 'Choose a valid sticker' },
+  'sticker-remove': { run: 'actStickerRemove', questionData: false, guardError: 'Choose a valid placement' },
+  'sticker-move': { run: 'actStickerMove', questionData: false, guardError: 'Choose a valid placement' },
+  'sticker-clear-page': { run: 'actStickerClearPage', questionData: false, guardError: 'Choose a valid page.' },
+  discover: { run: 'actDiscover', questionData: false, guardError: 'Choose a valid discovery.' },
+  mood: { run: 'actMood', questionData: false, guardError: 'Choose a valid date and mood.' },
+  'mood-delete': { run: 'actMoodDelete', questionData: false, guardError: 'Choose a valid entry.' },
+  'playful-find': { run: 'actPlayfulFind', questionData: false },
+  'playful-fidget': { run: 'actPlayfulFidget', questionData: false },
+  'playful-spend': { run: 'actPlayfulSpend', questionData: false },
+  'playful-award': { run: 'actPlayfulAward', questionData: false },
+  'playful-points': { run: 'actPlayfulPoints', questionData: false },
+  'bouncy-balls': { run: 'actBouncyBalls', questionData: false },
+  'love-buy': { run: 'actLoveBuy', questionData: false },
+  'love-complete': { run: 'actLoveComplete', questionData: false },
+  bathroom: { run: 'actBathroom', guardError: 'Choose our own profile to save a check-in', guardStatus: 403, questionData: true },
+  'bathroom-history-session': { run: 'actBathroomHistorySession', guardError: 'Choose a valid time for when we left and, if known, when we got back.', guardStatus: 400, questionData: true },
+  'bathroom-edit-session': { run: 'actBathroomEditSession', guardError: 'Choose a valid time for when we left and, if known, when we got back.', guardStatus: 400, questionData: true },
+  'bathroom-history': { run: 'actBathroomHistory', guardError: 'Choose whether we stepped away or came back, and enter a valid recent date and time.', guardStatus: 400, questionData: true },
+  'four-in-a-row-move': { run: 'actFourInARowMove', guardError: 'Choose our own profile to play', guardStatus: 403, questionData: true },
+  'four-in-a-row-new': { run: 'actFourInARowNew', guardError: 'Choose our own profile to play', guardStatus: 403, questionData: true },
+  'four-in-a-row-colour': { run: 'actFourInARowColour', guardError: 'Choose our own profile to play', guardStatus: 403, questionData: true },
+  'four-in-a-row-reset-tally': { run: 'actFourInARowResetTally', guardError: 'Choose our own profile to play', guardStatus: 403, questionData: true },
+  'our-word-guess': { run: 'actOurWordGuess', guardError: 'Choose our own profile to play', guardStatus: 403, questionData: true },
+  'two-truths-set': { run: 'actTwoTruthsSet', guardError: 'Choose our own profile to play', guardStatus: 403, questionData: true },
+  'two-truths-guess': { run: 'actTwoTruthsGuess', guardError: 'Choose our own profile to play', guardStatus: 403, questionData: true },
+  configure: { run: 'actConfigure', guard: false, questionData: true },
+  add: { run: 'actAdd', guard: false, questionData: true },
+  delete: { run: 'actDelete', guard: false, questionData: true },
+  draw: { run: 'actDraw', guard: false, questionData: true },
+  answer: { run: 'actAnswer', guard: false, questionData: true }
+};
+
+const TRUTH_DARE_ACTIONS = {
+  rules: { run: 'tdRules' },
+  'add-prompt': { run: 'tdAddPrompt' },
+  'remove-prompt': { run: 'tdRemovePrompt' },
+  'request-prompt': { run: 'tdRequestPrompt' },
+  'select-prompt': { run: 'tdSelectPrompt' },
+  draw: { run: 'tdDraw' },
+  'clear-current': { run: 'tdClearCurrent' }
+};
 
 function bathroomDayKey(value) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Perth', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(value));
@@ -379,119 +477,14 @@ export class QuestionNightRoom {
       return Response.json(await this.getState(sessionDate));
     }
 
-    if (request.method === 'GET' && url.searchParams.get('view') === 'meta') {
-      const user = url.searchParams.get('user');
-      if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-      const data = await this.getQuestionData();
-      const questionCounts = {
-        Charlotte: data.questions.filter(item => item.author === 'Charlotte').length,
-        Luke: data.questions.filter(item => item.author === 'Luke').length
-      };
-      return Response.json({
-        questionSchedule: data.schedule,
-        questionCounts,
-        questionItems: data.questions.filter(item => item.author === user).map(item => ({ id: item.id, body: item.body, createdAt: item.createdAt })),
-        questionSessions: Object.fromEntries(Object.entries(data.sessions).map(([key, value]) => [key, { questionIds: value.questionIds }]))
-      });
-    }
-
-    if (request.method === 'GET' && url.searchParams.get('view') === 'bathroom') {
-      return Response.json(await this.getBathroomData(), { headers: { 'cache-control': 'no-store' } });
-    }
-
-    if (request.method === 'GET' && url.searchParams.get('view') === 'truth-dare') {
-      const user = url.searchParams.get('user');
-      if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-      return Response.json(await this.getTruthDareView(user), { headers: { 'cache-control': 'no-store' } });
-    }
-
-    if (request.method === 'GET' && url.searchParams.get('view') === 'preferences') {
-      const user = url.searchParams.get('user');
-      if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-      return Response.json(await this.getPreferences(user), { headers: { 'cache-control': 'no-store' } });
-    }
-
-    if (request.method === 'GET' && url.searchParams.get('view') === 'journal') {
-      return Response.json(await this.getJournalData(), { headers: { 'cache-control': 'no-store' } });
-    }
-    if (request.method === 'GET' && url.searchParams.get('view') === 'discoveries') {
-      const user = url.searchParams.get('user');
-      if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-      return Response.json(await this.getDiscoveryData(user), { headers: { 'cache-control': 'no-store' } });
-    }
-    if (request.method === 'GET' && url.searchParams.get('view') === 'mood') {
-      const user = url.searchParams.get('user');
-      if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-      return Response.json(await this.getMoodData(), { headers: { 'cache-control': 'no-store' } });
-    }
-    if (request.method === 'GET' && url.searchParams.get('view') === 'stickers') {
-      const user = url.searchParams.get('user');
-      if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-      return Response.json(await this.getStickerData(user), { headers: { 'cache-control': 'no-store' } });
-    }
-    if (request.method === 'GET' && url.searchParams.get('view') === 'playful-state') {
-      return Response.json(await this.getPlayfulState(), { headers: { 'cache-control': 'no-store' } });
-    }
-    if (request.method === 'GET' && url.searchParams.get('view') === 'playful-points') {
-      const user = url.searchParams.get('user');
-      if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-      return Response.json({ points: await this.getPlayfulPoints(user) }, { headers: { 'cache-control': 'no-store' } });
-    }
-    if (request.method === 'GET' && url.searchParams.get('view') === 'bouncy-balls') {
-      const user = url.searchParams.get('user');
-      if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-      return Response.json(await this.getBouncyBallsState(user), { headers: { 'cache-control': 'no-store' } });
-    }
-
-    if (request.method === 'GET' && url.searchParams.get('view') === 'love-tasks') {
-      return Response.json(await this.getLoveTasks(), { headers: { 'cache-control': 'no-store' } });
-    }
-
-    if (request.method === 'GET' && url.searchParams.get('view') === 'four-in-a-row') {
-      const state = await this.getFourInARowData();
-      const online = (await this.getState(FOUR_SESSION)).online;
-      return Response.json({ ...state, online }, { headers: { 'cache-control': 'no-store' } });
-    }
-
-    if (request.method === 'GET' && url.searchParams.get('view') === 'our-word') {
-      const data = await this.getOurWordData();
-      const online = (await this.getState(WORD_SESSION)).online;
-      return Response.json({ ...data, online }, { headers: { 'cache-control': 'no-store' } });
-    }
-
-    if (request.method === 'GET' && url.searchParams.get('view') === 'two-truths') {
-      const user = url.searchParams.get('user') || '';
-      return Response.json(await this.getTwoTruthsView(user), { headers: { 'cache-control': 'no-store' } });
-    }
-
-    if (request.method === 'GET' && url.searchParams.get('view') === 'questions') {
-      const requestedSession = url.searchParams.get('sessionDate') || '';
-      if (!(await this.getState(requestedSession)).open) return Response.json({ error: 'We both need to be online and ready before our questions open' }, { status: 423 });
-      const data = await this.getQuestionData();
-      const session = data.sessions[requestedSession] || { questionIds: [], questions: {} };
-      const questions = session.questionIds.map(id => {
-        const saved = session.questions?.[id];
-        const bankItem = data.questions.find(item => item.id === id);
-        return { id, body: typeof saved === 'string' ? saved : (saved?.body || bankItem?.body || ''), author: (typeof saved === 'object' && saved?.author) || bankItem?.author || '' };
-      }).filter(item => item.body);
-      return new Response(JSON.stringify({ questions, questionSessions: { [requestedSession]: session }, questionResponses: { [requestedSession]: data.responses[requestedSession] || {} } }), {
-        headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
-      });
-    }
-
-    if (request.method === 'GET' && url.searchParams.get('view') === 'history') {
-      const data = await this.getQuestionData();
-      const sessions = Object.fromEntries(Object.entries(data.sessions).map(([date, session]) => {
-        const questions = Object.fromEntries((session.questionIds || []).map(id => {
-          const saved = session.questions?.[id];
-          const bankItem = data.questions.find(item => item.id === id);
-          return [id, { body: typeof saved === 'string' ? saved : (saved?.body || bankItem?.body || ''), author: (typeof saved === 'object' && saved?.author) || bankItem?.author || '' }];
-        }));
-        return [date, { questionIds: session.questionIds || [], questions }];
-      }));
-      return new Response(JSON.stringify({ questionSessions: sessions, questionResponses: data.responses }), {
-        headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
-      });
+    if (request.method === 'GET') {
+      const view = url.searchParams.get('view');
+      if (typeof view === 'string' && Object.hasOwn(GET_VIEWS, view)) {
+        const entry = GET_VIEWS[view];
+        const user = url.searchParams.get('user');
+        if (entry.user === true && !validUser(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
+        return this[entry.handler](url, user);
+      }
     }
 
     if (request.method === 'POST') return this.mutateQuestions(request);
@@ -517,6 +510,112 @@ export class QuestionNightRoom {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  async viewMeta(url, user) {
+    // Question counts are computed inline here because the other callers that need them use a different scope, and pulling them out would not shrink this.
+    const data = await this.getQuestionData();
+    const questionCounts = {
+      Charlotte: data.questions.filter(item => item.author === 'Charlotte').length,
+      Luke: data.questions.filter(item => item.author === 'Luke').length
+    };
+    return Response.json({
+      questionSchedule: data.schedule,
+      questionCounts,
+      questionItems: data.questions.filter(item => item.author === user).map(item => ({ id: item.id, body: item.body, createdAt: item.createdAt })),
+      questionSessions: Object.fromEntries(Object.entries(data.sessions).map(([key, value]) => [key, { questionIds: value.questionIds }]))
+    });
+  }
+
+  async viewBathroom(url) {
+    return Response.json(await this.getBathroomData(), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewTruthDare(url, user) {
+    return Response.json(await this.getTruthDareView(user), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewPreferences(url, user) {
+    return Response.json(await this.getPreferences(user), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewJournal(url) {
+    return Response.json(await this.getJournalData(), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewDiscoveries(url, user) {
+    return Response.json(await this.getDiscoveryData(user), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewMood(url) {
+    return Response.json(await this.getMoodData(), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewStickers(url, user) {
+    return Response.json(await this.getStickerData(user), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewPlayfulState(url) {
+    return Response.json(await this.getPlayfulState(), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewPlayfulPoints(url, user) {
+    return Response.json({ points: await this.getPlayfulPoints(user) }, { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewBouncyBalls(url, user) {
+    return Response.json(await this.getBouncyBallsState(user), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewLoveTasks(url) {
+    return Response.json(await this.getLoveTasks(), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewFourInARow(url) {
+    const state = await this.getFourInARowData();
+    const online = (await this.getState(FOUR_SESSION)).online;
+    return Response.json({ ...state, online }, { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewOurWord(url) {
+    const data = await this.getOurWordData();
+    const online = (await this.getState(WORD_SESSION)).online;
+    return Response.json({ ...data, online }, { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewTwoTruths(url, user) {
+    const name = typeof user === 'string' ? user : '';
+    return Response.json(await this.getTwoTruthsView(name), { headers: { 'cache-control': 'no-store' } });
+  }
+
+  async viewQuestions(url) {
+    const requestedSession = url.searchParams.get('sessionDate') || '';
+    if (!(await this.getState(requestedSession)).open) return Response.json({ error: 'We both need to be online and ready before our questions open' }, { status: 423 });
+    const data = await this.getQuestionData();
+    const session = data.sessions[requestedSession] || { questionIds: [], questions: {} };
+    const questions = session.questionIds.map(id => {
+      const saved = session.questions?.[id];
+      const bankItem = data.questions.find(item => item.id === id);
+      return { id, body: typeof saved === 'string' ? saved : (saved?.body || bankItem?.body || ''), author: (typeof saved === 'object' && saved?.author) || bankItem?.author || '' };
+    }).filter(item => item.body);
+    return new Response(JSON.stringify({ questions, questionSessions: { [requestedSession]: session }, questionResponses: { [requestedSession]: data.responses[requestedSession] || {} } }), {
+      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
+    });
+  }
+
+  async viewHistory(url) {
+    const data = await this.getQuestionData();
+    const sessions = Object.fromEntries(Object.entries(data.sessions).map(([date, session]) => {
+      const questions = Object.fromEntries((session.questionIds || []).map(id => {
+        const saved = session.questions?.[id];
+        const bankItem = data.questions.find(item => item.id === id);
+        return [id, { body: typeof saved === 'string' ? saved : (saved?.body || bankItem?.body || ''), author: (typeof saved === 'object' && saved?.author) || bankItem?.author || '' }];
+      }));
+      return [date, { questionIds: session.questionIds || [], questions }];
+    }));
+    return new Response(JSON.stringify({ questionSessions: sessions, questionResponses: data.responses }), {
+      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
+    });
+  }
+
   async handleGalleryInternal(request) {
     const result = this.galleryQueue.then(() => this.handleGalleryInternalLocked(request));
     this.galleryQueue = result.then(() => undefined, () => undefined);
@@ -534,214 +633,253 @@ export class QuestionNightRoom {
     if (request.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 });
     let body;
     try { body = await request.json(); } catch { return Response.json({ error: 'Invalid request' }, { status: 400 }); }
+    if (typeof body.action === 'string' && Object.hasOwn(GALLERY_ACTIONS, body.action)) {
+      const entry = GALLERY_ACTIONS[body.action];
+      return this[entry.run](body, data);
+    }
+    return Response.json({ error: 'Unknown gallery metadata action.' }, { status: 400 });
+  }
 
-    if (body.action === 'get-calendar-feed-link' || body.action === 'rotate-calendar-feed-link') {
-      let token = body.action === 'get-calendar-feed-link' ? await this.ctx.storage.get('calendarFeedToken') : '';
-      if (!token) {
-        const bytes = crypto.getRandomValues(new Uint8Array(32));
-        token = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-        await this.ctx.storage.put('calendarFeedToken', token);
-      }
-      return Response.json({ ok: true, token });
+  async galCalendarFeedLink(body, data) {
+    let token = body.action === 'get-calendar-feed-link' ? await this.ctx.storage.get('calendarFeedToken') : '';
+    if (!token) {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      token = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+      await this.ctx.storage.put('calendarFeedToken', token);
     }
-    if (body.action === 'verify-calendar-feed-link') {
-      const token = String(body.token || '');
-      const saved = await this.ctx.storage.get('calendarFeedToken') || '';
-      let diff = token.length ^ saved.length;
-      for (let i = 0; i < Math.max(token.length, saved.length); i++) diff |= (token.charCodeAt(i) || 0) ^ (saved.charCodeAt(i) || 0);
-      return Response.json({ ok: Boolean(saved) && diff === 0 });
-    }
-    if (body.action === 'get-shared-accounts') {
-      let accounts = await this.ctx.storage.get('sharedAccounts');
-      if (!Array.isArray(accounts)) {
-        accounts = [
-          { id: 'tiktok', name: 'TikTok', platform: 'TikTok', handle: '@secretdino.ll27', profileUrl: 'https://www.tiktok.com/@secretdino.ll27', visibility: 'Public', note: '' },
-          { id: 'youtube', name: 'YouTube', platform: 'YouTube', handle: '@secretdino.ll27', profileUrl: 'https://www.youtube.com/@secretdino.ll27', visibility: 'Unlisted videos · anyone with the link can watch', note: '' }
-        ];
-        await this.ctx.storage.put('sharedAccounts', accounts);
-      }
-      const youtubeAccount = accounts.find(account => account.id === 'youtube');
-      if (youtubeAccount?.visibility === 'Private videos') {
-        youtubeAccount.visibility = 'Unlisted videos · anyone with the link can watch';
-        await this.ctx.storage.put('sharedAccounts', accounts);
-      }
-      return Response.json({ ok: true, accounts });
-    }
-    if (body.action === 'save-shared-accounts') {
-      if (!Array.isArray(body.accounts) || body.accounts.length > 30) return Response.json({ error: 'Keep up to 30 shared account cards.' }, { status: 400 });
-      const accounts = body.accounts.map(account => ({
-        id: String(account.id || crypto.randomUUID()).slice(0, 80),
-        name: String(account.name || '').trim().slice(0, 80),
-        platform: String(account.platform || 'Other').trim().slice(0, 40),
-        handle: String(account.handle || '').trim().slice(0, 100),
-        profileUrl: String(account.profileUrl || '').trim().slice(0, 500),
-        visibility: String(account.visibility || '').trim().slice(0, 80),
-        note: String(account.note || '').trim().slice(0, 300),
-        updatedBy: ['Luke', 'Charlotte'].includes(body.updatedBy) ? body.updatedBy : 'Unknown',
-        updatedAt: new Date().toISOString()
-      }));
+    return Response.json({ ok: true, token });
+  }
+
+  async galVerifyCalendarFeedLink(body, data) {
+    const token = String(body.token || '');
+    const saved = await this.ctx.storage.get('calendarFeedToken') || '';
+    let diff = token.length ^ saved.length;
+    for (let i = 0; i < Math.max(token.length, saved.length); i++) diff |= (token.charCodeAt(i) || 0) ^ (saved.charCodeAt(i) || 0);
+    return Response.json({ ok: Boolean(saved) && diff === 0 });
+  }
+
+  async galSharedAccountsGet(body, data) {
+    let accounts = await this.ctx.storage.get('sharedAccounts');
+    if (!Array.isArray(accounts)) {
+      accounts = [
+        { id: 'tiktok', name: 'TikTok', platform: 'TikTok', handle: '@secretdino.ll27', profileUrl: 'https://www.tiktok.com/@secretdino.ll27', visibility: 'Public', note: '' },
+        { id: 'youtube', name: 'YouTube', platform: 'YouTube', handle: '@secretdino.ll27', profileUrl: 'https://www.youtube.com/@secretdino.ll27', visibility: 'Unlisted videos · anyone with the link can watch', note: '' }
+      ];
       await this.ctx.storage.put('sharedAccounts', accounts);
-      return Response.json({ ok: true, accounts });
     }
-    if (body.action === 'save-vault') {
-      const vault = body.vault || {};
-      const base64Url = (value, min, max) => typeof value === 'string' && value.length >= min && value.length <= max && /^[A-Za-z0-9_-]+$/.test(value);
-      if (vault.version !== 1 || vault.kdf !== 'PBKDF2-SHA256' || !Number.isInteger(vault.iterations) || vault.iterations < 100000 || vault.iterations > 2000000 || !base64Url(vault.salt, 16, 64) || !base64Url(vault.iv, 12, 32) || !base64Url(vault.ciphertext, 16, 90000) || !['Luke', 'Charlotte'].includes(body.updatedBy)) {
-        return Response.json({ error: 'That safe could not be saved.' }, { status: 400 });
-      }
-      const savedAt = new Date().toISOString();
-      const existing = await this.ctx.storage.get('sharedVault');
-      const saved = {
-        version: 1,
-        kdf: 'PBKDF2-SHA256',
-        iterations: vault.iterations,
-        salt: vault.salt,
-        iv: vault.iv,
-        ciphertext: vault.ciphertext,
-        updatedBy: body.updatedBy,
-        updatedAt: savedAt,
-        createdAt: existing?.createdAt || savedAt
-      };
-      await this.ctx.storage.put('sharedVault', saved);
-      return Response.json({ ok: true, vault: saved });
+    const youtubeAccount = accounts.find(account => account.id === 'youtube');
+    if (youtubeAccount?.visibility === 'Private videos') {
+      youtubeAccount.visibility = 'Unlisted videos · anyone with the link can watch';
+      await this.ctx.storage.put('sharedAccounts', accounts);
     }
-    if (body.action === 'erase-vault') {
-      await this.ctx.storage.delete('sharedVault');
-      return Response.json({ ok: true });
-    }
-    if (body.action === 'get-youtube-client-id') {
-      const saved = await this.ctx.storage.get('youtubeClientId') || '';
-      const clientId = saved || '924567335912-jgilvjvqvlf3gos5qojngpdcnn7dcvbu.apps.googleusercontent.com';
-      if (!saved) await this.ctx.storage.put('youtubeClientId', clientId);
-      return Response.json({ ok: true, clientId });
-    }
-    if (body.action === 'set-youtube-client-id') {
-      const clientId = String(body.clientId || '').trim();
-      if (clientId && (!clientId.endsWith('.apps.googleusercontent.com') || clientId.length > 300)) return Response.json({ error: 'Enter a valid Google OAuth web client ID.' }, { status: 400 });
-      await this.ctx.storage.put('youtubeClientId', clientId);
-      return Response.json({ ok: true, clientId });
-    }
-    if (body.action === 'get-youtube-videos') {
-      const videos = (await this.ctx.storage.get('youtubeVideos') || []).map(video => ({ ...video, albums: Array.isArray(video.albums) && video.albums.length ? video.albums : [video.album || 'General'] }));
-      return Response.json({ ok: true, videos });
-    }
-    if (body.action === 'add-youtube-video') {
-      const video = body.video || {};
-      if (!/^[A-Za-z0-9_-]{11}$/.test(String(video.videoId || '')) || !['Luke', 'Charlotte'].includes(body.uploader)) return Response.json({ error: 'Invalid YouTube video.' }, { status: 400 });
-      const videos = await this.ctx.storage.get('youtubeVideos') || [];
-      if (videos.some(item => item.videoId === video.videoId)) return Response.json({ ok: true, video: videos.find(item => item.videoId === video.videoId), videos });
-      if (videos.length >= 1000) return Response.json({ error: 'Our shared video list is full.' }, { status: 413 });
-      const saved = {
-        videoId: video.videoId,
-        title: String(video.title || 'Our video').trim().slice(0, 100),
-        description: String(video.description || '').trim().slice(0, 1000),
-        uploader: body.uploader,
-        uploadedAt: new Date().toISOString(),
-        privacy: 'unlisted',
-        albums: [typeof video.album === 'string' && video.album.trim() ? video.album.trim().slice(0, 80) : 'General']
-      };
-      videos.unshift(saved);
-      await this.ctx.storage.put('youtubeVideos', videos);
-      return Response.json({ ok: true, video: saved, videos });
-    }
-    if (body.action === 'move-youtube-video-to-album') {
-      const videoId = String(body.videoId || '');
-      const album = typeof body.album === 'string' ? body.album.trim().slice(0, 80) : '';
-      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || !album || /[\\/\u0000-\u001f]/.test(album) || ['.', '..'].includes(album)) return Response.json({ error: 'Choose a valid video and album.' }, { status: 400 });
-      const videos = await this.ctx.storage.get('youtubeVideos') || [];
-      const video = videos.find(item => item.videoId === videoId);
-      if (!video) return Response.json({ error: 'Video not found.' }, { status: 404 });
-      const albums = Array.isArray(video.albums) && video.albums.length ? video.albums : [video.album || 'General'];
-      video.albums = [...new Set([...albums, album])];
-      delete video.album;
-      await this.ctx.storage.put('youtubeVideos', videos);
-      return Response.json({ ok: true, videos: videos.map(item => ({ ...item, albums: item.albums?.length ? item.albums : [item.album || 'General'] })) });
-    }
+    return Response.json({ ok: true, accounts });
+  }
 
-    if (body.action === 'attempt-login') {
-      const ip = String(body.ip || 'unknown').slice(0, 100);
-      const user = String(body.user || 'unknown').slice(0, 20);
-      const key = `login:${ip}:${user}`;
-      const now = Date.now();
-      const attempts = (await this.ctx.storage.get(key) || []).filter(time => now - time < 15 * 60 * 1000);
-      if (attempts.length >= 8) return Response.json({ allowed: false });
-      if (body.success === true) await this.ctx.storage.delete(key);
-      else { attempts.push(now); await this.ctx.storage.put(key, attempts); }
-      return Response.json({ allowed: true });
-    }
+  async galSharedAccountsSave(body, data) {
+    if (!Array.isArray(body.accounts) || body.accounts.length > 30) return Response.json({ error: 'Keep up to 30 shared account cards.' }, { status: 400 });
+    const accounts = body.accounts.map(account => ({
+      id: String(account.id || crypto.randomUUID()).slice(0, 80),
+      name: String(account.name || '').trim().slice(0, 80),
+      platform: String(account.platform || 'Other').trim().slice(0, 40),
+      handle: String(account.handle || '').trim().slice(0, 100),
+      profileUrl: String(account.profileUrl || '').trim().slice(0, 500),
+      visibility: String(account.visibility || '').trim().slice(0, 80),
+      note: String(account.note || '').trim().slice(0, 300),
+      updatedBy: ['Luke', 'Charlotte'].includes(body.updatedBy) ? body.updatedBy : 'Unknown',
+      updatedAt: new Date().toISOString()
+    }));
+    await this.ctx.storage.put('sharedAccounts', accounts);
+    return Response.json({ ok: true, accounts });
+  }
 
+  async galVaultSave(body, data) {
+    const vault = body.vault || {};
+    const base64Url = (value, min, max) => typeof value === 'string' && value.length >= min && value.length <= max && /^[A-Za-z0-9_-]+$/.test(value);
+    if (vault.version !== 1 || vault.kdf !== 'PBKDF2-SHA256' || !Number.isInteger(vault.iterations) || vault.iterations < 100000 || vault.iterations > 2000000 || !base64Url(vault.salt, 16, 64) || !base64Url(vault.iv, 12, 32) || !base64Url(vault.ciphertext, 16, 90000) || !['Luke', 'Charlotte'].includes(body.updatedBy)) {
+      return Response.json({ error: 'That safe could not be saved.' }, { status: 400 });
+    }
+    const savedAt = new Date().toISOString();
+    const existing = await this.ctx.storage.get('sharedVault');
+    const saved = {
+      version: 1,
+      kdf: 'PBKDF2-SHA256',
+      iterations: vault.iterations,
+      salt: vault.salt,
+      iv: vault.iv,
+      ciphertext: vault.ciphertext,
+      updatedBy: body.updatedBy,
+      updatedAt: savedAt,
+      createdAt: existing?.createdAt || savedAt
+    };
+    await this.ctx.storage.put('sharedVault', saved);
+    return Response.json({ ok: true, vault: saved });
+  }
+
+  async galVaultErase(body, data) {
+    await this.ctx.storage.delete('sharedVault');
+    return Response.json({ ok: true });
+  }
+
+  async galYoutubeClientIdGet(body, data) {
+    const saved = await this.ctx.storage.get('youtubeClientId') || '';
+    const clientId = saved || '924567335912-jgilvjvqvlf3gos5qojngpdcnn7dcvbu.apps.googleusercontent.com';
+    if (!saved) await this.ctx.storage.put('youtubeClientId', clientId);
+    return Response.json({ ok: true, clientId });
+  }
+
+  async galYoutubeClientIdSet(body, data) {
+    const clientId = String(body.clientId || '').trim();
+    if (clientId && (!clientId.endsWith('.apps.googleusercontent.com') || clientId.length > 300)) return Response.json({ error: 'Enter a valid Google OAuth web client ID.' }, { status: 400 });
+    await this.ctx.storage.put('youtubeClientId', clientId);
+    return Response.json({ ok: true, clientId });
+  }
+
+  async galYoutubeVideosGet(body, data) {
+    const videos = (await this.ctx.storage.get('youtubeVideos') || []).map(video => ({ ...video, albums: Array.isArray(video.albums) && video.albums.length ? video.albums : [video.album || 'General'] }));
+    return Response.json({ ok: true, videos });
+  }
+
+  async galYoutubeVideoAdd(body, data) {
+    const video = body.video || {};
+    if (!/^[A-Za-z0-9_-]{11}$/.test(String(video.videoId || '')) || !['Luke', 'Charlotte'].includes(body.uploader)) return Response.json({ error: 'Invalid YouTube video.' }, { status: 400 });
+    const videos = await this.ctx.storage.get('youtubeVideos') || [];
+    if (videos.some(item => item.videoId === video.videoId)) return Response.json({ ok: true, video: videos.find(item => item.videoId === video.videoId), videos });
+    if (videos.length >= 1000) return Response.json({ error: 'Our shared video list is full.' }, { status: 413 });
+    const saved = {
+      videoId: video.videoId,
+      title: String(video.title || 'Our video').trim().slice(0, 100),
+      description: String(video.description || '').trim().slice(0, 1000),
+      uploader: body.uploader,
+      uploadedAt: new Date().toISOString(),
+      privacy: 'unlisted',
+      albums: [typeof video.album === 'string' && video.album.trim() ? video.album.trim().slice(0, 80) : 'General']
+    };
+    videos.unshift(saved);
+    await this.ctx.storage.put('youtubeVideos', videos);
+    return Response.json({ ok: true, video: saved, videos });
+  }
+
+  async galYoutubeVideoMoveToAlbum(body, data) {
+    const videoId = String(body.videoId || '');
+    const album = typeof body.album === 'string' ? body.album.trim().slice(0, 80) : '';
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || !album || /[\\/\u0000-\u001f]/.test(album) || ['.', '..'].includes(album)) return Response.json({ error: 'Choose a valid video and album.' }, { status: 400 });
+    const videos = await this.ctx.storage.get('youtubeVideos') || [];
+    const video = videos.find(item => item.videoId === videoId);
+    if (!video) return Response.json({ error: 'Video not found.' }, { status: 404 });
+    const albums = Array.isArray(video.albums) && video.albums.length ? video.albums : [video.album || 'General'];
+    video.albums = [...new Set([...albums, album])];
+    delete video.album;
+    await this.ctx.storage.put('youtubeVideos', videos);
+    return Response.json({ ok: true, videos: videos.map(item => ({ ...item, albums: item.albums?.length ? item.albums : [item.album || 'General'] })) });
+  }
+
+  async galAttemptLogin(body, data) {
+    const ip = String(body.ip || 'unknown').slice(0, 100);
+    const user = String(body.user || 'unknown').slice(0, 20);
+    const key = `login:${ip}:${user}`;
+    const now = Date.now();
+    const attempts = (await this.ctx.storage.get(key) || []).filter(time => now - time < 15 * 60 * 1000);
+    if (attempts.length >= 8) return Response.json({ allowed: false });
+    if (body.success === true) await this.ctx.storage.delete(key);
+    else { attempts.push(now); await this.ctx.storage.put(key, attempts); }
+    return Response.json({ allowed: true });
+  }
+
+  async galBeginUpload(body, data) {
     const now = Date.now();
     for (const [id, pending] of Object.entries(data.pendingUploads || {})) {
       if (now - pending.createdMs > 60 * 60 * 1000) delete data.pendingUploads[id];
     }
-    if (body.action === 'begin-upload') {
-      if (!body.upload || !['Charlotte', 'Luke'].includes(body.upload.user) || !/^photos\/[a-f0-9-]{36}\.[a-z0-9]{2,5}$/.test(body.upload.objectKey)) return Response.json({ error: 'Invalid upload reservation' }, { status: 400 });
-      const rates = await this.ctx.storage.get(`gallery-upload-rate:${body.upload.user}`) || [];
-      const recent = rates.filter(time => now - time < 24 * 60 * 60 * 1000);
-      if (recent.length >= 25) return Response.json({ error: 'We have reached today’s photo upload limit. Try again tomorrow.' }, { status: 429 });
-      const indexedBytes = [...new Map(data.photos.flatMap(photo => [[photo.objectKey, Number(photo.size) || 0], ...(photo.thumbnailObjectKey ? [[photo.thumbnailObjectKey, Number(photo.thumbnailSize) || 0]] : [])])).values()].reduce((sum, size) => sum + size, 0);
-      const pendingBytes = Object.values(data.pendingUploads).reduce((sum, pending) => sum + (Number(pending.size) || 0) + (Number(pending.thumbnailSize) || 0), 0);
-      const storageFloor = Math.max(indexedBytes, Number(body.bucketBytes) || 0);
-      const newUploadBytes = (Number(body.upload.size) || 0) + (Number(body.upload.thumbnailSize) || 0);
-      if (storageFloor + pendingBytes + newUploadBytes > 10_000_000_000) return Response.json({ error: 'This upload would take our bucket over the 10 GB free storage allowance. Remove files in Backblaze or wait for the monthly allowance to reset.' }, { status: 413 });
-      data.pendingUploads[body.upload.id] = { ...body.upload, createdMs: now };
-      await this.ctx.storage.put('galleryData', data);
-      recent.push(now);
-      await this.ctx.storage.put(`gallery-upload-rate:${body.upload.user}`, recent);
-      const reservedBytes = Object.values(data.pendingUploads).reduce((sum, pending) => sum + (Number(pending.size) || 0) + (Number(pending.thumbnailSize) || 0), 0);
-      return Response.json({ ok: true, reservedBytes });
+    if (!body.upload || !['Charlotte', 'Luke'].includes(body.upload.user) || !/^photos\/[a-f0-9-]{36}\.[a-z0-9]{2,5}$/.test(body.upload.objectKey)) return Response.json({ error: 'Invalid upload reservation' }, { status: 400 });
+    const rates = await this.ctx.storage.get(`gallery-upload-rate:${body.upload.user}`) || [];
+    const recent = rates.filter(time => now - time < 24 * 60 * 60 * 1000);
+    if (recent.length >= 25) return Response.json({ error: 'We have reached today’s photo upload limit. Try again tomorrow.' }, { status: 429 });
+    const indexedBytes = [...new Map(data.photos.flatMap(photo => [[photo.objectKey, Number(photo.size) || 0], ...(photo.thumbnailObjectKey ? [[photo.thumbnailObjectKey, Number(photo.thumbnailSize) || 0]] : [])])).values()].reduce((sum, size) => sum + size, 0);
+    const pendingBytes = Object.values(data.pendingUploads).reduce((sum, pending) => sum + (Number(pending.size) || 0) + (Number(pending.thumbnailSize) || 0), 0);
+    const storageFloor = Math.max(indexedBytes, Number(body.bucketBytes) || 0);
+    const newUploadBytes = (Number(body.upload.size) || 0) + (Number(body.upload.thumbnailSize) || 0);
+    if (storageFloor + pendingBytes + newUploadBytes > 10_000_000_000) return Response.json({ error: 'This upload would take our bucket over the 10 GB free storage allowance. Remove files in Backblaze or wait for the monthly allowance to reset.' }, { status: 413 });
+    data.pendingUploads[body.upload.id] = { ...body.upload, createdMs: now };
+    await this.ctx.storage.put('galleryData', data);
+    recent.push(now);
+    await this.ctx.storage.put(`gallery-upload-rate:${body.upload.user}`, recent);
+    const reservedBytes = Object.values(data.pendingUploads).reduce((sum, pending) => sum + (Number(pending.size) || 0) + (Number(pending.thumbnailSize) || 0), 0);
+    return Response.json({ ok: true, reservedBytes });
+  }
+
+  async galCompleteUpload(body, data) {
+    const now = Date.now();
+    for (const [id, pending] of Object.entries(data.pendingUploads || {})) {
+      if (now - pending.createdMs > 60 * 60 * 1000) delete data.pendingUploads[id];
     }
-    if (body.action === 'complete-upload') {
-      const pending = data.pendingUploads?.[body.uploadId];
-      if (!pending || pending.user !== body.user) return Response.json({ error: 'Upload reservation not found.' }, { status: 404 });
-      const existing = data.photos.find(photo => photo.id === body.photo?.id);
-      if (!body.photo || body.photo.objectKey !== pending.objectKey || body.photo.size !== pending.size || body.photo.thumbnailObjectKey !== pending.thumbnailObjectKey || body.photo.thumbnailSize !== pending.thumbnailSize) return Response.json({ error: 'Upload details did not match the reservation.' }, { status: 400 });
-      if (!existing && data.photos.length >= 1000) return Response.json({ error: 'The gallery index is full. Please contact support.' }, { status: 413 });
-      if (!existing) data.photos.push({ ...body.photo, albums: [...new Set(pending.albums)], uploadedBy: pending.user, uploadedAt: pending.uploadedAt });
-      delete data.pendingUploads[body.uploadId];
-      await this.ctx.storage.put('galleryData', data);
-      return Response.json({ ok: true, photo: existing || data.photos[data.photos.length - 1] });
+    const pending = data.pendingUploads?.[body.uploadId];
+    if (!pending || pending.user !== body.user) return Response.json({ error: 'Upload reservation not found.' }, { status: 404 });
+    const existing = data.photos.find(photo => photo.id === body.photo?.id);
+    if (!body.photo || body.photo.objectKey !== pending.objectKey || body.photo.size !== pending.size || body.photo.thumbnailObjectKey !== pending.thumbnailObjectKey || body.photo.thumbnailSize !== pending.thumbnailSize) return Response.json({ error: 'Upload details did not match the reservation.' }, { status: 400 });
+    if (!existing && data.photos.length >= 1000) return Response.json({ error: 'The gallery index is full. Please contact support.' }, { status: 413 });
+    if (!existing) data.photos.push({ ...body.photo, albums: [...new Set(pending.albums)], uploadedBy: pending.user, uploadedAt: pending.uploadedAt });
+    delete data.pendingUploads[body.uploadId];
+    await this.ctx.storage.put('galleryData', data);
+    return Response.json({ ok: true, photo: existing || data.photos[data.photos.length - 1] });
+  }
+
+  async galRegisterGooglePhoto(body, data) {
+    const now = Date.now();
+    for (const [id, pending] of Object.entries(data.pendingUploads || {})) {
+      if (now - pending.createdMs > 60 * 60 * 1000) delete data.pendingUploads[id];
     }
-    if (body.action === 'register-google-photo') {
-      const photo = body.photo || {};
-      if (photo.provider !== 'google-photos' || !/^[A-Za-z0-9_-]{1,200}$/.test(String(photo.mediaItemId || '')) || !/^[a-f0-9-]{36}$/.test(String(photo.id || '')) || !['Luke', 'Charlotte'].includes(photo.uploadedBy) || !Number.isSafeInteger(photo.size) || photo.size < 1 || !Array.isArray(photo.albums) || !photo.albums.length || photo.albums.length > 20 || photo.albums.some(album => typeof album !== 'string' || !album.trim() || album.length > 80 || /[\\/\u0000-\u001f]/.test(album))) return Response.json({ error: 'Invalid Google Photos record.' }, { status: 400 });
-      data.googlePhotos ||= [];
-      const existing = data.googlePhotos.find(item => item.mediaItemId === photo.mediaItemId);
-      if (!existing && data.photos.length + data.googlePhotos.length >= 1000) return Response.json({ error: 'Our gallery index is full.' }, { status: 413 });
-      if (!existing) data.googlePhotos.push({ ...photo, albums: [...new Set(photo.albums.map(album => album.trim()))] });
-      await this.ctx.storage.put('galleryData', data);
-      return Response.json({ ok: true, photo: existing || data.googlePhotos[data.googlePhotos.length - 1] });
+    const photo = body.photo || {};
+    if (photo.provider !== 'google-photos' || !/^[A-Za-z0-9_-]{1,200}$/.test(String(photo.mediaItemId || '')) || !/^[a-f0-9-]{36}$/.test(String(photo.id || '')) || !['Luke', 'Charlotte'].includes(photo.uploadedBy) || !Number.isSafeInteger(photo.size) || photo.size < 1 || !Array.isArray(photo.albums) || !photo.albums.length || photo.albums.length > 20 || photo.albums.some(album => typeof album !== 'string' || !album.trim() || album.length > 80 || /[\\/\u0000-\u001f]/.test(album))) return Response.json({ error: 'Invalid Google Photos record.' }, { status: 400 });
+    data.googlePhotos ||= [];
+    const existing = data.googlePhotos.find(item => item.mediaItemId === photo.mediaItemId);
+    if (!existing && data.photos.length + data.googlePhotos.length >= 1000) return Response.json({ error: 'Our gallery index is full.' }, { status: 413 });
+    if (!existing) data.googlePhotos.push({ ...photo, albums: [...new Set(photo.albums.map(album => album.trim()))] });
+    await this.ctx.storage.put('galleryData', data);
+    return Response.json({ ok: true, photo: existing || data.googlePhotos[data.googlePhotos.length - 1] });
+  }
+
+  async galCancelUpload(body, data) {
+    const now = Date.now();
+    for (const [id, pending] of Object.entries(data.pendingUploads || {})) {
+      if (now - pending.createdMs > 60 * 60 * 1000) delete data.pendingUploads[id];
     }
-    if (body.action === 'cancel-upload') {
-      const pending = data.pendingUploads?.[body.uploadId];
-      if (pending && pending.user !== body.user) return Response.json({ error: 'Upload reservation not found.' }, { status: 404 });
-      if (pending) { delete data.pendingUploads[body.uploadId]; await this.ctx.storage.put('galleryData', data); }
-      return Response.json({ ok: true, canceled: Boolean(pending), pending });
+    const pending = data.pendingUploads?.[body.uploadId];
+    if (pending && pending.user !== body.user) return Response.json({ error: 'Upload reservation not found.' }, { status: 404 });
+    if (pending) { delete data.pendingUploads[body.uploadId]; await this.ctx.storage.put('galleryData', data); }
+    return Response.json({ ok: true, canceled: Boolean(pending), pending });
+  }
+
+  async galCopyToAlbum(body, data) {
+    const now = Date.now();
+    for (const [id, pending] of Object.entries(data.pendingUploads || {})) {
+      if (now - pending.createdMs > 60 * 60 * 1000) delete data.pendingUploads[id];
     }
-    if (body.action === 'copy-to-album') {
-      const photo = [...data.photos, ...(data.googlePhotos || [])].find(item => item.id === body.photoId);
-      if (!photo || typeof body.album !== 'string' || !body.album.trim() || body.album.length > 80) return Response.json({ error: 'Photo or album not found.' }, { status: 404 });
-      if (!(photo.albums || []).includes(body.album.trim()) && [...new Set([...data.photos, ...(data.googlePhotos || [])].flatMap(item => item.albums || []))].length >= 100) return Response.json({ error: 'The gallery already has 100 albums.' }, { status: 413 });
-      photo.albums = [...new Set([...(photo.albums || []), body.album.trim()])];
-      await this.ctx.storage.put('galleryData', data);
-      return Response.json({ ok: true });
+    const photo = [...data.photos, ...(data.googlePhotos || [])].find(item => item.id === body.photoId);
+    if (!photo || typeof body.album !== 'string' || !body.album.trim() || body.album.length > 80) return Response.json({ error: 'Photo or album not found.' }, { status: 404 });
+    if (!(photo.albums || []).includes(body.album.trim()) && [...new Set([...data.photos, ...(data.googlePhotos || [])].flatMap(item => item.albums || []))].length >= 100) return Response.json({ error: 'The gallery already has 100 albums.' }, { status: 413 });
+    photo.albums = [...new Set([...(photo.albums || []), body.album.trim()])];
+    await this.ctx.storage.put('galleryData', data);
+    return Response.json({ ok: true });
+  }
+
+  async galSeedMigration(body, data) {
+    const now = Date.now();
+    for (const [id, pending] of Object.entries(data.pendingUploads || {})) {
+      if (now - pending.createdMs > 60 * 60 * 1000) delete data.pendingUploads[id];
     }
-    if (body.action === 'seed-migration') {
-      if (!Array.isArray(body.photos) || body.photos.length > 1000) return Response.json({ error: 'Invalid migration manifest.' }, { status: 400 });
-      if (body.photos.some(photo => !photo || !/^legacy-[a-f0-9]{64}$/.test(photo.id) || !/^photos\/legacy\/[a-f0-9]{64}$/.test(photo.objectKey) || !/^photos\/thumbnails\/[a-f0-9]{64}\.webp$/.test(photo.thumbnailObjectKey) || !Number.isSafeInteger(photo.size) || !Number.isSafeInteger(photo.thumbnailSize) || !['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'].includes(photo.contentType) || !['Charlotte', 'Luke', 'Unknown'].includes(photo.uploadedBy) || typeof photo.album !== 'string' || photo.album.length > 80 || typeof photo.name !== 'string' || photo.name.length > 160 || typeof photo.uploadedAt !== 'string' || typeof photo.sha256 !== 'string' || typeof photo.thumbnailSha256 !== 'string')) return Response.json({ error: 'Invalid migration manifest.' }, { status: 400 });
-      const known = new Set(data.photos.map(photo => photo.id));
-      if (data.photos.length + new Set(body.photos.map(photo => photo.id).filter(id => !known.has(id))).size > 1000) return Response.json({ error: 'The gallery index cannot store this migration batch.' }, { status: 413 });
-      let added = 0;
-      for (const photo of body.photos) {
-        if (known.has(photo.id)) continue;
-        data.photos.push({ ...photo, albums: [photo.album] });
-        known.add(photo.id);
-        added++;
-      }
-      await this.ctx.storage.put('galleryData', data);
-      return Response.json({ ok: true, added, total: data.photos.length });
+    if (!Array.isArray(body.photos) || body.photos.length > 1000) return Response.json({ error: 'Invalid migration manifest.' }, { status: 400 });
+    if (body.photos.some(photo => !photo || !/^legacy-[a-f0-9]{64}$/.test(photo.id) || !/^photos\/legacy\/[a-f0-9]{64}$/.test(photo.objectKey) || !/^photos\/thumbnails\/[a-f0-9]{64}\.webp$/.test(photo.thumbnailObjectKey) || !Number.isSafeInteger(photo.size) || !Number.isSafeInteger(photo.thumbnailSize) || !['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'].includes(photo.contentType) || !['Charlotte', 'Luke', 'Unknown'].includes(photo.uploadedBy) || typeof photo.album !== 'string' || photo.album.length > 80 || typeof photo.name !== 'string' || photo.name.length > 160 || typeof photo.uploadedAt !== 'string' || typeof photo.sha256 !== 'string' || typeof photo.thumbnailSha256 !== 'string')) return Response.json({ error: 'Invalid migration manifest.' }, { status: 400 });
+    const known = new Set(data.photos.map(photo => photo.id));
+    if (data.photos.length + new Set(body.photos.map(photo => photo.id).filter(id => !known.has(id))).size > 1000) return Response.json({ error: 'The gallery index cannot store this migration batch.' }, { status: 413 });
+    let added = 0;
+    for (const photo of body.photos) {
+      if (known.has(photo.id)) continue;
+      data.photos.push({ ...photo, albums: [photo.album] });
+      known.add(photo.id);
+      added++;
     }
-    return Response.json({ error: 'Unknown gallery metadata action.' }, { status: 400 });
+    await this.ctx.storage.put('galleryData', data);
+    return Response.json({ ok: true, added, total: data.photos.length });
   }
 
 
@@ -1018,656 +1156,19 @@ export class QuestionNightRoom {
   async mutateQuestions(request) {
     try {
       const body = await request.json();
-      if (body.action === 'truth-dare') return await this.mutateTruthDare(body);
-      if (body.action === 'preferences') {
-        const user = body.user;
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-        const allowedThemes = ['blue', 'midnight', 'lavender', 'sage', 'sunset'];
-        const theme = allowedThemes.includes(body.preferences?.theme) ? body.preferences.theme : '';
-        const accent = /^#[0-9a-fA-F]{6}$/.test(String(body.preferences?.accent || '')) ? body.preferences.accent : '';
-        const reminderLeadDays = Number(body.preferences?.reminderLeadDays);
-        const reminderTime = String(body.preferences?.reminderTime || '');
-        const textSize = ['normal', 'large'].includes(body.preferences?.textSize) ? body.preferences.textSize : '';
-        const homeLayout = ['calm', 'doors', 'dyslexia-a', 'dyslexia-b', 'dyslexia-c', 'dyslexia-d', 'dyslexia-e'].includes(body.preferences?.homeLayout) ? body.preferences.homeLayout : 'calm';
-        const playfulExtras = body.preferences?.playfulExtras !== false;
-        if (!theme || !accent || ![0, 1, 3, 7, 14].includes(reminderLeadDays) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTime) || !textSize) return Response.json({ error: 'Choose a valid theme, accent, text size, and reminder time.' }, { status: 400 });
-        const all = await this.ctx.storage.get('profilePreferences') || {};
-        all[user] = {
-          theme, accent, birthdayReminders: true, reminderLeadDays, reminderTime, textSize, homeLayout, playfulExtras,
-          reducedMotion: Boolean(body.preferences?.reducedMotion), compactLayout: Boolean(body.preferences?.compactLayout),
-          showReactions: body.preferences?.showReactions !== false, showPresence: body.preferences?.showPresence !== false
-        };
-        await this.ctx.storage.put('profilePreferences', all);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, preferences: all[user] });
-      }
-      if (body.action === 'journal-save') {
-        const user = body.user;
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-        const entry = body.entry || {};
-        const title = String(entry.title || '').slice(0, 120);
-        const bodyText = String(entry.body || '').slice(0, 5000);
-        const mood = String(entry.mood || '').slice(0, 4);
-        const tags = Array.isArray(entry.tags) ? entry.tags.map(t => String(t).slice(0, 30)).slice(0, 10) : [];
-        const photo = typeof entry.photo === 'string' ? entry.photo.slice(0, 500) : '';
-        const date = String(entry.date || new Date().toISOString());
-        const journal = await this.getJournalData();
-        const newEntry = { id: crypto.randomUUID(), user, title, body: bodyText, mood, tags, photo, date, createdAt: new Date().toISOString() };
-        journal.entries.unshift(newEntry);
-        if (journal.entries.length > 500) journal.entries = journal.entries.slice(0, 500);
-        await this.ctx.storage.put('journalData', journal);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, entries: journal.entries });
-      }
-      if (body.action === 'journal-delete') {
-        const user = body.user;
-        const id = String(body.id || '');
-        if (!['Charlotte', 'Luke'].includes(user) || !id) return Response.json({ error: 'Choose a valid entry' }, { status: 400 });
-        const journal = await this.getJournalData();
-        journal.entries = journal.entries.filter(e => !(e.id === id && e.user === user));
-        await this.ctx.storage.put('journalData', journal);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, entries: journal.entries });
-      }
-      if (body.action === 'sticker-place') {
-        const user = body.user;
-        const placement = body.placement || {};
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-        const all = await this.ctx.storage.get('stickerData') || {};
-        if (!all.placements) all.placements = [];
-        const placementId = crypto.randomUUID();
-        all.placements.push({ id: placementId, user, stickerId: String(placement.stickerId || placement.id || '').slice(0, 60), kind: placement.kind === 'image' ? 'image' : 'emoji', page: String(placement.page || 'stickers').slice(0, 60), size: Math.max(0.4, Math.min(4, Number(placement.size) || 1)), x: Number(placement.x) || 0, y: Number(placement.y) || 0, at: new Date().toISOString() });
-        if (all.placements.length > 500) all.placements = all.placements.slice(-500);
-        await this.ctx.storage.put('stickerData', all);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, placementId });
-      }
-      if (body.action === 'sticker-unlock') {
-        const user = body.user;
-        const stickerId = String(body.stickerId || '').slice(0, 30);
-        if (!['Charlotte', 'Luke'].includes(user) || !stickerId) return Response.json({ error: 'Choose a valid sticker' }, { status: 400 });
-        const all = await this.ctx.storage.get('stickerData') || {};
-        if (!all.owned) all.owned = {};
-        if (!all.owned[user]) all.owned[user] = [];
-        if (!all.owned[user].includes(stickerId)) all.owned[user].push(stickerId);
-        await this.ctx.storage.put('stickerData', all);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, owned: all.owned[user] });
-      }
-      if (body.action === 'sticker-import') {
-        const user = body.user;
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-        const name = String(body.name || 'Sticker').slice(0, 40).trim() || 'Sticker';
-        const dataUrl = String(body.dataUrl || '');
-        if (!/^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
-          return Response.json({ error: 'Import a valid image file.' }, { status: 400 });
-        }
-        if (dataUrl.length > 350000) {
-          return Response.json({ error: 'That sticker is too large. Please use a smaller image.' }, { status: 413 });
-        }
-        const existing = await this.ctx.storage.list({ prefix: 'waSticker:' });
-        if (existing.size >= 80) return Response.json({ error: 'Sticker library is full.' }, { status: 413 });
-        const id = crypto.randomUUID();
-        const sticker = { id, name, dataUrl, addedBy: user, addedAt: new Date().toISOString() };
-        await this.ctx.storage.put(`waSticker:${id}`, sticker);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, sticker });
-      }
-      if (body.action === 'sticker-delete') {
-        const user = body.user;
-        const stickerId = String(body.stickerId || '');
-        if (!['Charlotte', 'Luke'].includes(user) || !stickerId) return Response.json({ error: 'Choose a valid sticker' }, { status: 400 });
-        await this.ctx.storage.delete(`waSticker:${stickerId}`);
-        const all = await this.ctx.storage.get('stickerData') || {};
-        if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => p.stickerId !== stickerId || p.kind !== 'image');
-        await this.ctx.storage.put('stickerData', all);
+      if (typeof body.action === 'string' && Object.hasOwn(ACTIONS, body.action)) {
+        const entry = ACTIONS[body.action];
+        if (entry.guard !== false && !validUser(body.user)) return Response.json({ error: entry.guardError || 'Choose a valid account' }, { status: entry.guardStatus || 400 });
+        if (!entry.questionData) return await this[entry.run](body);
+        // Question-bank actions: load, let the handler change `data` (or return an error Response), then save and refresh, as the old shared tail did.
+        const data = await this.getQuestionData();
+        const early = await this[entry.run](body, data);
+        if (early) return early;
+        await this.ctx.storage.put('questionData', data);
         await this.broadcastRefresh();
         return Response.json({ ok: true });
       }
-      if (body.action === 'sticker-remove') {
-        const user = body.user;
-        const placementId = String(body.placementId || '');
-        if (!['Charlotte', 'Luke'].includes(user) || !placementId) return Response.json({ error: 'Choose a valid placement' }, { status: 400 });
-        const all = await this.ctx.storage.get('stickerData') || {};
-        if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => p.id !== placementId);
-        await this.ctx.storage.put('stickerData', all);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true });
-      }
-      if (body.action === 'sticker-move') {
-        const user = body.user;
-        const placementId = String(body.placementId || '');
-        if (!['Charlotte', 'Luke'].includes(user) || !placementId) return Response.json({ error: 'Choose a valid placement' }, { status: 400 });
-        const all = await this.ctx.storage.get('stickerData') || {};
-        if (Array.isArray(all.placements)) {
-          const p = all.placements.find(item => item.id === placementId);
-          if (p) { const toCoord = v => (v === null || v === undefined || v === '' || typeof v === 'boolean') ? NaN : Number(v); const newX = toCoord(body.x); if (Number.isFinite(newX)) p.x = newX; const newY = toCoord(body.y); if (Number.isFinite(newY)) p.y = newY; if (body.size !== undefined) p.size = Math.max(0.4, Math.min(4, Number(body.size) || p.size || 1)); p.movedAt = new Date().toISOString(); }
-        }
-        await this.ctx.storage.put('stickerData', all);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true });
-      }
-      if (body.action === 'sticker-clear-page') {
-        const user = body.user;
-        const page = String(body.page || '').slice(0, 60);
-        if (!['Charlotte', 'Luke'].includes(user) || !page) return Response.json({ error: 'Choose a valid page.' }, { status: 400 });
-        const all = await this.ctx.storage.get('stickerData') || {};
-        if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => (p.page || 'stickers') !== page);
-        await this.ctx.storage.put('stickerData', all);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true });
-      }
-      if (body.action === 'discover') {
-        const user = body.user;
-        const id = String(body.id || '').slice(0, 30);
-        if (!['Charlotte', 'Luke'].includes(user) || !id) return Response.json({ error: 'Choose a valid discovery.' }, { status: 400 });
-        const key = 'discoveries:' + user;
-        const found = (await this.ctx.storage.get(key)) || [];
-        if (Array.isArray(found) && !found.includes(id)) {
-          found.push(id);
-          await this.ctx.storage.put(key, found.slice(0, 100));
-        }
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, found: Array.isArray(found) ? found : [] });
-      }
-      if (body.action === 'mood') {
-        const user = body.user;
-        const date = String(body.date || '').slice(0, 10);
-        const mood = String(body.mood || '').slice(0, 8);
-        const intensity = Math.max(1, Math.min(5, Number(body.intensity) || 3));
-        const note = String(body.note || '').slice(0, 300);
-        const clientId = String(body.clientId || '').slice(0, 64);
-        if (!['Charlotte', 'Luke'].includes(user) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !mood) return Response.json({ error: 'Choose a valid date and mood.' }, { status: 400 });
-        const all = await this.ctx.storage.get('moodData') || {};
-        if (!all[user]) all[user] = {};
-        if (!Array.isArray(all[user][date])) {
-          // migrate single object -> array
-          if (all[user][date] && typeof all[user][date] === 'object') all[user][date] = [all[user][date]];
-          else all[user][date] = [];
-        }
-        // Idempotency: a save whose reply was lost (timeout, then retry or
-        // offline-queue replay) arrives again with the same clientId. The
-        // first save already landed, so answer ok without adding a duplicate.
-        if (clientId && all[user][date].some(e => e && e.clientId === clientId)) {
-          return Response.json({ ok: true, deduped: true, entries: all, moods: all[user] });
-        }
-        all[user][date].push({ id: crypto.randomUUID(), mood, intensity, note, time: new Date().toISOString(), ...(clientId ? { clientId } : {}) });
-        if (all[user][date].length > 20) all[user][date] = all[user][date].slice(-20);
-        await this.ctx.storage.put('moodData', all);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, entries: all, moods: all[user] });
-      }
-      if (body.action === 'mood-delete') {
-        const user = body.user;
-        const date = String(body.date || '').slice(0, 10);
-        const id = String(body.id || '');
-        if (!['Charlotte', 'Luke'].includes(user) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !id) return Response.json({ error: 'Choose a valid entry.' }, { status: 400 });
-        const all = await this.ctx.storage.get('moodData') || {};
-        if (all[user] && Array.isArray(all[user][date])) {
-          all[user][date] = all[user][date].filter(e => e.id !== id);
-          if (all[user][date].length === 0) delete all[user][date];
-        }
-        await this.ctx.storage.put('moodData', all);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, entries: all, moods: (all[user] || {}) });
-      }
-      if (body.action === 'playful-find') {
-        const user = body.user;
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-        const state = await this.getPlayfulState();
-        const rare = Boolean(body.rare);
-        const amount = rare ? 3 : 1;
-        state.tokens[user] = (state.tokens[user] || 0) + amount;
-        state.finds.push({ user, emoji: String(body.emoji || ''), rare, at: new Date().toISOString() });
-        if (state.finds.length > 500) state.finds = state.finds.slice(-500);
-        await this.ctx.storage.put('playfulState', state);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, state });
-      }
-      if (body.action === 'playful-fidget') {
-        const user = body.user;
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-        const state = await this.getPlayfulState();
-        state.fidget = { x: Number(body.x) || 0, y: Number(body.y) || 0, size: Math.max(0.5, Math.min(4, Number(body.size) || 1)), user, at: new Date().toISOString() };
-        await this.ctx.storage.put('playfulState', state);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, fidget: state.fidget });
-      }
-      if (body.action === 'playful-spend') {
-        const user = body.user;
-        const amount = Number(body.amount);
-        if (!['Charlotte', 'Luke'].includes(user) || ![1, 2, 3, 5, 10].includes(amount)) return Response.json({ error: 'Choose a valid spend' }, { status: 400 });
-        const state = await this.getPlayfulState();
-        if ((state.tokens[user] || 0) < amount) return Response.json({ error: 'Not enough tokens' }, { status: 400 });
-        state.tokens[user] -= amount;
-        await this.ctx.storage.put('playfulState', state);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, state });
-      }
-      if (body.action === 'playful-award') {
-        const user = body.user;
-        const amount = Number(body.amount);
-        if (!['Charlotte', 'Luke'].includes(user) || !Number.isFinite(amount) || amount < 1 || amount > 50) return Response.json({ error: 'Choose a valid award' }, { status: 400 });
-        const state = await this.getPlayfulState();
-        state.tokens[user] = (state.tokens[user] || 0) + Math.floor(amount);
-        await this.ctx.storage.put('playfulState', state);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, state });
-      }
-      if (body.action === 'playful-points') {
-        const user = body.user;
-        const points = Number(body.points);
-        if (!['Charlotte', 'Luke'].includes(user) || !Number.isFinite(points) || points < 0) return Response.json({ error: 'Choose a valid points value' }, { status: 400 });
-        await this.savePlayfulPoints(user, points);
-        return Response.json({ ok: true, points: await this.getPlayfulPoints(user) });
-      }
-      if (body.action === 'bouncy-balls') {
-        const user = body.user;
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-        const incoming = body.state && typeof body.state === 'object' ? body.state : {};
-        await this.saveBouncyBallsState(user, incoming);
-        return Response.json({ ok: true, state: await this.getBouncyBallsState(user) });
-      }
-
-      if (body.action === 'love-buy') {
-  const user = body.user;
-
-  if (!['Charlotte', 'Luke'].includes(user)) {
-    return Response.json(
-      { error: 'Choose a valid account' },
-      { status: 400 }
-    );
-  }
-
-  const item = String(body.item || '').trim();
-  const cost = Number(body.cost);
-
-  if (!item || !Number.isFinite(cost) || cost < 1 || cost > 1000) {
-    return Response.json(
-      { error: 'Choose a valid item' },
-      { status: 400 }
-    );
-  }
-
-  // Validate date properly.
-  const dueDate = String(body.dueDate || '').trim();
-
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dueDate);
-
-  if (!match) {
-    return Response.json(
-      { error: 'Choose a valid date', received: dueDate },
-      { status: 400 }
-    );
-  }
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-
-  const parsedDate = new Date(Date.UTC(year, month - 1, day));
-
-  if (
-    parsedDate.getUTCFullYear() !== year ||
-    parsedDate.getUTCMonth() !== month - 1 ||
-    parsedDate.getUTCDate() !== day
-  ) {
-    return Response.json(
-      { error: 'Choose a valid calendar date', received: dueDate },
-      { status: 400 }
-    );
-  }
-
-  // Check token balance.
-  const state = await this.getPlayfulState();
-
-  if ((state.tokens[user] || 0) < cost) {
-    return Response.json(
-      { error: 'Not enough tokens' },
-      { status: 400 }
-    );
-  }
-
-  // Deduct tokens.
-  state.tokens[user] -= cost;
-  await this.ctx.storage.put('playfulState', state);
-
-  // Create promise.
-  const assignee = user === 'Charlotte' ? 'Luke' : 'Charlotte';
-
-  const tasksState = await this.getLoveTasks();
-
-  const task = {
-    id: crypto.randomUUID
-      ? crypto.randomUUID()
-      : String(Date.now()),
-
-    item,
-    buyer: user,
-    assignee,
-    dueDate,
-    dueTime: String(body.dueTime || '').trim(),
-    note: String(body.note || '').trim(),
-    status: 'pending',
-    createdAt: new Date().toISOString()
-  };
-
-  tasksState.tasks.push(task);
-
-  await this.ctx.storage.put('loveTasks', tasksState);
-  await this.broadcastRefresh();
-
-  return Response.json({
-    ok: true,
-    task,
-    state
-  });
-}
-      if (body.action === 'love-complete') {
-        const user = body.user;
-        const id = String(body.id || '');
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
-        const tasksState = await this.getLoveTasks();
-        const task = tasksState.tasks.find(t => t.id === id);
-        if (!task) return Response.json({ error: 'Task not found' }, { status: 404 });
-        if (task.assignee !== user) return Response.json({ error: 'Only the assigned person can complete this' }, { status: 403 });
-        task.status = 'done';
-        task.completedAt = new Date().toISOString();
-        await this.ctx.storage.put('loveTasks', tasksState);
-        await this.broadcastRefresh();
-        return Response.json({ ok: true, task });
-      }
-
-      const data = await this.getQuestionData();
-      if (body.action === 'bathroom') {
-        const user = body.user;
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to save a check-in' }, { status: 403 });
-        const bathroom = await this.getBathroomData();
-        const active = Boolean(body.active);
-        const previous = bathroom.status[user] || { active: false };
-        const openHistory = bathroomHasOpenBreak(bathroom.events, user);
-        const shouldRecordReturn = !active && !previous.active && openHistory;
-        if (Boolean(previous.active) !== active || shouldRecordReturn) {
-          const at = new Date().toISOString();
-          const newEvent = { id: crypto.randomUUID(), user, action: active ? 'start' : 'return', at };
-          bathroom.status[user] = active ? { active: true, startedAt: at } : { active: false, startedAt: null, returnedAt: at };
-          this.recordBathroomEvent(bathroom, newEvent);
-          await this.ctx.storage.put('bathroomData', bathroom);
-          await this.broadcastBathroom(bathroom, newEvent);
-          return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, event: newEvent });
-        }
-        return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
-      } else if (body.action === 'bathroom-history-session') {
-        const user = body.user;
-        const startAt = new Date(body.startAt || '');
-        const returnAt = body.returnAt ? new Date(body.returnAt) : null;
-        const lowerBound = Date.now() - 10 * 365 * 24 * 60 * 60 * 1000;
-        if (!['Charlotte', 'Luke'].includes(user) || Number.isNaN(startAt.getTime()) || startAt.getTime() > Date.now() + 5 * 60 * 1000 || startAt.getTime() < lowerBound || (returnAt && (Number.isNaN(returnAt.getTime()) || returnAt.getTime() <= startAt.getTime() || returnAt.getTime() > Date.now() + 5 * 60 * 1000 || returnAt.getTime() < lowerBound))) {
-          return Response.json({ error: 'Choose a valid time for when we left and, if known, when we got back.' }, { status: 400 });
-        }
-        const bathroom = await this.getBathroomData();
-        const duplicateAt = (action, time) => bathroom.events.some(event => event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
-        if (duplicateAt('start', startAt) || (returnAt && duplicateAt('return', returnAt))) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
-        const newEvents = [];
-        const startEvent = { id: crypto.randomUUID(), user, action: 'start', at: startAt.toISOString(), ...(bathroomAddedLater(startAt) ? { addedLater: true } : {}) };
-        this.recordBathroomEvent(bathroom, startEvent);
-        newEvents.push(startEvent);
-        if (returnAt) {
-          const returnEvent = { id: crypto.randomUUID(), user, action: 'return', at: returnAt.toISOString(), ...(bathroomAddedLater(returnAt) ? { addedLater: true } : {}) };
-          this.recordBathroomEvent(bathroom, returnEvent);
-          newEvents.push(returnEvent);
-        }
-        await this.ctx.storage.put('bathroomData', bathroom);
-        await this.broadcastBathroom(bathroom, newEvents.length === 1 ? newEvents[0] : newEvents);
-        return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, events: newEvents });
-      } else if (body.action === 'bathroom-edit-session') {
-        // Fix the times of one break already in our history (we tapped
-        // at the wrong time, or typed it wrong when adding it later).
-        // Only the person whose break it is can change it. A break
-        // with no start (or no return) only sends the time it has.
-        const user = body.user;
-        const hasStart = Boolean(body.startEventId);
-        const hasEnd = Boolean(body.endEventId);
-        const startAt = hasStart ? new Date(body.startAt || '') : null;
-        const returnAt = hasEnd && body.returnAt ? new Date(body.returnAt) : null;
-        const lowerBound = Date.now() - 10 * 365 * 24 * 60 * 60 * 1000;
-        const badTime = time => !time || Number.isNaN(time.getTime()) || time.getTime() > Date.now() + 5 * 60 * 1000 || time.getTime() < lowerBound;
-        if (!['Charlotte', 'Luke'].includes(user) || (hasStart && badTime(startAt)) || (hasEnd && badTime(returnAt)) || (hasStart && hasEnd && returnAt.getTime() <= startAt.getTime())) {
-          return Response.json({ error: 'Choose a valid time for when we left and, if known, when we got back.' }, { status: 400 });
-        }
-        const bathroom = await this.getBathroomData();
-        const startEvent = body.startEventId ? bathroom.events.find(event => event.id === body.startEventId) : null;
-        const endEvent = body.endEventId ? bathroom.events.find(event => event.id === body.endEventId) : null;
-        if (!startEvent && !endEvent) return Response.json({ error: 'That check-in is no longer in our history.' }, { status: 404 });
-        if ((startEvent && startEvent.user !== user) || (endEvent && endEvent.user !== user)) return Response.json({ error: 'You can only change your own check-in times.' }, { status: 403 });
-        if ((startEvent && startEvent.action !== 'start') || (endEvent && endEvent.action !== 'return')) return Response.json({ error: 'That check-in does not look like a break we can edit.' }, { status: 400 });
-        const clash = (action, time, skipId) => bathroom.events.some(event => event.id !== skipId && event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
-        if (startEvent && clash('start', startAt, startEvent.id)) return Response.json({ error: 'There is already a leaving time at that minute.' }, { status: 400 });
-        if (endEvent && returnAt && clash('return', returnAt, endEvent.id)) return Response.json({ error: 'There is already a return time at that minute.' }, { status: 400 });
-        const updated = [];
-        if (startEvent) {
-          // A start that moves to another day moves its leaderboard
-          // count with it; the all-time total does not change.
-          const oldDay = bathroomDayKey(startEvent.at);
-          const newDay = bathroomDayKey(startAt.toISOString());
-          if (oldDay !== newDay) {
-            bathroom.stats.daily[oldDay] ||= { Charlotte: 0, Luke: 0 };
-            bathroom.stats.daily[oldDay][user] = Math.max(0, (Number(bathroom.stats.daily[oldDay][user]) || 0) - 1);
-            bathroom.stats.daily[newDay] ||= { Charlotte: 0, Luke: 0 };
-            bathroom.stats.daily[newDay][user] = (Number(bathroom.stats.daily[newDay][user]) || 0) + 1;
-          }
-          if (bathroom.status[user]?.active && bathroom.status[user].startedAt === startEvent.at) bathroom.status[user].startedAt = startAt.toISOString();
-          startEvent.at = startAt.toISOString();
-          updated.push(startEvent);
-        }
-        if (endEvent && returnAt) {
-          if (!bathroom.status[user]?.active && bathroom.status[user]?.returnedAt === endEvent.at) bathroom.status[user].returnedAt = returnAt.toISOString();
-          endEvent.at = returnAt.toISOString();
-          updated.push(endEvent);
-        }
-        bathroom.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-        await this.ctx.storage.put('bathroomData', bathroom);
-        await this.broadcastBathroom(bathroom, updated.length === 1 ? updated[0] : updated);
-        return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, events: updated });
-      } else if (body.action === 'bathroom-history') {
-        const user = body.user;
-        const action = body.eventAction === 'return' ? 'return' : body.eventAction === 'start' ? 'start' : '';
-        const at = new Date(body.at || '');
-        if (!['Charlotte', 'Luke'].includes(user) || !action || Number.isNaN(at.getTime()) || at.getTime() > Date.now() + 5 * 60 * 1000 || at.getTime() < Date.now() - 10 * 365 * 24 * 60 * 60 * 1000) {
-          return Response.json({ error: 'Choose whether we stepped away or came back, and enter a valid recent date and time.' }, { status: 400 });
-        }
-        const bathroom = await this.getBathroomData();
-        const atIso = at.toISOString();
-        const duplicate = bathroom.events.some(event => event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(at.getTime() / 60_000));
-        if (duplicate) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
-        const newEvent = { id: crypto.randomUUID(), user, action, at: atIso, ...(bathroomAddedLater(at) ? { addedLater: true } : {}) };
-        this.recordBathroomEvent(bathroom, newEvent);
-        await this.ctx.storage.put('bathroomData', bathroom);
-        await this.broadcastBathroom(bathroom, newEvent);
-        return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, event: newEvent });
-      } else if (body.action === 'four-in-a-row-move') {
-        // Drop a disc. The room is the referee: the game must be live,
-        // it must be your turn, and the column must have room.
-        const user = body.user;
-        const col = Number(body.col);
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
-        if (!Number.isInteger(col) || col < 0 || col >= FOUR_COLS) return Response.json({ error: 'Pick a column from 1 to 7.' }, { status: 400 });
-        const state = await this.getFourInARowData();
-        if (state.over) return Response.json({ error: 'That game is over — tap Play again for a rematch.' }, { status: 400 });
-        if (state.current !== user) return Response.json({ error: `It's ${state.current}'s turn — wait for them to drop.` }, { status: 400 });
-        const row = fourLowestEmptyRow(state.board, col);
-        if (row < 0) return Response.json({ error: 'That column is full — pick another one.' }, { status: 400 });
-        state.board[row][col] = user;
-        state.moves += 1;
-        state.lastMove = { row, col, player: user };
-        state.updatedAt = new Date().toISOString();
-        let tokens = null;
-        const winner = fourFindWinner(state.board);
-        if (winner) {
-          state.over = true;
-          state.winner = winner.player;
-          state.winningCells = winner.cells;
-          state.wins[winner.player] = (Number(state.wins[winner.player]) || 0) + 1;
-          const playful = await this.getPlayfulState();
-          playful.tokens[winner.player] = (Number(playful.tokens[winner.player]) || 0) + FOUR_WIN_TOKENS;
-          await this.ctx.storage.put('playfulState', playful);
-          tokens = playful.tokens;
-        } else if (fourBoardFull(state.board)) {
-          state.over = true;
-          state.winner = null;
-          const playful = await this.getPlayfulState();
-          playful.tokens[user] = (Number(playful.tokens[user]) || 0) + FOUR_DRAW_TOKENS;
-          await this.ctx.storage.put('playfulState', playful);
-          tokens = playful.tokens;
-        } else {
-          state.current = user === 'Luke' ? 'Charlotte' : 'Luke';
-        }
-        await this.ctx.storage.put('fourInARow', state);
-        await this.broadcastFourInARow(state);
-        return Response.json({ ok: true, state, tokens });
-      } else if (body.action === 'four-in-a-row-new') {
-        // Start a fresh game. Allowed when the last game is over, when
-        // no disc has been dropped yet, or when the other player is not
-        // online — so a live game can never be wiped from under them.
-        const user = body.user;
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
-        const state = await this.getFourInARowData();
-        const other = user === 'Luke' ? 'Charlotte' : 'Luke';
-        const online = (await this.getState(FOUR_SESSION)).online;
-        if (!state.over && state.moves > 0 && online.includes(other)) return Response.json({ error: `${other} is here and this game is still going — finish it first.` }, { status: 400 });
-        const next = fourFreshGame(state.startingPlayer === 'Luke' ? 'Charlotte' : 'Luke');
-        next.wins = state.wins;
-        next.colours = state.colours;
-        await this.ctx.storage.put('fourInARow', next);
-        await this.broadcastFourInARow(next);
-        return Response.json({ ok: true, state: next });
-      } else if (body.action === 'four-in-a-row-colour') {
-        // Change your own disc colour only — never the other player's.
-        const user = body.user;
-        const colour = String(body.colour || '');
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
-        if (!/^#[0-9a-fA-F]{6}$/.test(colour)) return Response.json({ error: 'Pick a valid disc colour.' }, { status: 400 });
-        const state = await this.getFourInARowData();
-        state.colours[user] = colour;
-        state.updatedAt = new Date().toISOString();
-        await this.ctx.storage.put('fourInARow', state);
-        await this.broadcastFourInARow(state);
-        return Response.json({ ok: true, state });
-      } else if (body.action === 'four-in-a-row-reset-tally') {
-        const user = body.user;
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
-        const state = await this.getFourInARowData();
-        state.wins = { Luke: 0, Charlotte: 0 };
-        state.updatedAt = new Date().toISOString();
-        await this.ctx.storage.put('fourInARow', state);
-        await this.broadcastFourInARow(state);
-        return Response.json({ ok: true, state });
-      } else if (body.action === 'our-word-guess') {
-        // Save one of your own guesses for today, with the result your
-        // page scored for it. Only your own slot, at most six guesses,
-        // only while you are still playing — and a win or loss moves
-        // your streak exactly once, when it happens.
-        const user = body.user;
-        const guess = String(body.guess || '').toLowerCase();
-        const status = body.status === 'won' || body.status === 'lost' ? body.status : 'playing';
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
-        if (!/^[a-z]{5}$/.test(guess)) return Response.json({ error: 'Guesses are five letters.' }, { status: 400 });
-        const today = bathroomDayKey(new Date());
-        let data = await this.ctx.storage.get('ourWord');
-        if (!data || data.date !== today) {
-          data = { date: today, players: { Luke: ourWordEmptyPlayer(), Charlotte: ourWordEmptyPlayer() } };
-        }
-        const player = data.players[user];
-        if (player.status !== 'playing') return Response.json({ error: 'You have already finished today’s word.' }, { status: 400 });
-        if (player.guesses.length >= 6) return Response.json({ error: 'That was your sixth guess — today’s word is done.' }, { status: 400 });
-        if (player.guesses.includes(guess)) return Response.json({ error: 'That guess is already on the board.' }, { status: 400 });
-        if (status === 'lost' && player.guesses.length + 1 < 6) return Response.json({ error: 'That word is not lost yet — keep guessing.' }, { status: 400 });
-        player.guesses.push(guess);
-        if (status !== 'playing') {
-          player.status = status;
-          const streaks = await this.ctx.storage.get('ourWordStreaks') || {};
-          const streak = { ...ourWordEmptyStreak(), ...(streaks[user] || {}) };
-          streaks[user] = status === 'won' ? ourWordRecordWin(streak, today) : ourWordRecordLoss(streak);
-          await this.ctx.storage.put('ourWordStreaks', streaks);
-        }
-        await this.ctx.storage.put('ourWord', data);
-        const view = await this.getOurWordData();
-        await this.broadcastOurWord(view);
-        return Response.json({ ok: true, ...view });
-      } else if (body.action === 'two-truths-set') {
-        // Write your three. The room validates them and shuffles the
-        // display order, so the lie is never in the same spot.
-        const user = body.user;
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
-        const result = twoTruthsApplySet(await this.getTwoTruthsData(), user, body.statements, body.lie);
-        if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-        await this.ctx.storage.put('twoTruths', result.state);
-        await this.broadcastTwoTruths(result.state);
-        return Response.json({ ok: true, ...twoTruthsPublicState(result.state, user) });
-      } else if (body.action === 'two-truths-guess') {
-        // Guess the other's lie. The room checks the answer and
-        // reveals the lie to the guesser in the reply; the tokens
-        // are awarded by the page, like the other games.
-        const user = body.user;
-        const pick = Number(body.pick);
-        if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose our own profile to play' }, { status: 403 });
-        const result = twoTruthsApplyGuess(await this.getTwoTruthsData(), user, pick);
-        if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-        await this.ctx.storage.put('twoTruths', result.state);
-        await this.broadcastTwoTruths(result.state);
-        const other = twoTruthsOtherUser(user);
-        const set = result.state.sets[other];
-        return Response.json({ ok: true, correct: result.correct, lieStatement: set ? set.statements[set.lie] : null, ...twoTruthsPublicState(result.state, user) });
-      } else if (body.action === 'configure') {
-        const day = Number(body.day);
-        if (!Number.isInteger(day) || day < 0 || day > 6 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.openTime || ''))) return Response.json({ error: 'Choose a valid opening day and time' }, { status: 400 });
-        data.schedule = { day, time: body.openTime, configuredAt: new Date().toISOString() };
-      } else if (body.action === 'add') {
-        const text = typeof body.question === 'string' ? body.question.trim().slice(0, 300) : '';
-        const author = body.author;
-        if (!text || !['Charlotte', 'Luke'].includes(author)) return Response.json({ error: 'Write a question for our next night' }, { status: 400 });
-        if (data.questions.length >= 500) return Response.json({ error: 'The question bank is full' }, { status: 400 });
-        data.questions.unshift({ id: crypto.randomUUID(), body: text, author, recipient: author === 'Charlotte' ? 'Luke' : 'Charlotte', createdAt: new Date().toISOString() });
-      } else if (body.action === 'delete') {
-        const index = data.questions.findIndex(item => item.id === body.id);
-        if (index < 0) return Response.json({ error: 'Question not found' }, { status: 404 });
-        if (data.questions[index].author !== body.author) return Response.json({ error: 'That question belongs to the other person’s private list' }, { status: 403 });
-        data.questions.splice(index, 1);
-      } else if (body.action === 'draw') {
-        const date = String(body.sessionDate || '');
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(await this.getState(date)).open) return Response.json({ error: 'We both need to be online and ready first' }, { status: 423 });
-        const session = data.sessions[date] || { questionIds: [], questions: {} };
-        session.questions = session.questions || {};
-        const pool = {
-          Charlotte: data.questions.filter(item => item.author === 'Charlotte' && !session.questionIds.includes(item.id)),
-          Luke: data.questions.filter(item => item.author === 'Luke' && !session.questionIds.includes(item.id))
-        };
-        const initialRound = !session.questionIds.length;
-        const perPerson = initialRound ? 3 : 1;
-        if (initialRound && (pool.Charlotte.length < 3 || pool.Luke.length < 3)) return Response.json({ error: 'We each need at least three questions before we start' }, { status: 400 });
-        if (!initialRound && (!pool.Charlotte.length || !pool.Luke.length)) return Response.json({ error: 'We each need another unused question before drawing a pair' }, { status: 400 });
-        const selected = ['Charlotte', 'Luke'].flatMap(author => pool[author].sort(() => Math.random() - .5).slice(0, Math.min(perPerson, pool[author].length)));
-        if (!selected.length) return Response.json({ error: 'There are no unused questions left for this night' }, { status: 400 });
-        selected.forEach(item => { session.questionIds.push(item.id); session.questions[item.id] = { body: item.body, author: item.author }; });
-        data.sessions[date] = session;
-      } else if (body.action === 'answer') {
-        const date = String(body.sessionDate || ''), questionId = String(body.questionId || '');
-        if (!(await this.getState(date)).open) return Response.json({ error: 'We both need to be online and ready first' }, { status: 423 });
-        const session = data.sessions[date];
-        if (!session?.questionIds.includes(questionId)) return Response.json({ error: 'Question session not found' }, { status: 404 });
-        const savedQuestion = session.questions?.[questionId];
-        const questionAuthor = (typeof savedQuestion === 'object' && savedQuestion?.author) || data.questions.find(item => item.id === questionId)?.author;
-        const author = body.author, answer = typeof body.response === 'string' ? body.response.trim().slice(0, 1200) : '';
-        if (!answer || !['Charlotte', 'Luke'].includes(author)) return Response.json({ error: 'Add an answer before saving it' }, { status: 400 });
-        if (questionAuthor && author === questionAuthor) return Response.json({ error: 'The person who wrote the question asks it; their partner answers' }, { status: 403 });
-        data.responses[date] = data.responses[date] || {};
-        data.responses[date][questionId] = data.responses[date][questionId] || {};
-        data.responses[date][questionId][author] = { text: answer, answeredAt: new Date().toISOString() };
-      } else return Response.json({ error: 'Unknown question-room action' }, { status: 400 });
-
-      await this.ctx.storage.put('questionData', data);
-      await this.broadcastRefresh();
-      return Response.json({ ok: true });
+      return Response.json({ error: 'Unknown question-room action' }, { status: 400 });
     } catch (error) {
       return Response.json({ error: error.message || 'Could not save the question room' }, { status: 500 });
     }
@@ -1677,85 +1178,780 @@ export class QuestionNightRoom {
     const data = await this.getTruthDareData();
     const user = ['Charlotte', 'Luke'].includes(body.user) ? body.user : '';
     if (!user) return Response.json({ error: 'Choose our own profile first' }, { status: 400 });
-    if (body.operation === 'rules') {
-      const maxDaresInRow = Number(body.rules?.maxDaresInRow);
-      const dareAfterTruths = Number(body.rules?.dareAfterTruths);
-      if (!Number.isInteger(maxDaresInRow) || maxDaresInRow < 1 || maxDaresInRow > 10 || !Number.isInteger(dareAfterTruths) || dareAfterTruths < 1 || dareAfterTruths > 20) {
-        return Response.json({ error: 'Rules must be between 1 and 10 dares in a row, and 1 and 20 truths between dares.' }, { status: 400 });
-      }
-      data.rules = { maxDaresInRow, dareAfterTruths };
-    } else if (body.operation === 'add-prompt') {
-      const prompt = String(body.prompt || '').trim().slice(0, 300);
-      const type = body.promptType === 'dare' ? 'dare' : body.promptType === 'truth' ? 'truth' : '';
-      const mode = ['text', 'call', 'both'].includes(body.mode) ? body.mode : '';
-      if (!prompt || !type || !mode) return Response.json({ error: 'Add a truth or dare and choose text, call, or both.' }, { status: 400 });
-      if (data.customPrompts.length >= 300) return Response.json({ error: 'Our custom prompt list is full.' }, { status: 400 });
-      data.customPrompts.unshift({ id: crypto.randomUUID(), prompt, type, mode, author: user, assignedTo: user === 'Charlotte' ? 'Luke' : 'Charlotte', createdAt: new Date().toISOString() });
-    } else if (body.operation === 'remove-prompt') {
-      const index = data.customPrompts.findIndex(item => item.id === body.id);
-      if (index < 0) return Response.json({ error: 'Custom prompt not found.' }, { status: 404 });
-      if (data.customPrompts[index].author !== user) return Response.json({ error: 'Only the person who added a prompt can remove it.' }, { status: 403 });
-      data.customPrompts.splice(index, 1);
-    } else if (body.operation === 'request-prompt') {
-      const mode = ['text', 'call', 'both'].includes(body.mode) ? body.mode : '';
-      const type = body.promptType === 'dare' ? 'dare' : body.promptType === 'truth' ? 'truth' : '';
-      if (!mode || !type) return Response.json({ error: 'Choose text, call, or both, then truth or dare.' }, { status: 400 });
-      const online = (await this.getState('2000-01-02')).online;
-      if (!online.includes('Charlotte') || !online.includes('Luke')) return Response.json({ error: 'We both need to be online before we draw a prompt.' }, { status: 423 });
-      if (data.pending) return Response.json({ error: 'We already have a prompt waiting for the other person to choose.' }, { status: 409 });
-      const { maxDaresInRow, dareAfterTruths } = data.rules;
-      if (type === 'dare' && data.stats.dareStreak >= maxDaresInRow) return Response.json({ error: `Let’s do a truth before another dare (our limit is ${maxDaresInRow} dares in a row).` }, { status: 409 });
-      if (type === 'truth' && data.stats.truthsSinceDare >= dareAfterTruths) return Response.json({ error: `Our rule says to choose at least one dare every ${dareAfterTruths} truths.` }, { status: 409 });
-      const chooser = user === 'Charlotte' ? 'Luke' : 'Charlotte';
-      const pool = this.getTruthDarePool(data, chooser, user, type, mode);
-      const unusedPool = pool.filter(item => !data.usedPrompts.includes(item.id));
-      if (!unusedPool.length) {
-        const ids = new Set(pool.map(item => item.id));
-        data.usedPrompts = data.usedPrompts.filter(id => !ids.has(id));
-      }
-      data.current = null;
-      data.pending = { id: crypto.randomUUID(), requestedBy: user, assignedTo: user, chooser, type, mode, createdAt: new Date().toISOString() };
-    } else if (body.operation === 'select-prompt') {
-      const pending = data.pending;
-      if (!pending) return Response.json({ error: 'There is no prompt waiting for us to choose.' }, { status: 404 });
-      if (pending.chooser !== user) return Response.json({ error: 'This prompt is for the other person to choose.' }, { status: 403 });
-      const online = (await this.getState('2000-01-02')).online;
-      if (!online.includes('Charlotte') || !online.includes('Luke')) return Response.json({ error: 'We both need to be in the game room to choose a prompt.' }, { status: 423 });
-      const { maxDaresInRow, dareAfterTruths } = data.rules;
-      if (pending.type === 'dare' && data.stats.dareStreak >= maxDaresInRow) return Response.json({ error: `Let’s do a truth before another dare (our limit is ${maxDaresInRow} dares in a row).` }, { status: 409 });
-      if (pending.type === 'truth' && data.stats.truthsSinceDare >= dareAfterTruths) return Response.json({ error: `Our rule says to choose at least one dare every ${dareAfterTruths} truths.` }, { status: 409 });
-      const pool = this.getTruthDarePool(data, user, pending.requestedBy, pending.type, pending.mode);
-      let selected;
-      if (body.random === true) {
-        let available = pool.filter(item => !data.usedPrompts.includes(item.id));
-        if (!available.length) {
-          const ids = new Set(pool.map(item => item.id));
-          data.usedPrompts = data.usedPrompts.filter(id => !ids.has(id));
-          available = pool;
-        }
-        selected = available[Math.floor(Math.random() * available.length)];
-      } else {
-        selected = pool.find(item => item.id === body.promptId);
-        if (selected && data.usedPrompts.includes(selected.id)) return Response.json({ error: 'That prompt was already used this round. Choose another one or let us pick randomly.' }, { status: 409 });
-      }
-      if (!selected) return Response.json({ error: 'That prompt is not available for this round.' }, { status: 404 });
-      data.usedPrompts.push(selected.id);
-      data.stats.lastType = pending.type;
-      data.stats.dareStreak = pending.type === 'dare' ? data.stats.dareStreak + 1 : 0;
-      data.stats.truthsSinceDare = pending.type === 'truth' ? data.stats.truthsSinceDare + 1 : 0;
-      data.history.unshift({ id: crypto.randomUUID(), promptId: selected.id, prompt: selected.prompt, type: pending.type, mode: selected.mode, by: pending.requestedBy, assignedTo: pending.assignedTo, pickedBy: user, addedBy: selected.author || '', source: selected.preset ? 'preset' : 'custom', at: new Date().toISOString() });
-      data.history = data.history.slice(0, 100);
-      data.current = data.history[0];
-      data.pending = null;
-    } else if (body.operation === 'draw') {
-      return Response.json({ error: 'Ask the other person to choose a prompt first.' }, { status: 400 });
-    } else if (body.operation === 'clear-current') {
-      data.current = null;
-    } else return Response.json({ error: 'Unknown Truth or Dare action.' }, { status: 400 });
-
+    if (typeof body.operation === 'string' && Object.hasOwn(TRUTH_DARE_ACTIONS, body.operation)) {
+      const entry = TRUTH_DARE_ACTIONS[body.operation];
+      const early = await this[entry.run](body, data, user);
+      if (early) return early;
+    } else {
+      return Response.json({ error: 'Unknown Truth or Dare action.' }, { status: 400 });
+    }
     await this.ctx.storage.put('truthDareData', data);
     await this.broadcastRefresh();
     return Response.json({ ok: true, data: await this.getTruthDareView(user, data) });
+  }
+
+  async tdRules(body, data) {
+    const maxDaresInRow = Number(body.rules?.maxDaresInRow);
+    const dareAfterTruths = Number(body.rules?.dareAfterTruths);
+    if (!Number.isInteger(maxDaresInRow) || maxDaresInRow < 1 || maxDaresInRow > 10 || !Number.isInteger(dareAfterTruths) || dareAfterTruths < 1 || dareAfterTruths > 20) {
+      return Response.json({ error: 'Rules must be between 1 and 10 dares in a row, and 1 and 20 truths between dares.' }, { status: 400 });
+    }
+    data.rules = { maxDaresInRow, dareAfterTruths };
+  }
+
+  async tdAddPrompt(body, data, user) {
+    const prompt = String(body.prompt || '').trim().slice(0, 300);
+    const type = body.promptType === 'dare' ? 'dare' : body.promptType === 'truth' ? 'truth' : '';
+    const mode = ['text', 'call', 'both'].includes(body.mode) ? body.mode : '';
+    if (!prompt || !type || !mode) return Response.json({ error: 'Add a truth or dare and choose text, call, or both.' }, { status: 400 });
+    if (data.customPrompts.length >= 300) return Response.json({ error: 'Our custom prompt list is full.' }, { status: 400 });
+    data.customPrompts.unshift({ id: crypto.randomUUID(), prompt, type, mode, author: user, assignedTo: user === 'Charlotte' ? 'Luke' : 'Charlotte', createdAt: new Date().toISOString() });
+  }
+
+  async actTruthDare(body) {
+    return await this.mutateTruthDare(body);
+  }
+
+  async actPreferences(body) {
+    const user = body.user;
+    const allowedThemes = ['blue', 'midnight', 'lavender', 'sage', 'sunset'];
+    const theme = allowedThemes.includes(body.preferences?.theme) ? body.preferences.theme : '';
+    const accent = /^#[0-9a-fA-F]{6}$/.test(String(body.preferences?.accent || '')) ? body.preferences.accent : '';
+    const reminderLeadDays = Number(body.preferences?.reminderLeadDays);
+    const reminderTime = String(body.preferences?.reminderTime || '');
+    const textSize = ['normal', 'large'].includes(body.preferences?.textSize) ? body.preferences.textSize : '';
+    const homeLayout = ['calm', 'doors', 'dyslexia-a', 'dyslexia-b', 'dyslexia-c', 'dyslexia-d', 'dyslexia-e'].includes(body.preferences?.homeLayout) ? body.preferences.homeLayout : 'calm';
+    const playfulExtras = body.preferences?.playfulExtras !== false;
+    if (!theme || !accent || ![0, 1, 3, 7, 14].includes(reminderLeadDays) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTime) || !textSize) return Response.json({ error: 'Choose a valid theme, accent, text size, and reminder time.' }, { status: 400 });
+    const all = await this.ctx.storage.get('profilePreferences') || {};
+    all[user] = {
+      theme, accent, birthdayReminders: true, reminderLeadDays, reminderTime, textSize, homeLayout, playfulExtras,
+      reducedMotion: Boolean(body.preferences?.reducedMotion), compactLayout: Boolean(body.preferences?.compactLayout),
+      showReactions: body.preferences?.showReactions !== false, showPresence: body.preferences?.showPresence !== false
+    };
+    await this.ctx.storage.put('profilePreferences', all);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, preferences: all[user] });
+  }
+
+  async actJournalSave(body) {
+    const user = body.user;
+    const entry = body.entry || {};
+    const title = String(entry.title || '').slice(0, 120);
+    const bodyText = String(entry.body || '').slice(0, 5000);
+    const mood = String(entry.mood || '').slice(0, 4);
+    const tags = Array.isArray(entry.tags) ? entry.tags.map(t => String(t).slice(0, 30)).slice(0, 10) : [];
+    const photo = typeof entry.photo === 'string' ? entry.photo.slice(0, 500) : '';
+    const date = String(entry.date || new Date().toISOString());
+    const journal = await this.getJournalData();
+    const newEntry = { id: crypto.randomUUID(), user, title, body: bodyText, mood, tags, photo, date, createdAt: new Date().toISOString() };
+    journal.entries.unshift(newEntry);
+    if (journal.entries.length > 500) journal.entries = journal.entries.slice(0, 500);
+    await this.ctx.storage.put('journalData', journal);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, entries: journal.entries });
+  }
+
+  async actJournalDelete(body) {
+    const user = body.user;
+    const id = String(body.id || '');
+    if (!['Charlotte', 'Luke'].includes(user) || !id) return Response.json({ error: 'Choose a valid entry' }, { status: 400 });
+    const journal = await this.getJournalData();
+    journal.entries = journal.entries.filter(e => !(e.id === id && e.user === user));
+    await this.ctx.storage.put('journalData', journal);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, entries: journal.entries });
+  }
+
+  async actStickerPlace(body) {
+    const user = body.user;
+    const placement = body.placement || {};
+    const all = await this.ctx.storage.get('stickerData') || {};
+    if (!all.placements) all.placements = [];
+    const placementId = crypto.randomUUID();
+    all.placements.push({ id: placementId, user, stickerId: String(placement.stickerId || placement.id || '').slice(0, 60), kind: placement.kind === 'image' ? 'image' : 'emoji', page: String(placement.page || 'stickers').slice(0, 60), size: Math.max(0.4, Math.min(4, Number(placement.size) || 1)), x: Number(placement.x) || 0, y: Number(placement.y) || 0, at: new Date().toISOString() });
+    if (all.placements.length > 500) all.placements = all.placements.slice(-500);
+    await this.ctx.storage.put('stickerData', all);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, placementId });
+  }
+
+  async actStickerUnlock(body) {
+    const user = body.user;
+    const stickerId = String(body.stickerId || '').slice(0, 30);
+    if (!['Charlotte', 'Luke'].includes(user) || !stickerId) return Response.json({ error: 'Choose a valid sticker' }, { status: 400 });
+    const all = await this.ctx.storage.get('stickerData') || {};
+    if (!all.owned) all.owned = {};
+    if (!all.owned[user]) all.owned[user] = [];
+    if (!all.owned[user].includes(stickerId)) all.owned[user].push(stickerId);
+    await this.ctx.storage.put('stickerData', all);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, owned: all.owned[user] });
+  }
+
+  async actStickerImport(body) {
+    const user = body.user;
+    const name = String(body.name || 'Sticker').slice(0, 40).trim() || 'Sticker';
+    const dataUrl = String(body.dataUrl || '');
+    if (!/^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
+      return Response.json({ error: 'Import a valid image file.' }, { status: 400 });
+    }
+    if (dataUrl.length > 350000) {
+      return Response.json({ error: 'That sticker is too large. Please use a smaller image.' }, { status: 413 });
+    }
+    const existing = await this.ctx.storage.list({ prefix: 'waSticker:' });
+    if (existing.size >= 80) return Response.json({ error: 'Sticker library is full.' }, { status: 413 });
+    const id = crypto.randomUUID();
+    const sticker = { id, name, dataUrl, addedBy: user, addedAt: new Date().toISOString() };
+    await this.ctx.storage.put(`waSticker:${id}`, sticker);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, sticker });
+  }
+
+  async actStickerDelete(body) {
+    const user = body.user;
+    const stickerId = String(body.stickerId || '');
+    if (!['Charlotte', 'Luke'].includes(user) || !stickerId) return Response.json({ error: 'Choose a valid sticker' }, { status: 400 });
+    await this.ctx.storage.delete(`waSticker:${stickerId}`);
+    const all = await this.ctx.storage.get('stickerData') || {};
+    if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => p.stickerId !== stickerId || p.kind !== 'image');
+    await this.ctx.storage.put('stickerData', all);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true });
+  }
+
+  async actStickerRemove(body) {
+    const user = body.user;
+    const placementId = String(body.placementId || '');
+    if (!['Charlotte', 'Luke'].includes(user) || !placementId) return Response.json({ error: 'Choose a valid placement' }, { status: 400 });
+    const all = await this.ctx.storage.get('stickerData') || {};
+    if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => p.id !== placementId);
+    await this.ctx.storage.put('stickerData', all);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true });
+  }
+
+  async actStickerMove(body) {
+    const user = body.user;
+    const placementId = String(body.placementId || '');
+    if (!['Charlotte', 'Luke'].includes(user) || !placementId) return Response.json({ error: 'Choose a valid placement' }, { status: 400 });
+    const all = await this.ctx.storage.get('stickerData') || {};
+    if (Array.isArray(all.placements)) {
+      const p = all.placements.find(item => item.id === placementId);
+      if (p) { const toCoord = v => (v === null || v === undefined || v === '' || typeof v === 'boolean') ? NaN : Number(v); const newX = toCoord(body.x); if (Number.isFinite(newX)) p.x = newX; const newY = toCoord(body.y); if (Number.isFinite(newY)) p.y = newY; if (body.size !== undefined) p.size = Math.max(0.4, Math.min(4, Number(body.size) || p.size || 1)); p.movedAt = new Date().toISOString(); }
+    }
+    await this.ctx.storage.put('stickerData', all);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true });
+  }
+
+  async actStickerClearPage(body) {
+    const user = body.user;
+    const page = String(body.page || '').slice(0, 60);
+    if (!['Charlotte', 'Luke'].includes(user) || !page) return Response.json({ error: 'Choose a valid page.' }, { status: 400 });
+    const all = await this.ctx.storage.get('stickerData') || {};
+    if (Array.isArray(all.placements)) all.placements = all.placements.filter(p => (p.page || 'stickers') !== page);
+    await this.ctx.storage.put('stickerData', all);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true });
+  }
+
+  async actDiscover(body) {
+    const user = body.user;
+    const id = String(body.id || '').slice(0, 30);
+    if (!['Charlotte', 'Luke'].includes(user) || !id) return Response.json({ error: 'Choose a valid discovery.' }, { status: 400 });
+    const key = 'discoveries:' + user;
+    const found = (await this.ctx.storage.get(key)) || [];
+    if (Array.isArray(found) && !found.includes(id)) {
+      found.push(id);
+      await this.ctx.storage.put(key, found.slice(0, 100));
+    }
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, found: Array.isArray(found) ? found : [] });
+  }
+
+  async actMood(body) {
+    const user = body.user;
+    const date = String(body.date || '').slice(0, 10);
+    const mood = String(body.mood || '').slice(0, 8);
+    const intensity = Math.max(1, Math.min(5, Number(body.intensity) || 3));
+    const note = String(body.note || '').slice(0, 300);
+    const clientId = String(body.clientId || '').slice(0, 64);
+    if (!['Charlotte', 'Luke'].includes(user) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !mood) return Response.json({ error: 'Choose a valid date and mood.' }, { status: 400 });
+    const all = await this.ctx.storage.get('moodData') || {};
+    if (!all[user]) all[user] = {};
+    if (!Array.isArray(all[user][date])) {
+      // migrate single object -> array
+      if (all[user][date] && typeof all[user][date] === 'object') all[user][date] = [all[user][date]];
+      else all[user][date] = [];
+    }
+    // Idempotency: a save whose reply was lost (timeout, then retry or
+    // offline-queue replay) arrives again with the same clientId. The
+    // first save already landed, so answer ok without adding a duplicate.
+    if (clientId && all[user][date].some(e => e && e.clientId === clientId)) {
+      return Response.json({ ok: true, deduped: true, entries: all, moods: all[user] });
+    }
+    all[user][date].push({ id: crypto.randomUUID(), mood, intensity, note, time: new Date().toISOString(), ...(clientId ? { clientId } : {}) });
+    if (all[user][date].length > 20) all[user][date] = all[user][date].slice(-20);
+    await this.ctx.storage.put('moodData', all);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, entries: all, moods: all[user] });
+  }
+
+  async actMoodDelete(body) {
+    const user = body.user;
+    const date = String(body.date || '').slice(0, 10);
+    const id = String(body.id || '');
+    if (!['Charlotte', 'Luke'].includes(user) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !id) return Response.json({ error: 'Choose a valid entry.' }, { status: 400 });
+    const all = await this.ctx.storage.get('moodData') || {};
+    if (all[user] && Array.isArray(all[user][date])) {
+      all[user][date] = all[user][date].filter(e => e.id !== id);
+      if (all[user][date].length === 0) delete all[user][date];
+    }
+    await this.ctx.storage.put('moodData', all);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, entries: all, moods: (all[user] || {}) });
+  }
+
+  async actPlayfulFind(body) {
+    const user = body.user;
+    const state = await this.getPlayfulState();
+    const rare = Boolean(body.rare);
+    const amount = rare ? 3 : 1;
+    state.tokens[user] = (state.tokens[user] || 0) + amount;
+    state.finds.push({ user, emoji: String(body.emoji || ''), rare, at: new Date().toISOString() });
+    if (state.finds.length > 500) state.finds = state.finds.slice(-500);
+    await this.ctx.storage.put('playfulState', state);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, state });
+  }
+
+  async actPlayfulFidget(body) {
+    const user = body.user;
+    const state = await this.getPlayfulState();
+    state.fidget = { x: Number(body.x) || 0, y: Number(body.y) || 0, size: Math.max(0.5, Math.min(4, Number(body.size) || 1)), user, at: new Date().toISOString() };
+    await this.ctx.storage.put('playfulState', state);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, fidget: state.fidget });
+  }
+
+  async actPlayfulSpend(body) {
+    const user = body.user;
+    const amount = Number(body.amount);
+    if (!['Charlotte', 'Luke'].includes(user) || ![1, 2, 3, 5, 10].includes(amount)) return Response.json({ error: 'Choose a valid spend' }, { status: 400 });
+    const state = await this.getPlayfulState();
+    if ((state.tokens[user] || 0) < amount) return Response.json({ error: 'Not enough tokens' }, { status: 400 });
+    state.tokens[user] -= amount;
+    await this.ctx.storage.put('playfulState', state);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, state });
+  }
+
+  async actPlayfulAward(body) {
+    const user = body.user;
+    const amount = Number(body.amount);
+    if (!['Charlotte', 'Luke'].includes(user) || !Number.isFinite(amount) || amount < 1 || amount > 50) return Response.json({ error: 'Choose a valid award' }, { status: 400 });
+    const state = await this.getPlayfulState();
+    state.tokens[user] = (state.tokens[user] || 0) + Math.floor(amount);
+    await this.ctx.storage.put('playfulState', state);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, state });
+  }
+
+  async actPlayfulPoints(body) {
+    const user = body.user;
+    const points = Number(body.points);
+    if (!['Charlotte', 'Luke'].includes(user) || !Number.isFinite(points) || points < 0) return Response.json({ error: 'Choose a valid points value' }, { status: 400 });
+    await this.savePlayfulPoints(user, points);
+    return Response.json({ ok: true, points: await this.getPlayfulPoints(user) });
+  }
+
+  async actBouncyBalls(body) {
+    const user = body.user;
+    const incoming = body.state && typeof body.state === 'object' ? body.state : {};
+    await this.saveBouncyBallsState(user, incoming);
+    return Response.json({ ok: true, state: await this.getBouncyBallsState(user) });
+  }
+
+  async actLoveBuy(body) {
+    const user = body.user;
+
+
+    const item = String(body.item || '').trim();
+    const cost = Number(body.cost);
+
+    if (!item || !Number.isFinite(cost) || cost < 1 || cost > 1000) {
+      return Response.json(
+        { error: 'Choose a valid item' },
+        { status: 400 }
+      );
+    }
+
+    // Validate date properly.
+    const dueDate = String(body.dueDate || '').trim();
+
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dueDate);
+
+    if (!match) {
+      return Response.json(
+        { error: 'Choose a valid date', received: dueDate },
+        { status: 400 }
+      );
+    }
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+
+    const parsedDate = new Date(Date.UTC(year, month - 1, day));
+
+    if (
+      parsedDate.getUTCFullYear() !== year ||
+      parsedDate.getUTCMonth() !== month - 1 ||
+      parsedDate.getUTCDate() !== day
+    ) {
+      return Response.json(
+        { error: 'Choose a valid calendar date', received: dueDate },
+        { status: 400 }
+      );
+    }
+
+    // Check token balance.
+    const state = await this.getPlayfulState();
+
+    if ((state.tokens[user] || 0) < cost) {
+      return Response.json(
+        { error: 'Not enough tokens' },
+        { status: 400 }
+      );
+    }
+
+    // Deduct tokens.
+    state.tokens[user] -= cost;
+    await this.ctx.storage.put('playfulState', state);
+
+    // Create promise.
+    const assignee = user === 'Charlotte' ? 'Luke' : 'Charlotte';
+
+    const tasksState = await this.getLoveTasks();
+
+    const task = {
+      id: crypto.randomUUID
+        ? crypto.randomUUID()
+        : String(Date.now()),
+
+      item,
+      buyer: user,
+      assignee,
+      dueDate,
+      dueTime: String(body.dueTime || '').trim(),
+      note: String(body.note || '').trim(),
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    };
+
+    tasksState.tasks.push(task);
+
+    await this.ctx.storage.put('loveTasks', tasksState);
+    await this.broadcastRefresh();
+
+    return Response.json({
+      ok: true,
+      task,
+      state
+    });
+  }
+
+  async actLoveComplete(body) {
+    const user = body.user;
+    const id = String(body.id || '');
+    const tasksState = await this.getLoveTasks();
+    const task = tasksState.tasks.find(t => t.id === id);
+    if (!task) return Response.json({ error: 'Task not found' }, { status: 404 });
+    if (task.assignee !== user) return Response.json({ error: 'Only the assigned person can complete this' }, { status: 403 });
+    task.status = 'done';
+    task.completedAt = new Date().toISOString();
+    await this.ctx.storage.put('loveTasks', tasksState);
+    await this.broadcastRefresh();
+    return Response.json({ ok: true, task });
+  }
+
+  async actBathroom(body, data) {
+    const user = body.user;
+    const bathroom = await this.getBathroomData();
+    const active = Boolean(body.active);
+    const previous = bathroom.status[user] || { active: false };
+    const openHistory = bathroomHasOpenBreak(bathroom.events, user);
+    const shouldRecordReturn = !active && !previous.active && openHistory;
+    if (Boolean(previous.active) !== active || shouldRecordReturn) {
+      const at = new Date().toISOString();
+      const newEvent = { id: crypto.randomUUID(), user, action: active ? 'start' : 'return', at };
+      bathroom.status[user] = active ? { active: true, startedAt: at } : { active: false, startedAt: null, returnedAt: at };
+      this.recordBathroomEvent(bathroom, newEvent);
+      await this.ctx.storage.put('bathroomData', bathroom);
+      await this.broadcastBathroom(bathroom, newEvent);
+      return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, event: newEvent });
+    }
+    return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
+  }
+
+  async actBathroomHistorySession(body, data) {
+    const user = body.user;
+    const startAt = new Date(body.startAt || '');
+    const returnAt = body.returnAt ? new Date(body.returnAt) : null;
+    const lowerBound = Date.now() - 10 * 365 * 24 * 60 * 60 * 1000;
+    if (!['Charlotte', 'Luke'].includes(user) || Number.isNaN(startAt.getTime()) || startAt.getTime() > Date.now() + 5 * 60 * 1000 || startAt.getTime() < lowerBound || (returnAt && (Number.isNaN(returnAt.getTime()) || returnAt.getTime() <= startAt.getTime() || returnAt.getTime() > Date.now() + 5 * 60 * 1000 || returnAt.getTime() < lowerBound))) {
+      return Response.json({ error: 'Choose a valid time for when we left and, if known, when we got back.' }, { status: 400 });
+    }
+    const bathroom = await this.getBathroomData();
+    const duplicateAt = (action, time) => bathroom.events.some(event => event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
+    if (duplicateAt('start', startAt) || (returnAt && duplicateAt('return', returnAt))) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
+    const newEvents = [];
+    const startEvent = { id: crypto.randomUUID(), user, action: 'start', at: startAt.toISOString(), ...(bathroomAddedLater(startAt) ? { addedLater: true } : {}) };
+    this.recordBathroomEvent(bathroom, startEvent);
+    newEvents.push(startEvent);
+    if (returnAt) {
+      const returnEvent = { id: crypto.randomUUID(), user, action: 'return', at: returnAt.toISOString(), ...(bathroomAddedLater(returnAt) ? { addedLater: true } : {}) };
+      this.recordBathroomEvent(bathroom, returnEvent);
+      newEvents.push(returnEvent);
+    }
+    await this.ctx.storage.put('bathroomData', bathroom);
+    await this.broadcastBathroom(bathroom, newEvents.length === 1 ? newEvents[0] : newEvents);
+    return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, events: newEvents });
+  }
+
+  async actBathroomEditSession(body, data) {
+    // Fix the times of one break already in our history (we tapped
+    // at the wrong time, or typed it wrong when adding it later).
+    // Only the person whose break it is can change it. A break
+    // with no start (or no return) only sends the time it has.
+    const user = body.user;
+    const hasStart = Boolean(body.startEventId);
+    const hasEnd = Boolean(body.endEventId);
+    const startAt = hasStart ? new Date(body.startAt || '') : null;
+    const returnAt = hasEnd && body.returnAt ? new Date(body.returnAt) : null;
+    const lowerBound = Date.now() - 10 * 365 * 24 * 60 * 60 * 1000;
+    const badTime = time => !time || Number.isNaN(time.getTime()) || time.getTime() > Date.now() + 5 * 60 * 1000 || time.getTime() < lowerBound;
+    if (!['Charlotte', 'Luke'].includes(user) || (hasStart && badTime(startAt)) || (hasEnd && badTime(returnAt)) || (hasStart && hasEnd && returnAt.getTime() <= startAt.getTime())) {
+      return Response.json({ error: 'Choose a valid time for when we left and, if known, when we got back.' }, { status: 400 });
+    }
+    const bathroom = await this.getBathroomData();
+    const startEvent = body.startEventId ? bathroom.events.find(event => event.id === body.startEventId) : null;
+    const endEvent = body.endEventId ? bathroom.events.find(event => event.id === body.endEventId) : null;
+    if (!startEvent && !endEvent) return Response.json({ error: 'That check-in is no longer in our history.' }, { status: 404 });
+    if ((startEvent && startEvent.user !== user) || (endEvent && endEvent.user !== user)) return Response.json({ error: 'You can only change your own check-in times.' }, { status: 403 });
+    if ((startEvent && startEvent.action !== 'start') || (endEvent && endEvent.action !== 'return')) return Response.json({ error: 'That check-in does not look like a break we can edit.' }, { status: 400 });
+    const clash = (action, time, skipId) => bathroom.events.some(event => event.id !== skipId && event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
+    if (startEvent && clash('start', startAt, startEvent.id)) return Response.json({ error: 'There is already a leaving time at that minute.' }, { status: 400 });
+    if (endEvent && returnAt && clash('return', returnAt, endEvent.id)) return Response.json({ error: 'There is already a return time at that minute.' }, { status: 400 });
+    const updated = [];
+    if (startEvent) {
+      // A start that moves to another day moves its leaderboard
+      // count with it; the all-time total does not change.
+      const oldDay = bathroomDayKey(startEvent.at);
+      const newDay = bathroomDayKey(startAt.toISOString());
+      if (oldDay !== newDay) {
+        bathroom.stats.daily[oldDay] ||= { Charlotte: 0, Luke: 0 };
+        bathroom.stats.daily[oldDay][user] = Math.max(0, (Number(bathroom.stats.daily[oldDay][user]) || 0) - 1);
+        bathroom.stats.daily[newDay] ||= { Charlotte: 0, Luke: 0 };
+        bathroom.stats.daily[newDay][user] = (Number(bathroom.stats.daily[newDay][user]) || 0) + 1;
+      }
+      if (bathroom.status[user]?.active && bathroom.status[user].startedAt === startEvent.at) bathroom.status[user].startedAt = startAt.toISOString();
+      startEvent.at = startAt.toISOString();
+      updated.push(startEvent);
+    }
+    if (endEvent && returnAt) {
+      if (!bathroom.status[user]?.active && bathroom.status[user]?.returnedAt === endEvent.at) bathroom.status[user].returnedAt = returnAt.toISOString();
+      endEvent.at = returnAt.toISOString();
+      updated.push(endEvent);
+    }
+    bathroom.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    await this.ctx.storage.put('bathroomData', bathroom);
+    await this.broadcastBathroom(bathroom, updated.length === 1 ? updated[0] : updated);
+    return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, events: updated });
+  }
+
+  async actBathroomHistory(body, data) {
+    const user = body.user;
+    const action = body.eventAction === 'return' ? 'return' : body.eventAction === 'start' ? 'start' : '';
+    const at = new Date(body.at || '');
+    if (!['Charlotte', 'Luke'].includes(user) || !action || Number.isNaN(at.getTime()) || at.getTime() > Date.now() + 5 * 60 * 1000 || at.getTime() < Date.now() - 10 * 365 * 24 * 60 * 60 * 1000) {
+      return Response.json({ error: 'Choose whether we stepped away or came back, and enter a valid recent date and time.' }, { status: 400 });
+    }
+    const bathroom = await this.getBathroomData();
+    const atIso = at.toISOString();
+    const duplicate = bathroom.events.some(event => event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(at.getTime() / 60_000));
+    if (duplicate) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
+    const newEvent = { id: crypto.randomUUID(), user, action, at: atIso, ...(bathroomAddedLater(at) ? { addedLater: true } : {}) };
+    this.recordBathroomEvent(bathroom, newEvent);
+    await this.ctx.storage.put('bathroomData', bathroom);
+    await this.broadcastBathroom(bathroom, newEvent);
+    return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, event: newEvent });
+  }
+
+  async actFourInARowMove(body, data) {
+    // Drop a disc. The room is the referee: the game must be live,
+    // it must be your turn, and the column must have room.
+    const user = body.user;
+    const col = Number(body.col);
+    if (!Number.isInteger(col) || col < 0 || col >= FOUR_COLS) return Response.json({ error: 'Pick a column from 1 to 7.' }, { status: 400 });
+    const state = await this.getFourInARowData();
+    if (state.over) return Response.json({ error: 'That game is over — tap Play again for a rematch.' }, { status: 400 });
+    if (state.current !== user) return Response.json({ error: `It's ${state.current}'s turn — wait for them to drop.` }, { status: 400 });
+    const row = fourLowestEmptyRow(state.board, col);
+    if (row < 0) return Response.json({ error: 'That column is full — pick another one.' }, { status: 400 });
+    state.board[row][col] = user;
+    state.moves += 1;
+    state.lastMove = { row, col, player: user };
+    state.updatedAt = new Date().toISOString();
+    let tokens = null;
+    const winner = fourFindWinner(state.board);
+    if (winner) {
+      state.over = true;
+      state.winner = winner.player;
+      state.winningCells = winner.cells;
+      state.wins[winner.player] = (Number(state.wins[winner.player]) || 0) + 1;
+      const playful = await this.getPlayfulState();
+      playful.tokens[winner.player] = (Number(playful.tokens[winner.player]) || 0) + FOUR_WIN_TOKENS;
+      await this.ctx.storage.put('playfulState', playful);
+      tokens = playful.tokens;
+    } else if (fourBoardFull(state.board)) {
+      state.over = true;
+      state.winner = null;
+      const playful = await this.getPlayfulState();
+      playful.tokens[user] = (Number(playful.tokens[user]) || 0) + FOUR_DRAW_TOKENS;
+      await this.ctx.storage.put('playfulState', playful);
+      tokens = playful.tokens;
+    } else {
+      state.current = user === 'Luke' ? 'Charlotte' : 'Luke';
+    }
+    await this.ctx.storage.put('fourInARow', state);
+    await this.broadcastFourInARow(state);
+    return Response.json({ ok: true, state, tokens });
+  }
+
+  async actFourInARowNew(body, data) {
+    // Start a fresh game. Allowed when the last game is over, when
+    // no disc has been dropped yet, or when the other player is not
+    // online — so a live game can never be wiped from under them.
+    const user = body.user;
+    const state = await this.getFourInARowData();
+    const other = user === 'Luke' ? 'Charlotte' : 'Luke';
+    const online = (await this.getState(FOUR_SESSION)).online;
+    if (!state.over && state.moves > 0 && online.includes(other)) return Response.json({ error: `${other} is here and this game is still going — finish it first.` }, { status: 400 });
+    const next = fourFreshGame(state.startingPlayer === 'Luke' ? 'Charlotte' : 'Luke');
+    next.wins = state.wins;
+    next.colours = state.colours;
+    await this.ctx.storage.put('fourInARow', next);
+    await this.broadcastFourInARow(next);
+    return Response.json({ ok: true, state: next });
+  }
+
+  async actFourInARowColour(body, data) {
+    // Change your own disc colour only — never the other player's.
+    const user = body.user;
+    const colour = String(body.colour || '');
+    if (!/^#[0-9a-fA-F]{6}$/.test(colour)) return Response.json({ error: 'Pick a valid disc colour.' }, { status: 400 });
+    const state = await this.getFourInARowData();
+    state.colours[user] = colour;
+    state.updatedAt = new Date().toISOString();
+    await this.ctx.storage.put('fourInARow', state);
+    await this.broadcastFourInARow(state);
+    return Response.json({ ok: true, state });
+  }
+
+  async actFourInARowResetTally(body, data) {
+    const user = body.user;
+    const state = await this.getFourInARowData();
+    state.wins = { Luke: 0, Charlotte: 0 };
+    state.updatedAt = new Date().toISOString();
+    await this.ctx.storage.put('fourInARow', state);
+    await this.broadcastFourInARow(state);
+    return Response.json({ ok: true, state });
+  }
+
+  async actOurWordGuess(body, data) {
+    // Save one of your own guesses for today, with the result your
+    // page scored for it. Only your own slot, at most six guesses,
+    // only while you are still playing — and a win or loss moves
+    // your streak exactly once, when it happens.
+    const user = body.user;
+    const guess = String(body.guess || '').toLowerCase();
+    const status = body.status === 'won' || body.status === 'lost' ? body.status : 'playing';
+    if (!/^[a-z]{5}$/.test(guess)) return Response.json({ error: 'Guesses are five letters.' }, { status: 400 });
+    const today = bathroomDayKey(new Date());
+    let wordData = await this.ctx.storage.get('ourWord');
+    if (!wordData || wordData.date !== today) {
+      wordData = { date: today, players: { Luke: ourWordEmptyPlayer(), Charlotte: ourWordEmptyPlayer() } };
+    }
+    const player = wordData.players[user];
+    if (player.status !== 'playing') return Response.json({ error: 'You have already finished today’s word.' }, { status: 400 });
+    if (player.guesses.length >= 6) return Response.json({ error: 'That was your sixth guess — today’s word is done.' }, { status: 400 });
+    if (player.guesses.includes(guess)) return Response.json({ error: 'That guess is already on the board.' }, { status: 400 });
+    if (status === 'lost' && player.guesses.length + 1 < 6) return Response.json({ error: 'That word is not lost yet — keep guessing.' }, { status: 400 });
+    player.guesses.push(guess);
+    if (status !== 'playing') {
+      player.status = status;
+      const streaks = await this.ctx.storage.get('ourWordStreaks') || {};
+      const streak = { ...ourWordEmptyStreak(), ...(streaks[user] || {}) };
+      streaks[user] = status === 'won' ? ourWordRecordWin(streak, today) : ourWordRecordLoss(streak);
+      await this.ctx.storage.put('ourWordStreaks', streaks);
+    }
+    await this.ctx.storage.put('ourWord', wordData);
+    const view = await this.getOurWordData();
+    await this.broadcastOurWord(view);
+    return Response.json({ ok: true, ...view });
+  }
+
+  async actTwoTruthsSet(body, data) {
+    // Write your three. The room validates them and shuffles the
+    // display order, so the lie is never in the same spot.
+    const user = body.user;
+    const result = twoTruthsApplySet(await this.getTwoTruthsData(), user, body.statements, body.lie);
+    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+    await this.ctx.storage.put('twoTruths', result.state);
+    await this.broadcastTwoTruths(result.state);
+    return Response.json({ ok: true, ...twoTruthsPublicState(result.state, user) });
+  }
+
+  async actTwoTruthsGuess(body, data) {
+    // Guess the other's lie. The room checks the answer and
+    // reveals the lie to the guesser in the reply; the tokens
+    // are awarded by the page, like the other games.
+    const user = body.user;
+    const pick = Number(body.pick);
+    const result = twoTruthsApplyGuess(await this.getTwoTruthsData(), user, pick);
+    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+    await this.ctx.storage.put('twoTruths', result.state);
+    await this.broadcastTwoTruths(result.state);
+    const other = twoTruthsOtherUser(user);
+    const set = result.state.sets[other];
+    return Response.json({ ok: true, correct: result.correct, lieStatement: set ? set.statements[set.lie] : null, ...twoTruthsPublicState(result.state, user) });
+  }
+
+  async actConfigure(body, data) {
+    const day = Number(body.day);
+    if (!Number.isInteger(day) || day < 0 || day > 6 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.openTime || ''))) return Response.json({ error: 'Choose a valid opening day and time' }, { status: 400 });
+    data.schedule = { day, time: body.openTime, configuredAt: new Date().toISOString() };
+  }
+
+  async actAdd(body, data) {
+    const text = typeof body.question === 'string' ? body.question.trim().slice(0, 300) : '';
+    const author = body.author;
+    if (!text || !['Charlotte', 'Luke'].includes(author)) return Response.json({ error: 'Write a question for our next night' }, { status: 400 });
+    if (data.questions.length >= 500) return Response.json({ error: 'The question bank is full' }, { status: 400 });
+    data.questions.unshift({ id: crypto.randomUUID(), body: text, author, recipient: author === 'Charlotte' ? 'Luke' : 'Charlotte', createdAt: new Date().toISOString() });
+  }
+
+  async actDelete(body, data) {
+    const index = data.questions.findIndex(item => item.id === body.id);
+    if (index < 0) return Response.json({ error: 'Question not found' }, { status: 404 });
+    if (data.questions[index].author !== body.author) return Response.json({ error: 'That question belongs to the other person’s private list' }, { status: 403 });
+    data.questions.splice(index, 1);
+  }
+
+  async actDraw(body, data) {
+    const date = String(body.sessionDate || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(await this.getState(date)).open) return Response.json({ error: 'We both need to be online and ready first' }, { status: 423 });
+    const session = data.sessions[date] || { questionIds: [], questions: {} };
+    session.questions = session.questions || {};
+    const pool = {
+      Charlotte: data.questions.filter(item => item.author === 'Charlotte' && !session.questionIds.includes(item.id)),
+      Luke: data.questions.filter(item => item.author === 'Luke' && !session.questionIds.includes(item.id))
+    };
+    const initialRound = !session.questionIds.length;
+    const perPerson = initialRound ? 3 : 1;
+    if (initialRound && (pool.Charlotte.length < 3 || pool.Luke.length < 3)) return Response.json({ error: 'We each need at least three questions before we start' }, { status: 400 });
+    if (!initialRound && (!pool.Charlotte.length || !pool.Luke.length)) return Response.json({ error: 'We each need another unused question before drawing a pair' }, { status: 400 });
+    const selected = ['Charlotte', 'Luke'].flatMap(author => pool[author].sort(() => Math.random() - .5).slice(0, Math.min(perPerson, pool[author].length)));
+    if (!selected.length) return Response.json({ error: 'There are no unused questions left for this night' }, { status: 400 });
+    selected.forEach(item => { session.questionIds.push(item.id); session.questions[item.id] = { body: item.body, author: item.author }; });
+    data.sessions[date] = session;
+  }
+
+  async actAnswer(body, data) {
+    const date = String(body.sessionDate || ''), questionId = String(body.questionId || '');
+    if (!(await this.getState(date)).open) return Response.json({ error: 'We both need to be online and ready first' }, { status: 423 });
+    const session = data.sessions[date];
+    if (!session?.questionIds.includes(questionId)) return Response.json({ error: 'Question session not found' }, { status: 404 });
+    const savedQuestion = session.questions?.[questionId];
+    const questionAuthor = (typeof savedQuestion === 'object' && savedQuestion?.author) || data.questions.find(item => item.id === questionId)?.author;
+    const author = body.author, answer = typeof body.response === 'string' ? body.response.trim().slice(0, 1200) : '';
+    if (!answer || !['Charlotte', 'Luke'].includes(author)) return Response.json({ error: 'Add an answer before saving it' }, { status: 400 });
+    if (questionAuthor && author === questionAuthor) return Response.json({ error: 'The person who wrote the question asks it; their partner answers' }, { status: 403 });
+    data.responses[date] = data.responses[date] || {};
+    data.responses[date][questionId] = data.responses[date][questionId] || {};
+    data.responses[date][questionId][author] = { text: answer, answeredAt: new Date().toISOString() };
+  }
+
+  async tdRemovePrompt(body, data, user) {
+    const index = data.customPrompts.findIndex(item => item.id === body.id);
+    if (index < 0) return Response.json({ error: 'Custom prompt not found.' }, { status: 404 });
+    if (data.customPrompts[index].author !== user) return Response.json({ error: 'Only the person who added a prompt can remove it.' }, { status: 403 });
+    data.customPrompts.splice(index, 1);
+  }
+
+  async tdRequestPrompt(body, data, user) {
+    const mode = ['text', 'call', 'both'].includes(body.mode) ? body.mode : '';
+    const type = body.promptType === 'dare' ? 'dare' : body.promptType === 'truth' ? 'truth' : '';
+    if (!mode || !type) return Response.json({ error: 'Choose text, call, or both, then truth or dare.' }, { status: 400 });
+    const online = (await this.getState('2000-01-02')).online;
+    if (!online.includes('Charlotte') || !online.includes('Luke')) return Response.json({ error: 'We both need to be online before we draw a prompt.' }, { status: 423 });
+    if (data.pending) return Response.json({ error: 'We already have a prompt waiting for the other person to choose.' }, { status: 409 });
+    const { maxDaresInRow, dareAfterTruths } = data.rules;
+    if (type === 'dare' && data.stats.dareStreak >= maxDaresInRow) return Response.json({ error: `Let’s do a truth before another dare (our limit is ${maxDaresInRow} dares in a row).` }, { status: 409 });
+    if (type === 'truth' && data.stats.truthsSinceDare >= dareAfterTruths) return Response.json({ error: `Our rule says to choose at least one dare every ${dareAfterTruths} truths.` }, { status: 409 });
+    const chooser = user === 'Charlotte' ? 'Luke' : 'Charlotte';
+    const pool = this.getTruthDarePool(data, chooser, user, type, mode);
+    const unusedPool = pool.filter(item => !data.usedPrompts.includes(item.id));
+    if (!unusedPool.length) {
+      const ids = new Set(pool.map(item => item.id));
+      data.usedPrompts = data.usedPrompts.filter(id => !ids.has(id));
+    }
+    data.current = null;
+    data.pending = { id: crypto.randomUUID(), requestedBy: user, assignedTo: user, chooser, type, mode, createdAt: new Date().toISOString() };
+  }
+
+  async tdSelectPrompt(body, data, user) {
+    const pending = data.pending;
+    if (!pending) return Response.json({ error: 'There is no prompt waiting for us to choose.' }, { status: 404 });
+    if (pending.chooser !== user) return Response.json({ error: 'This prompt is for the other person to choose.' }, { status: 403 });
+    const online = (await this.getState('2000-01-02')).online;
+    if (!online.includes('Charlotte') || !online.includes('Luke')) return Response.json({ error: 'We both need to be in the game room to choose a prompt.' }, { status: 423 });
+    const { maxDaresInRow, dareAfterTruths } = data.rules;
+    if (pending.type === 'dare' && data.stats.dareStreak >= maxDaresInRow) return Response.json({ error: `Let’s do a truth before another dare (our limit is ${maxDaresInRow} dares in a row).` }, { status: 409 });
+    if (pending.type === 'truth' && data.stats.truthsSinceDare >= dareAfterTruths) return Response.json({ error: `Our rule says to choose at least one dare every ${dareAfterTruths} truths.` }, { status: 409 });
+    const pool = this.getTruthDarePool(data, user, pending.requestedBy, pending.type, pending.mode);
+    let selected;
+    if (body.random === true) {
+      let available = pool.filter(item => !data.usedPrompts.includes(item.id));
+      if (!available.length) {
+        const ids = new Set(pool.map(item => item.id));
+        data.usedPrompts = data.usedPrompts.filter(id => !ids.has(id));
+        available = pool;
+      }
+      selected = available[Math.floor(Math.random() * available.length)];
+    } else {
+      selected = pool.find(item => item.id === body.promptId);
+      if (selected && data.usedPrompts.includes(selected.id)) return Response.json({ error: 'That prompt was already used this round. Choose another one or let us pick randomly.' }, { status: 409 });
+    }
+    if (!selected) return Response.json({ error: 'That prompt is not available for this round.' }, { status: 404 });
+    data.usedPrompts.push(selected.id);
+    data.stats.lastType = pending.type;
+    data.stats.dareStreak = pending.type === 'dare' ? data.stats.dareStreak + 1 : 0;
+    data.stats.truthsSinceDare = pending.type === 'truth' ? data.stats.truthsSinceDare + 1 : 0;
+    data.history.unshift({ id: crypto.randomUUID(), promptId: selected.id, prompt: selected.prompt, type: pending.type, mode: selected.mode, by: pending.requestedBy, assignedTo: pending.assignedTo, pickedBy: user, addedBy: selected.author || '', source: selected.preset ? 'preset' : 'custom', at: new Date().toISOString() });
+    data.history = data.history.slice(0, 100);
+    data.current = data.history[0];
+    data.pending = null;
+  }
+
+  async tdDraw(body, data, user) {
+    return Response.json({ error: 'Ask the other person to choose a prompt first.' }, { status: 400 });
+  }
+
+  async tdClearCurrent(body, data, user) {
+    data.current = null;
   }
 
   async webSocketMessage(socket, message) {
