@@ -21,6 +21,16 @@ function bathroomAddedLater(time) {
   return time.getTime() < Date.now() - 10 * 60 * 1000;
 }
 
+// Bouncy-balls wave progress: 0 means the wave is finished, so it must
+// survive — but a missing, null or empty value means "never set", which
+// defaults to a full wave of 40. (Number(null) and Number('') are both 0,
+// so a plain Number.isFinite check would read those back as finished.)
+function normalizeWave(value) {
+  if (value === null || value === undefined || value === '') return 40;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, Math.min(40, n)) : 40;
+}
+
 // --- Four in a Row (live two-player game) ---
 // One shared game for Luke & Charlotte. The board, the turn, the wins
 // tally and the disc colours all live in the room, so both phones see
@@ -895,7 +905,8 @@ export class QuestionNightRoom {
     return {
       theme: 'blue', accent: '#347fa3',
       reminderLeadDays: 1, reminderTime: '09:00', textSize: 'normal',
-      reducedMotion: false, compactLayout: false, showReactions: true, showPresence: true,
+      reducedMotion: false, compactLayout: false, showReactions: true, // Only consumed by the Android Profile screen (reaction button toggle); kept for API compatibility.
+      showPresence: true,
       homeLayout: 'calm', playfulExtras: true,
       ...stored, birthdayReminders: true
     };
@@ -960,7 +971,7 @@ export class QuestionNightRoom {
       spawnBatch: Math.max(1, Math.min(12, Number(s.spawnBatch) || 3)),
       collected: Math.max(0, Number(s.collected) || 0),
       wave: Math.max(1, Number(s.wave) || 1),
-      waveRemaining: Math.max(0, Math.min(40, Number(s.waveRemaining) || 40)),
+      waveRemaining: normalizeWave(s.waveRemaining),
       pile: Array.isArray(s.pile) ? s.pile.slice(0, 80) : [],
       theme: ['classic', 'sunset', 'ocean'].includes(s.theme) ? s.theme : 'classic',
       trails: s.trails === true,
@@ -980,7 +991,7 @@ export class QuestionNightRoom {
       spawnBatch: Math.max(1, Math.min(12, Number(state.spawnBatch) || 3)),
       collected: Math.max(0, Number(state.collected) || 0),
       wave: Math.max(1, Number(state.wave) || 1),
-      waveRemaining: Math.max(0, Math.min(40, Number(state.waveRemaining) || 40)),
+      waveRemaining: normalizeWave(state.waveRemaining),
       pile: Array.isArray(state.pile) ? state.pile.slice(0, 80) : [],
       theme: ['classic', 'sunset', 'ocean'].includes(state.theme) ? state.theme : 'classic',
       trails: state.trails === true,
@@ -1007,7 +1018,7 @@ export class QuestionNightRoom {
   async mutateQuestions(request) {
     try {
       const body = await request.json();
-      if (body.action === 'truth-dare') return this.mutateTruthDare(body);
+      if (body.action === 'truth-dare') return await this.mutateTruthDare(body);
       if (body.action === 'preferences') {
         const user = body.user;
         if (!['Charlotte', 'Luke'].includes(user)) return Response.json({ error: 'Choose a valid account' }, { status: 400 });
@@ -1130,7 +1141,7 @@ export class QuestionNightRoom {
         const all = await this.ctx.storage.get('stickerData') || {};
         if (Array.isArray(all.placements)) {
           const p = all.placements.find(item => item.id === placementId);
-          if (p) { p.x = Number(body.x) || p.x; p.y = Number(body.y) || p.y; if (body.size !== undefined) p.size = Math.max(0.4, Math.min(4, Number(body.size) || p.size || 1)); p.movedAt = new Date().toISOString(); }
+          if (p) { const toCoord = v => (v === null || v === undefined || v === '' || typeof v === 'boolean') ? NaN : Number(v); const newX = toCoord(body.x); if (Number.isFinite(newX)) p.x = newX; const newY = toCoord(body.y); if (Number.isFinite(newY)) p.y = newY; if (body.size !== undefined) p.size = Math.max(0.4, Math.min(4, Number(body.size) || p.size || 1)); p.movedAt = new Date().toISOString(); }
         }
         await this.ctx.storage.put('stickerData', all);
         await this.broadcastRefresh();
@@ -1762,10 +1773,6 @@ export class QuestionNightRoom {
       ready[attachment.user] = Boolean(payload.ready);
       await this.ctx.storage.put(`ready:${attachment.sessionDate}`, ready);
       await this.broadcast(attachment.sessionDate);
-    }
-    if (payload.type === 'reaction') {
-      const emoji = String(payload.emoji || '').slice(0, 12);
-      if (emoji) await this.broadcastReaction({ type: 'reaction', emoji, user: attachment.user, id: crypto.randomUUID(), sentAt: Date.now() });
     }
     if (payload.type === 'music') {
       const music = {
