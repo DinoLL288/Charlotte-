@@ -100,7 +100,11 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
   (function initOurSongs() {
     let storedUser = null;
     try { storedUser = localStorage.getItem('charlotte-user'); } catch (e) { storedUser = null; }
-    const user = storedUser || 'Unknown';
+    // Normalise: a stale or mistyped value in localStorage is not a
+    // person, so it must not pass as one — otherwise adding fails
+    // with the wrong message and your own songs lose their Remove
+    // button.
+    const user = normalizePerson(storedUser);
 
     const listEl = document.getElementById('songsList');
     const listStatusEl = document.getElementById('songsListStatus');
@@ -111,11 +115,31 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
 
     let songs = [];
 
+    // One place for status lines: errors get the error colour,
+    // successes clear themselves after a few seconds so they do
+    // not sit there until the next action.
+    function setStatus(el, message, isError) {
+      if (!el) return;
+      el.textContent = message;
+      el.classList.toggle('error', !!isError);
+      if (el._statusTimer) clearTimeout(el._statusTimer);
+      if (message && !isError) {
+        el._statusTimer = setTimeout(function () {
+          if (el.textContent === message) { el.textContent = ''; el.classList.remove('error'); }
+        }, 5000);
+      }
+    }
+
+    function focusStatus(el) {
+      if (!el) return;
+      try { el.focus(); } catch (e) {}
+    }
+
     function render() {
       const ordered = sortSongsNewest(songs);
       if (countEl) countEl.textContent = ordered.length === 1 ? '1 song' : `${ordered.length} songs`;
       if (!ordered.length) {
-        listEl.innerHTML = '<p class="muted">No songs yet — dedicate the first one below.</p>';
+        listEl.innerHTML = '<p class="muted">No songs yet — dedicate the first one above.</p>';
         return;
       }
       listEl.innerHTML = ordered.map(function (song) {
@@ -126,7 +150,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
           ? `<p class="song-note">“${escapeHtml(song.note)}”</p>`
           : '';
         const remove = song.from === user
-          ? `<button class="button secondary small" type="button" data-remove="${escapeHtml(song.id)}">Remove</button>`
+          ? `<button class="button secondary small" type="button" data-remove="${escapeHtml(song.id)}" aria-label="Remove ${escapeHtml(song.title)}">Remove</button>`
           : '';
         return `<article class="song-card"><p class="song-title">🎵 ${escapeHtml(song.title)}</p>` +
           `<p class="song-artist">${escapeHtml(song.artist)}</p>${note}` +
@@ -135,23 +159,46 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       listEl.querySelectorAll('button[data-remove]').forEach(function (btn) {
         btn.addEventListener('click', async function () {
           const id = btn.getAttribute('data-remove');
+          const song = songs.find(s => s && s.id === id);
+          // Removing a song and its note is one click, so ask first
+          // — the same confirm the bucket list uses.
+          const dialog = (typeof window !== 'undefined' && window.siteDialog) || null;
+          const confirmed = dialog
+            ? await dialog.confirm(`Remove “${song ? song.title : 'this song'}” from our songs?`, {
+              title: 'Remove this song?',
+              confirmText: 'Remove it',
+              cancelText: 'Keep it',
+              danger: true
+            })
+            : true;
+          if (!confirmed) return;
           btn.disabled = true;
-          if (listStatusEl) listStatusEl.textContent = 'Removing it…';
+          setStatus(listStatusEl, 'Removing it…');
           try {
             await post({ action: 'remove', by: user, id });
-            if (listStatusEl) listStatusEl.textContent = 'Removed.';
+            setStatus(listStatusEl, 'Removed.');
+            // render() replaced the button that was tapped, so move
+            // focus to the status line instead of leaving it nowhere.
+            focusStatus(listStatusEl);
           } catch (e) {
-            if (listStatusEl) listStatusEl.textContent = e.message || 'Could not remove it';
-            btn.disabled = false;
+            setStatus(listStatusEl, e.message || 'Could not remove it', true);
+            // A 404 or 400 means the list on screen is out of date
+            // (the other person already removed it, or the list is
+            // full) — refresh instead of leaving a dead card.
+            if (e.status === 404 || e.status === 400) load();
+            else btn.disabled = false;
           }
         });
       });
     }
 
     function loadError(message) {
+      // Never show raw fetch text ("Unexpected token '<'…" or
+      // "Failed to fetch") — if the message is not the server's own
+      // friendly one, use the friendly one.
       const text = message && message.indexOf('The songs could not load') === 0
         ? message
-        : `The songs could not load — ${message || 'it may need the live site, not this preview.'}`;
+        : 'The songs could not load right now — it may need the live site, not this preview.';
       listEl.innerHTML = `<p class="muted">${escapeHtml(text)}</p>` +
         '<button class="button secondary" type="button" data-songs-retry>Try again</button>';
       document.querySelectorAll('[data-songs-retry]').forEach(function (btn) {
@@ -162,8 +209,14 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
     async function load() {
       try {
         const res = await fetch('/api/our-songs', { cache: 'no-store' });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Could not load the songs');
+        let json;
+        try {
+          json = await res.json();
+        } catch (e) {
+          // An HTML error page (the preview, a 404) is not JSON.
+          throw new Error('The songs could not load right now');
+        }
+        if (!res.ok) throw new Error(json.error || 'The songs could not load right now');
         songs = Array.isArray(json.songs) ? json.songs : [];
       } catch (e) {
         loadError(e.message);
@@ -180,7 +233,11 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
         body: JSON.stringify(payload)
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Could not save');
+      if (!res.ok) {
+        const error = new Error(json.error || 'Could not save');
+        error.status = res.status;
+        throw error;
+      }
       if (Array.isArray(json.songs)) songs = json.songs;
       render();
       return json;
@@ -192,25 +249,41 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       const artist = document.getElementById('songsAddArtist').value.trim();
       const note = document.getElementById('songsAddNote').value.trim();
       if (!isValidSong(title, artist, user)) {
-        if (addStatusEl) {
-          addStatusEl.textContent = user === 'Unknown'
-            ? 'Sign in first, then dedicate a song.'
-            : 'A song needs a title and an artist first.';
-        }
+        setStatus(addStatusEl, user === 'Unknown'
+          ? 'Sign in first, then dedicate a song.'
+          : 'A song needs a title and an artist first.', true);
         return;
       }
       const submit = addForm.querySelector('button[type="submit"]');
       if (submit) submit.disabled = true;
-      if (addStatusEl) addStatusEl.textContent = 'Dedicating it…';
+      setStatus(addStatusEl, 'Dedicating it…');
       try {
         await post({ action: 'add', by: user, title, artist, note });
         addForm.reset();
-        if (addStatusEl) addStatusEl.textContent = 'Dedicated — it is on the list now.';
+        setStatus(addStatusEl, 'Dedicated — it is on the list now.');
+        // The new song is at the top of the list, so move focus
+        // there instead of leaving it on the cleared form.
+        focusStatus(listStatusEl);
       } catch (e) {
-        if (addStatusEl) addStatusEl.textContent = e.message || 'Could not dedicate it';
+        setStatus(addStatusEl, e.message || 'Could not dedicate it', true);
+        // A 400 means the list on screen is out of date (it filled
+        // up while the page was open) — refresh it.
+        if (e.status === 404 || e.status === 400) load();
       } finally {
         if (submit) submit.disabled = false;
       }
+    });
+
+    // Typing again clears the last status, so a stale "Dedicated"
+    // does not sit under a fresh attempt.
+    addForm.addEventListener('input', function () {
+      setStatus(addStatusEl, '');
+    });
+
+    // The other person may dedicate a song while this page is open
+    // — pick it up when the tab is looked at again.
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) load();
     });
 
     load();

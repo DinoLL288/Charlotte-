@@ -29,6 +29,7 @@
     .button:disabled { opacity: .55; cursor: default; }
 
     .status { min-height: 1.4em; margin: 8px 0 0; color: #73591f; font-weight: 700; }
+    .status.error { color: #9b2c2c; }
     .muted { color: #587186; }
 
     .add-form input, .add-form textarea { width: 100%; border: 1px solid #d5e3ec; border-radius: 12px; padding: 10px 12px; font: inherit; box-sizing: border-box; margin-bottom: 8px; }
@@ -60,20 +61,20 @@
       <h2>Dedicate a song</h2>
       <form class="add-form" id="songsAddForm">
         <label for="songsAddTitle">Song title</label>
-        <input id="songsAddTitle" placeholder="e.g. The song stuck in your head today" maxlength="120" required>
+        <input id="songsAddTitle" placeholder="e.g. Perfect" maxlength="120" required>
         <label for="songsAddArtist">Artist</label>
         <input id="songsAddArtist" placeholder="Who sings it?" maxlength="120" required>
         <label for="songsAddNote">Why this song? (optional)</label>
         <textarea id="songsAddNote" placeholder="What it reminds you of, or why you are dedicating it" maxlength="200" rows="2"></textarea>
         <button class="button" type="submit">Dedicate it</button>
       </form>
-      <p class="status" id="songsAddStatus" role="status"></p>
+      <p class="status" id="songsAddStatus" role="status" tabindex="-1"></p>
     </section>
 
     <section class="panel">
       <h2>Our songs · <span id="songsCount">—</span></h2>
       <div id="songsList"><p class="muted">Loading our songs…</p></div>
-      <p class="status" id="songsListStatus" role="status"></p>
+      <p class="status" id="songsListStatus" role="status" tabindex="-1"></p>
     </section>
   </main>
 

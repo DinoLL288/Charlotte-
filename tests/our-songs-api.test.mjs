@@ -32,7 +32,8 @@ function makeFetch(initialStore) {
     putCount: function () { return putCalls; },
     savedStore: function () {
       return JSON.parse(Buffer.from(saved.content, 'base64').toString('utf8'));
-    }
+    },
+    lastPutBody: function () { return saved; }
   };
 }
 
@@ -43,6 +44,14 @@ function context(stub) {
     env: { GITHUB_REPO: 'DinoLL288/Charlotte-', GITHUB_TOKEN: 'test-token', GITHUB_BRANCH: 'main' },
     restore: function () { globalThis.fetch = realFetch; }
   };
+}
+
+// The handler logs server-side errors; silence them in the tests
+// that deliberately cause a 500 so the output stays readable.
+function silenceConsoleError() {
+  const original = console.error;
+  console.error = function () {};
+  return function () { console.error = original; };
 }
 
 function getRequest() {
@@ -77,6 +86,8 @@ test('GET returns the stored songs', async function () {
     assert.equal(json.songs[0].title, 'First Song');
     assert.equal(json.songs[1].from, 'Charlotte');
     assert.equal(json.sha, 'abc123');
+    // A read never writes.
+    assert.equal(mock.putCount(), 0);
   } finally {
     ctx.restore();
   }
@@ -189,6 +200,8 @@ test('adding a song stops at 100 songs', async function () {
     });
     assert.equal(res.status, 400);
     assert.match((await res.json()).error, /100/);
+    // The rejected add saved nothing.
+    assert.equal(mock.putCount(), 0);
   } finally {
     ctx.restore();
   }
@@ -243,6 +256,7 @@ test('removing someone else\'s song fails, and a missing song is a 404', async f
 test('a damaged store fails loudly instead of being wiped by the next save', async function () {
   const mock = makeFetch({ nope: true });
   const ctx = context(mock.fetchStub);
+  const unsilence = silenceConsoleError();
   try {
     const res = await onRequestGet({ env: ctx.env, request: getRequest() });
     const json = await res.json();
@@ -250,7 +264,10 @@ test('a damaged store fails loudly instead of being wiped by the next save', asy
     // The client sees a generic message; the real error is logged
     // server-side instead of leaking GitHub details.
     assert.equal(json.error, 'The songs could not load right now');
+    // A read never writes.
+    assert.equal(mock.putCount(), 0);
   } finally {
+    unsilence();
     ctx.restore();
   }
 });
@@ -260,11 +277,14 @@ test('a song that fails validation fails the read instead of being dropped and e
   bad.songs.push({ id: 's-bad', title: '', artist: 'X', from: 'Luke', at: '' });
   const mock = makeFetch(bad);
   const ctx = context(mock.fetchStub);
+  const unsilence = silenceConsoleError();
   try {
     const res = await onRequestGet({ env: ctx.env, request: getRequest() });
     assert.equal(res.status, 500);
     assert.equal((await res.json()).error, 'The songs could not load right now');
+    assert.equal(mock.putCount(), 0);
   } finally {
+    unsilence();
     ctx.restore();
   }
 });
@@ -274,10 +294,13 @@ test('two songs with the same id fail the read', async function () {
   dup.songs.push({ id: 's1', title: 'Copy', artist: 'X', note: '', from: 'Luke', at: '' });
   const mock = makeFetch(dup);
   const ctx = context(mock.fetchStub);
+  const unsilence = silenceConsoleError();
   try {
     const res = await onRequestGet({ env: ctx.env, request: getRequest() });
     assert.equal(res.status, 500);
+    assert.equal(mock.putCount(), 0);
   } finally {
+    unsilence();
     ctx.restore();
   }
 });
@@ -285,6 +308,7 @@ test('two songs with the same id fail the read', async function () {
 test('missing GitHub configuration gives a generic error, not the config detail', async function () {
   const mock = makeFetch(starterStore());
   const ctx = context(mock.fetchStub);
+  const unsilence = silenceConsoleError();
   try {
     const noConfig = { GITHUB_REPO: '', GITHUB_TOKEN: '', GITHUB_BRANCH: 'main' };
     const getRes = await onRequestGet({ env: noConfig, request: getRequest() });
@@ -297,6 +321,7 @@ test('missing GitHub configuration gives a generic error, not the config detail'
     assert.equal(postRes.status, 500);
     assert.equal((await postRes.json()).error, 'Could not save — please try again');
   } finally {
+    unsilence();
     ctx.restore();
   }
 });
@@ -339,6 +364,233 @@ test('a stale write retries after re-reading, so the other person\'s save surviv
     assert.equal(putCalls, 2);
     // Both saves survived the clash.
     assert.deepEqual(current.songs.map(s => s.title), ['First Song', 'Second Song', 'Their Song', 'My Song']);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('a POST against a damaged store saves nothing', async function () {
+  const mock = makeFetch({ nope: true });
+  const ctx = context(mock.fetchStub);
+  const unsilence = silenceConsoleError();
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', title: 'Song', artist: 'Singer' })
+    });
+    assert.equal(res.status, 500);
+    // The damaged file is still there, untouched — no PUT landed.
+    assert.equal(mock.putCount(), 0);
+  } finally {
+    unsilence();
+    ctx.restore();
+  }
+});
+
+test('a POST against a duplicate-id store saves nothing', async function () {
+  const dup = starterStore();
+  dup.songs.push({ id: 's1', title: 'Copy', artist: 'X', note: '', from: 'Luke', at: '' });
+  const mock = makeFetch(dup);
+  const ctx = context(mock.fetchStub);
+  const unsilence = silenceConsoleError();
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'remove', by: 'Luke', id: 's1' })
+    });
+    assert.equal(res.status, 500);
+    assert.equal(mock.putCount(), 0);
+  } finally {
+    unsilence();
+    ctx.restore();
+  }
+});
+
+test('an over-long stored title fails the read instead of being shortened on save', async function () {
+  const bad = starterStore();
+  bad.songs.push({ id: 's-long', title: 'T'.repeat(121), artist: 'X', note: '', from: 'Luke', at: '' });
+  const mock = makeFetch(bad);
+  const ctx = context(mock.fetchStub);
+  const unsilence = silenceConsoleError();
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest() });
+    assert.equal(res.status, 500);
+    assert.equal(mock.putCount(), 0);
+  } finally {
+    unsilence();
+    ctx.restore();
+  }
+});
+
+test('the first save after a missing file PUTs without a sha', async function () {
+  let putBody = null;
+  let putCalls = 0;
+  const fetchStub = async function (url, options) {
+    const method = (options && options.method) || 'GET';
+    if (method === 'GET') {
+      return new Response(JSON.stringify({ message: 'Not Found' }), {
+        status: 404, headers: { 'content-type': 'application/json' }
+      });
+    }
+    putCalls += 1;
+    putBody = JSON.parse(options.body);
+    return new Response(JSON.stringify({ content: { sha: 'newsha' } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const ctx = context(fetchStub);
+  const unsilence = silenceConsoleError();
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', title: 'First Song', artist: 'Singer' })
+    });
+    assert.equal(res.status, 200);
+    assert.equal(putCalls, 1);
+    // No sha on a create — the file does not exist yet.
+    assert.ok(!('sha' in putBody));
+    assert.equal(JSON.parse(Buffer.from(putBody.content, 'base64').toString('utf8')).songs.length, 1);
+  } finally {
+    unsilence();
+    ctx.restore();
+  }
+});
+
+test('the PUT carries the sha from the read', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', title: 'Song', artist: 'Singer' })
+    });
+    assert.equal(res.status, 200);
+    assert.equal(mock.lastPutBody().sha, 'abc123');
+    assert.equal(mock.lastPutBody().branch, 'main');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('a 422 with no sha is retried', async function () {
+  let putCalls = 0;
+  const fetchStub = async function (url, options) {
+    const method = (options && options.method) || 'GET';
+    if (method === 'GET') {
+      return new Response(JSON.stringify({ message: 'Not Found' }), {
+        status: 404, headers: { 'content-type': 'application/json' }
+      });
+    }
+    putCalls += 1;
+    if (putCalls === 1) {
+      return new Response(JSON.stringify({ message: 'Unprocessable Entity' }), {
+        status: 422, headers: { 'content-type': 'application/json' }
+      });
+    }
+    return new Response(JSON.stringify({ content: { sha: 'newsha' } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const ctx = context(fetchStub);
+  const unsilence = silenceConsoleError();
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', title: 'Song', artist: 'Singer' })
+    });
+    assert.equal(res.status, 200);
+    assert.equal(putCalls, 2);
+  } finally {
+    unsilence();
+    ctx.restore();
+  }
+});
+
+test('three clashes in a row give an honest 409 message', async function () {
+  let putCalls = 0;
+  const fetchStub = async function (url, options) {
+    const method = (options && options.method) || 'GET';
+    if (method === 'GET') {
+      return new Response(JSON.stringify({
+        content: b64(JSON.stringify(starterStore())),
+        sha: 'abc123'
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    putCalls += 1;
+    return new Response(JSON.stringify({ message: 'sha mismatch' }), {
+      status: 409, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const ctx = context(fetchStub);
+  const unsilence = silenceConsoleError();
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', title: 'Song', artist: 'Singer' })
+    });
+    assert.equal(res.status, 409);
+    assert.match((await res.json()).error, /same moment/);
+    assert.equal(putCalls, 3);
+  } finally {
+    unsilence();
+    ctx.restore();
+  }
+});
+
+test('an invalid JSON body and an array body give 400', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const badJson = new Request('https://example.com/api/our-songs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: 'not json{'
+    });
+    const res = await onRequestPost({ env: ctx.env, request: badJson });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /Invalid JSON/);
+
+    const arrayBody = new Request('https://example.com/api/our-songs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify([1, 2])
+    });
+    const res2 = await onRequestPost({ env: ctx.env, request: arrayBody });
+    assert.equal(res2.status, 400);
+    assert.equal(mock.putCount(), 0);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('a GitHub read failure that is not a 404 gives a 500', async function () {
+  const fetchStub = async function (url, options) {
+    return new Response(JSON.stringify({ message: 'Internal Server Error' }), {
+      status: 500, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const ctx = context(fetchStub);
+  const unsilence = silenceConsoleError();
+  try {
+    const res = await onRequestGet({ env: ctx.env, request: getRequest() });
+    assert.equal(res.status, 500);
+    assert.equal((await res.json()).error, 'The songs could not load right now');
+  } finally {
+    unsilence();
+    ctx.restore();
+  }
+});
+
+test('removing a song with an unknown person fails', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'remove', by: 'Alex', id: 's1' })
+    });
+    assert.equal(res.status, 400);
+    assert.equal(mock.putCount(), 0);
   } finally {
     ctx.restore();
   }

@@ -4,7 +4,12 @@
 // stored (see functions/api/bucket-list.js). Writes are
 // read-modify-write against the GitHub file, so a save retries
 // (re-reading first) when someone else saved in the same moment.
-// Only the person who dedicated a song can remove it.
+// Identity comes from the request body, like every other
+// GitHub-JSON endpoint on this site — there is no real auth, so
+// "only the dedicator can remove one" is enforced against the
+// name the caller sends, not a verified login. The store file
+// itself is public (the repo is public and Pages serves data/),
+// the same as the bucket list and wishlist stores.
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -68,17 +73,27 @@ export const MAX_TITLE = 120;
 export const MAX_ARTIST = 120;
 export const MAX_NOTE = 200;
 
-function normalizeSong(value) {
+// Would trimming and truncating change this value? An over-long
+// stored value is hand damage, not something to quietly shorten
+// and save back — see normalizeSong.
+function truncates(value, max) {
+  return [...String(value || '').trim()].length > max;
+}
+
+export function normalizeSong(value) {
   if (!value || typeof value !== 'object') return null;
   if (typeof value.id !== 'string' || !value.id) return null;
   const from = normalizePerson(value.from);
   if (from === 'Unknown') return null;
   if (typeof value.title !== 'string') return null;
+  if (truncates(value.title, MAX_TITLE)) return null;
   const title = cleanText(value.title, MAX_TITLE);
   if (!title) return null;
   if (typeof value.artist !== 'string') return null;
+  if (truncates(value.artist, MAX_ARTIST)) return null;
   const artist = cleanText(value.artist, MAX_ARTIST);
   if (!artist) return null;
+  if (typeof value.note === 'string' && truncates(value.note, MAX_NOTE)) return null;
   const note = typeof value.note === 'string' ? cleanText(value.note, MAX_NOTE) : '';
   return {
     id: value.id,
@@ -86,11 +101,15 @@ function normalizeSong(value) {
     artist,
     note,
     from,
-    at: typeof value.at === 'string' ? value.at : new Date().toISOString()
+    // A missing or non-string date stays empty — the client shows
+    // it as undated. Stamping "now" here would make a hand-edited
+    // song without a date look newest on every read, and the next
+    // write would save that invented date for good.
+    at: typeof value.at === 'string' ? value.at : ''
   };
 }
 
-function normalizeStore(data) {
+export function normalizeStore(data) {
   const rawSongs = Array.isArray(data.songs) ? data.songs : [];
   const songs = rawSongs.map(normalizeSong).filter(Boolean);
   // A song that fails validation is not silently dropped: the
@@ -131,8 +150,15 @@ async function getStore(context) {
   }
   const headers = githubHeaders(token);
   const url = `https://api.github.com/repos/${repo}/contents/${STORE_PATH}?ref=${encodeURIComponent(branch)}`;
-  const response = await fetch(url, { headers });
+  // No-cache: GitHub's contents API can hand back a cached copy
+  // right after a PUT, and a stale sha would fail the next write
+  // as a conflict even though nothing else changed.
+  const response = await fetch(url, { headers: { ...headers, 'cache-control': 'no-cache' } });
   if (response.status === 404) {
+    // A 404 also comes back when the token cannot see the repo or
+    // the branch is wrong — not only when the file is missing — so
+    // log it rather than silently starting from empty.
+    console.warn(`our-songs: ${STORE_PATH} not found on ${branch} — starting empty; check the repo, token and branch if the list should not be empty`);
     // No store file yet — start empty. It is only saved when the
     // first dedication lands, so a read alone never creates it.
     return { songs: [], sha: null };
@@ -185,6 +211,13 @@ async function saveStore(context, store, message) {
   return json.content?.sha || null;
 }
 
+// Collapse whitespace for commit messages: a title can carry
+// newlines when it arrives over the API, and a commit message
+// should stay on one line.
+function oneLine(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim();
+}
+
 // Apply one action to an already-read store. Throws fail() errors
 // for bad input; returns the commit message and result.
 function applyAction(store, body) {
@@ -207,7 +240,7 @@ function applyAction(store, body) {
       fail(400, `There are already ${MAX_SONGS} songs — that is the limit for now`);
     }
     store.songs.push(song);
-    return { message: `Our songs: ${by} dedicated "${song.title}"`, result: { id: song.id, song }, changed: true };
+    return { message: `Our songs: ${by} dedicated "${oneLine(song.title)}"`, result: { id: song.id, song }, changed: true };
   }
 
   // Only the person who dedicated a song can remove it.
@@ -218,7 +251,7 @@ function applyAction(store, body) {
     if (!song) fail(404, 'Song not found');
     if (song.from !== by) fail(400, 'Only the person who dedicated it can remove it');
     store.songs = store.songs.filter(s => s.id !== song.id);
-    return { message: `Our songs: ${by} removed "${song.title}"`, result: { id: song.id }, changed: true };
+    return { message: `Our songs: ${by} removed "${oneLine(song.title)}"`, result: { id: song.id }, changed: true };
   }
 
   fail(400, 'Unknown action');
@@ -285,6 +318,9 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: 'Could not save — please try again' }, 500);
   } catch (e) {
     if (e.expected) return jsonResponse({ error: e.message }, e.status);
+    // Three clashes in a row means someone else really did save at
+    // the same moment — say so, instead of a generic failure.
+    if (e.status === 409) return jsonResponse({ error: 'Someone saved at the same moment — please try again' }, 409);
     console.error('our-songs POST failed:', e);
     return jsonResponse({ error: 'Could not save — please try again' }, 500);
   }
