@@ -1,7 +1,6 @@
 package com.charlotte.luke.nativeapp
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,11 +28,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.charlotte.luke.nativeapp.data.AppUpdateChecker
+import com.charlotte.luke.nativeapp.data.BiometricAuth
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.DownloadState
 import com.charlotte.luke.nativeapp.data.OfflineConnectivity
@@ -101,9 +102,12 @@ import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteCream
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // FragmentActivity (not plain ComponentActivity): the
+        // fingerprint / face prompt needs one as its host. It is a
+        // ComponentActivity underneath, so nothing else changes.
         // The repository and its stores live in the Application (one
         // per process) so a rotation can't build a second one with a
         // second offline-sync mutex.
@@ -133,9 +137,16 @@ private fun CharlotteApp(
 ) {
     var signedInUser by remember { mutableStateOf(sessionStore.user?.takeIf { sessionStore.isSignedIn }) }
 
+    // Fingerprint / face unlock for the sign-in. Built up here so the
+    // login screen can use it too; it only holds the application
+    // context and the session store, never an activity.
+    val context = LocalContext.current
+    val biometricAuth = remember { BiometricAuth(context.applicationContext, sessionStore) }
+
     if (signedInUser == null) {
         LoginScreen(
             repository = repository,
+            biometricAuth = biometricAuth,
             onSignedIn = { user -> signedInUser = user },
         )
         return
@@ -158,7 +169,6 @@ private fun CharlotteApp(
         }
     }
 
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val releaseDownloader = remember { ReleaseDownloader() }
 
@@ -399,6 +409,7 @@ private fun CharlotteApp(
             composable("profile") {
                 ProfileScreen(
                     repository, user,
+                    biometricAuth = biometricAuth,
                     updateChecker = updateChecker,
                     releaseAvailable = releaseNotice,
                     downloadState = downloadState,

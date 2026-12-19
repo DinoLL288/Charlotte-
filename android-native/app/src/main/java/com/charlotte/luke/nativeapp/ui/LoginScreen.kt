@@ -17,6 +17,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,27 +28,115 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
+import com.charlotte.luke.nativeapp.data.BiometricAuth
+import com.charlotte.luke.nativeapp.data.BiometricAuth.BiometricResult
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteCream
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
-import com.charlotte.luke.nativeapp.ui.theme.SiteNavy
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 import kotlinx.coroutines.launch
 
+/**
+ * Sign-in, with an optional fingerprint / face unlock.
+ *
+ * The password path is unchanged: type the name and password, sign
+ * in. After a password sign-in, if this phone can do a strong
+ * biometric and fingerprint unlock isn't already on for that person,
+ * the screen offers it once ("Unlock with fingerprint / face next
+ * time?") — saying yes shows the system prompt and saves the
+ * password encrypted under a biometric-bound key. Next time the
+ * session has run out, "Unlock with fingerprint / face" signs in
+ * without typing anything. Turning it off (here or on the Profile
+ * screen) just deletes the saved password; the password form always
+ * works.
+ */
 @Composable
-fun LoginScreen(repository: CharlotteRepository, onSignedIn: (String) -> Unit) {
-    var user by remember { mutableStateOf("Luke") }
+fun LoginScreen(
+    repository: CharlotteRepository,
+    biometricAuth: BiometricAuth,
+    onSignedIn: (String) -> Unit,
+) {
+    var user by remember { mutableStateOf(biometricAuth.storedUser ?: "Luke") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    // The system prompt needs the activity; MainActivity is a
+    // FragmentActivity. If the cast ever fails, the biometric buttons
+    // simply don't appear and the password form is all there is.
+    val activity = LocalContext.current as? FragmentActivity
+    // The name waiting on the fingerprint offer, after a password
+    // sign-in. While it is set, the offer replaces the sign-in button.
+    var offerBiometric by remember { mutableStateOf<String?>(null) }
+    var biometricBusy by remember { mutableStateOf(false) }
+    var biometricError by remember { mutableStateOf<String?>(null) }
+    var biometricOn by remember { mutableStateOf(biometricAuth.isEnabled) }
+
+    fun signInWithPassword(name: String) {
+        // Offer fingerprint unlock once after a password sign-in,
+        // when the phone can do it and it isn't already on for them.
+        if (activity != null && biometricAuth.isAvailable() && biometricAuth.storedUser != name) {
+            offerBiometric = name
+        } else {
+            onSignedIn(name)
+        }
+    }
+
+    fun unlockWithBiometric() {
+        val act = activity ?: return
+        val stored = biometricAuth.storedUser ?: return
+        biometricBusy = true
+        error = null
+        biometricError = null
+        biometricAuth.authenticateToUnlock(act) { result ->
+            biometricBusy = false
+            when (result) {
+                is BiometricResult.Success -> {
+                    busy = true
+                    scope.launch {
+                        repository.login(stored, result.value)
+                            .onSuccess { onSignedIn(it) }
+                            .onFailure { error = it.message ?: "Could not sign in." }
+                        busy = false
+                    }
+                }
+                BiometricResult.Cancelled -> Unit
+                is BiometricResult.Error -> {
+                    error = result.message
+                    biometricOn = biometricAuth.isEnabled
+                }
+            }
+        }
+    }
+
+    fun enableBiometric(name: String) {
+        val act = activity ?: run { offerBiometric = null; onSignedIn(name); return }
+        biometricBusy = true
+        biometricError = null
+        biometricAuth.authenticateToEnable(act, name, password) { result ->
+            biometricBusy = false
+            when (result) {
+                is BiometricResult.Success -> {
+                    biometricOn = true
+                    offerBiometric = null
+                    onSignedIn(name)
+                }
+                // Backing out of the prompt leaves the offer up, so
+                // they can retry it or tap "Not now" to continue.
+                BiometricResult.Cancelled -> Unit
+                is BiometricResult.Error -> biometricError = result.message
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -86,25 +175,79 @@ fun LoginScreen(repository: CharlotteRepository, onSignedIn: (String) -> Unit) {
                     colors = loginFieldColors(),
                 )
                 if (error != null) Text(error!!, color = Color(0xFFA1443A), fontSize = 13.sp)
-                Button(
-                    onClick = {
-                        val name = user.trim()
-                        if (name != "Luke" && name != "Charlotte") { error = "Pick Luke or Charlotte."; return@Button }
-                        busy = true
-                        error = null
-                        scope.launch {
-                            repository.login(name, password)
-                                .onSuccess { onSignedIn(it) }
-                                .onFailure { error = it.message ?: "Could not sign in." }
-                            busy = false
+                if (offerBiometric != null) {
+                    val pendingName = offerBiometric!!
+                    Text(
+                        "Unlock with fingerprint / face next time?",
+                        color = SiteNavyHeading,
+                        fontSize = 14.sp,
+                    )
+                    Text(
+                        "Your fingerprint or face will sign you in when the session runs out, instead of typing the password.",
+                        color = SiteMuted,
+                        fontSize = 13.sp,
+                    )
+                    if (biometricError != null) Text(biometricError!!, color = Color(0xFFA1443A), fontSize = 13.sp)
+                    Button(
+                        onClick = { enableBiometric(pendingName) },
+                        enabled = !biometricBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
+                    ) {
+                        if (biometricBusy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp) else Text("Yes, set it up")
+                    }
+                    TextButton(
+                        onClick = { offerBiometric = null; onSignedIn(pendingName) },
+                        enabled = !biometricBusy,
+                    ) { Text("Not now", color = SiteBlue) }
+                } else {
+                    Button(
+                        onClick = {
+                            val name = user.trim()
+                            if (name != "Luke" && name != "Charlotte") { error = "Pick Luke or Charlotte."; return@Button }
+                            busy = true
+                            error = null
+                            scope.launch {
+                                repository.login(name, password)
+                                    .onSuccess { signInWithPassword(it) }
+                                    .onFailure { error = it.message ?: "Could not sign in." }
+                                busy = false
+                            }
+                        },
+                        enabled = !busy && !biometricBusy && password.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
+                    ) {
+                        if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp) else Text("Sign in")
+                    }
+                    if (biometricOn && activity != null) {
+                        val stored = biometricAuth.storedUser
+                        if (stored != null) {
+                            Text(
+                                "Fingerprint unlock is on for $stored.",
+                                color = SiteMuted,
+                                fontSize = 13.sp,
+                            )
                         }
-                    },
-                    enabled = !busy && password.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
-                ) {
-                    if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp) else Text("Sign in")
+                        Button(
+                            onClick = { unlockWithBiometric() },
+                            enabled = !busy && !biometricBusy,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = SiteBlue),
+                        ) {
+                            if (biometricBusy) CircularProgressIndicator(color = SiteBlue, strokeWidth = 2.dp) else Text("Unlock with fingerprint / face")
+                        }
+                        TextButton(
+                            onClick = {
+                                biometricAuth.disable()
+                                biometricOn = false
+                            },
+                            enabled = !busy && !biometricBusy,
+                        ) { Text("Turn off fingerprint unlock", color = SiteMuted) }
+                    }
                 }
             }
         }

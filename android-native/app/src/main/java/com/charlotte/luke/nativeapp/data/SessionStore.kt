@@ -87,6 +87,81 @@ class SessionStore(context: Context) {
         get() = readString("gallery_session")
         set(value) = writeString("gallery_session", value)
 
+    // --- Fingerprint / face unlock (BiometricAuth) ---
+    // The site password, encrypted with a Keystore key that only
+    // unlocks with a biometric — never plaintext. These live in the
+    // same EncryptedSharedPreferences as the session, so they get the
+    // same at-rest encryption on top.
+    //
+    // Unlike readString above, a value that cannot be read here just
+    // means "fingerprint unlock is off" — it must never wipe the
+    // signed-in session the way a corrupt session value does.
+    private fun readBiometricString(key: String): String? {
+        return try {
+            prefs?.getString(key, null)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun writeBiometricString(key: String, value: String?) {
+        try {
+            ensurePrefs()?.edit()?.putString(key, value)?.apply()
+        } catch (_: Exception) {
+            // Biometric unlock stays off; the password form still works.
+        }
+    }
+
+    private fun readBiometricBoolean(key: String): Boolean {
+        return try {
+            prefs?.getBoolean(key, false) ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun writeBiometricBoolean(key: String, value: Boolean) {
+        try {
+            ensurePrefs()?.edit()?.putBoolean(key, value)?.apply()
+        } catch (_: Exception) {
+            // Biometric unlock stays off; the password form still works.
+        }
+    }
+
+    /** True once the user has turned fingerprint unlock on. */
+    var biometricEnabled: Boolean
+        get() = readBiometricBoolean("biometric_enabled")
+        set(value) = writeBiometricBoolean("biometric_enabled", value)
+
+    /** The user the saved fingerprint unlock belongs to. */
+    var biometricUser: String?
+        get() = readBiometricString("biometric_user")
+        set(value) = writeBiometricString("biometric_user", value)
+
+    /** Base64 IV for the biometric-encrypted password. */
+    var biometricPasswordIv: String?
+        get() = readBiometricString("biometric_password_iv")
+        set(value) = writeBiometricString("biometric_password_iv", value)
+
+    /** Base64 ciphertext of the biometric-encrypted password. */
+    var biometricPasswordData: String?
+        get() = readBiometricString("biometric_password_data")
+        set(value) = writeBiometricString("biometric_password_data", value)
+
+    /** Forget the fingerprint unlock. The password form still works. */
+    fun clearBiometric() {
+        try {
+            prefs?.edit()
+                ?.remove("biometric_enabled")
+                ?.remove("biometric_user")
+                ?.remove("biometric_password_iv")
+                ?.remove("biometric_password_data")
+                ?.apply()
+        } catch (_: Exception) {
+            // Nothing stored is fine — unlock is off either way.
+        }
+    }
+
     val isSignedIn: Boolean get() = !user.isNullOrBlank() && !gallerySession.isNullOrBlank()
 
     fun clear() {

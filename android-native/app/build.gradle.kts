@@ -36,7 +36,7 @@ android {
         applicationId = "com.charlotte.luke.native"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
+        versionCode = 27
         versionName = "1.0"
 
         // The in-app update check compares this with the branch head.
@@ -120,6 +120,15 @@ dependencies {
 
     // The gallery sign-in token lives in EncryptedSharedPreferences.
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+
+    // Fingerprint / face unlock for the sign-in: BiometricPrompt +
+    // a Keystore key that only unlocks with a biometric, so the saved
+    // password can only be read after a fingerprint or face check.
+    // FragmentActivity is the prompt's host (BiometricPrompt takes a
+    // FragmentActivity, not a plain ComponentActivity) — it comes in
+    // explicitly here rather than only transitively through biometric.
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.6.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

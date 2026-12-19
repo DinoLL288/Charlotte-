@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.charlotte.luke.nativeapp.BuildConfig
 import com.charlotte.luke.nativeapp.data.AppUpdateChecker
+import com.charlotte.luke.nativeapp.data.BiometricAuth
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.DownloadState
 import com.charlotte.luke.nativeapp.data.Preferences
@@ -77,6 +78,7 @@ import kotlinx.coroutines.launch
 fun ProfileScreen(
     repository: CharlotteRepository,
     user: String,
+    biometricAuth: BiometricAuth,
     updateChecker: AppUpdateChecker,
     onSignOut: () -> Unit,
     releaseAvailable: ReleaseInfo? = null,
@@ -101,6 +103,10 @@ fun ProfileScreen(
     var pickedBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pickedType by remember { mutableStateOf("image/jpeg") }
     var pickedName by remember { mutableStateOf("avatar.jpg") }
+    // Fingerprint unlock can only be turned off here — turning it on
+    // needs the password, so that happens on the login screen after
+    // a password sign-in.
+    var biometricOn by remember { mutableStateOf(biometricAuth.isEnabled) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -448,6 +454,35 @@ fun ProfileScreen(
                             shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
                         ) { Text(if (updateBusy) "Checking…" else "Check for updates") }
+                    }
+                }
+            }
+            item {
+                SiteCard {
+                    SiteCardInner {
+                        SiteSectionTitle("Fingerprint unlock")
+                        if (biometricOn) {
+                            Text(
+                                "On for ${biometricAuth.storedUser ?: user} — your fingerprint or face signs you in when the session runs out.",
+                                color = SiteMuted,
+                                fontSize = 13.sp,
+                            )
+                            Button(
+                                onClick = {
+                                    biometricAuth.disable()
+                                    biometricOn = false
+                                    status = "Fingerprint unlock is off."
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = SiteBlue),
+                            ) { Text("Turn off") }
+                        } else {
+                            Text(
+                                "Off — sign in with your password to turn it back on.",
+                                color = SiteMuted,
+                                fontSize = 13.sp,
+                            )
+                        }
                     }
                 }
             }
