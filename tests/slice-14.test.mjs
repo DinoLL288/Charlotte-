@@ -13,15 +13,17 @@ import { fileURLToPath } from 'node:url';
 // the worktree and the preview audit (57/57 pages 200, 64/64 scripts
 // used, fixtures 128/128 + bathroom-edit 7/7). Know me quiz
 // (2026-12-19) added one page and one script: 58 pages, 65 scripts.
+// Working on (2026-12-20) added one page and one script: 59 pages,
+// 66 scripts.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const list = (dir) => fs.readdirSync(path.join(root, dir));
 
-test('all 58 pages exist, one per route', () => {
+test('all 59 pages exist, one per route', () => {
   const pages = list('.').filter((f) => f.endsWith('.html')
     && f !== 'googledb8f094e7c8fd3fa.html').sort();
-  assert.equal(pages.length, 58, `expected 58 pages, found ${pages.length}: ${pages.join(', ')}`);
+  assert.equal(pages.length, 59, `expected 59 pages, found ${pages.length}: ${pages.join(', ')}`);
   for (const page of pages) {
     assert.ok(fs.existsSync(path.join(root, page)), `${page} is missing`);
   }
@@ -71,7 +73,7 @@ test('deliberately dropped scripts stay dropped', () => {
 
 test('every script on disk is used somewhere', () => {
   const scripts = list('assets/js').filter((f) => f.endsWith('.js')).sort();
-  assert.equal(scripts.length, 65, `expected 65 scripts, found ${scripts.length}`);
+  assert.equal(scripts.length, 66, `expected 66 scripts, found ${scripts.length}`);
   const pages = list('.').filter((f) => f.endsWith('.html'))
     .map((f) => read(f)).join('\n');
   const js = scripts.map((f) => read(path.join('assets/js', f))).join('\n');
