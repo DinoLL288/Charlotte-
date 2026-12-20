@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,7 +41,6 @@ import com.charlotte.luke.nativeapp.data.BATHROOM_ROOM_SESSION_DATE
 import com.charlotte.luke.nativeapp.data.BathroomResponse
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.QuestionRoomSocket
-import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.logic.PERTH
 import com.charlotte.luke.nativeapp.logic.bathroomDayKey
 import com.charlotte.luke.nativeapp.logic.bathroomDayLabel
@@ -80,7 +78,6 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun BathroomScreen(repository: CharlotteRepository, user: String) {
-    val context = LocalContext.current
     val today = perthToday()
     var data by remember { mutableStateOf<BathroomResponse?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -176,7 +173,7 @@ fun BathroomScreen(repository: CharlotteRepository, user: String) {
     // here, like on the site.
     val socket = remember {
         QuestionRoomSocket(
-            sessionStore = SessionStore(context),
+            sessionStore = repository.sharedSessionStore,
             onState = { _, _, _ -> },
             onRefresh = { },
             onStatus = { value -> scope.launch { liveStatus = value } },

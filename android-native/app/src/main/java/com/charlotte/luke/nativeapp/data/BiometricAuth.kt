@@ -74,12 +74,18 @@ class BiometricAuth(context: Context, private val sessionStore: SessionStore) {
         false
     }
 
-    /** Forget the saved password. The password form still works. */
-    fun disable() {
-        sessionStore.clearBiometric()
-        // Drop the Keystore key too: a dead alias left behind would
-        // be found again on the next decrypt and fail forever.
-        deleteKey()
+    /**
+     * Forget the saved password. The password form still works.
+     * Suspends so the store commit and the Keystore delete run on
+     * Dispatchers.IO, never on the main thread.
+     */
+    suspend fun disable() {
+        withContext(Dispatchers.IO) {
+            sessionStore.clearBiometric()
+            // Drop the Keystore key too: a dead alias left behind would
+            // be found again on the next decrypt and fail forever.
+            deleteKey()
+        }
     }
 
     /**
@@ -190,11 +196,13 @@ class BiometricAuth(context: Context, private val sessionStore: SessionStore) {
             is BiometricResult.Success -> {
                 try {
                     val encrypted = result.value.doFinal(password.toByteArray(Charsets.UTF_8))
-                    val saved = sessionStore.saveBiometric(
-                        user = user,
-                        iv = encode(result.value.iv),
-                        data = encode(encrypted),
-                    )
+                    val saved = withContext(Dispatchers.IO) {
+                        sessionStore.saveBiometric(
+                            user = user,
+                            iv = encode(result.value.iv),
+                            data = encode(encrypted),
+                        )
+                    }
                     if (saved) {
                         BiometricResult.Success(Unit)
                     } else {
@@ -215,7 +223,7 @@ class BiometricAuth(context: Context, private val sessionStore: SessionStore) {
         subtitle: String,
         cryptoObject: BiometricPrompt.CryptoObject,
         onResult: (BiometricResult<Cipher>) -> Unit,
-    ) {
+    ): BiometricPrompt {
         val prompt = BiometricPrompt(
             activity,
             ContextCompat.getMainExecutor(activity),
@@ -262,6 +270,7 @@ class BiometricAuth(context: Context, private val sessionStore: SessionStore) {
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
         prompt.authenticate(promptInfo, cryptoObject)
+        return prompt
     }
 
     /**
@@ -278,8 +287,13 @@ class BiometricAuth(context: Context, private val sessionStore: SessionStore) {
         cryptoObject: BiometricPrompt.CryptoObject,
     ): BiometricResult<Cipher> = suspendCancellableCoroutine { cont ->
         try {
-            showPrompt(activity, title, subtitle, cryptoObject) { result ->
+            val prompt = showPrompt(activity, title, subtitle, cryptoObject) { result ->
                 if (cont.isActive) cont.resume(result)
+            }
+            // If the caller gives up while the system dialog is still
+            // open, dismiss it instead of leaving it on screen.
+            cont.invokeOnCancellation {
+                runCatching { prompt.cancelAuthentication() }
             }
         } catch (_: Exception) {
             if (cont.isActive) {

@@ -45,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -55,7 +54,6 @@ import com.charlotte.luke.nativeapp.data.CustomMood
 import com.charlotte.luke.nativeapp.data.MOOD_ROOM_SESSION_DATE
 import com.charlotte.luke.nativeapp.data.MoodEntry
 import com.charlotte.luke.nativeapp.data.QuestionRoomSocket
-import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.logic.monthGrid
 import com.charlotte.luke.nativeapp.logic.moodStats
 import com.charlotte.luke.nativeapp.logic.moodTrend
@@ -82,7 +80,6 @@ val BUILT_IN_MOODS = listOf(
 
 @Composable
 fun MoodScreen(repository: CharlotteRepository, user: String) {
-    val context = LocalContext.current
     val other = if (user == "Luke") "Charlotte" else "Luke"
     var viewing by remember { mutableStateOf(user) }
     var date by remember { mutableStateOf(perthToday()) }
@@ -138,7 +135,7 @@ fun MoodScreen(repository: CharlotteRepository, user: String) {
     // The room's presence state is ignored; only question night uses it.
     val socket = remember {
         QuestionRoomSocket(
-            sessionStore = SessionStore(context),
+            sessionStore = repository.sharedSessionStore,
             onState = { _, _, _ -> },
             onRefresh = { refreshLive() },
             onStatus = { value -> scope.launch { liveStatus = value } },

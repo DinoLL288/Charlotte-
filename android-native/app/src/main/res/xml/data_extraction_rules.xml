@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto Backup (Android 12+): the sign-in session and the fingerprint
+     credential live in charlotte_session.xml, encrypted with a
+     Keystore master key that does NOT survive a reinstall — restoring
+     the file would bring back a keyset no key can unwrap, which is the
+     textbook trigger for the store's recovery path. The meta file is
+     plain diagnostics (a failure counter and an outcome log); a
+     restored stale counter could quarantine a good store. Neither file
+     is backed up: after a reinstall Luke just signs in again. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="charlotte_session.xml" />
+        <exclude domain="sharedpref" path="charlotte_session_meta.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="charlotte_session.xml" />
+        <exclude domain="sharedpref" path="charlotte_session_meta.xml" />
+    </device-transfer>
+</data-extraction-rules>

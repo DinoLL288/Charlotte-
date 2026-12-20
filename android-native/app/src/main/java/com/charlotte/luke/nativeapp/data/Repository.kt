@@ -103,6 +103,15 @@ class CharlotteRepository(
 ) {
     val user: String? get() = sessionStore.user
 
+    /**
+     * The app-level session store, shared with the live-socket
+     * screens. They used to build their own SessionStore each, and
+     * every construction ran the encrypted-store open — each one a
+     * chance to wipe the file. There is exactly one store per process
+     * (CharlotteApplication's lazy holder); this is it.
+     */
+    val sharedSessionStore: SessionStore get() = sessionStore
+
     /** How many bathroom/mood writes are waiting to sync. Screens collect this for the pending chip. */
     private val _offlinePendingCount = MutableStateFlow(offlineStore.loadQueue().size)
     val offlinePendingCount: StateFlow<Int> get() = _offlinePendingCount
@@ -148,8 +157,14 @@ class CharlotteRepository(
             if (setCookie.isNullOrBlank()) {
                 return Result.failure(IllegalStateException("Signed in, but no session came back. Try again."))
             }
-            sessionStore.user = body.user.ifBlank { user }
-            sessionStore.gallerySession = setCookie
+            // One commit() on IO, not two apply() writes: login must
+            // not report success while nothing was stored. saveSession
+            // sets the in-memory copies first, so the sign-in works
+            // for this process even if the encrypted store will not
+            // open, and reports whether the disk save stuck.
+            withContext(Dispatchers.IO) {
+                sessionStore.saveSession(body.user.ifBlank { user }, setCookie)
+            }
             Result.success(sessionStore.user ?: user)
         } catch (e: Exception) {
             Result.failure(e)

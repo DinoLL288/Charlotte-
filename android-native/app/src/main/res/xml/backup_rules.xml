@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto Backup (Android 11 and older): same exclusions as
+     data_extraction_rules.xml — the sign-in session and the fingerprint
+     credential are encrypted with a Keystore master key that does not
+     survive a reinstall, and the meta file's stale failure counter
+     could quarantine a good store. After a reinstall Luke just signs
+     in again. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="charlotte_session.xml" />
+    <exclude domain="sharedpref" path="charlotte_session_meta.xml" />
+</full-backup-content>

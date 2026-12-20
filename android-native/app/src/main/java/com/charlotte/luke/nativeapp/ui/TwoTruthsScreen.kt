@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.sp
 import com.charlotte.luke.nativeapp.data.CharlotteRepository
 import com.charlotte.luke.nativeapp.data.LocalGameStore
 import com.charlotte.luke.nativeapp.data.QuestionRoomSocket
-import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.data.TWO_TRUTHS_SESSION_DATE
 import com.charlotte.luke.nativeapp.data.TwoTruthsState
 import com.charlotte.luke.nativeapp.data.siteJson
@@ -136,7 +135,7 @@ fun TwoTruthsScreen(repository: CharlotteRepository, user: String) {
     // nothing to listen to.
     val socket = remember {
         QuestionRoomSocket(
-            sessionStore = SessionStore(context),
+            sessionStore = repository.sharedSessionStore,
             onState = { _, _, _ -> },
             onRefresh = {},
             onStatus = { value -> scope.launch { liveStatus = value } },

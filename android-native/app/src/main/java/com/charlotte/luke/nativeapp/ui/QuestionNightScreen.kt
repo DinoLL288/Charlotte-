@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,7 +37,6 @@ import com.charlotte.luke.nativeapp.data.QuestionNightHistoryResponse
 import com.charlotte.luke.nativeapp.data.QuestionNightMeta
 import com.charlotte.luke.nativeapp.data.QuestionNightQuestion
 import com.charlotte.luke.nativeapp.data.QuestionRoomSocket
-import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.data.siteJson
 import com.charlotte.luke.nativeapp.logic.formatEntryDateTime
 import com.charlotte.luke.nativeapp.logic.formatLongDate
@@ -68,7 +66,6 @@ import kotlinx.serialization.builtins.serializer
  */
 @Composable
 fun QuestionNightScreen(repository: CharlotteRepository, user: String) {
-    val context = LocalContext.current
     val sessionDate = perthDateKey(perthToday())
     var meta by remember { mutableStateOf<QuestionNightMeta?>(null) }
     var history by remember { mutableStateOf<QuestionNightHistoryResponse?>(null) }
@@ -107,7 +104,7 @@ fun QuestionNightScreen(repository: CharlotteRepository, user: String) {
 
     val socket = remember {
         QuestionRoomSocket(
-            sessionStore = SessionStore(context),
+            sessionStore = repository.sharedSessionStore,
             onState = { onlineList, readyMap, open ->
                 // onMessage runs on the OkHttp thread; hop onto the
                 // screen's scope like the other screens do — writing

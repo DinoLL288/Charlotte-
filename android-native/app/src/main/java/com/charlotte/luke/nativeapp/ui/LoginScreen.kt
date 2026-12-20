@@ -147,8 +147,11 @@ fun LoginScreen(
     fun enableBiometric(name: String) {
         val act = activity ?: run { offerBiometric = null; signedInPassword = null; onSignedIn(name); return }
         // The password is the one from the sign-in that just
-        // succeeded (see signedInPassword), never the live field.
-        val captured = signedInPassword ?: password
+        // succeeded (see signedInPassword), never the live field. If
+        // it is somehow gone, skip the offer rather than encrypting
+        // whatever the field holds now — a wrong password saved here
+        // would break every later unlock.
+        val captured = signedInPassword ?: run { offerBiometric = null; onSignedIn(name); return }
         // A double-tap must not open two system prompts.
         if (biometricBusy) return
         biometricBusy = true
@@ -292,8 +295,10 @@ fun LoginScreen(
                         }
                         TextButton(
                             onClick = {
-                                biometricAuth.disable()
-                                biometricOn = false
+                                scope.launch {
+                                    biometricAuth.disable()
+                                    biometricOn = false
+                                }
                             },
                             enabled = !busy && !biometricBusy,
                         ) { Text("Turn off fingerprint unlock", color = SiteMuted) }

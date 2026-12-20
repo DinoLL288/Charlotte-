@@ -469,9 +469,11 @@ fun ProfileScreen(
                             )
                             Button(
                                 onClick = {
-                                    biometricAuth.disable()
-                                    biometricOn = false
-                                    status = "Fingerprint unlock is off."
+                                    scope.launch {
+                                        biometricAuth.disable()
+                                        biometricOn = false
+                                        status = "Fingerprint unlock is off."
+                                    }
                                 },
                                 shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = SiteBlue),

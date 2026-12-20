@@ -2,6 +2,7 @@ package com.charlotte.luke.nativeapp.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
@@ -11,16 +12,72 @@ import androidx.security.crypto.MasterKey
  *
  * Startup must never depend on the encrypted store being readable: a
  * corrupt keyset or an Android Keystore failure used to crash the app
- * before any UI appeared. On failure the broken session store is
- * recreated once with a fresh master-key alias; if that still fails,
- * the store behaves as signed-out instead of taking the app down.
- * It never falls back to plaintext token storage.
+ * before any UI appeared. On failure the store behaves as signed-out
+ * instead of taking the app down. It never falls back to plaintext
+ * token storage.
+ *
+ * The v28 "session forgotten" bug was a cold-start alias loop in the
+ * old createPrefs(): on a startup failure it deleted the whole store
+ * and recovered with a NEW master-key alias
+ * (charlotte_session_master_key_v2) that was never remembered — so the
+ * next cold start tried the default alias, could not unwrap the
+ * v2-wrapped keyset (the Tink keysets live inside the same prefs file,
+ * under __androidx_security_crypto_encrypted_prefs_*_keyset__), deleted
+ * the file again and recovered to an empty v2 store. Every cold start
+ * wiped the session and the fingerprint credential once the phone had
+ * recovered once. The rules now:
+ *
+ * - Try the aliases in order (default, then v2) and NEVER delete the
+ *   file on a first failure. Only after the same failure on three
+ *   separate launches is the file treated as dead, quarantined, and
+ *   retried from scratch.
+ * - One lock guards every open, and prefs is @Volatile, so the main
+ *   thread and the OkHttp interceptor thread can never run an open at
+ *   the same time and one thread's recovery can never wipe a file the
+ *   other just opened. A 30-second throttle keeps a failing open from
+ *   being retried on every read.
+ * - user/gallerySession also live in memory-only copies for this
+ *   process (never on disk): if the encrypted store cannot be opened,
+ *   a sign-in still works until the process dies, and saveSession()
+ *   reports whether the disk save actually stuck.
+ * - A plain, non-secret meta file (charlotte_session_meta) holds only
+ *   a launch-failure counter and a short log of outcomes — exception
+ *   class names only, never values — so a stuck phone can be diagnosed
+ *   without reading the encrypted store.
  */
 class SessionStore(context: Context) {
     private val appContext = context.applicationContext
-    private var prefs: SharedPreferences? = createPrefs()
 
-    private fun encryptedPrefs(keyAlias: String? = null): SharedPreferences {
+    // One lock guards every open of the encrypted store, so two
+    // threads can never run an open at the same time and one thread's
+    // quarantine can never wipe a file another just opened.
+    private val openLock = Any()
+
+    @Volatile
+    private var prefs: SharedPreferences? = null
+
+    @Volatile
+    private var lastTryAt: Long = 0L
+
+    // In-memory-only session for this process. Never on disk: if the
+    // encrypted store cannot be opened, a sign-in still works until
+    // the process dies, and saveSession() can tell the caller whether
+    // the disk save actually stuck.
+    @Volatile
+    private var memUser: String? = null
+    @Volatile
+    private var memSession: String? = null
+
+    // True once this process has already counted a failed launch, so
+    // the counter moves once per launch, not once per open attempt.
+    // Only ever touched inside synchronized(openLock).
+    private var countedFailedLaunchThisProcess = false
+
+    private val metaPrefs: SharedPreferences by lazy {
+        appContext.getSharedPreferences(META_PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private fun encryptedPrefs(keyAlias: String?): SharedPreferences {
         val builder = if (keyAlias == null) {
             MasterKey.Builder(appContext)
         } else {
@@ -38,36 +95,104 @@ class SessionStore(context: Context) {
         )
     }
 
-    private fun createPrefs(): SharedPreferences? {
-        return try {
-            encryptedPrefs()
-        } catch (_: Exception) {
-            // Retry once before wiping anything: a transient Keystore
-            // hiccup should not cost the saved session.
-            try {
-                encryptedPrefs()
-            } catch (_: Exception) {
-                // The saved keyset may no longer match the Keystore key.
-                // Drop only this session store and retry with a new alias;
-                // worst case Luke signs in again instead of seeing a crash.
-                runCatching { appContext.deleteSharedPreferences(PREFS_NAME) }
+    // The aliases to try, in order, with the label each outcome is
+    // logged under. The default alias first: a store that was never
+    // recovered opens straight away. The v2 alias second: a phone
+    // already stuck in the old loop has a v2-wrapped store, and this
+    // opens it without a reinstall and without deleting anything.
+    private val aliases: List<Pair<String?, String>> = listOf(
+        null to "default",
+        RECOVERY_KEY_ALIAS to RECOVERY_KEY_ALIAS,
+    )
+
+    private fun metaLog(entry: String) {
+        runCatching {
+            val old = metaPrefs.getString(KEY_LAUNCH_LOG, "") ?: ""
+            val entries = (old.split(LOG_SEPARATOR).filter { it.isNotBlank() } + entry)
+                .takeLast(MAX_LOG_ENTRIES)
+            metaPrefs.edit().putString(KEY_LAUNCH_LOG, entries.joinToString(LOG_SEPARATOR)).apply()
+        }
+    }
+
+    private fun metaResetFailures() {
+        countedFailedLaunchThisProcess = false
+        runCatching {
+            metaPrefs.edit().putInt(KEY_FAILED_LAUNCHES, 0).apply()
+        }
+    }
+
+    // Count one failed launch (once per process) and return the new
+    // consecutive-failure count.
+    private fun metaNoteFailedLaunch(): Int {
+        if (countedFailedLaunchThisProcess) {
+            return metaPrefs.getInt(KEY_FAILED_LAUNCHES, 0)
+        }
+        countedFailedLaunchThisProcess = true
+        val next = metaPrefs.getInt(KEY_FAILED_LAUNCHES, 0) + 1
+        runCatching {
+            metaPrefs.edit().putInt(KEY_FAILED_LAUNCHES, next).apply()
+        }
+        return next
+    }
+
+    /**
+     * Open the encrypted store, trying the aliases in order. Never
+     * deletes anything on a first failure: on failure it returns null
+     * (run signed-out this launch) while keeping the file, and only
+     * after the same failure on three separate launches is the file
+     * quarantined and retried from scratch as a last resort.
+     */
+    private fun openStore(): SharedPreferences? {
+        synchronized(openLock) {
+            prefs?.let { return it }
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastTryAt < RETRY_THROTTLE_MS) return null
+            lastTryAt = now
+            for ((alias, label) in aliases) {
                 try {
-                    encryptedPrefs(RECOVERY_KEY_ALIAS)
-                } catch (_: Exception) {
-                    null
+                    val opened = encryptedPrefs(alias)
+                    prefs = opened
+                    metaResetFailures()
+                    metaLog("opened:$label")
+                    return opened
+                } catch (e: Exception) {
+                    // Exception class name only, never the message or
+                    // any value: the log must never hold a secret.
+                    metaLog("open_failed:$label:${e.javaClass.simpleName}")
                 }
             }
+            // Every alias failed. Only after the same failure on three
+            // separate launches is the file treated as dead: quarantine
+            // it and try once more from scratch. A transient Keystore
+            // hiccup, or a store wrapped under the other alias, must
+            // never cost the saved session.
+            if (metaNoteFailedLaunch() >= MAX_FAILED_LAUNCHES_BEFORE_QUARANTINE) {
+                metaLog("quarantined")
+                runCatching { appContext.deleteSharedPreferences(PREFS_NAME) }
+                for ((alias, label) in aliases) {
+                    try {
+                        val opened = encryptedPrefs(alias)
+                        prefs = opened
+                        metaResetFailures()
+                        metaLog("opened:$label")
+                        return opened
+                    } catch (e: Exception) {
+                        metaLog("open_failed:$label:${e.javaClass.simpleName}")
+                    }
+                }
+            }
+            return null
         }
     }
 
     private fun ensurePrefs(): SharedPreferences? {
-        if (prefs == null) prefs = createPrefs()
-        return prefs
+        prefs?.let { return it }
+        return openStore()
     }
 
     private fun readString(key: String): String? {
         return try {
-            prefs?.getString(key, null)
+            ensurePrefs()?.getString(key, null)
         } catch (_: Exception) {
             // A value that cannot be decrypted is not a usable session.
             // Drop only the session keys: the fingerprint credential
@@ -90,13 +215,39 @@ class SessionStore(context: Context) {
     }
 
     var user: String?
-        get() = readString("user")
-        set(value) = writeString("user", value)
+        get() = memUser ?: readString("user")
+        set(value) {
+            memUser = value
+            writeString("user", value)
+        }
 
     /** The gallery_session token (just the value, without the cookie name). */
     var gallerySession: String?
-        get() = readString("gallery_session")
-        set(value) = writeString("gallery_session", value)
+        get() = memSession ?: readString("gallery_session")
+        set(value) {
+            memSession = value
+            writeString("gallery_session", value)
+        }
+
+    /**
+     * Save the signed-in user and session token in one write. Sets
+     * the in-memory copies first, so the sign-in works for this
+     * process even if the encrypted store cannot be opened, then
+     * commits to disk. Returns false when the disk save did not stick.
+     * Call from Dispatchers.IO: commit() writes to disk.
+     */
+    fun saveSession(user: String, token: String): Boolean {
+        memUser = user
+        memSession = token
+        return try {
+            ensurePrefs()?.edit()
+                ?.putString("user", user)
+                ?.putString("gallery_session", token)
+                ?.commit() ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     // --- Fingerprint / face unlock (BiometricAuth) ---
     // The site password, encrypted with a Keystore key that only
@@ -109,7 +260,7 @@ class SessionStore(context: Context) {
     // signed-in session the way a corrupt session value does.
     private fun readBiometricString(key: String): String? {
         return try {
-            prefs?.getString(key, null)
+            ensurePrefs()?.getString(key, null)
         } catch (_: Exception) {
             null
         }
@@ -125,7 +276,7 @@ class SessionStore(context: Context) {
 
     private fun readBiometricBoolean(key: String): Boolean {
         return try {
-            prefs?.getBoolean(key, false) ?: false
+            ensurePrefs()?.getBoolean(key, false) ?: false
         } catch (_: Exception) {
             false
         }
@@ -187,7 +338,7 @@ class SessionStore(context: Context) {
         try {
             // commit(), not apply(): turning it off must be durable
             // before the screen reports it as off.
-            prefs?.edit()
+            ensurePrefs()?.edit()
                 ?.remove("biometric_enabled")
                 ?.remove("biometric_user")
                 ?.remove("biometric_password_iv")
@@ -208,17 +359,32 @@ class SessionStore(context: Context) {
      * offer is reset, so the next sign-in offers it again.
      */
     fun clear() {
+        memUser = null
+        memSession = null
         runCatching {
-            prefs?.edit()
+            // commit(), not apply(): a sign-out followed by a process
+            // kill must not leave the person signed in.
+            ensurePrefs()?.edit()
                 ?.remove("user")
                 ?.remove("gallery_session")
                 ?.remove("biometric_offer_declined_for")
-                ?.apply()
+                ?.commit()
         }
     }
 
     private companion object {
         const val PREFS_NAME = "charlotte_session"
+        // Plain, non-secret meta file: a launch-failure counter and a
+        // short log of open outcomes (exception class names only).
+        // Kept separate so a backup restore never brings back a stale
+        // failure count that would quarantine a good store.
+        const val META_PREFS_NAME = "charlotte_session_meta"
         const val RECOVERY_KEY_ALIAS = "charlotte_session_master_key_v2"
+        const val KEY_FAILED_LAUNCHES = "failed_launches"
+        const val KEY_LAUNCH_LOG = "launch_log"
+        const val LOG_SEPARATOR = "|"
+        const val MAX_LOG_ENTRIES = 10
+        const val MAX_FAILED_LAUNCHES_BEFORE_QUARANTINE = 3
+        const val RETRY_THROTTLE_MS = 30_000L
     }
 }
