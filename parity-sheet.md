@@ -78,6 +78,7 @@
 | wishlist | Shared wishlist | `wishlist` | `wishlist` | `wishlist` | ☐ Items identical. Add, claim, tick, delete round-trip. Fixture. |
 | wishes | Wish upon a star — wishes become twinkling stars in a shared night sky; the other person can grant one and its star turns gold | `wishes` | `wishes` | `wishes` | ☐ Add a wish; its star appears in the same spot on reload and for the partner. Tap a star to read it. Grant turns it gold; remove deletes only your own wish. Round-trip. |
 | would-you-rather | Would-you-rather game | `would-you-rather` | `would-you-rather` (answers) | `would-you-rather` | ☐ Same questions. Answers save and show the partner's answer. Round-trip. Fixture. (Code 2026-12-14: page reworked formatting-only, identity-verified; script byte-identical, 365-entry QUESTIONS deep-equal; live round-trip open, needs preview GitHub config.) |
+| working-on | Working on — the board of things currently being tested, each with its test link; entries are added by Muse committing to the store, Luke can remove one or mark it done, Charlotte only views | `working-on` | `working-on` | `working-on` | ☐ List loads newest first with a Try it link per entry; Luke's remove asks first and his mark-done sticks; Charlotte sees no edit buttons. Round-trip. |
 
 ---
 
@@ -154,6 +155,7 @@ Scripts the foundation owner probably covers are marked **(foundation?)**. Confi
 | wishlist | Wishlist page logic | `wishlist` | `wishlist` | `wishlist` | ☐ Same as the `wishlist` page row. |
 | wishes | Wish upon a star page logic | `wishes` | `wishes` | `wishes` | ☐ Same as the `wishes` page row. |
 | would-you-rather | Would-you-rather page logic | `would-you-rather` | `would-you-rather` | `would-you-rather` | ☑ Same as the `would-you-rather` page row. (Script byte-identical; QUESTIONS deep-equal and helpers compared side by side, Slice 11 2026-12-14; live round-trip still open.) |
+| working-on | Working on page logic | `working-on` | `working-on` | `working-on` | ☐ Same as the `working-on` page row. |
 
 ---
 
