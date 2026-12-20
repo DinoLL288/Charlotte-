@@ -132,12 +132,10 @@ fun RosterScanScreen(
                 // One at a time: each save reads the latest calendar
                 // before writing, exactly like the website.
                 for (shift in picked) {
+                    if (failure != null) break
                     repository.addCalendarEvent(shift.date, rosterShiftEventBody(shift, user))
                         .onSuccess { added += 1 }
-                        .onFailure {
-                            failure = it.message ?: "Could not save a shift"
-                            break
-                        }
+                        .onFailure { failure = it.message ?: "Could not save a shift" }
                 }
                 if (failure == null) {
                     status = "Added $added shift${if (added == 1) "" else "s"} to our calendar."
