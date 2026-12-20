@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -47,16 +48,18 @@ import kotlin.coroutines.resumeWithException
 object RosterOcr {
 
     /** Longest side, in pixels, of the image fed to the recogniser.
-     * A phone screenshot is 1080px wide or more; 2048px keeps the
-     * text sharp while bounding the bitmaps to a few MB on a 4 GB
-     * phone. */
+     * A phone screenshot is 1080px wide or more; the downscale below
+     * keeps the longest side at or above this (a 1080×2400 screenshot
+     * stays at 2400px, about 10 MB) so the text stays sharp, while
+     * bounding the bitmaps on a 4 GB phone. */
     const val ROSTER_OCR_MAX_SIDE = 2048
 
     /**
-     * Decode screenshot bytes into a Bitmap no bigger than
-     * [ROSTER_OCR_MAX_SIDE] on its longest side. Returns null when
-     * the bytes are not a readable image. Bounds are read first so a
-     * huge screenshot never lands in memory at full size.
+     * Decode screenshot bytes into a Bitmap whose longest side is as
+     * close above [ROSTER_OCR_MAX_SIDE] as a power-of-two sample
+     * allows. Returns null when the bytes are not a readable image,
+     * or when the decode runs out of memory. Bounds are read first so
+     * a huge screenshot never lands in memory at full size.
      */
     fun decodeRosterBitmap(bytes: ByteArray): Bitmap? {
         return try {
@@ -65,9 +68,14 @@ object RosterOcr {
             val longest = maxOf(bounds.outWidth, bounds.outHeight)
             if (longest <= 0) return null
             var sample = 1
-            while (longest / sample > ROSTER_OCR_MAX_SIDE) sample *= 2
+            // Only halve while halving again would still leave the
+            // longest side at or above the target — halving a 2400px
+            // screenshot to 1200px would throw OCR sharpness away.
+            while (longest / (sample * 2) >= ROSTER_OCR_MAX_SIDE) sample *= 2
             val options = BitmapFactory.Options().apply { inSampleSize = sample }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        } catch (_: OutOfMemoryError) {
+            null
         } catch (_: Exception) {
             null
         }
@@ -93,6 +101,6 @@ object RosterOcr {
             } finally {
                 recognizer.close()
             }
-        }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 }

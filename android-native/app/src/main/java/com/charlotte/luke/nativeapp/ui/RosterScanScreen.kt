@@ -37,8 +37,10 @@ import com.charlotte.luke.nativeapp.logic.RosterShift
 import com.charlotte.luke.nativeapp.logic.formatRosterClock
 import com.charlotte.luke.nativeapp.logic.formatRosterDayLabel
 import com.charlotte.luke.nativeapp.logic.formatShiftDetails
+import com.charlotte.luke.nativeapp.logic.isOvernightShift
 import com.charlotte.luke.nativeapp.logic.parseRosterText
 import com.charlotte.luke.nativeapp.logic.rosterShiftEventBody
+import com.google.mlkit.vision.common.MlKitException
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
@@ -61,7 +63,7 @@ import kotlinx.coroutines.withContext
 fun RosterScanScreen(
     repository: CharlotteRepository,
     user: String,
-    onNavigate: (String) -> Unit = {},
+    onBack: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -86,17 +88,25 @@ fun RosterScanScreen(
                     status = "Could not read that image. Try again."
                     return@launch
                 }
-                val bitmap = RosterOcr.decodeRosterBitmap(bytes)
+                // The decode runs off the main thread so the spinner
+                // does not stutter on a big screenshot.
+                val bitmap = withContext(Dispatchers.Default) { RosterOcr.decodeRosterBitmap(bytes) }
                 if (bitmap == null) {
                     status = "Could not read that image. Try a screenshot of the roster."
                     return@launch
                 }
-                val text = RosterOcr.recognizeText(bitmap).getOrNull()
+                val ocrResult = RosterOcr.recognizeText(bitmap)
+                val text = ocrResult.getOrNull()
                 if (text == null) {
-                    // The model downloads the first time the reader
-                    // runs, so a first scan needs a connection and can
-                    // fail while it is still downloading.
-                    status = "Could not read that image. The text reader may still be downloading — check your connection and try again in a moment."
+                    // Only a model that is still downloading gets the
+                    // download message — Play services missing, out of
+                    // memory and an unreadable image are plain failures.
+                    val error = ocrResult.exceptionOrNull()
+                    status = if ((error as? MlKitException)?.errorCode == MlKitException.UNAVAILABLE) {
+                        "Could not read that image. The text reader may still be downloading — check your connection and try again in a moment."
+                    } else {
+                        "Could not read that image. Try again."
+                    }
                     return@launch
                 }
                 val found = parseRosterText(text)
@@ -118,36 +128,43 @@ fun RosterScanScreen(
     }
 
     fun saveChecked() {
-        val picked = checked.mapNotNull { shifts.getOrNull(it) }
-        if (picked.isEmpty()) {
+        // Sorted by index, which is date order — the shifts come back
+        // from the parser in order.
+        val pickedIndices = checked.sorted()
+        if (pickedIndices.isEmpty()) {
             status = "Tick at least one shift to add."
             return
         }
         saving = true
-        status = "Adding ${picked.size} shift${if (picked.size == 1) "" else "s"}…"
+        status = "Adding ${pickedIndices.size} shift${if (pickedIndices.size == 1) "" else "s"}…"
         scope.launch {
-            var added = 0
+            val saved = mutableSetOf<Int>()
             var failure: String? = null
             try {
                 // One at a time: each save reads the latest calendar
                 // before writing, exactly like the website.
-                for (shift in picked) {
+                for (i in pickedIndices) {
                     if (failure != null) break
+                    val shift = shifts.getOrNull(i) ?: continue
                     repository.addCalendarEvent(shift.date, rosterShiftEventBody(shift, user))
-                        .onSuccess { added += 1 }
+                        .onSuccess { saved += i }
                         .onFailure { failure = it.message ?: "Could not save a shift" }
                 }
+                // Shifts that saved leave the list, so tapping
+                // "Add to calendar" again only retries the ones that
+                // failed instead of saving duplicates.
+                val remaining = shifts.filterIndexed { index, _ -> index !in saved }
+                shifts = remaining
+                checked = remaining.indices.toSet()
                 if (failure == null) {
-                    status = "Added $added shift${if (added == 1) "" else "s"} to our calendar."
-                    shifts = emptyList()
-                    checked = emptySet()
+                    status = "Added ${saved.size} shift${if (saved.size == 1) "" else "s"} to our calendar."
                 } else {
-                    status = "Added $added of ${picked.size} shifts — $failure"
+                    status = "Added ${saved.size} of ${pickedIndices.size} shifts — $failure"
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status = "Added $added of ${picked.size} shifts — ${e.message ?: "Could not save a shift"}"
+                status = "Added ${saved.size} of ${pickedIndices.size} shifts — ${e.message ?: "Could not save a shift"}"
             } finally {
                 saving = false
             }
@@ -160,7 +177,7 @@ fun RosterScanScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { onNavigate("calendar") }) {
+                TextButton(onClick = onBack) {
                     Text("← Back to calendar", color = SiteBlue)
                 }
                 Text("Scan roster", fontFamily = FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
@@ -199,7 +216,8 @@ fun RosterScanScreen(
                                 listOf(
                                     listOf(formatRosterClock(shift.startTime), formatRosterClock(shift.endTime))
                                         .filter { it.isNotBlank() }
-                                        .joinToString(" – "),
+                                        .joinToString(" – ")
+                                        .let { if (isOvernightShift(shift)) "$it (ends next day)" else it },
                                     shift.location,
                                     shift.role,
                                     formatShiftDetails(shift),

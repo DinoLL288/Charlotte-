@@ -4,11 +4,13 @@ import com.charlotte.luke.nativeapp.logic.ROSTER_DATE_RE
 import com.charlotte.luke.nativeapp.logic.formatRosterClock
 import com.charlotte.luke.nativeapp.logic.formatRosterDayLabel
 import com.charlotte.luke.nativeapp.logic.formatShiftDetails
+import com.charlotte.luke.nativeapp.logic.isOvernightShift
 import com.charlotte.luke.nativeapp.logic.parseRosterText
 import com.charlotte.luke.nativeapp.logic.rosterShiftEventBody
 import com.charlotte.luke.nativeapp.logic.to24Hour
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -78,6 +80,15 @@ class RosterScanTest {
     }
 
     @Test
+    fun datePatternRejectsNonRosterDates() {
+        assertFalse(ROSTER_DATE_RE.matches("04/Dec/26"))
+        assertFalse(ROSTER_DATE_RE.matches("December 4 2026"))
+        assertFalse(ROSTER_DATE_RE.matches("04/Dec/2026 extra"))
+        assertFalse(ROSTER_DATE_RE.matches("04 Dec"))
+        assertFalse(ROSTER_DATE_RE.matches("04//Dec//2026"))
+    }
+
+    @Test
     fun parseRosterTextFixesOcrDigitQuirks() {
         // OCR reads 0 as O in the date.
         val shifts = parseRosterText(
@@ -85,6 +96,47 @@ class RosterScanTest {
         )
         assertEquals(1, shifts.size)
         assertEquals("2026-12-04", shifts[0].date)
+    }
+
+    @Test
+    fun parseRosterTextFixesOcrDigitQuirksInYear() {
+        // OCR reads 0 as O in the year too.
+        val shifts = parseRosterText(
+            "Friday O4/Dec/2O26\nStart 4:00 PM\nFinish 9:00 PM\n",
+        )
+        assertEquals(1, shifts.size)
+        assertEquals("2026-12-04", shifts[0].date)
+    }
+
+    @Test
+    fun parseRosterTextFixesDottedHoursAndBreak() {
+        // OCR often reads ':' as '.' in times and hours.
+        val shifts = parseRosterText(
+            "Friday 04/Dec/2026\nStart 4:00 PM\nFinish 9:30 PM\n" +
+                "Break time 6.00 PM - 6.30 PM\n5.30hrs + 0.30hrs break\n",
+        )
+        assertEquals(1, shifts.size)
+        assertEquals("6:00 PM - 6:30 PM", shifts[0].breakText)
+        assertEquals("5:30hrs + 0:30hrs Break", shifts[0].hours)
+    }
+
+    @Test
+    fun parseRosterTextDropsUnknownMonths() {
+        // A month the lookup does not know never starts a block.
+        assertTrue(parseRosterText("Friday 04/Xxx/2026\nStart 4:00 PM\nFinish 9:00 PM\n").isEmpty())
+    }
+
+    @Test
+    fun parseRosterTextAcceptsHeaderWithTrailingText() {
+        // The header regex is not end-anchored: trailing text after
+        // the date does not stop the block starting.
+        val shifts = parseRosterText(
+            "Friday 04/Dec/2026 (Week 1)\nStart 4:00 PM\nFinish 9:00 PM\n",
+        )
+        assertEquals(1, shifts.size)
+        assertEquals("2026-12-04", shifts[0].date)
+        assertEquals("16:00", shifts[0].startTime)
+        assertEquals("21:00", shifts[0].endTime)
     }
 
     @Test
@@ -142,6 +194,16 @@ class RosterScanTest {
         assertEquals("Break 6:00 PM - 6:30 PM", formatShiftDetails(shift))
         val noBreak = parseRosterText("05/Dec/2026\nStart 9:00 AM\nFinish 3:00 PM\n")[0]
         assertEquals("", formatShiftDetails(noBreak))
+    }
+
+    @Test
+    fun isOvernightShiftFlagsPastMidnightShifts() {
+        val overnight = parseRosterText("04/Dec/2026\nStart 10:00 PM\nFinish 2:00 AM\n")[0]
+        assertTrue(isOvernightShift(overnight))
+        val day = parseRosterText("04/Dec/2026\nStart 9:00 AM\nFinish 3:00 PM\n")[0]
+        assertFalse(isOvernightShift(day))
+        val noEnd = parseRosterText("04/Dec/2026\nStart 9:00 AM\n")[0]
+        assertFalse(isOvernightShift(noEnd))
     }
 
     @Test

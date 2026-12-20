@@ -145,13 +145,17 @@ fun CalendarScreen(repository: CharlotteRepository, user: String, onNavigate: (S
         }
     }
 
-    LaunchedEffect(Unit) { load() }
-
     // Refresh when the app comes back to the foreground, like the
     // notification bell's ON_START refresh (and the wishes screen's).
     // A roster scan saves its shifts from another screen, so the
     // calendar must reload when it is shown again — the website does
-    // the same with loadEvents() after a scan save.
+    // the same with loadEvents() after a scan save. This also covers
+    // the first load: adding an observer to an already-STARTED owner
+    // replays ON_START immediately, so there is no separate
+    // LaunchedEffect(Unit) load (that loaded the calendar twice).
+    // load() only refreshes the events — it never touches `editing`
+    // or the selected day, so an open add-event dialog is safe while
+    // the refresh fires on resume.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, user) {
         val observer = LifecycleEventObserver { _, event ->

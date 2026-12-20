@@ -394,7 +394,7 @@ private fun CharlotteApp(
             composable("videos") { VideosScreen(repository, user, onNavigate = ::go) }
             composable("video-upload") { VideoUploadScreen(repository) }
             composable("stickers") { StickersScreen(repository, user) }
-            composable("roster-scan") { RosterScanScreen(repository, user, onNavigate = ::go) }
+            composable("roster-scan") { RosterScanScreen(repository, user, onBack = { navController.popBackStack() }) }
             composable("achievements") { AchievementsScreen(repository, user) }
             composable("stats") { StatsScreen(repository, user) }
             composable("about") { InfoScreen(repository, user, "about", onNavigate = ::go) }

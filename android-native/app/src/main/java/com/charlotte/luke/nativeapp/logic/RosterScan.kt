@@ -103,7 +103,7 @@ fun to24Hour(value: String): String {
     val isPm = match.groupValues[3].uppercase() == "P"
     if (isPm && hours != 12) hours += 12
     if (!isPm && hours == 12) hours = 0
-    return "%02d:%02d".format(hours, minutes)
+    return String.format(Locale.ROOT, "%02d:%02d", hours, minutes)
 }
 
 private fun cleanTimeDisplay(value: String): String {
@@ -267,13 +267,24 @@ fun formatShiftDetails(shift: RosterShift): String =
     if (shift.breakText.isNotEmpty()) "Break ${shift.breakText}" else ""
 
 /**
- * The { date, event } payload the calendar API expects for a shift —
- * the same shape as the website's buildShiftEvent: title
- * "<name>'s job shift", the parsed start/end times verbatim, the
- * break as the event's `time`, author and `for` set to the signed-in
- * user (a scanned shift belongs to the one person on the roster,
- * never both). Built through the app's calendarEventBody so the
- * field order and names match every other calendar add exactly.
+ * True when the parsed end time is earlier than the start time, i.e.
+ * the shift runs past midnight. The times are stored verbatim (like
+ * the website); this is display-only, for the scan preview.
+ * HH:MM is zero-padded, so a plain string comparison is the time
+ * comparison.
+ */
+fun isOvernightShift(shift: RosterShift): Boolean =
+    shift.startTime.isNotBlank() && shift.endTime.isNotBlank() && shift.endTime < shift.startTime
+
+/**
+ * The event object for a shift — the inner `event` of the
+ * { date, event } payload addCalendarEvent posts, in the same shape
+ * as the website's buildShiftEvent: title "<name>'s job shift", the
+ * parsed start/end times verbatim, the break as the event's `time`,
+ * author and `for` set to the signed-in user (a scanned shift belongs
+ * to the one person on the roster, never both). Built through the
+ * app's calendarEventBody so the field order and names match every
+ * other calendar add exactly.
  */
 fun rosterShiftEventBody(shift: RosterShift, author: String): JsonObject {
     val name = author.trim().ifBlank { "Us" }
