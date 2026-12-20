@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -75,6 +76,9 @@ import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
 import com.charlotte.luke.nativeapp.ui.theme.SiteSectionGold
 import com.charlotte.luke.nativeapp.ui.theme.SiteWash
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -85,7 +89,7 @@ private val dayFormat = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.E
 private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
 @Composable
-fun CalendarScreen(repository: CharlotteRepository, user: String) {
+fun CalendarScreen(repository: CharlotteRepository, user: String, onNavigate: (String) -> Unit = {}) {
     var events by remember { mutableStateOf<Map<String, List<CalendarEvent>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -143,6 +147,20 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
 
     LaunchedEffect(Unit) { load() }
 
+    // Refresh when the app comes back to the foreground, like the
+    // notification bell's ON_START refresh (and the wishes screen's).
+    // A roster scan saves its shifts from another screen, so the
+    // calendar must reload when it is shown again — the website does
+    // the same with loadEvents() after a scan save.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, user) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) load()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     Box(
         Modifier.fillMaxSize().onGloballyPositioned { boxOrigin = it.positionInRoot() },
     ) {
@@ -159,11 +177,17 @@ fun CalendarScreen(repository: CharlotteRepository, user: String) {
                     Text("Calendar", fontFamily = FontFamily.Serif, fontSize = 32.sp, color = SiteNavyHeading)
                     Text("Dates, plans and countdowns", color = SiteMuted)
                 }
-                Button(
-                    onClick = { editing = EditingEvent(perthDateKey(selectedDay), -1, null) },
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
-                ) { Text("+ Add event") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { onNavigate("roster-scan") },
+                        shape = RoundedCornerShape(999.dp),
+                    ) { Text("Scan roster", color = SiteBlue) }
+                    Button(
+                        onClick = { editing = EditingEvent(perthDateKey(selectedDay), -1, null) },
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
+                    ) { Text("+ Add event") }
+                }
             }
             if (status != null) Text(status!!, color = SiteMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

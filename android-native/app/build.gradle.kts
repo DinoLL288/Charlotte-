@@ -36,7 +36,7 @@ android {
         applicationId = "com.charlotte.luke.native"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
+        versionCode = 30
         versionName = "1.0"
 
         // The in-app update check compares this with the branch head.
@@ -117,6 +117,14 @@ dependencies {
     // no model bundled), still beta (16.0.0-beta1). See
     // logic/Cutout.kt for why this model and not the website's ISNet.
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+
+    // Roster scan (v30): ML Kit Text Recognition v2, unbundled — the
+    // model lives in Google Play services and downloads on first use
+    // (~260 KB added to the app, no model bundled), the same on-demand
+    // shape as the subject-segmentation model above. The roster
+    // screenshot is read on the phone and never uploaded. See
+    // data/RosterOcr.kt for the choice over Tesseract Android.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
 
     // The gallery sign-in token lives in EncryptedSharedPreferences.
     implementation("androidx.security:security-crypto:1.1.0-alpha06")

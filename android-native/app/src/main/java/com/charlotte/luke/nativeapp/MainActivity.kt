@@ -74,6 +74,7 @@ import com.charlotte.luke.nativeapp.ui.PlantScreen
 import com.charlotte.luke.nativeapp.ui.PlushieClawScreen
 import com.charlotte.luke.nativeapp.ui.ProfileScreen
 import com.charlotte.luke.nativeapp.ui.QuestionNightScreen
+import com.charlotte.luke.nativeapp.ui.RosterScanScreen
 import com.charlotte.luke.nativeapp.ui.SecretsScreen
 import com.charlotte.luke.nativeapp.ui.AchievementsScreen
 import com.charlotte.luke.nativeapp.ui.AskTheHeartScreen
@@ -356,7 +357,7 @@ private fun CharlotteApp(
                     onOpenUnknownSources = { openUnknownSourcesSettings(context) },
                 )
             }
-            composable(Tab.Calendar.route) { CalendarScreen(repository, user) }
+            composable(Tab.Calendar.route) { CalendarScreen(repository, user, onNavigate = ::go) }
             composable(Tab.Mood.route) { MoodScreen(repository, user) }
             composable(Tab.Plant.route) { PlantScreen(repository, user) }
             composable(Tab.Gallery.route) { GalleryScreen(repository) }
@@ -393,6 +394,7 @@ private fun CharlotteApp(
             composable("videos") { VideosScreen(repository, user, onNavigate = ::go) }
             composable("video-upload") { VideoUploadScreen(repository) }
             composable("stickers") { StickersScreen(repository, user) }
+            composable("roster-scan") { RosterScanScreen(repository, user, onNavigate = ::go) }
             composable("achievements") { AchievementsScreen(repository, user) }
             composable("stats") { StatsScreen(repository, user) }
             composable("about") { InfoScreen(repository, user, "about", onNavigate = ::go) }
