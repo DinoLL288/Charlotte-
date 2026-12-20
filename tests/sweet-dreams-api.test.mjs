@@ -184,8 +184,8 @@ test('adding a dream rejects missing words, a bad feeling and an unknown person'
   }
 });
 
-test('adding a dream stops at 100 dreams', async function () {
-  const many = Array.from({ length: 100 }, (_, i) => ({
+test('adding a dream stops at 365 dreams', async function () {
+  const many = Array.from({ length: 365 }, (_, i) => ({
     id: 'd-cap-' + i, text: 'Dream ' + i, feeling: 'sweet', from: 'Luke', at: '2026-12-19T00:00:00.000Z'
   }));
   const mock = makeFetch({ dreams: many });
@@ -196,8 +196,24 @@ test('adding a dream stops at 100 dreams', async function () {
       request: postRequest({ action: 'add', by: 'Luke', text: 'One too many', feeling: 'sweet' })
     });
     assert.equal(res.status, 400);
-    assert.match((await res.json()).error, /100/);
+    assert.match((await res.json()).error, /365/);
     // The rejected add saved nothing.
+    assert.equal(mock.putCount(), 0);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('an over-long dream gets its own error, not the missing-words one', async function () {
+  const mock = makeFetch(starterStore());
+  const ctx = context(mock.fetchStub);
+  try {
+    const res = await onRequestPost({
+      env: ctx.env,
+      request: postRequest({ action: 'add', by: 'Luke', text: 'T'.repeat(501), feeling: 'sweet' })
+    });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /too long/);
     assert.equal(mock.putCount(), 0);
   } finally {
     ctx.restore();

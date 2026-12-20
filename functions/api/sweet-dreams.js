@@ -73,7 +73,9 @@ function cleanText(value, max) {
   return truncate(String(value || '').trim(), max || 500);
 }
 
-export const MAX_DREAMS = 100;
+// A nightly diary fills 100 entries in about three months, so the
+// cap is a year of dreams, not a season of them.
+export const MAX_DREAMS = 365;
 export const MAX_TEXT = 500;
 
 // Would trimming and truncating change this value? An over-long
@@ -225,6 +227,13 @@ function applyAction(store, body) {
   if (action === 'add') {
     const by = normalizePerson(body.by);
     if (by === 'Unknown') fail(400, 'A known person is required');
+    // An over-long dream fails normalisation the same way a missing
+    // one does — say so plainly instead of claiming the dream has
+    // no words. (truncates() trims first, so stray spaces around
+    // the text never trigger this.)
+    if (typeof body.text === 'string' && body.text.trim() !== '' && truncates(body.text, MAX_TEXT)) {
+      fail(400, 'That dream is too long — 500 characters at most');
+    }
     const dream = normalizeDream({
       id: newId(),
       text: body.text,

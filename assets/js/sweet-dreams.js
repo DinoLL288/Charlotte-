@@ -3,7 +3,9 @@
 // dreams first; only the person who dreamt it can remove it.
 // Pure helpers are exported so tests can check them without a DOM.
 
-export const MAX_DREAMS = 100;
+// A nightly diary fills 100 entries in about three months, so the
+// cap is a year of dreams, not a season of them.
+export const MAX_DREAMS = 365;
 export const MAX_TEXT = 500;
 
 export const FEELINGS = ['sweet', 'funny', 'weird', 'scary'];
@@ -122,6 +124,11 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
     if (!listEl || !addForm) return;
 
     let dreams = [];
+    // Every load and post bumps this counter; a response that
+    // arrives after a newer request started is stale and must not
+    // overwrite the newer list (a visibilitychange load can resolve
+    // after a later post, and the other way round).
+    let requestSeq = 0;
 
     // One place for status lines: errors get the error colour,
     // successes clear themselves after a few seconds so they do
@@ -143,6 +150,15 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       try { el.focus(); } catch (e) {}
     }
 
+    function friendlyLoadError(message) {
+      // Never show raw fetch text ("Unexpected token '<'…" or
+      // "Failed to fetch") — if the message is not the server's own
+      // friendly one, use the friendly one.
+      return message && message.indexOf('The dreams could not load') === 0
+        ? message
+        : 'The dreams could not load right now — it may need the live site, not this preview.';
+    }
+
     function render() {
       const ordered = sortDreamsNewest(dreams);
       if (countEl) countEl.textContent = ordered.length === 1 ? '1 dream' : `${ordered.length} dreams`;
@@ -155,8 +171,14 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
         const when = date ? ` · ${escapeHtml(date)}` : '';
         const who = dream.from === user ? `${escapeHtml(dream.from)} (you)` : escapeHtml(dream.from);
         const feeling = FEELING_LABELS[dream.feeling] || escapeHtml(dream.feeling);
+        // Every Remove button needs its own name, or a screen-reader
+        // user hears a row of identical buttons with no way to tell
+        // which dream each one removes.
+        const previewChars = [...dream.text];
+        const preview = previewChars.slice(0, 40).join('');
+        const removeLabel = escapeHtml(`Remove this dream: “${preview}${previewChars.length > 40 ? '…' : ''}”`);
         const remove = dream.from === user
-          ? `<button class="button secondary small" type="button" data-remove="${escapeHtml(dream.id)}" aria-label="Remove this dream">Remove</button>`
+          ? `<button class="button secondary small" type="button" data-remove="${escapeHtml(dream.id)}" aria-label="${removeLabel}">Remove</button>`
           : '';
         return `<article class="dream-card"><p class="dream-feeling">${feeling}</p>` +
           `<p class="dream-text">“${escapeHtml(dream.text)}”</p>` +
@@ -199,20 +221,19 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
     }
 
     function loadError(message) {
-      // Never show raw fetch text ("Unexpected token '<'…" or
-      // "Failed to fetch") — if the message is not the server's own
-      // friendly one, use the friendly one.
-      const text = message && message.indexOf('The dreams could not load') === 0
-        ? message
-        : 'The dreams could not load right now — it may need the live site, not this preview.';
+      const text = friendlyLoadError(message);
       listEl.innerHTML = `<p class="muted">${escapeHtml(text)}</p>` +
         '<button class="button secondary" type="button" data-dreams-retry>Try again</button>';
+      // The list is a plain div, so a screen reader is not told
+      // about the failure — say it in the status region too.
+      setStatus(listStatusEl, text, true);
       document.querySelectorAll('[data-dreams-retry]').forEach(function (btn) {
         btn.addEventListener('click', function () { load(); });
       });
     }
 
     async function load() {
+      const seq = ++requestSeq;
       try {
         const res = await fetch('/api/sweet-dreams', { cache: 'no-store' });
         let json;
@@ -223,16 +244,31 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
           throw new Error('The dreams could not load right now');
         }
         if (!res.ok) throw new Error(json.error || 'The dreams could not load right now');
+        if (seq !== requestSeq) return false;
         dreams = Array.isArray(json.dreams) ? json.dreams : [];
       } catch (e) {
-        loadError(e.message);
+        if (seq !== requestSeq) return false;
+        if (dreams.length) {
+          // A refresh that fails must not wipe a list that is already
+          // on screen — keep the dreams and say so in the status
+          // line instead.
+          setStatus(listStatusEl, friendlyLoadError(e.message), true);
+        } else {
+          loadError(e.message);
+        }
         return false;
+      }
+      // A load that worked clears a stale load-failure message, and
+      // nothing else in this status line.
+      if (listStatusEl && listStatusEl.textContent.indexOf('The dreams could not load') === 0) {
+        setStatus(listStatusEl, '');
       }
       render();
       return true;
     }
 
     async function post(payload) {
+      const seq = ++requestSeq;
       const res = await fetch('/api/sweet-dreams', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -244,6 +280,7 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
         error.status = res.status;
         throw error;
       }
+      if (seq !== requestSeq) return json;
       if (Array.isArray(json.dreams)) dreams = json.dreams;
       render();
       return json;
@@ -265,7 +302,11 @@ if (typeof document !== 'undefined' && typeof fetch !== 'undefined') {
       try {
         await post({ action: 'add', by: user, text, feeling });
         addForm.reset();
-        setStatus(addStatusEl, 'Written down — it is on the list now.');
+        setStatus(addStatusEl, '');
+        // The success message lives in the list status line, because
+        // that is the line focus moves to — focusing an empty region
+        // leaves keyboard and screen-reader users on nothing.
+        setStatus(listStatusEl, 'Written down — it is on the list now.');
         // The new dream is at the top of the list, so move focus
         // there instead of leaving it on the cleared form.
         focusStatus(listStatusEl);

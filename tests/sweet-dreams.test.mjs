@@ -21,8 +21,8 @@ const DREAMS = [
   { id: 'd3', text: 'Third dream', feeling: 'weird', from: 'Luke', at: '2026-12-17T10:00:00.000Z' }
 ];
 
-test('the limits are 100 dreams and 500 characters of dream', function () {
-  assert.equal(MAX_DREAMS, 100);
+test('the limits are 365 dreams and 500 characters of dream', function () {
+  assert.equal(MAX_DREAMS, 365);
   assert.equal(MAX_TEXT, 500);
 });
 
