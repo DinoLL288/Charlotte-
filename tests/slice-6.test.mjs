@@ -42,7 +42,7 @@ test('every slice page loads the shared bundle once and no other shared sheet', 
 test('calendar page loads its slice scripts and keeps its ids', () => {
   const html = read('calendar.html');
   assert.ok(html.includes('<script src="assets/js/special-dates.js">'), 'calendar should load special-dates.js');
-  assert.ok(html.includes('assets/js/roster-scan-ui.js?v=2'), 'calendar should load roster-scan-ui.js?v=1');
+  assert.ok(html.includes('assets/js/roster-scan-ui.js?v=3'), 'calendar should load roster-scan-ui.js?v=3');
   assert.ok(html.includes('assets/js/next-up.js?v=7'), 'calendar should load next-up.js?v=7');
   assert.ok(html.includes('assets/js/journey.js?v=3'), 'calendar should load journey.js?v=3');
   for (const id of ['monthLabel', 'weekdayRow', 'daysGrid', 'eventModal', 'eventTitle',

@@ -115,8 +115,8 @@ test('bumped Slice 8 scripts are wired in their pages', () => {
     'timeline should load google-photos.js?v=2');
   assert.ok(read('index.html').includes('assets/js/photo-of-the-day.js?v=3'),
     'hub should load photo-of-the-day.js?v=3');
-  assert.ok(read('calendar.html').includes('assets/js/roster-scan-ui.js?v=2'),
-    'calendar should load roster-scan-ui.js?v=2');
+  assert.ok(read('calendar.html').includes('assets/js/roster-scan-ui.js?v=3'),
+    'calendar should load roster-scan-ui.js?v=3');
   assert.ok(read('assets/js/roster-scan-ui.js').includes("from './roster-scan.js?v=3'"),
     'roster-scan-ui.js should import roster-scan.js?v=3');
 });
