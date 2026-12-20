@@ -108,7 +108,7 @@ function renderPreview() {
     checkbox.type = 'checkbox';
     checkbox.checked = true;
     checkbox.dataset.index = String(index);
-    // No aria-label: the wrapping label's text (date, times, details)
+    // No override here: the wrapping label's text (date, times, details)
     // is what a screen reader should hear.
 
     const text = document.createElement('span');
