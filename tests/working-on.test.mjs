@@ -696,8 +696,13 @@ test('normalizeStore accepts the real committed data/working-on.json', function 
   assert.equal(store.entries.length, 1);
   assert.equal(store.entries[0].id, 'seed-our-songs');
   assert.equal(store.entries[0].title, 'Our songs');
-  assert.equal(store.entries[0].status, 'testing');
-  assert.equal(store.entries[0].testUrl, 'https://idea-our-songs.charlotte-3ts.pages.dev/');
+  // The entry's status and link change as the board is maintained
+  // (testing → done, preview link → live page), so pin only that
+  // they are valid — the point of this test is that a bad commit
+  // cannot take the board down, not the entry's current state.
+  assert.ok(['testing', 'done'].includes(store.entries[0].status));
+  assert.ok(/^https:\/\//.test(store.entries[0].testUrl));
+  assert.ok(!Number.isNaN(Date.parse(store.entries[0].addedAt)));
 });
 
 test('sortEntries puts testing first, then done, newest first within each group', function () {
