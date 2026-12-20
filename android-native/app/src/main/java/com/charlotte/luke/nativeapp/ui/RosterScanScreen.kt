@@ -40,7 +40,7 @@ import com.charlotte.luke.nativeapp.logic.formatShiftDetails
 import com.charlotte.luke.nativeapp.logic.isOvernightShift
 import com.charlotte.luke.nativeapp.logic.parseRosterText
 import com.charlotte.luke.nativeapp.logic.rosterShiftEventBody
-import com.google.mlkit.vision.common.MlKitException
+import com.google.mlkit.common.MlKitException
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
