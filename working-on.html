@@ -26,15 +26,16 @@
     .button { padding: 10px 16px; border-radius: 999px; background: #123a58; color: #fff; text-decoration: none; font-weight: 700; font-size: .9rem; border: 0; cursor: pointer; }
     .button.secondary { background: #edf4f8; color: #123a58; }
     .button.danger { background: #8a3b2e; }
-    .button.small { padding: 7px 12px; font-size: .8rem; }
+    .button.small { padding: 7px 12px; font-size: .8rem; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
     .button:disabled { opacity: .55; cursor: default; }
 
     .status { min-height: 1.4em; margin: 8px 0 0; color: #73591f; font-weight: 700; }
     .muted { color: #587186; }
+    .working-on-error { color: #8a3b2e; font-size: .9rem; }
 
     .working-on-entry { border-top: 1px solid #d5e3ec; padding: 14px 0 4px; margin: 14px 0 0; }
     .working-on-entry:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
-    .working-on-entry.done { opacity: .65; }
+    .working-on-entry.done { color: #587186; }
     .working-on-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .working-on-head strong { font-family: var(--font-display); font-size: 1.05rem; }
     .working-on-pill { padding: 3px 10px; border-radius: 999px; background: #d9ecf7; color: #123a58; font-size: .75rem; font-weight: 700; }
@@ -59,8 +60,8 @@
   <main class="shell">
     <section class="panel">
       <h2>On the board</h2>
-      <div id="workingOnList"><p class="muted">Loading…</p></div>
-      <p class="status" id="workingOnStatus" role="status"></p>
+      <div id="workingOnList" aria-busy="true"><p class="muted">Loading…</p></div>
+      <p class="status" id="workingOnStatus" role="status" tabindex="-1"></p>
     </section>
   </main>
 

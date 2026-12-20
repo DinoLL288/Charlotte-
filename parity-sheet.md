@@ -78,7 +78,7 @@
 | wishlist | Shared wishlist | `wishlist` | `wishlist` | `wishlist` | ☐ Items identical. Add, claim, tick, delete round-trip. Fixture. |
 | wishes | Wish upon a star — wishes become twinkling stars in a shared night sky; the other person can grant one and its star turns gold | `wishes` | `wishes` | `wishes` | ☐ Add a wish; its star appears in the same spot on reload and for the partner. Tap a star to read it. Grant turns it gold; remove deletes only your own wish. Round-trip. |
 | would-you-rather | Would-you-rather game | `would-you-rather` | `would-you-rather` (answers) | `would-you-rather` | ☐ Same questions. Answers save and show the partner's answer. Round-trip. Fixture. (Code 2026-12-14: page reworked formatting-only, identity-verified; script byte-identical, 365-entry QUESTIONS deep-equal; live round-trip open, needs preview GitHub config.) |
-| working-on | Working on — the board of things currently being tested, each with its test link; entries are added by Muse committing to the store, Luke can remove one or mark it done, Charlotte only views | `working-on` | `working-on` | `working-on` | ☐ List loads newest first with a Try it link per entry; Luke's remove asks first and his mark-done sticks; Charlotte sees no edit buttons. Round-trip. |
+| working-on | Working on — the board of things currently being tested, each with its test link; entries are added by Muse committing to the store, Luke can remove one or mark it done, Charlotte only views | `working-on` | `working-on` | `working-on` | ☐ List loads testing first, newest first within each group, with a Try it link per entry; Luke's remove asks first and his mark-done sticks; Charlotte sees no edit buttons. Round-trip. |
 
 ---
 
