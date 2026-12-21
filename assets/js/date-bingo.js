@@ -275,7 +275,12 @@ if (typeof document !== 'undefined') {
         render();
         if (!silent) setStatus(card.length ? '' : 'No card yet — deal your first one below.');
       } catch (e) {
-        if (!silent) setStatus(e.message || 'The bingo card could not load right now', true);
+        if (!silent) {
+          setStatus(e.message || 'The bingo card could not load right now', true);
+          // The count still says "Loading your card…" from the page
+          // markup — say plainly there is no card to show.
+          if (countEl && card.length === 0) countEl.textContent = 'Card not loaded';
+        }
         throw e;
       }
     }
