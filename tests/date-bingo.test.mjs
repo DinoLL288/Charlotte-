@@ -31,7 +31,15 @@ function freshStore(seed = 7) {
 }
 
 function tick(store, index, by = 'Luke') {
-  return applyAction(store, { action: 'tick', index, by });
+  return applyAction(store, { action: 'tick', index, by, cardsPlayed: store.cardsPlayed });
+}
+
+function untick(store, index, by) {
+  return applyAction(store, { action: 'untick', index, by, cardsPlayed: store.cardsPlayed });
+}
+
+function newCard(store, by) {
+  return applyAction(store, { action: 'new-card', by, cardsPlayed: store.cardsPlayed });
 }
 
 /* ---------------- Client helpers ---------------- */
@@ -133,8 +141,18 @@ test('completedLines finds rows, columns and diagonals — and only those', func
 /* ---------------- The store ---------------- */
 
 test('normalizeStore accepts the real committed data/date-bingo.json', function () {
+  // The committed file changes the moment a card is dealt, so pin
+  // nothing about its contents — only that it reads cleanly. The
+  // empty shape is checked against an inline fixture below.
   const raw = readFileSync(new URL('../data/date-bingo.json', import.meta.url), 'utf8');
   const store = normalizeStore(JSON.parse(raw));
+  assert.ok(Array.isArray(store.card));
+  assert.ok(Array.isArray(store.claimed));
+  assert.ok(Number.isInteger(store.cardsPlayed));
+});
+
+test('normalizeStore accepts an empty store', function () {
+  const store = normalizeStore({ card: [], claimed: [], cardsPlayed: 0 });
   assert.deepEqual(store.card, []);
   assert.deepEqual(store.claimed, []);
   assert.equal(store.cardsPlayed, 0);
@@ -217,10 +235,10 @@ test('tick rejects bad input', function () {
 test('untick lets only the ticker undo, and the free square stays ticked', function () {
   const store = freshStore();
   tick(store, 0, 'Luke');
-  assert.throws(function () { applyAction(store, { action: 'untick', index: 0, by: 'Charlotte' }); }, /Only the person who ticked it/);
-  assert.throws(function () { applyAction(store, { action: 'untick', index: FREE_INDEX, by: 'Luke' }); }, /free square stays ticked/);
-  assert.throws(function () { applyAction(store, { action: 'untick', index: 1, by: 'Luke' }); }, /not ticked/);
-  const undone = applyAction(store, { action: 'untick', index: 0, by: 'Luke' });
+  assert.throws(function () { untick(store, 0, 'Charlotte'); }, /Only the person who ticked it/);
+  assert.throws(function () { untick(store, FREE_INDEX, 'Luke'); }, /free square stays ticked/);
+  assert.throws(function () { untick(store, 1, 'Luke'); }, /not ticked/);
+  const undone = untick(store, 0, 'Luke');
   assert.equal(store.card[0].doneBy, '');
   assert.equal(store.card[0].doneAt, '');
   assert.deepEqual(undone.result.newLines, []);
@@ -230,22 +248,38 @@ test('unticking a square in a claimed line does not unclaim the line', function 
   const store = freshStore();
   [0, 1, 2, 3, 4].forEach(function (i) { tick(store, i); });
   assert.deepEqual(store.claimed, ['row-0']);
-  applyAction(store, { action: 'untick', index: 0, by: 'Luke' });
+  untick(store, 0, 'Luke');
   assert.deepEqual(store.claimed, ['row-0'], 'tokens already paid stay paid');
   assert.deepEqual(completedLines(store.card), []);
+});
+
+test('a write from a stale page is refused — the card changed', function () {
+  const store = freshStore();
+  // The partner dealt a fresh card while this page was open: the
+  // page still shows the old card, so its cardsPlayed is behind.
+  const stale = { action: 'tick', index: 0, by: 'Luke', cardsPlayed: store.cardsPlayed - 1 };
+  assert.throws(function () { applyAction(store, stale); }, /card changed/);
+  assert.throws(function () { applyAction(store, { action: 'untick', index: 0, by: 'Luke', cardsPlayed: 99 }); }, /card changed/);
+  assert.throws(function () { applyAction(store, { action: 'new-card', by: 'Luke', cardsPlayed: 99 }); }, /card changed/);
+  // No cardsPlayed at all is a mismatch too — an old client that
+  // does not send one must not write over a newer card.
+  assert.throws(function () { applyAction(store, { action: 'tick', index: 0, by: 'Luke' }); }, /card changed/);
+  // Nothing changed on the refused writes.
+  assert.equal(store.card[0].doneBy, '');
+  assert.equal(store.cardsPlayed, 1);
 });
 
 test('new-card deals a fresh card, clears claims and counts the card', function () {
   const store = freshStore();
   [0, 1, 2, 3, 4].forEach(function (i) { tick(store, i); });
   assert.deepEqual(store.claimed, ['row-0']);
-  const dealt = applyAction(store, { action: 'new-card', by: 'Charlotte' });
+  const dealt = newCard(store, 'Charlotte');
   assert.equal(store.card.length, CARD_SIZE);
   assert.equal(countDone(store.card), 1, 'only the free square is ticked');
   assert.deepEqual(store.claimed, []);
   assert.equal(store.cardsPlayed, 2);
   assert.deepEqual(dealt.result.newLines, []);
-  assert.throws(function () { applyAction(store, { action: 'new-card', by: 'Sam' }); }, /known person/);
+  assert.throws(function () { applyAction(store, { action: 'new-card', by: 'Sam', cardsPlayed: store.cardsPlayed }); }, /known person/);
 });
 
 test('an unknown action is rejected', function () {
@@ -261,11 +295,16 @@ function b64(text) {
 function makeFetch(initialStore, putBehaviour) {
   let saved = null;
   let putCalls = 0;
+  let getCalls = 0;
   const fetchStub = async function (url, options) {
     const method = (options && options.method) || 'GET';
     if (method === 'GET') {
+      getCalls++;
+      // initialStore may be a function of the GET count, so a test
+      // can change the card between reads.
+      const store = typeof initialStore === 'function' ? initialStore(getCalls) : initialStore;
       return new Response(JSON.stringify({
-        content: b64(JSON.stringify(initialStore)),
+        content: b64(JSON.stringify(store)),
         sha: 'abc123'
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
@@ -294,10 +333,10 @@ function context(stub) {
   };
 }
 
-function postRequest(payload) {
+function postRequest(payload, contentType = 'application/json') {
   return new Request('https://example.com/api/date-bingo', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': contentType },
     body: JSON.stringify(payload)
   });
 }
@@ -325,7 +364,7 @@ test('POST tick saves the card and reports the finished line', async function ()
   const stub = makeFetch({ card: store.card, claimed: store.claimed, cardsPlayed: 1 });
   const ctx = context(stub.fetchStub);
   try {
-    const res = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'tick', index: 4, by: 'Charlotte' }) });
+    const res = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'tick', index: 4, by: 'Charlotte', cardsPlayed: 1 }) });
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.deepEqual(data.newLines, ['row-0']);
@@ -355,7 +394,7 @@ test('POST retries after a simultaneous-save conflict instead of failing', async
   );
   const ctx = context(stub.fetchStub);
   try {
-    const res = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'tick', index: 0, by: 'Luke' }) });
+    const res = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'tick', index: 0, by: 'Luke', cardsPlayed: 1 }) });
     assert.equal(res.status, 200);
     assert.equal(stub.putCalls(), 2, 'one conflict, one retry');
     assert.equal(stub.savedStore().card[0].doneBy, 'Luke');
@@ -372,6 +411,71 @@ test('POST rejects an unknown action with a 400', async function () {
     const res = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'dance' }) });
     assert.equal(res.status, 400);
     assert.equal(stub.putCalls(), 0, 'a rejected action never saves');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('POST tick with a stale cardsPlayed returns 409 and saves nothing', async function () {
+  const store = freshStore();
+  const stub = makeFetch({ card: store.card, claimed: store.claimed, cardsPlayed: 1 });
+  const ctx = context(stub.fetchStub);
+  try {
+    const res = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'tick', index: 0, by: 'Luke', cardsPlayed: 0 }) });
+    assert.equal(res.status, 409);
+    const data = await res.json();
+    assert.match(data.error, /card changed/);
+    assert.equal(stub.putCalls(), 0, 'a refused write never saves');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('POST refuses a non-JSON content type', async function () {
+  const store = freshStore();
+  const stub = makeFetch({ card: store.card, claimed: store.claimed, cardsPlayed: 1 });
+  const ctx = context(stub.fetchStub);
+  try {
+    // A plain form post from another site sends text/plain without
+    // a preflight — it must not reach the store.
+    const res = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'tick', index: 0, by: 'Luke', cardsPlayed: 1 }, 'text/plain') });
+    assert.equal(res.status, 415);
+    assert.equal(stub.putCalls(), 0, 'a refused write never saves');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('POST returns 409 when the card changes between a conflict and the retry', async function () {
+  const firstCard = freshStore();
+  const secondCard = freshStore(8);
+  // The first read shows card 1. The PUT is rejected as stale, and
+  // by the time the retry re-reads, the partner has dealt card 2 —
+  // so the tick must be refused, not re-applied to the new card.
+  const stub = makeFetch(
+    function (getCall) {
+      return getCall === 1
+        ? { card: firstCard.card, claimed: [], cardsPlayed: 1 }
+        : { card: secondCard.card, claimed: [], cardsPlayed: 2 };
+    },
+    function (putCall) {
+      if (putCall === 1) {
+        return new Response(JSON.stringify({ message: 'sha mismatch' }), {
+          status: 409, headers: { 'content-type': 'application/json' }
+        });
+      }
+      return new Response(JSON.stringify({ content: { sha: 'newsha' } }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+  );
+  const ctx = context(stub.fetchStub);
+  try {
+    const res = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'tick', index: 0, by: 'Luke', cardsPlayed: 1 }) });
+    assert.equal(res.status, 409);
+    const data = await res.json();
+    assert.match(data.error, /card changed/);
+    assert.equal(stub.putCalls(), 1, 'the retry must not save over the new card');
   } finally {
     ctx.restore();
   }

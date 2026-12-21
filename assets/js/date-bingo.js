@@ -48,10 +48,14 @@ if (typeof document !== 'undefined') {
 
     var card = [];
     var claimed = [];
+    var cardsPlayed = 0;
     var tokenBalance = 0;
     var pendingTokens = 0;
     var flushTimer = null;
+    var retryTimer = null;
     var busy = false;
+    // Which cell had the keyboard focus, so a re-render can put it back.
+    var focusedIndex = null;
 
     function setStatus(message, isError) {
       if (!statusEl) return;
@@ -65,8 +69,10 @@ if (typeof document !== 'undefined') {
 
     function flushTokens() {
       if (pendingTokens <= 0) return;
-      var amount = pendingTokens;
-      pendingTokens = 0;
+      // One award call pays at most 50; anything over that stays
+      // queued for the next flush instead of being dropped.
+      var amount = Math.min(pendingTokens, 50);
+      pendingTokens -= amount;
       if (flushTimer) {
         clearTimeout(flushTimer);
         flushTimer = null;
@@ -74,22 +80,31 @@ if (typeof document !== 'undefined') {
       fetch('/api/question-room', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
+        // keepalive so the award still goes out if the page is
+        // closing right after a line is claimed.
+        keepalive: true,
         body: JSON.stringify({
           action: 'playful-award',
           user: user,
-          amount: Math.min(amount, 50)
+          amount: amount
         })
       })
-        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (!r.ok) throw new Error('Award failed');
+          return r.json();
+        })
         .then(function (j) {
-          if (j && j.state) {
-            tokenBalance = j.state.tokens[user] || 0;
-            updateTokenCount();
-          }
+          // An error reply is JSON too — it must not count as paid.
+          if (!j || !j.state) throw new Error('Award failed');
+          tokenBalance = j.state.tokens[user] || 0;
+          updateTokenCount();
+          if (pendingTokens > 0) scheduleFlush();
         })
         .catch(function () {
+          // Nothing was paid: re-queue and try again shortly.
           pendingTokens += amount;
-        }); // re-queue on failure
+          scheduleRetry();
+        });
     }
 
     function scheduleFlush() {
@@ -97,11 +112,19 @@ if (typeof document !== 'undefined') {
       flushTimer = setTimeout(flushTokens, 800);
     }
 
+    function scheduleRetry() {
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = setTimeout(flushTokens, 5000);
+    }
+
     function addTokens(n) {
       tokenBalance += n;
       pendingTokens += n;
       updateTokenCount();
-      scheduleFlush();
+      // Pay straight away instead of waiting: a line is claimed on
+      // the server first, and the award is a separate request — the
+      // longer it waits, the more likely the page closes first.
+      flushTokens();
     }
 
     function loadTokens() {
@@ -115,10 +138,14 @@ if (typeof document !== 'undefined') {
     }
 
     function render() {
+      // Capture before the rebuild: removing the focused cell fires
+      // its blur, which clears focusedIndex.
+      var restoreFocus = focusedIndex;
       gridEl.replaceChildren();
       card.forEach(function (square, index) {
         var cell = document.createElement('button');
         cell.type = 'button';
+        cell.dataset.index = index;
         cell.className = 'bingo-cell' + (square.doneBy ? ' done' : '') + (square.free ? ' free' : '');
         cell.setAttribute('aria-pressed', square.doneBy ? 'true' : 'false');
         cell.setAttribute('aria-label', square.text + (square.doneBy ? ' — done by ' + square.doneBy : ' — not done yet'));
@@ -136,8 +163,15 @@ if (typeof document !== 'undefined') {
           cell.appendChild(by);
         }
         cell.addEventListener('click', function () { onCell(index); });
+        cell.addEventListener('focus', function () { focusedIndex = index; });
+        cell.addEventListener('blur', function () { focusedIndex = null; });
         gridEl.appendChild(cell);
       });
+      // Re-rendering rebuilds every cell, so the keyboard focus
+      // would be lost — put it back on the same square.
+      if (restoreFocus !== null && gridEl.children[restoreFocus]) {
+        gridEl.children[restoreFocus].focus();
+      }
       if (countEl) countEl.textContent = countDone(card) + ' of 25 done';
       if (linesEl) {
         linesEl.textContent = claimed.length
@@ -152,10 +186,13 @@ if (typeof document !== 'undefined') {
       const res = await fetch('/api/date-bingo', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body)
+        // The card this page is showing, so a tap never lands on a
+        // square from a newer card the partner dealt meanwhile.
+        body: JSON.stringify({ ...body, cardsPlayed })
       });
       const data = await res.json().catch(function () { return {}; });
       if (!res.ok) throw new Error(data.error || 'Could not save — please try again');
+      if (Number.isInteger(data.cardsPlayed)) cardsPlayed = data.cardsPlayed;
       return data;
     }
 
@@ -190,6 +227,10 @@ if (typeof document !== 'undefined') {
           }
         }
       } catch (e) {
+        // The page may be showing an old card — reload it, then show
+        // the error, so the squares match what the server has.
+        // A failed reload must not throw out of the catch.
+        try { await load({ silent: true }); } catch (ignored) {}
         setStatus(e.message || 'Could not save — please try again', true);
       } finally {
         busy = false;
@@ -214,31 +255,40 @@ if (typeof document !== 'undefined') {
         render();
         setStatus('Fresh card dealt — 25 new things to do together!');
       } catch (e) {
+        try { await load({ silent: true }); } catch (ignored) {}
         setStatus(e.message || 'Could not save — please try again', true);
       } finally {
         busy = false;
       }
     }
 
-    async function load() {
-      setStatus('Loading your card…');
+    async function load(options) {
+      const silent = Boolean(options && options.silent);
+      if (!silent) setStatus('Loading your card…');
       try {
         const res = await fetch('/api/date-bingo', { cache: 'no-store' });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'The bingo card could not load right now');
         card = Array.isArray(data.card) ? data.card : [];
         claimed = Array.isArray(data.claimed) ? data.claimed : [];
+        if (Number.isInteger(data.cardsPlayed)) cardsPlayed = data.cardsPlayed;
         render();
-        setStatus(card.length ? '' : 'No card yet — deal your first one below.');
+        if (!silent) setStatus(card.length ? '' : 'No card yet — deal your first one below.');
       } catch (e) {
-        setStatus(e.message || 'The bingo card could not load right now', true);
+        if (!silent) setStatus(e.message || 'The bingo card could not load right now', true);
+        throw e;
       }
     }
 
     if (newCardBtn) newCardBtn.addEventListener('click', dealCard);
     if (dealBtn) dealBtn.addEventListener('click', dealCard);
     window.addEventListener('beforeunload', flushTokens);
+    // The partner may have ticked squares or dealt a fresh card
+    // while this page sat in the background — refresh on return.
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && !busy) load({ silent: true }).catch(function () {});
+    });
     loadTokens();
-    load();
+    load().catch(function () {});
   })();
 }

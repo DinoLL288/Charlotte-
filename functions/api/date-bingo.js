@@ -332,13 +332,23 @@ function validIndex(value) {
   return Number.isInteger(value) && value >= 0 && value < CARD_SIZE;
 }
 
-// Apply one action to an already-read store. Throws fail() errors
-// for bad input; returns the commit message and result.
+// The page sends the cardsPlayed value it is showing with every
+// write. If the partner dealt a fresh card while this page was
+// open, the numbers disagree and the write is refused — otherwise
+// a tap would land on whatever square now sits at that index, or
+// a stale "deal" would wipe the partner's newer card and ticks.
+// A mismatch is a 409: the page reloads and tries again.
+function requireCurrentCard(store, body) {
+  if (!Number.isInteger(body.cardsPlayed) || body.cardsPlayed !== store.cardsPlayed) {
+    fail(409, 'The card changed — please reload and try again');
+  }
+}
 export function applyAction(store, body) {
   const action = body.action || '';
 
   // Either person can tick a square they have done together.
   if (action === 'tick') {
+    requireCurrentCard(store, body);
     const by = normalizePerson(body.by);
     if (by === 'Unknown') fail(400, 'A known person is required');
     if (!store.card.length) fail(400, 'Deal a card first');
@@ -364,6 +374,7 @@ export function applyAction(store, body) {
   // square stays ticked. A claimed line stays claimed even if a
   // square in it is unticked later — the tokens were already paid.
   if (action === 'untick') {
+    requireCurrentCard(store, body);
     const by = normalizePerson(body.by);
     if (by === 'Unknown') fail(400, 'A known person is required');
     if (!store.card.length) fail(400, 'Deal a card first');
@@ -384,6 +395,7 @@ export function applyAction(store, body) {
   // Either person can deal a fresh card. The old card's ticks go
   // with it — the page asks first, because there is no undo.
   if (action === 'new-card') {
+    requireCurrentCard(store, body);
     const by = normalizePerson(body.by);
     if (by === 'Unknown') fail(400, 'A known person is required');
     store.card = buildCard();
@@ -430,6 +442,13 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: 'Could not save — please try again' }, 500);
     }
     let body;
+    // Only JSON writes: a plain form post from another site can
+    // send text/plain without a preflight, so anything that is not
+    // JSON is refused before it is read.
+    const contentType = request.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return jsonResponse({ error: 'JSON is required' }, 415);
+    }
     try {
       body = await request.json();
     } catch {
