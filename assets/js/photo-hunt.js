@@ -119,7 +119,7 @@ if (typeof document !== 'undefined') {
       if (wasDone && !canUntick(mission, user)) return;
       busy = true;
       focusedId = mission.id;
-      setStatus('');
+      setStatus('Saving…');
       try {
         const res = await fetch('/api/photo-hunt', {
           method: 'POST',
@@ -130,9 +130,13 @@ if (typeof document !== 'undefined') {
             by: user
           })
         });
-        const data = await res.json();
+        // A dropped connection or an error page is not JSON — read
+        // it safely so a technical message never reaches the screen.
+        const data = await res.json().catch(function () { return {}; });
         if (!res.ok || !data.ok) {
-          throw new Error(data && data.error ? data.error : 'Could not save');
+          const error = new Error(data.error || 'Could not save — please try again.');
+          error.fromApi = true;
+          throw error;
         }
         missions = data.missions;
         render();
@@ -144,7 +148,11 @@ if (typeof document !== 'undefined') {
           setStatus('Done! Nice one 📸');
         }
       } catch (e) {
-        setStatus(e.message || 'Could not save — please try again.', true);
+        // The tap may have been refused because the partner ticked
+        // the same mission first — reload, so the row shows what is
+        // really saved instead of staying stale.
+        await load();
+        setStatus(e.fromApi ? e.message : 'Could not save — please try again.', true);
       } finally {
         busy = false;
       }

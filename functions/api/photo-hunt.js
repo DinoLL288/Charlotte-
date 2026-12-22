@@ -84,6 +84,16 @@ export const MISSIONS = [
 
 export const MISSION_COUNT = MISSIONS.length;
 
+// The hunt as it starts: every mission unticked. The store file
+// is committed with this list, but getStore builds it again when
+// the file is missing or empty, so a deleted file can never leave
+// the hunt with nothing to tap.
+function seededMissions() {
+  return MISSIONS.map(function (mission) {
+    return { id: mission.id, text: mission.text, emoji: mission.emoji, doneBy: '', doneAt: '' };
+  });
+}
+
 const KNOWN_IDS = new Set(MISSIONS.map(function (mission) { return mission.id; }));
 
 export const MAX_TEXT = 40;
@@ -162,10 +172,11 @@ async function getStore(context) {
     // A 404 also comes back when the token cannot see the repo or
     // the branch is wrong — not only when the file is missing — so
     // log it rather than silently starting from empty.
-    console.warn(`photo-hunt: ${STORE_PATH} not found on ${branch} — starting empty; check the repo, token and branch if the hunt should not be empty`);
-    // No store file yet — start empty. It is only saved when the
-    // first mission is ticked, so a read alone never creates it.
-    return { missions: [], sha: null };
+    console.warn(`photo-hunt: ${STORE_PATH} not found on ${branch} — starting from the mission list; check the repo, token and branch if the hunt should not be empty`);
+    // No store file yet — start from the mission list. It is only
+    // saved when the first mission is ticked, so a read alone never
+    // creates it.
+    return { missions: seededMissions(), sha: null };
   }
   if (!response.ok) {
     throw new Error(`GitHub read failed (${response.status})`);
@@ -185,7 +196,13 @@ async function getStore(context) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.missions)) {
     throw new Error(`${STORE_PATH} is damaged — it has no mission list`);
   }
-  return { ...normalizeStore(data), sha: json.sha };
+  const store = normalizeStore(data);
+  // An empty list is not a hunt: the file was emptied, so start
+  // again from the mission list instead of a page with nothing to tap.
+  if (!store.missions.length) {
+    return { missions: seededMissions(), sha: json.sha };
+  }
+  return { ...store, sha: json.sha };
 }
 
 async function saveStore(context, store, message) {

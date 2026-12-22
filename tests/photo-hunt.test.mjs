@@ -263,6 +263,57 @@ test('GET reports the hunt finished when every mission is done', async function 
   }
 });
 
+test('GET returns the seeded missions when the store file is missing', async function () {
+  // A deleted store file must not leave the hunt with nothing to
+  // tap — the mission list is fixed, so the endpoint seeds it.
+  let putBody = null;
+  const fetchStub = async function (url, options) {
+    const method = (options && options.method) || 'GET';
+    if (method === 'GET') {
+      return new Response(JSON.stringify({ message: 'Not Found' }), {
+        status: 404, headers: { 'content-type': 'application/json' }
+      });
+    }
+    putBody = JSON.parse(options.body);
+    return new Response(JSON.stringify({ content: { sha: 'newsha' } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const ctx = context(fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.missions.length, MISSION_COUNT);
+    assert.equal(data.doneCount, 0);
+    assert.equal(data.allDone, false);
+    assert.deepEqual(data.missions.map(function (m) { return m.id; }), MISSIONS.map(function (m) { return m.id; }));
+
+    // And a tick on the missing file saves the seeded hunt, ticked.
+    const tickRes = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'tick', id: 'sunset', by: 'Luke' }) });
+    assert.equal(tickRes.status, 200);
+    const saved = JSON.parse(Buffer.from(putBody.content, 'base64').toString('utf8'));
+    assert.equal(saved.missions.length, MISSION_COUNT);
+    assert.equal(saved.missions.find(function (m) { return m.id === 'sunset'; }).doneBy, 'Luke');
+    assert.equal(putBody.sha, undefined, 'a new file is created, not updated');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('GET seeds the missions when the stored list is empty', async function () {
+  const stub = makeFetch({ missions: [] });
+  const ctx = context(stub.fetchStub);
+  try {
+    const res = await onRequestGet({ env: ctx.env });
+    const data = await res.json();
+    assert.equal(data.missions.length, MISSION_COUNT);
+    assert.equal(data.doneCount, 0);
+  } finally {
+    ctx.restore();
+  }
+});
+
 test('POST tick saves the hunt', async function () {
   const store = freshStore();
   const stub = makeFetch({ missions: store.missions });
