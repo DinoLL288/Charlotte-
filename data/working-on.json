@@ -23,6 +23,22 @@
    "status": "testing",
    "testUrl": "https://idea-date-bingo.charlotte-3ts.pages.dev/date-bingo",
    "title": "Date bingo"
+  },
+  {
+   "addedAt": "2026-12-22T22:40:00+08:00",
+   "description": "Photos show the time they were actually taken, not just when they were uploaded — month groups and sorting follow the taken time too.",
+   "id": "gallery-taken-time",
+   "status": "testing",
+   "testUrl": "https://fix-gallery-taken-time.charlotte-3ts.pages.dev/gallery",
+   "title": "Gallery taken time"
+  },
+  {
+   "addedAt": "2026-12-23T00:16:00+08:00",
+   "description": "Twelve cute photo missions to take together — tap a mission when you have done it.",
+   "id": "photo-hunt",
+   "status": "testing",
+   "testUrl": "https://idea-photo-hunt.charlotte-3ts.pages.dev/photo-hunt",
+   "title": "Photo hunt"
   }
  ]
 }
