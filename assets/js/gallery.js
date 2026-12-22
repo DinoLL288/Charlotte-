@@ -16,7 +16,8 @@ import {
   resolveGooglePhotoUrls,
   buildUploadedPhotoEntries,
   photoDate,
-} from './gallery-load.js?v=7';
+  groupKey,
+} from './gallery-load.js?v=8';
 
 
 // ---------------------------------------------------------------------------
@@ -128,13 +129,6 @@ const albumName = name => (
     : name === 'General' ? 'Our memories'
     : name
 );
-
-const groupKey = photo => {
-  const date = photoDate(photo);
-  return date
-    ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-    : 'undated';
-};
 
 const groupLabel = key => (
   key === 'undated'
@@ -577,10 +571,9 @@ function render() {
   }
   const groups = new Map();
   visibleItems.forEach(item => {
-    const date = itemDate(item);
-    const key = date
-      ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-      : 'undated';
+    // Group by the month the photo was taken, in Australia/Perth — the
+    // same zone the tile and lightbox dates render in (see groupKey).
+    const key = groupKey(item);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(item);
   });

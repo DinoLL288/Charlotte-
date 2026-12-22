@@ -33,8 +33,8 @@ test('every slice page loads the shared bundle once and no other shared sheet', 
 
 test('gallery page keeps its ids, script tags and APIs', () => {
   const html = read('gallery.html');
-  assert.ok(html.includes('<script type="module" src="assets/js/gallery.js?v=12"></script>'),
-    'gallery should load gallery.js?v=12 as a module');
+  assert.ok(html.includes('<script type="module" src="assets/js/gallery.js?v=13"></script>'),
+    'gallery should load gallery.js?v=13 as a module');
   assert.ok(html.includes('assets/js/avatar.js?v=8'), 'gallery should load avatar.js?v=8');
   assert.ok(html.includes('assets/js/dialog.js?v=2'), 'gallery should load dialog.js?v=2');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'gallery should load stickers-overlay.js?v=4');
@@ -69,8 +69,8 @@ test('gallery script imports the bumped helpers and talks to the same APIs', () 
     'gallery.js should import google-photos-token.js?v=1');
   assert.ok(js.includes("from './photo-stickers.js?v=4'"),
     'gallery.js should import photo-stickers.js?v=4');
-  assert.ok(js.includes("from './gallery-load.js?v=7'"),
-    'gallery.js should import gallery-load.js?v=7');
+  assert.ok(js.includes("from './gallery-load.js?v=8'"),
+    'gallery.js should import gallery-load.js?v=8');
   assert.ok(js.includes("localStorage.getItem('charlotte-user')"),
     'gallery.js should still read charlotte-user');
   for (const api of ['/api/gallery', '/api/google-auth', '/api/youtube-videos',
@@ -123,10 +123,10 @@ test('bumped Slice 8 scripts are wired in their pages', () => {
 
 test('service worker cache was bumped and precaches the new scripts', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v49'"),
-    'service worker cache should be v49 (precached gallery scripts changed)');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v50'"),
+    'service worker cache should be v50 (precached gallery scripts changed)');
   for (const entry of [
-    '/assets/js/gallery.js?v=12', '/assets/js/gallery-load.js?v=7',
+    '/assets/js/gallery.js?v=13', '/assets/js/gallery-load.js?v=8',
     '/assets/js/photo-stickers.js?v=4', '/assets/js/google-photos.js?v=2',
   ]) {
     assert.ok(sw.includes(`'${entry}'`), `precache is missing ${entry}`);

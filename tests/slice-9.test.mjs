@@ -96,7 +96,7 @@ test('gallery-videos script keeps its upload contract', () => {
 
 test('service worker cache was bumped and precaches the new scripts', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v49'"),
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v50'"),
     'service worker cache should be v46 (precached vault and video scripts changed)');
   assert.ok(sw.includes("'/assets/js/vault.js?v=1'"), 'precache should carry vault.js?v=1');
   assert.ok(sw.includes("'/assets/js/gallery-videos.js?v=1'"), 'precache should carry gallery-videos.js?v=1');

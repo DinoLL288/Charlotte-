@@ -105,7 +105,7 @@ test('story page keeps its ids and bumped solo script', () => {
 
 test('no service-worker cache bump: no precached Slice 13 script changed', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v49'"),
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v50'"),
     'service worker cache should stay v47');
   assert.ok(!sw.includes('four-in-a-row.js') && !sw.includes('story.js'),
     'no Slice 13 script should be precached');

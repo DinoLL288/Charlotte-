@@ -73,11 +73,36 @@ function cleanName(value) {
   return name || 'memory';
 }
 
-// A usable taken time from an upload, or null. The value is stored
-// as-is (ISO text); an unparseable or oversized value is dropped so a
-// bad client can never poison the gallery index.
-function validTakenAt(value) {
-  return typeof value === 'string' && value.length <= 100 && !Number.isNaN(Date.parse(value)) ? value : null;
+// A usable taken time from an upload, or null. Only strict ISO 8601
+// text is stored: Date.parse also accepts loose strings ("Dec 24 2026",
+// "2026/12/24") and rolls an impossible day (Feb 30) into March, and a
+// time in the future is a bad clock or bad data, not a photo — so the
+// shape, the calendar day and the future bound are all checked, and
+// anything else is dropped so a bad client can never poison the gallery
+// index. Mirrors isValidTakenAt() in assets/js/gallery-load.js, plus the
+// future check the browser side deliberately skips over clock skew.
+const ISO_TAKEN_AT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+export function validTakenAt(value) {
+  if (typeof value !== 'string' || value.length > 100) return null;
+  const match = ISO_TAKEN_AT.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return null;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  if (day < 1 || day > DAYS_IN_MONTH[month - 1] + (month === 2 && leap ? 1 : 0)) return null;
+  const time = Date.parse(value);
+  if (Number.isNaN(time)) return null;
+  // A few minutes of clock skew are tolerated; anything further ahead
+  // than the upload itself can be is not a real taken time.
+  if (time > Date.now() + 5 * 60 * 1000) return null;
+  return value;
 }
 
 // The time a photo sorts and groups by: when it was taken, then when

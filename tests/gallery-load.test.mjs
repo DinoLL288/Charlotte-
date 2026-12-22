@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls, buildUploadedPhotoEntries, photoDate, VISIBLE_FIRST_COUNT } from '../assets/js/gallery-load.js';
+import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls, buildUploadedPhotoEntries, photoDate, groupKey, isValidTakenAt, VISIBLE_FIRST_COUNT } from '../assets/js/gallery-load.js';
 
 function fakeResponse(body, { ok = true, status = 200 } = {}) {
   return { ok, status, json: async () => body };
@@ -181,6 +181,67 @@ test('resolveGooglePhotoUrls marks a deleted photo gone so its tile stops loadin
   assert.equal(photos[3].gone, true, 'a result with no media item and no status is gone');
 });
 
+test('groupKey groups by the month in Australia/Perth, not the device zone', () => {
+  // 2026-12-31 20:00 UTC is 2027-01-01 04:00 in Perth, so the photo
+  // groups under January even though the device reads December.
+  assert.equal(groupKey({ takenAt: '2026-12-31T20:00:00.000Z' }), '2027-01');
+  // 2026-12-31 15:59 UTC is still 2026-12-31 23:59 in Perth.
+  assert.equal(groupKey({ takenAt: '2026-12-31T15:59:00.000Z' }), '2026-12');
+  assert.equal(groupKey({ uploadedAt: '2026-12-07T10:00:00.000Z' }), '2026-12');
+  assert.equal(groupKey({ name: 'beach.jpg' }), 'undated');
+});
+
+test('isValidTakenAt only accepts strict ISO taken times', () => {
+  assert.equal(isValidTakenAt('2026-11-24T10:00:00.000Z'), true);
+  assert.equal(isValidTakenAt('2026-11-24T10:00:00Z'), true);
+  assert.equal(isValidTakenAt('2026-11-24T10:00:00+08:00'), true);
+  assert.equal(isValidTakenAt('2024-02-29T10:00:00.000Z'), true, '2024 is a leap year');
+  assert.equal(isValidTakenAt('December 24, 2026'), false, 'Date.parse accepts this loose string');
+  assert.equal(isValidTakenAt('2026/11/24 10:00:00'), false);
+  assert.equal(isValidTakenAt('2026-11-24'), false, 'a bare date is not a taken time');
+  assert.equal(isValidTakenAt('2026-02-30T10:00:00.000Z'), false, 'Feb 30 rolls into March under Date.parse');
+  assert.equal(isValidTakenAt('2026-02-29T10:00:00.000Z'), false, '2026 is not a leap year');
+  assert.equal(isValidTakenAt('2026-13-01T10:00:00.000Z'), false);
+  assert.equal(isValidTakenAt('x'.repeat(101)), false, 'an oversized value is dropped');
+  assert.equal(isValidTakenAt(null), false);
+  assert.equal(isValidTakenAt(1765092000000), false);
+});
+
+test('resolving taken times re-sorts the grid by when photos were taken', async () => {
+  // Listed in upload order: the December upload first, the November one second.
+  const photos = [
+    { mediaItemId: 'photo-a', url: '', fullUrl: '', uploadedAt: '2026-12-07T10:00:00.000Z' },
+    { mediaItemId: 'photo-b', url: '', fullUrl: '', uploadedAt: '2026-11-01T10:00:00.000Z' },
+  ];
+  // The grid sorts with photoDate, exactly as render() does after each resolve batch.
+  const sortByPhotoDate = list => [...list].sort((a, b) => (photoDate(b)?.getTime() || 0) - (photoDate(a)?.getTime() || 0));
+  assert.deepEqual(sortByPhotoDate(photos).map(photo => photo.mediaItemId), ['photo-a', 'photo-b'],
+    'before resolve, the December upload sorts first');
+  const byMediaId = new Map([['photo-a', [photos[0]]], ['photo-b', [photos[1]]]]);
+  const fetchStub = async url => {
+    const ids = new URL(url).searchParams.getAll('mediaItemIds');
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        mediaItemResults: ids.map(id => ({
+          mediaItem: {
+            id,
+            baseUrl: `https://example.invalid/${id}`,
+            // The December upload was taken in October; the November upload in November.
+            mediaMetadata: { creationTime: id === 'photo-a' ? '2026-10-15T10:00:00Z' : '2026-11-20T10:00:00Z' },
+          },
+        })),
+      }),
+    };
+  };
+  await resolveGooglePhotoUrls(fetchStub, 'token-1', photos, byMediaId);
+  assert.deepEqual(sortByPhotoDate(photos).map(photo => photo.mediaItemId), ['photo-b', 'photo-a'],
+    'after resolve, the November photo sorts first by its taken time');
+  assert.equal(groupKey(photos[0]), '2026-10', 'the re-sorted photo also regroups by its taken month');
+  assert.equal(groupKey(photos[1]), '2026-11');
+});
+
 test('photoDate prefers the taken time over the upload time', () => {
   const date = photoDate({ takenAt: '2026-11-24T10:00:00.000Z', uploadedAt: '2026-12-07T10:00:00.000Z', name: 'beach.jpg' });
   assert.equal(date?.toISOString(), '2026-11-24T10:00:00.000Z');
@@ -276,6 +337,25 @@ test('buildUploadedPhotoEntries drops an unusable taken time', function () {
   assert.equal(entries[0].takenAt, null);
   assert.equal(photoDate(entries[0])?.toISOString(), '2026-12-07T10:00:00.000Z',
     'a screenshot falls back to the upload time');
+});
+
+test('buildUploadedPhotoEntries drops a loose non-ISO taken time', function () {
+  const entries = buildUploadedPhotoEntries({
+    photoId: 'photo-12',
+    mediaItemId: 'google-12',
+    baseUrl: 'https://example.invalid/photo-12',
+    fileName: 'beach.jpg',
+    size: 100,
+    contentType: 'image/jpeg',
+    uploadedBy: 'Luke',
+    uploadedAt: '2026-12-07T10:00:00.000Z',
+    takenAt: 'December 24, 2026',
+    width: null,
+    height: null,
+    albums: ['General']
+  });
+  assert.equal(entries[0].takenAt, null, 'Date.parse would have accepted this loose string');
+  assert.equal(photoDate(entries[0])?.toISOString(), '2026-12-07T10:00:00.000Z');
 });
 
 test('buildUploadedPhotoEntries makes one entry per album with the photo already showing', function () {

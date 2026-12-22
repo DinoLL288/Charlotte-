@@ -75,11 +75,52 @@ export function markPhotosWithoutUrlsGone(photos) {
 // The date a photo was taken
 // ---------------------------------------------------------------------------
 
+// A taken time is only trusted when it is strict ISO 8601 text: Date.parse
+// also accepts loose strings ("Dec 24 2026", "2026/12/24") and rolls an
+// impossible day (Feb 30) into March, so the shape and the calendar day
+// are both checked here. The server applies the same rule and also
+// rejects times in the future; the browser side does not, so a photo
+// taken minutes ago is never dropped over clock skew.
+const ISO_TAKEN_AT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+export function isValidTakenAt(value) {
+  if (typeof value !== 'string' || value.length > 100) return false;
+  const match = ISO_TAKEN_AT.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  if (day < 1 || day > DAYS_IN_MONTH[month - 1] + (month === 2 && leap ? 1 : 0)) return false;
+  return !Number.isNaN(Date.parse(value));
+}
+
+// The month a photo groups under, in Australia/Perth — the same zone
+// its tile and lightbox dates render in. Deriving it from the device's
+// local year and month instead would put a photo taken near midnight
+// Perth time under a different month from the date shown on its tile.
+const perthYearMonth = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Perth', year: 'numeric', month: '2-digit' });
+
+export function groupKey(photo) {
+  const date = photoDate(photo);
+  if (!date) return 'undated';
+  const parts = perthYearMonth.formatToParts(date);
+  const year = parts.find(part => part.type === 'year')?.value;
+  const month = parts.find(part => part.type === 'month')?.value;
+  return year && month ? `${year}-${month}` : 'undated';
+}
+
 // The real time a photo was taken, from its own metadata (Google Photos
 // mediaMetadata.creationTime, or takenAt stored on the photo record),
 // falling back to when it was uploaded, then to the millisecond stamp
-// some file names carry. Screenshots, downloads and old photos without
-// metadata have no taken time, so they fall back to the upload time.
+// some file names carry. Google usually supplies a creation time even
+// for screenshots and downloads, so only old photos with no metadata
+// at all fall back to the upload time.
 export function photoDate(photo) {
   if (photo?.takenAt && !Number.isNaN(Date.parse(photo.takenAt))) {
     return new Date(photo.takenAt);
@@ -115,7 +156,7 @@ export function buildUploadedPhotoEntries({ photoId, mediaItemId, baseUrl, fileN
     albums: [...list],
     uploadedBy: uploadedBy || 'Unknown',
     uploadedAt: uploadedAt || new Date().toISOString(),
-    takenAt: takenAt && !Number.isNaN(Date.parse(takenAt)) ? takenAt : null,
+    takenAt: isValidTakenAt(takenAt) ? takenAt : null,
     caption: '',
     width: Number(width) || null,
     height: Number(height) || null,
@@ -168,7 +209,7 @@ export async function resolveGooglePhotoUrls(fetchImpl, token, photosToResolve, 
         // without a usable taken time keeps falling back to its upload
         // time (see photoDate).
         const takenAt = media.mediaMetadata?.creationTime;
-        if (takenAt && !Number.isNaN(Date.parse(takenAt))) copy.takenAt = takenAt;
+        if (isValidTakenAt(takenAt)) copy.takenAt = takenAt;
       });
     }
     // A result with no mediaItem belongs to the photo asked for at the

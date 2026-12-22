@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import { getGalleryUser, issueSession } from '../functions/api/_gallery-auth.js';
-import { onRequestGet as galleryGet, onRequestPost as galleryPost } from '../functions/api/gallery.js';
+import { onRequestGet as galleryGet, onRequestPost as galleryPost, validTakenAt } from '../functions/api/gallery.js';
 import { onRequestGet as vaultGet, onRequestPost as vaultPost } from '../functions/api/vault.js';
 import { QuestionNightRoom } from '../question-room-worker/index.js';
 
@@ -76,6 +76,45 @@ test('Durable Object metadata endpoint is secret-protected', async () => {
   const allowed = await room.fetch(new Request('https://room.internal/internal/gallery', { method: 'GET', headers: { 'x-gallery-internal-secret': internalSecret } }));
   assert.equal(allowed.status, 200);
   assert.deepEqual((await allowed.json()).photos, []);
+});
+
+test('validTakenAt only stores strict ISO taken times', () => {
+  assert.equal(validTakenAt('2026-11-24T10:00:00.000Z'), '2026-11-24T10:00:00.000Z');
+  assert.equal(validTakenAt('2026-11-24T10:00:00+08:00'), '2026-11-24T10:00:00+08:00');
+  assert.equal(validTakenAt('December 24, 2026'), null, 'Date.parse accepts this loose string');
+  assert.equal(validTakenAt('2026/11/24 10:00:00'), null);
+  assert.equal(validTakenAt('2026-02-30T10:00:00.000Z'), null, 'Feb 30 rolls into March under Date.parse');
+  assert.equal(validTakenAt('2999-01-01T00:00:00.000Z'), null, 'a far-future taken time is not a photo');
+  assert.equal(validTakenAt('x'.repeat(101)), null, 'an oversized value is dropped');
+  assert.equal(validTakenAt(null), null);
+  assert.equal(validTakenAt(1765092000000), null);
+});
+
+test('register-google-photo through the Pages function drops an invalid taken time', async () => {
+  const storage = new Map();
+  const env = {
+    GALLERY_SESSION_SECRET: sessionSecret,
+    GALLERY_INTERNAL_SECRET: internalSecret,
+    QUESTION_ROOM: roomBinding(storage),
+  };
+  const token = await issueSession('Luke', sessionSecret);
+  const headers = { cookie: `gallery_session=${token}`, origin, 'content-type': 'application/json' };
+  const register = (mediaItemId, takenAt) => galleryPost({
+    request: new Request(`${origin}/api/gallery`, { method: 'POST', headers, body: JSON.stringify({ action: 'register-google-photo', mediaItemId, name: 'beach.jpg', contentType: 'image/jpeg', size: 100, takenAt, albums: ['General'] }) }),
+    env,
+  });
+  // Each still registers fine — only the taken time is dropped, never the photo.
+  for (const [mediaItemId, takenAt] of [
+    ['google-loose', 'December 24, 2026'],
+    ['google-impossible', '2026-02-30T10:00:00.000Z'],
+    ['google-future', '2999-01-01T00:00:00.000Z'],
+    ['google-oversized', 'x'.repeat(101)],
+  ]) assert.equal((await register(mediaItemId, takenAt)).status, 200, mediaItemId);
+  const response = await galleryGet({ request: new Request(`${origin}/api/gallery`, { headers: { cookie: `gallery_session=${token}` } }), env });
+  assert.equal(response.status, 200);
+  const photos = (await response.json()).photos;
+  assert.equal(photos.length, 4);
+  assert.ok(photos.every(photo => photo.takenAt === null), 'no invalid taken time reaches the stored record');
 });
 
 test('gallery upload reservations are per-user, bounded, and complete idempotently', async () => {
