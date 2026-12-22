@@ -15,7 +15,8 @@ import {
   splitVisibleFirst,
   resolveGooglePhotoUrls,
   buildUploadedPhotoEntries,
-} from './gallery-load.js?v=6';
+  photoDate,
+} from './gallery-load.js?v=7';
 
 
 // ---------------------------------------------------------------------------
@@ -128,14 +129,6 @@ const albumName = name => (
     : name
 );
 
-const photoDate = photo => {
-  if (photo.uploadedAt && !Number.isNaN(Date.parse(photo.uploadedAt))) {
-    return new Date(photo.uploadedAt);
-  }
-  const stamp = Number((photo.name || '').match(/^(\d{13})-/)?.[1]);
-  return stamp ? new Date(stamp) : null;
-};
-
 const groupKey = photo => {
   const date = photoDate(photo);
   return date
@@ -146,7 +139,7 @@ const groupKey = photo => {
 const groupLabel = key => (
   key === 'undated'
     ? 'A little while ago'
-    : new Date(`${key}-01T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' })
+    : new Date(`${key}-01T12:00:00`).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'Australia/Perth' })
 );
 
 
@@ -659,7 +652,7 @@ function makeTile(photo) {
   tile.tabIndex = 0;
   tile.dataset.uploadedBy = photo.uploadedBy || photo.uploader || 'Unknown';
   tile.dataset.path = itemKey(photo);
-  tile.dataset.date = itemDate(photo)?.toLocaleDateString([], { dateStyle: 'medium' }) || '';
+  tile.dataset.date = itemDate(photo)?.toLocaleDateString('en-AU', { dateStyle: 'medium', timeZone: 'Australia/Perth' }) || '';
   if (isVideo) tile.dataset.title = photo.title || 'Our video';
   const img = document.createElement('img');
   img.src = isVideo
@@ -1116,6 +1109,7 @@ form.addEventListener('submit', async event => {
         name: file.name,
         contentType: type,
         size: file.size,
+        takenAt: item.mediaMetadata?.creationTime,
         albums: selected,
       }),
     });
@@ -1140,11 +1134,12 @@ form.addEventListener('submit', async event => {
         contentType: type,
         uploadedBy: localStorage.getItem('charlotte-user') || 'Unknown',
         uploadedAt: new Date().toISOString(),
+        takenAt: item.mediaMetadata?.creationTime,
         width: item.mediaMetadata?.width,
         height: item.mediaMetadata?.height,
         albums: selected,
       }));
-      photos.sort((a, b) => String(b.uploadedAt || '').localeCompare(String(a.uploadedAt || '')));
+      photos.sort((a, b) => (photoDate(b)?.getTime() || 0) - (photoDate(a)?.getTime() || 0));
       render();
       updateStorageUsage();
     } else {
@@ -1185,7 +1180,7 @@ function showLightboxPhoto() {
   const by = photo.uploadedBy || photo.uploader || 'One of us';
   const date = itemDate(photo);
   const album = itemAlbum(photo);
-  lightboxName.textContent = `${by} · ${albumName(album)}${date ? ` · ${date.toLocaleDateString([], { dateStyle: 'medium' })}` : ''}${isVideo ? ` · ${photo.title || 'Our video'}` : ''}`;
+  lightboxName.textContent = `${by} · ${albumName(album)}${date ? ` · ${date.toLocaleDateString('en-AU', { dateStyle: 'medium', timeZone: 'Australia/Perth' })}` : ''}${isVideo ? ` · ${photo.title || 'Our video'}` : ''}`;
   lightboxPfp.src = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(by) + '&background=e8f6ff&color=2873a6&size=128';
   fetch('/api/profile?user=' + encodeURIComponent(by))
     .then(response => response.json())

@@ -73,6 +73,23 @@ function cleanName(value) {
   return name || 'memory';
 }
 
+// A usable taken time from an upload, or null. The value is stored
+// as-is (ISO text); an unparseable or oversized value is dropped so a
+// bad client can never poison the gallery index.
+function validTakenAt(value) {
+  return typeof value === 'string' && value.length <= 100 && !Number.isNaN(Date.parse(value)) ? value : null;
+}
+
+// The time a photo sorts and groups by: when it was taken, then when
+// it was uploaded, then the millisecond stamp some file names carry.
+// Mirrors photoDate() in assets/js/gallery-load.js.
+function photoTime(photo) {
+  if (photo.takenAt && !Number.isNaN(Date.parse(photo.takenAt))) return new Date(photo.takenAt).getTime();
+  if (photo.uploadedAt && !Number.isNaN(Date.parse(photo.uploadedAt))) return new Date(photo.uploadedAt).getTime();
+  const stamp = Number((photo.name || '').match(/^(\d{13})-/)?.[1]);
+  return stamp || 0;
+}
+
 function expandPhotos(photos, folder) {
   const output = [];
   for (const photo of photos) {
@@ -85,6 +102,7 @@ function expandPhotos(photos, folder) {
         album,
         uploadedBy: photo.uploadedBy,
         uploadedAt: photo.uploadedAt,
+        takenAt: photo.takenAt || null,
         caption: photo.caption || '',
         width: photo.width || null,
         height: photo.height || null,
@@ -94,7 +112,7 @@ function expandPhotos(photos, folder) {
       });
     }
   }
-  return output.sort((a, b) => String(b.uploadedAt || '').localeCompare(String(a.uploadedAt || '')));
+  return output.sort((a, b) => photoTime(b) - photoTime(a));
 }
 
 async function getPhotos(env, folder) {
@@ -187,6 +205,7 @@ export async function onRequestPost({ request, env }) {
     const objectKey = `photos/${id}.${extension}`;
     const thumbnailObjectKey = thumbnailSize ? `photos/thumbnails/${id}.webp` : '';
     const uploadedAt = new Date().toISOString();
+    const takenAt = validTakenAt(body.takenAt);
     let bucketBytes;
     try { bucketBytes = (await bucketUsage(client(env), env.B2_BUCKET_NAME)).bytes; }
     catch (error) {
@@ -198,7 +217,7 @@ export async function onRequestPost({ request, env }) {
       if (httpStatus === 403) return json({ error: 'Backblaze denied listing our photo files. The key needs listFiles access to this bucket and the photos/ prefix.' }, 503);
       return json({ error: 'Could not check our free storage allowance. Please try again later.' }, 503);
     }
-    const reserve = await roomRequest(env, { action: 'begin-upload', bucketBytes, upload: { id: uploadId, user, objectKey, size, contentType: body.contentType, albums, name: cleanName(body.name), uploadedAt, thumbnailObjectKey, thumbnailSize, thumbnailContentType: thumbnailSize ? 'image/webp' : '', width, height } });
+    const reserve = await roomRequest(env, { action: 'begin-upload', bucketBytes, upload: { id: uploadId, user, objectKey, size, contentType: body.contentType, albums, name: cleanName(body.name), uploadedAt, takenAt, thumbnailObjectKey, thumbnailSize, thumbnailContentType: thumbnailSize ? 'image/webp' : '', width, height } });
     if (!reserve.ok) {
       const error = await reserve.json().catch(() => ({}));
       return json({ error: error.error || 'Could not reserve this upload.' }, reserve.status === 429 || reserve.status === 413 ? reserve.status : 503);
@@ -224,7 +243,7 @@ export async function onRequestPost({ request, env }) {
     const albums = Array.isArray(body.albums) ? [...new Set(body.albums.map(String))] : [];
     const contentType = String(body.contentType || '');
     if (!/^[A-Za-z0-9_-]{1,200}$/.test(mediaItemId) || !Number.isSafeInteger(size) || size < 1 || size > 200 * 1024 * 1024 || !TYPES[contentType] || typeof body.name !== 'string' || body.name.length > 250 || !albums.length || albums.length > 20 || !albums.every(isValidAlbum)) return json({ error: 'Google Photos returned invalid photo details.' }, 400);
-    const photo = { id: crypto.randomUUID(), provider: 'google-photos', mediaItemId, name: cleanName(body.name), size, contentType, uploadedAt: new Date().toISOString(), uploadedBy: user, width: Number.isSafeInteger(Number(body.width)) ? Number(body.width) : null, height: Number.isSafeInteger(Number(body.height)) ? Number(body.height) : null, albums };
+    const photo = { id: crypto.randomUUID(), provider: 'google-photos', mediaItemId, name: cleanName(body.name), size, contentType, uploadedAt: new Date().toISOString(), takenAt: validTakenAt(body.takenAt), uploadedBy: user, width: Number.isSafeInteger(Number(body.width)) ? Number(body.width) : null, height: Number.isSafeInteger(Number(body.height)) ? Number(body.height) : null, albums };
     const saved = await roomRequest(env, { action: 'register-google-photo', photo });
     if (!saved.ok) return json({ error: 'The photo reached Google Photos, but our gallery index could not save it. Please refresh before trying the upload again.' }, 503);
     return json({ ok: true, photoId: photo.id });
@@ -280,6 +299,7 @@ export async function onRequestPost({ request, env }) {
         size: pending.size,
         contentType: pending.contentType,
         uploadedAt: pending.uploadedAt,
+        takenAt: validTakenAt(pending.takenAt),
         uploadedBy: user,
         width: pending.width,
         height: pending.height

@@ -72,6 +72,26 @@ export function markPhotosWithoutUrlsGone(photos) {
 }
 
 // ---------------------------------------------------------------------------
+// The date a photo was taken
+// ---------------------------------------------------------------------------
+
+// The real time a photo was taken, from its own metadata (Google Photos
+// mediaMetadata.creationTime, or takenAt stored on the photo record),
+// falling back to when it was uploaded, then to the millisecond stamp
+// some file names carry. Screenshots, downloads and old photos without
+// metadata have no taken time, so they fall back to the upload time.
+export function photoDate(photo) {
+  if (photo?.takenAt && !Number.isNaN(Date.parse(photo.takenAt))) {
+    return new Date(photo.takenAt);
+  }
+  if (photo?.uploadedAt && !Number.isNaN(Date.parse(photo.uploadedAt))) {
+    return new Date(photo.uploadedAt);
+  }
+  const stamp = Number((photo?.name || '').match(/^(\d{13})-/)?.[1]);
+  return stamp ? new Date(stamp) : null;
+}
+
+// ---------------------------------------------------------------------------
 // Entries for a just-uploaded photo
 // ---------------------------------------------------------------------------
 
@@ -81,7 +101,7 @@ export function markPhotosWithoutUrlsGone(photos) {
 // per album, with the image address Google already gave us for this
 // photo, so its tile shows straight away and nothing else on the page
 // has to load again.
-export function buildUploadedPhotoEntries({ photoId, mediaItemId, baseUrl, fileName, size, contentType, uploadedBy, uploadedAt, width, height, albums }) {
+export function buildUploadedPhotoEntries({ photoId, mediaItemId, baseUrl, fileName, size, contentType, uploadedBy, uploadedAt, takenAt, width, height, albums }) {
   const name = String(fileName || 'memory')
     .replace(/[\\/\u0000-\u001f]/g, '')
     .trim()
@@ -95,6 +115,7 @@ export function buildUploadedPhotoEntries({ photoId, mediaItemId, baseUrl, fileN
     albums: [...list],
     uploadedBy: uploadedBy || 'Unknown',
     uploadedAt: uploadedAt || new Date().toISOString(),
+    takenAt: takenAt && !Number.isNaN(Date.parse(takenAt)) ? takenAt : null,
     caption: '',
     width: Number(width) || null,
     height: Number(height) || null,
@@ -141,6 +162,13 @@ export async function resolveGooglePhotoUrls(fetchImpl, token, photosToResolve, 
       byMediaId.get(media.id)?.forEach(copy => {
         copy.url = `${media.baseUrl}=w400-h400`;
         copy.fullUrl = `${media.baseUrl}=d`;
+        // Google knows when the photo was actually taken: mediaMetadata
+        // carries the camera's own time, so existing photos pick it up
+        // here from the listing without needing a re-upload. A photo
+        // without a usable taken time keeps falling back to its upload
+        // time (see photoDate).
+        const takenAt = media.mediaMetadata?.creationTime;
+        if (takenAt && !Number.isNaN(Date.parse(takenAt))) copy.takenAt = takenAt;
       });
     }
     // A result with no mediaItem belongs to the photo asked for at the

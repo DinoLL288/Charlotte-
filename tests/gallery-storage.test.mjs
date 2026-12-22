@@ -96,6 +96,61 @@ test('gallery upload reservations are per-user, bounded, and complete idempotent
   assert.equal((await list.json()).photos.length, 1);
 });
 
+test('gallery uploads keep the taken time from reservation to the stored photo', async () => {
+  const storage = new Map();
+  const ctx = makeContext(storage);
+  const room = new QuestionNightRoom(ctx, { GALLERY_INTERNAL_SECRET: internalSecret });
+  const post = body => room.fetch(new Request('https://room.internal/internal/gallery', { method: 'POST', headers: { 'content-type': 'application/json', 'x-gallery-internal-secret': internalSecret }, body: JSON.stringify(body) }));
+  const id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const objectKey = `photos/${id}.jpg`;
+  const reserved = await post({ action: 'begin-upload', upload: { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', user: 'Charlotte', objectKey, size: 4, contentType: 'image/jpeg', albums: ['General'], name: 'beach.jpg', uploadedAt: '2026-12-07T10:00:00.000Z', takenAt: '2026-11-24T10:00:00.000Z' } });
+  assert.equal(reserved.status, 200);
+  const complete = await post({ action: 'complete-upload', uploadId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', user: 'Charlotte', photo: { id, objectKey, size: 4, contentType: 'image/jpeg', name: 'beach.jpg', takenAt: '2026-11-24T10:00:00.000Z', width: null, height: null } });
+  assert.equal(complete.status, 200);
+  assert.equal((await complete.json()).photo.takenAt, '2026-11-24T10:00:00.000Z');
+  const list = await room.fetch(new Request('https://room.internal/internal/gallery', { method: 'GET', headers: { 'x-gallery-internal-secret': internalSecret } }));
+  assert.equal((await list.json()).photos[0].takenAt, '2026-11-24T10:00:00.000Z');
+});
+
+test('the gallery list returns the taken time and sorts by it', async () => {
+  const storage = new Map();
+  const env = {
+    GALLERY_SESSION_SECRET: sessionSecret,
+    GALLERY_INTERNAL_SECRET: internalSecret,
+    QUESTION_ROOM: roomBinding(storage),
+    B2_ENDPOINT: 'https://s3.us-west-000.backblazeb2.com',
+    B2_REGION: 'us-west-000',
+    B2_BUCKET_NAME: 'test-bucket',
+    B2_APPLICATION_KEY_ID: 'test-key-id',
+    B2_APPLICATION_KEY: 'test-key-secret',
+  };
+  const room = new QuestionNightRoom(makeContext(storage), { GALLERY_INTERNAL_SECRET: internalSecret });
+  const post = body => room.fetch(new Request('https://room.internal/internal/gallery', { method: 'POST', headers: { 'content-type': 'application/json', 'x-gallery-internal-secret': internalSecret }, body: JSON.stringify(body) }));
+  const token = await issueSession('Luke', sessionSecret);
+  const headers = { cookie: `gallery_session=${token}`, origin, 'content-type': 'application/json' };
+  // A: Google photo taken in November, uploaded in December — registered through the Pages function.
+  const registered = await galleryPost({
+    request: new Request(`${origin}/api/gallery`, { method: 'POST', headers, body: JSON.stringify({ action: 'register-google-photo', mediaItemId: 'google-A', name: 'beach.jpg', contentType: 'image/jpeg', size: 100, takenAt: '2026-11-24T10:00:00.000Z', albums: ['General'] }) }),
+    env,
+  });
+  assert.equal(registered.status, 200);
+  // B: B2 photo taken earlier in November.
+  const bId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const bKey = `photos/${bId}.jpg`;
+  assert.equal((await post({ action: 'begin-upload', upload: { id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', user: 'Luke', objectKey: bKey, size: 4, contentType: 'image/jpeg', albums: ['General'], name: 'sunset.jpg', uploadedAt: '2026-12-06T10:00:00.000Z', takenAt: '2026-11-20T10:00:00.000Z' } })).status, 200);
+  assert.equal((await post({ action: 'complete-upload', uploadId: 'ffffffff-ffff-4fff-8fff-ffffffffffff', user: 'Luke', photo: { id: bId, objectKey: bKey, size: 4, contentType: 'image/jpeg', name: 'sunset.jpg', takenAt: '2026-11-20T10:00:00.000Z', width: null, height: null } })).status, 200);
+  // C: Google photo with no taken time — a screenshot.
+  assert.equal((await post({ action: 'register-google-photo', photo: { id: '11111111-1111-4111-8111-111111111111', provider: 'google-photos', mediaItemId: 'google-C', name: 'screenshot.png', size: 100, contentType: 'image/png', uploadedAt: '2026-12-08T10:00:00.000Z', uploadedBy: 'Charlotte', albums: ['General'] } })).status, 200);
+
+  const response = await galleryGet({ request: new Request(`${origin}/api/gallery`, { headers: { cookie: `gallery_session=${token}` } }), env });
+  assert.equal(response.status, 200);
+  const photos = (await response.json()).photos;
+  assert.deepEqual(photos.map(photo => photo.name), ['screenshot.png', 'beach.jpg', 'sunset.jpg']);
+  assert.equal(photos[0].takenAt, null);
+  assert.equal(photos[1].takenAt, '2026-11-24T10:00:00.000Z');
+  assert.equal(photos[2].takenAt, '2026-11-20T10:00:00.000Z');
+});
+
 test('repeatable migration seeds preserve originals and do not duplicate records', async () => {
   const storage = new Map();
   const ctx = makeContext(storage);

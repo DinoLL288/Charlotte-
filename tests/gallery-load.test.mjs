@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls, buildUploadedPhotoEntries, VISIBLE_FIRST_COUNT } from '../assets/js/gallery-load.js';
+import { fetchLibraryLists, markPhotosWithoutUrlsGone, splitVisibleFirst, resolveGooglePhotoUrls, buildUploadedPhotoEntries, photoDate, VISIBLE_FIRST_COUNT } from '../assets/js/gallery-load.js';
 
 function fakeResponse(body, { ok = true, status = 200 } = {}) {
   return { ok, status, json: async () => body };
@@ -179,6 +179,103 @@ test('resolveGooglePhotoUrls marks a deleted photo gone so its tile stops loadin
   assert.equal(photos[1].url, '', 'a gone photo gets no url');
   assert.equal(photos[2].gone, undefined, 'a permission-denied photo is not deletion — it keeps waiting');
   assert.equal(photos[3].gone, true, 'a result with no media item and no status is gone');
+});
+
+test('photoDate prefers the taken time over the upload time', () => {
+  const date = photoDate({ takenAt: '2026-11-24T10:00:00.000Z', uploadedAt: '2026-12-07T10:00:00.000Z', name: 'beach.jpg' });
+  assert.equal(date?.toISOString(), '2026-11-24T10:00:00.000Z');
+});
+
+test('photoDate falls back to the upload time when there is no taken time', () => {
+  const date = photoDate({ uploadedAt: '2026-12-07T10:00:00.000Z', name: 'beach.jpg' });
+  assert.equal(date?.toISOString(), '2026-12-07T10:00:00.000Z');
+  assert.equal(photoDate({ takenAt: null, uploadedAt: '2026-12-07T10:00:00.000Z' })?.toISOString(), '2026-12-07T10:00:00.000Z');
+});
+
+test('photoDate ignores an unusable taken time and falls back', () => {
+  const date = photoDate({ takenAt: 'not-a-date', uploadedAt: '2026-12-07T10:00:00.000Z' });
+  assert.equal(date?.toISOString(), '2026-12-07T10:00:00.000Z');
+});
+
+test('photoDate still falls back to the millisecond stamp in the file name', () => {
+  const date = photoDate({ name: '1765092000000-screenshot.png' });
+  assert.equal(date?.toISOString(), new Date(1765092000000).toISOString());
+  assert.equal(photoDate({ name: 'beach.jpg' }), null);
+  assert.equal(photoDate({}), null);
+});
+
+test('resolveGooglePhotoUrls picks up the taken time from Google Photos metadata', async () => {
+  const photos = makePhotos(3);
+  const duplicate = { mediaItemId: 'photo-1', url: '', fullUrl: '' };
+  const byMediaId = new Map([
+    ['photo-0', [photos[0]]],
+    ['photo-1', [photos[1], duplicate]],
+    ['photo-2', [photos[2]]],
+  ]);
+  const fetchStub = async (url) => {
+    const ids = new URL(url).searchParams.getAll('mediaItemIds');
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        mediaItemResults: ids.map(id => ({
+          mediaItem: {
+            id,
+            baseUrl: `https://example.invalid/${id}`,
+            // photo-2 is a screenshot with no taken time in its metadata.
+            mediaMetadata: id === 'photo-2' ? {} : { creationTime: `2026-11-2${id.slice(-1)}T10:00:00Z` },
+          },
+        })),
+      }),
+    };
+  };
+  await resolveGooglePhotoUrls(fetchStub, 'token-1', photos, byMediaId);
+  assert.equal(photos[0].takenAt, '2026-11-20T10:00:00Z');
+  assert.equal(photos[1].takenAt, '2026-11-21T10:00:00Z');
+  assert.equal(duplicate.takenAt, '2026-11-21T10:00:00Z', 'every copy of the photo gets the taken time');
+  assert.equal(photos[2].takenAt, undefined, 'a photo with no creation time keeps no taken time');
+});
+
+test('buildUploadedPhotoEntries carries the taken time from Google Photos', function () {
+  const entries = buildUploadedPhotoEntries({
+    photoId: 'photo-9',
+    mediaItemId: 'google-9',
+    baseUrl: 'https://example.invalid/photo-9',
+    fileName: 'beach day.jpg',
+    size: 123456,
+    contentType: 'image/jpeg',
+    uploadedBy: 'Luke',
+    uploadedAt: '2026-12-07T10:00:00.000Z',
+    takenAt: '2026-11-24T10:00:00.000Z',
+    width: '4032',
+    height: '3024',
+    albums: ['General', 'Summer']
+  });
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].takenAt, '2026-11-24T10:00:00.000Z');
+  assert.equal(entries[1].takenAt, '2026-11-24T10:00:00.000Z');
+  assert.equal(photoDate(entries[0])?.toISOString(), '2026-11-24T10:00:00.000Z',
+    'the new entry sorts and groups by the taken time');
+});
+
+test('buildUploadedPhotoEntries drops an unusable taken time', function () {
+  const entries = buildUploadedPhotoEntries({
+    photoId: 'photo-11',
+    mediaItemId: 'google-11',
+    baseUrl: 'https://example.invalid/photo-11',
+    fileName: 'screenshot.png',
+    size: 100,
+    contentType: 'image/png',
+    uploadedBy: 'Charlotte',
+    uploadedAt: '2026-12-07T10:00:00.000Z',
+    takenAt: 'not-a-date',
+    width: null,
+    height: null,
+    albums: ['General']
+  });
+  assert.equal(entries[0].takenAt, null);
+  assert.equal(photoDate(entries[0])?.toISOString(), '2026-12-07T10:00:00.000Z',
+    'a screenshot falls back to the upload time');
 });
 
 test('buildUploadedPhotoEntries makes one entry per album with the photo already showing', function () {
