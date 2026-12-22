@@ -110,15 +110,6 @@ test('repeatable migration seeds preserve originals and do not duplicate records
   assert.equal((await list.json()).photos.length, 1);
 });
 
-test('login attempts are rate limited per profile and time window', async () => {
-  const storage = new Map();
-  const ctx = makeContext(storage);
-  const room = new QuestionNightRoom(ctx, { GALLERY_INTERNAL_SECRET: internalSecret });
-  const attempt = () => room.fetch(new Request('https://room.internal/internal/gallery', { method: 'POST', headers: { 'content-type': 'application/json', 'x-gallery-internal-secret': internalSecret }, body: JSON.stringify({ action: 'attempt-login', ip: '192.0.2.10', user: 'Luke', success: false }) }));
-  for (let index = 0; index < 8; index++) assert.equal((await (await attempt()).json()).allowed, true);
-  assert.equal((await (await attempt()).json()).allowed, false);
-});
-
 test('the shared safe requires sign-in and a same-origin request', async () => {
   assert.equal((await vaultGet({ request: new Request(`${origin}/api/vault`), env: {} })).status, 401);
   const token = await issueSession('Luke', sessionSecret);

@@ -658,18 +658,6 @@ export class QuestionNightRoom {
       return Response.json({ ok: true, videos: videos.map(item => ({ ...item, albums: item.albums?.length ? item.albums : [item.album || 'General'] })) });
     }
 
-    if (body.action === 'attempt-login') {
-      const ip = String(body.ip || 'unknown').slice(0, 100);
-      const user = String(body.user || 'unknown').slice(0, 20);
-      const key = `login:${ip}:${user}`;
-      const now = Date.now();
-      const attempts = (await this.ctx.storage.get(key) || []).filter(time => now - time < 15 * 60 * 1000);
-      if (attempts.length >= 8) return Response.json({ allowed: false });
-      if (body.success === true) await this.ctx.storage.delete(key);
-      else { attempts.push(now); await this.ctx.storage.put(key, attempts); }
-      return Response.json({ allowed: true });
-    }
-
     const now = Date.now();
     for (const [id, pending] of Object.entries(data.pendingUploads || {})) {
       if (now - pending.createdMs > 60 * 60 * 1000) delete data.pendingUploads[id];
