@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="assets/js/site-shell-guard.js?v=2"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Photo hunt · 12 little photo missions</title>
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d2c44">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Charlotte">
+  <script>try { if (!localStorage.getItem('charlotte-user')) location.href = 'login.html'; } catch (e) {}</script>
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
+  <style>
+    body { margin: 0; min-height: 100vh; font-family: var(--font-body); background: linear-gradient(160deg, #edf8ff, #badff5 100%); color: #123a58; }
+
+    .hero { padding: 78px 20px 48px; text-align: center; color: #fff; background: linear-gradient(160deg, #0b1e33, #0d2c44 55%, #2a78a8); }
+    .hero h1 { margin: 8px 0; font-size: clamp(2.2rem, 8vw, 3.5rem); }
+    .hero p { margin: 0 auto; max-width: 48ch; opacity: .9; }
+    .shell { width: min(680px, calc(100% - 32px)); margin: -28px auto 70px; }
+    .panel { padding: 18px; border-radius: 20px; background: rgba(255,255,255,.88); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 10px 30px rgba(29,90,128,.12); margin-bottom: 14px; }
+    .panel h2, .panel h3 { font-family: var(--font-display); margin: 0 0 12px; }
+    .top-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
+
+    .button { padding: 10px 16px; border-radius: 999px; background: #123a58; color: #fff; text-decoration: none; font-weight: 700; font-size: .9rem; border: 0; cursor: pointer; }
+    .button.secondary { background: #edf4f8; color: #123a58; }
+
+    .status { min-height: 1.4em; margin: 8px 0 0; color: #73591f; font-weight: 700; }
+    .status.error { color: #9b2c2c; }
+    .muted { color: #587186; }
+
+    .hunt-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; font-weight: 700; color: #587186; }
+    .hunt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .hunt-mission { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 2px solid #d5e3ec; background: #fff; color: #123a58; font: inherit; cursor: pointer; text-align: left; }
+    .hunt-mission:hover { border-color: #2a78a8; }
+    .hunt-mission.done { background: #ffe9f2; border-color: #e58bb1; }
+    .hunt-mission.done .hunt-text { text-decoration: line-through; text-decoration-thickness: 2px; }
+    .hunt-mission:disabled { cursor: default; opacity: .85; }
+    .hunt-mission:disabled:hover { border-color: #e58bb1; }
+    .hunt-emoji { font-size: 1.4rem; line-height: 1; flex: none; }
+    .hunt-text { font-weight: 700; flex: 1; }
+    .hunt-by { font-size: .75rem; color: #587186; flex: none; }
+    .hunt-done-banner { text-align: center; font-weight: 700; color: #73591f; background: #fff3d6; border: 2px solid #e0a92e; border-radius: 14px; padding: 12px; margin-top: 14px; }
+
+    @media (max-width: 720px) {
+      .shell { width: calc(100% - 20px); }
+      .hunt-emoji { font-size: 1.15rem; }
+      .hunt-by { font-size: .68rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar"><a class="button secondary" href="games.html">← Back to games</a></div>
+
+  <header class="hero">
+    <p style="text-transform:uppercase;letter-spacing:.12em;font-size:.8rem">Photo hunt</p>
+    <h1>📸 12 little photo missions</h1>
+    <p>Twelve cute photos to take together. Tap a mission when you've done it — only the person who ticked it can untick it.</p>
+  </header>
+
+  <main class="shell">
+    <section class="panel">
+      <div class="hunt-meta">
+        <span id="huntCount">Loading the hunt…</span>
+      </div>
+      <ul class="hunt-list" id="huntList"></ul>
+      <p class="status" id="huntStatus" role="status" tabindex="-1"></p>
+      <div class="hunt-done-banner" id="huntDone" hidden>That’s the whole hunt — every mission done! 🎉</div>
+    </section>
+  </main>
+
+  <script src="assets/js/dialog.js?v=2"></script>
+  <script src="assets/js/avatar.js?v=8"></script>
+  <script type="module" src="assets/js/photo-hunt.js?v=1"></script>
+  <script src="assets/js/stickers-overlay.js?v=4"></script>
+</body>
+</html>
