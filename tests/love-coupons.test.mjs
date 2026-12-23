@@ -110,8 +110,20 @@ test('the book starts with 6 unique, short coupons, three from each of them', fu
 test('normalizeStore accepts the real committed data/love-coupons.json', function () {
   const raw = readFileSync(new URL('../data/love-coupons.json', import.meta.url), 'utf8');
   const store = normalizeStore(JSON.parse(raw));
-  assert.equal(store.coupons.length, SEED_COUNT);
-  assert.deepEqual(store.coupons, SEED_COUPONS);
+  // The book changes with use — coupons are added, redeemed and
+  // taken back — so pin nothing about its contents here, or the
+  // first real use would turn this test red. The point of this test
+  // is that a bad commit cannot take the book down: normalizeStore
+  // already rejects a damaged entry, a duplicate id and an unknown
+  // person, so a file that reads clean here is a file the page can
+  // show.
+  assert.ok(Array.isArray(store.coupons));
+  store.coupons.forEach(function (coupon) {
+    assert.ok(coupon.id);
+    assert.ok(coupon.title);
+    assert.ok(coupon.from === 'Luke' || coupon.from === 'Charlotte');
+    assert.ok(coupon.redeemedBy === '' || coupon.redeemedBy === 'Luke' || coupon.redeemedBy === 'Charlotte');
+  });
 });
 
 test('normalizeStore accepts an empty book', function () {
@@ -144,6 +156,18 @@ test('normalizeStore accepts a half-used book and rejects a damaged one', functi
   const unknownRedeemer = freshStore();
   unknownRedeemer.coupons[0] = { ...unknownRedeemer.coupons[0], redeemedBy: 'Sam' };
   assert.throws(function () { normalizeStore(unknownRedeemer); }, /could not be read/);
+
+  const objectTitle = freshStore();
+  objectTitle.coupons[0] = { ...objectTitle.coupons[0], title: { text: 'Hi' } };
+  assert.throws(function () { normalizeStore(objectTitle); }, /could not be read/);
+
+  const longNote = freshStore();
+  longNote.coupons[0] = { ...longNote.coupons[0], note: 'y'.repeat(201) };
+  assert.throws(function () { normalizeStore(longNote); }, /could not be read/);
+
+  const longEmoji = freshStore();
+  longEmoji.coupons[0] = { ...longEmoji.coupons[0], emoji: '👨‍👩‍👧‍👦👨‍👩‍👧‍👦' };
+  assert.throws(function () { normalizeStore(longEmoji); }, /could not be read/);
 
   const duplicate = freshStore();
   duplicate.coupons[1] = { ...duplicate.coupons[0] };
@@ -178,6 +202,14 @@ test('add rejects bad input', function () {
   assert.throws(function () { add(store, '', 'Luke'); }, /needs a title/);
   assert.throws(function () { add(store, '   ', 'Luke'); }, /needs a title/);
   assert.throws(function () { add(store, 'A surprise', 'Sam'); }, /known person/);
+  // A non-string title must not be coerced into "[object Object]".
+  assert.throws(function () { add(store, { text: 'A surprise' }, 'Luke'); }, /needs a title/);
+  assert.throws(function () { add(store, 'A surprise', 'Luke', { note: { text: 'hi' } }); }, /not text/);
+  assert.throws(function () { add(store, 'A surprise', 'Luke', { emoji: { text: 'hi' } }); }, /not text/);
+  // Over-length values are rejected, not truncated.
+  assert.throws(function () { add(store, 'x'.repeat(81), 'Luke'); }, /too long/);
+  assert.throws(function () { add(store, 'A surprise', 'Luke', { note: 'y'.repeat(201) }); }, /too long/);
+  assert.throws(function () { add(store, 'A surprise', 'Luke', { emoji: '👨‍👩‍👧‍👦👨‍👩‍👧‍👦' }); }, /too long/);
   assert.equal(store.coupons.length, SEED_COUNT);
 });
 

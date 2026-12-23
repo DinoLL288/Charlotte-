@@ -50,17 +50,6 @@ function encodeContent(text) {
   return btoa(binary);
 }
 
-// Slice by code point, so an emoji at the limit is dropped whole
-// instead of being cut in half into a replacement character.
-function truncate(value, max) {
-  const chars = [...String(value || '')];
-  return chars.length <= max ? chars.join('') : chars.slice(0, max).join('');
-}
-
-function cleanText(value, max) {
-  return truncate(String(value || '').trim(), max || 40);
-}
-
 export function normalizePerson(value) {
   return value === 'Luke' || value === 'Charlotte' ? value : 'Unknown';
 }
@@ -91,10 +80,20 @@ function seededCoupons() {
 function normalizeCoupon(value) {
   if (!value || typeof value !== 'object') return null;
   if (typeof value.id !== 'string' || !value.id) return null;
-  const title = cleanText(value.title, MAX_TITLE);
-  if (!title) return null;
-  const note = cleanText(value.note, MAX_NOTE);
-  const emoji = typeof value.emoji === 'string' ? cleanText(value.emoji, MAX_EMOJI) : '';
+  // Text fields must arrive as text: a non-string would otherwise
+  // be coerced ("[object Object]") and stored. Over-length values
+  // are rejected, not truncated — a truncated emoji can be cut
+  // apart mid-sequence, and a cut title would not be the title
+  // that was given.
+  if (typeof value.title !== 'string') return null;
+  const title = value.title.trim();
+  if (!title || [...title].length > MAX_TITLE) return null;
+  if (value.note != null && typeof value.note !== 'string') return null;
+  const note = (value.note || '').trim();
+  if ([...note].length > MAX_NOTE) return null;
+  if (value.emoji != null && typeof value.emoji !== 'string') return null;
+  const emoji = (value.emoji || '').trim();
+  if ([...emoji].length > MAX_EMOJI) return null;
   const from = normalizePerson(value.from);
   if (from === 'Unknown') return null;
   // An unredeemed coupon stores an empty redeemedBy — it must stay
@@ -239,10 +238,18 @@ export function applyAction(store, body) {
   if (action === 'add') {
     const by = normalizePerson(body.from);
     if (by === 'Unknown') fail(400, 'A known person is required');
-    const title = cleanText(body.title, MAX_TITLE);
+    // Text fields must arrive as text, and over-length values are
+    // rejected, not truncated — see normalizeCoupon.
+    if (typeof body.title !== 'string') fail(400, 'A coupon needs a title');
+    const title = body.title.trim();
     if (!title) fail(400, 'A coupon needs a title');
-    const note = cleanText(body.note, MAX_NOTE);
-    const emoji = cleanText(body.emoji, MAX_EMOJI) || '🎟️';
+    if ([...title].length > MAX_TITLE) fail(400, 'That title is too long');
+    if (body.note != null && typeof body.note !== 'string') fail(400, 'That note is not text');
+    const note = (body.note || '').trim();
+    if ([...note].length > MAX_NOTE) fail(400, 'That note is too long');
+    if (body.emoji != null && typeof body.emoji !== 'string') fail(400, 'That picture is not text');
+    const emoji = (body.emoji || '').trim() || '🎟️';
+    if ([...emoji].length > MAX_EMOJI) fail(400, 'That picture is too long');
     const coupon = {
       id: newCouponId(),
       title,

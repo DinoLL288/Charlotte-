@@ -70,7 +70,6 @@ if (typeof document !== 'undefined') {
     var activeEl = document.getElementById('couponActive');
     var usedEl = document.getElementById('couponUsed');
     var countEl = document.getElementById('couponCount');
-    var usedTitleEl = document.getElementById('couponUsedTitle');
     var statusEl = document.getElementById('couponStatus');
     if (!activeEl) return;
 
@@ -81,6 +80,10 @@ if (typeof document !== 'undefined') {
 
     var coupons = [];
     var busy = false;
+    // Whether the first load has settled, and which load is newest
+    // — a slow first response must not overwrite a newer save.
+    var loaded = false;
+    var loadToken = 0;
     // Which coupon had the keyboard focus, so a re-render can put it back.
     var focusedId = null;
 
@@ -88,6 +91,25 @@ if (typeof document !== 'undefined') {
       if (!statusEl) return;
       statusEl.textContent = message || '';
       statusEl.classList.toggle('error', Boolean(isError));
+    }
+
+    // Buttons show the busy state: a save can take a while when it
+    // retries, and extra taps during it are ignored silently.
+    // The add button also stays off until the first load settles,
+    // so a coupon added before the list arrives cannot be hidden
+    // by the late response.
+    function refreshButtons() {
+      var submit = formEl ? formEl.querySelector('button[type="submit"]') : null;
+      if (submit) submit.disabled = busy || !loaded;
+      var cardButtons = document.querySelectorAll('.coupon-actions button');
+      for (var i = 0; i < cardButtons.length; i++) {
+        cardButtons[i].disabled = busy;
+      }
+    }
+
+    function setBusy(value) {
+      busy = value;
+      refreshButtons();
     }
 
     function renderCoupon(coupon) {
@@ -144,11 +166,20 @@ if (typeof document !== 'undefined') {
       var active = coupons.filter(function (coupon) { return !coupon.redeemedBy; });
       var used = coupons.filter(function (coupon) { return Boolean(coupon.redeemedBy); });
       if (countEl) {
-        countEl.textContent = coupons.length
-          ? countActive(coupons) + ' to cash in · ' + countRedeemed(coupons) + ' cashed in'
-          : 'Loading the coupons…';
+        countEl.textContent = !loaded
+          ? 'Loading the coupons…'
+          : coupons.length
+            ? countActive(coupons) + ' to cash in · ' + countRedeemed(coupons) + ' cashed in'
+            : 'No coupons yet — add one above.';
       }
-      activeEl.replaceChildren(...active.map(renderCoupon));
+      if (active.length === 0) {
+        var noneActive = document.createElement('li');
+        noneActive.className = 'coupon-empty';
+        noneActive.textContent = 'No coupons to cash in yet — add one above.';
+        activeEl.replaceChildren(noneActive);
+      } else {
+        activeEl.replaceChildren(...active.map(renderCoupon));
+      }
       if (used.length === 0) {
         var empty = document.createElement('li');
         empty.className = 'coupon-empty';
@@ -157,26 +188,43 @@ if (typeof document !== 'undefined') {
       } else {
         usedEl.replaceChildren(...used.map(renderCoupon));
       }
-      if (usedTitleEl) usedTitleEl.hidden = used.length === 0;
       if (focusedId) {
         var again = activeEl.querySelector('[data-id="' + focusedId + '"]')
           || usedEl.querySelector('[data-id="' + focusedId + '"]');
-        if (again) again.focus();
+        if (again) {
+          again.focus();
+        } else if (statusEl) {
+          // The card is gone — a redeemed card has no buttons and a
+          // removed card is not there at all — so focus the status
+          // instead, which also scrolls it into view on a phone.
+          statusEl.focus();
+        }
         focusedId = null;
       }
+      refreshButtons();
     }
 
     async function load() {
+      var token = ++loadToken;
       try {
         const res = await fetch('/api/love-coupons');
         const data = await res.json();
+        // A newer load has taken over — this response is stale and
+        // must not overwrite the newer list.
+        if (token !== loadToken) return;
         if (!res.ok || !Array.isArray(data.coupons)) {
           throw new Error(data && data.error ? data.error : 'Could not load the coupons');
         }
         coupons = data.coupons;
+        loaded = true;
         render();
       } catch (e) {
+        if (token !== loadToken) return;
+        loaded = true;
+        if (countEl) countEl.textContent = 'Couldn’t load the coupons';
         setStatus('Could not load the coupons — please try again.', true);
+      } finally {
+        refreshButtons();
       }
     }
 
@@ -197,9 +245,31 @@ if (typeof document !== 'undefined') {
       return data;
     }
 
+    // Cashing in or taking back is one tap with no undo, so ask
+    // first — the same confirm the bucket list and our songs use.
+    async function confirmAction(coupon, action) {
+      var dialog = (typeof window !== 'undefined' && window.siteDialog) || null;
+      if (!dialog) return true;
+      if (action === 'redeem') {
+        return dialog.confirm('Cash in “' + coupon.title + '”?', {
+          title: 'Cash in this coupon?',
+          confirmText: 'Cash it in',
+          cancelText: 'Not yet'
+        });
+      }
+      return dialog.confirm('Take back “' + coupon.title + '”?', {
+        title: 'Take back this coupon?',
+        confirmText: 'Take it back',
+        cancelText: 'Keep it',
+        danger: true
+      });
+    }
+
     async function onAction(coupon, action) {
       if (busy) return;
-      busy = true;
+      var confirmed = await confirmAction(coupon, action);
+      if (!confirmed) return;
+      setBusy(true);
       focusedId = coupon.id;
       setStatus('Saving…');
       try {
@@ -218,7 +288,7 @@ if (typeof document !== 'undefined') {
         await load();
         setStatus(e.fromApi ? e.message : 'Could not save — please try again.', true);
       } finally {
-        busy = false;
+        setBusy(false);
       }
     }
 
@@ -226,13 +296,17 @@ if (typeof document !== 'undefined') {
       formEl.addEventListener('submit', async function (e) {
         e.preventDefault();
         if (busy) return;
+        if (!loaded) {
+          setStatus('Still loading the coupons — one moment.', true);
+          return;
+        }
         var title = titleEl ? titleEl.value.trim() : '';
         if (!title) {
           setStatus('Give the coupon a title first.', true);
           if (titleEl) titleEl.focus();
           return;
         }
-        busy = true;
+        setBusy(true);
         setStatus('Adding your coupon…');
         try {
           const data = await post({
@@ -250,11 +324,12 @@ if (typeof document !== 'undefined') {
           await load();
           setStatus(err.fromApi ? err.message : 'Could not save — please try again.', true);
         } finally {
-          busy = false;
+          setBusy(false);
         }
       });
     }
 
+    refreshButtons();
     load();
   })();
 }
