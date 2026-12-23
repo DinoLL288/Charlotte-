@@ -33,8 +33,8 @@ test('every slice page loads the shared bundle once and no other shared sheet', 
 
 test('gallery page keeps its ids, script tags and APIs', () => {
   const html = read('gallery.html');
-  assert.ok(html.includes('<script type="module" src="assets/js/gallery.js?v=13"></script>'),
-    'gallery should load gallery.js?v=13 as a module');
+  assert.ok(html.includes('<script type="module" src="assets/js/gallery.js?v=14"></script>'),
+    'gallery should load gallery.js?v=14 as a module');
   assert.ok(html.includes('assets/js/avatar.js?v=8'), 'gallery should load avatar.js?v=8');
   assert.ok(html.includes('assets/js/dialog.js?v=2'), 'gallery should load dialog.js?v=2');
   assert.ok(html.includes('assets/js/stickers-overlay.js?v=4'), 'gallery should load stickers-overlay.js?v=4');
@@ -123,10 +123,10 @@ test('bumped Slice 8 scripts are wired in their pages', () => {
 
 test('service worker cache was bumped and precaches the new scripts', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v50'"),
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v51'"),
     'service worker cache should be v50 (precached gallery scripts changed)');
   for (const entry of [
-    '/assets/js/gallery.js?v=13', '/assets/js/gallery-load.js?v=8',
+    '/assets/js/gallery.js?v=14', '/assets/js/gallery-load.js?v=8',
     '/assets/js/photo-stickers.js?v=4', '/assets/js/google-photos.js?v=2',
   ]) {
     assert.ok(sw.includes(`'${entry}'`), `precache is missing ${entry}`);

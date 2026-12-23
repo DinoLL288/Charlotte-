@@ -799,8 +799,12 @@ async function makeStickerFromPhoto(photo, button) {
 // on googleServerConnected, which is only known once the Google URLs
 // resolve, so it is refreshed again after that finishes.
 function updateStorageUsage() {
-  const googleCount = photos.filter(photo => photo.provider === 'google-photos').length;
-  const olderCount = photos.filter(photo => photo.provider !== 'google-photos').length;
+  // A photo deleted in Google Photos stays registered until its URL fails
+  // to resolve, when it is marked gone and drops out of the grid — the
+  // counts here must drop it too, or the footer keeps counting a photo
+  // that is no longer there.
+  const googleCount = photos.filter(photo => photo.provider === 'google-photos' && !photo.gone).length;
+  const olderCount = photos.filter(photo => photo.provider !== 'google-photos' && !photo.gone).length;
   const sharedNote = googleServerConnected
     ? ' Our Google Photos connection is shared across our devices, so one sign-in covers both of us.'
     : '';

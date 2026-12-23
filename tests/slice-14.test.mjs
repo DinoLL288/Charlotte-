@@ -145,6 +145,6 @@ test('bathroom 10-minute added-later fix is on this branch’s worker copy', () 
 
 test('service worker cache is v47 and the sweep changed no precached file', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v50'"),
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v51'"),
     'service worker cache should stay v47');
 });
