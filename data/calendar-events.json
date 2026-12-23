@@ -543,6 +543,15 @@
         "date": "09/12/2026, 06:18:27",
         "id": "16017cb1-1be3-4862-9acd-a19b6c76a746",
         "repeatId": "dfdbdfe9-8190-4232-8c96-e2948b2e194f"
+      },
+      {
+        "title": "Luke's job shift",
+        "startTime": "16:00",
+        "endTime": "20:00",
+        "time": "",
+        "for": "Luke",
+        "author": "Luke",
+        "id": "9b757e0f-1b9f-42bb-bf52-b1644fd36c4c"
       }
     ],
     "2027-01-03": [
