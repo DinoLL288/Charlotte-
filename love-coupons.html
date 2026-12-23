@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="assets/js/site-shell-guard.js?v=2"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Love coupons · A little book of promises</title>
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d2c44">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Charlotte">
+  <script>try { if (!localStorage.getItem('charlotte-user')) location.href = 'login.html'; } catch (e) {}</script>
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
+  <style>
+    body { margin: 0; min-height: 100vh; font-family: var(--font-body); background: linear-gradient(160deg, #edf8ff, #badff5 100%); color: #123a58; }
+
+    .hero { padding: 78px 20px 48px; text-align: center; color: #fff; background: linear-gradient(160deg, #0b1e33, #0d2c44 55%, #2a78a8); }
+    .hero h1 { margin: 8px 0; font-size: clamp(2.2rem, 8vw, 3.5rem); }
+    .hero p { margin: 0 auto; max-width: 48ch; opacity: .9; }
+    .shell { width: min(680px, calc(100% - 32px)); margin: -28px auto 70px; }
+    .panel { padding: 18px; border-radius: 20px; background: rgba(255,255,255,.88); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 10px 30px rgba(29,90,128,.12); margin-bottom: 14px; }
+    .panel h2, .panel h3 { font-family: var(--font-display); margin: 0 0 12px; }
+    .top-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
+
+    .button { padding: 10px 16px; border-radius: 999px; background: #123a58; color: #fff; text-decoration: none; font-weight: 700; font-size: .9rem; border: 0; cursor: pointer; }
+    .button.secondary { background: #edf4f8; color: #123a58; }
+
+    .status { min-height: 1.4em; margin: 8px 0 0; color: #73591f; font-weight: 700; }
+    .status.error { color: #9b2c2c; }
+    .muted { color: #587186; }
+
+    .coupon-meta-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; font-weight: 700; color: #587186; }
+    .coupon-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .coupon-card { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 2px dashed #d5a92e; background: #fffdf5; color: #123a58; }
+    .coupon-card.used { background: #ffe9f2; border-style: solid; border-color: #e58bb1; }
+    .coupon-card.used .coupon-title { text-decoration: line-through; text-decoration-thickness: 2px; }
+    .coupon-emoji { font-size: 1.4rem; line-height: 1; flex: none; }
+    .coupon-body { flex: 1; min-width: 0; }
+    .coupon-title { display: block; font-size: 1rem; }
+    .coupon-note { margin: 2px 0 6px; color: #4a7291; font-size: .9rem; line-height: 1.5; }
+    .coupon-meta { font-size: .75rem; color: #587186; }
+    .coupon-actions { display: grid; gap: 6px; flex: none; }
+    .coupon-waiting { font-size: .75rem; color: #587186; max-width: 130px; text-align: right; line-height: 1.4; }
+    .coupon-empty { color: #587186; font-size: .9rem; }
+
+    .form { display: grid; gap: 10px; }
+    .form label { display: grid; gap: 6px; color: #486a83; font-weight: 700; font-size: .9rem; }
+    .form input, .form select { padding: 10px 12px; border-radius: 12px; border: 1px solid #c8dceb; font: inherit; color: #123a58; }
+    .form-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+
+    @media (max-width: 720px) {
+      .shell { width: calc(100% - 20px); }
+      .coupon-emoji { font-size: 1.15rem; }
+      .coupon-waiting { font-size: .68rem; }
+      .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar"><a class="button secondary" href="games.html">← Back to games</a></div>
+
+  <header class="hero">
+    <p style="text-transform:uppercase;letter-spacing:.12em;font-size:.8rem">Love coupons</p>
+    <h1>🎟️ A little book of promises</h1>
+    <p>Give each other coupons for the little things — cash one in when the moment comes. Only the other person can redeem a coupon, and only the giver can take one back.</p>
+  </header>
+
+  <main class="shell">
+    <section class="panel">
+      <h2>Add a coupon</h2>
+      <form class="form" id="couponForm">
+        <label>What is the promise?
+          <input id="couponTitle" name="title" maxlength="80" placeholder="Pick the movie tonight" required>
+        </label>
+        <label>A little note (optional)
+          <input id="couponNote" name="note" maxlength="200" placeholder="Your choice — no arguments">
+        </label>
+        <div class="form-row">
+          <label>Pick a picture
+            <select id="couponEmoji" name="emoji">
+              <option value="🎟️">🎟️ Ticket</option>
+              <option value="🎬">🎬 Movie</option>
+              <option value="🥞">🥞 Breakfast</option>
+              <option value="🤗">🤗 Hug</option>
+              <option value="🎵">🎵 Song</option>
+              <option value="🍽️">🍽️ Dinner</option>
+              <option value="🕯️">🕯️ Cosy night</option>
+              <option value="🍿">🍿 Snacks</option>
+              <option value="🎮">🎮 Game night</option>
+              <option value="💆">💆 Relax</option>
+            </select>
+          </label>
+          <button class="button" type="submit">Add it to the book</button>
+        </div>
+      </form>
+      <p class="status" id="couponStatus" role="status" tabindex="-1"></p>
+    </section>
+
+    <section class="panel">
+      <div class="coupon-meta-line">
+        <span id="couponCount">Loading the coupons…</span>
+      </div>
+      <ul class="coupon-list" id="couponActive"></ul>
+    </section>
+
+    <section class="panel">
+      <h2 id="couponUsedTitle">Cashed in</h2>
+      <ul class="coupon-list" id="couponUsed"></ul>
+    </section>
+  </main>
+
+  <script src="assets/js/dialog.js?v=2"></script>
+  <script src="assets/js/avatar.js?v=8"></script>
+  <script type="module" src="assets/js/love-coupons.js?v=1"></script>
+  <script src="assets/js/stickers-overlay.js?v=4"></script>
+</body>
+</html>
