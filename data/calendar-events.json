@@ -1223,6 +1223,17 @@
         "author": "Luke",
         "id": "99065436-bb6b-4140-97db-abeedc7a71b8"
       }
+    ],
+    "2027-01-02": [
+      {
+        "title": "Luke's job shift",
+        "startTime": "08:00",
+        "endTime": "12:00",
+        "time": "",
+        "for": "Luke",
+        "author": "Luke",
+        "id": "b46ec16e-fa2f-4a89-a250-01b2acdc307a"
+      }
     ]
   }
 }
