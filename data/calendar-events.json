@@ -1273,6 +1273,15 @@
         "for": "Luke",
         "author": "Luke",
         "id": "b2298a75-65df-4c9c-8eb8-1b022327877a"
+      },
+      {
+        "title": "Luke's job shift",
+        "startTime": "16:30",
+        "endTime": "20:45",
+        "time": "",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "fea67ac6-5649-40ab-9472-c2a04475a14e"
       }
     ]
   }
