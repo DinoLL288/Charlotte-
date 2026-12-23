@@ -1253,6 +1253,15 @@
         "for": "Luke",
         "author": "Luke",
         "id": "cf12fc95-837b-46bd-9055-3c5c37c18e40"
+      },
+      {
+        "title": "Luke's job shift",
+        "startTime": "11:30",
+        "endTime": "19:00",
+        "time": "Break 3:30 PM - 4:00 PM",
+        "author": "Luke",
+        "for": "Luke",
+        "id": "31211219-22e9-46de-9ad1-b7972c7cfa18"
       }
     ],
     "2026-12-30": [
