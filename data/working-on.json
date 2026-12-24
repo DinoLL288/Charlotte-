@@ -36,8 +36,8 @@
    "addedAt": "2026-12-23T00:16:00+08:00",
    "description": "Twelve cute photo missions to take together — tap a mission when you have done it.",
    "id": "photo-hunt",
-   "status": "testing",
-   "testUrl": "https://idea-photo-hunt.charlotte-3ts.pages.dev/photo-hunt",
+   "status": "done",
+   "testUrl": "https://charlotte-3ts.pages.dev/photo-hunt",
    "title": "Photo hunt"
   },
   {
