@@ -65,23 +65,42 @@ fun PhotoHuntScreen(repository: CharlotteRepository, user: String) {
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    // How many writes have landed since this screen opened. A GET
+    // that started before a tap finished must not overwrite the
+    // newer list, so every fetch captures the generation it started
+    // in and only applies its result while it is still current.
+    var writes by remember { mutableStateOf(0) }
 
-    fun load() {
-        loading = true
-        error = null
+    // One GET path for the initial load, the silent refresh and the
+    // reload after a failed save. A successful fetch also clears an
+    // earlier load error.
+    fun fetchMissions(showError: Boolean) {
+        val seen = writes
+        if (showError) {
+            loading = true
+            error = null
+        }
         scope.launch {
             try {
-                repository.photoHunt().onSuccess { missions = it.missions }
-                    .onFailure { error = it.message ?: "The photo hunt could not load right now" }
+                repository.photoHunt().onSuccess {
+                    if (seen == writes) {
+                        missions = it.missions
+                        error = null
+                    }
+                }.onFailure {
+                    if (showError && seen == writes) error = it.message ?: "The photo hunt could not load right now"
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "The photo hunt could not load right now"
+                if (showError && seen == writes) error = e.message ?: "The photo hunt could not load right now"
             } finally {
-                loading = false
+                if (showError && seen == writes) loading = false
             }
         }
     }
+
+    fun load() = fetchMissions(showError = true)
 
     LaunchedEffect(Unit) { load() }
 
@@ -90,15 +109,7 @@ fun PhotoHuntScreen(repository: CharlotteRepository, user: String) {
     // last good list stays on screen.
     fun refresh() {
         if (busy) return
-        scope.launch {
-            try {
-                repository.photoHunt().onSuccess { missions = it.missions }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Silent: keep the last good list.
-            }
-        }
+        fetchMissions(showError = false)
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -112,51 +123,54 @@ fun PhotoHuntScreen(repository: CharlotteRepository, user: String) {
 
     fun onMission(mission: HuntMission) {
         if (busy) return
-        if (mission.doneBy.isNotBlank()) {
-            if (!huntCanUntick(mission, user)) {
-                status = "Only ${mission.doneBy} can untick that one."
-                return
-            }
-            busy = true
-            scope.launch {
-                try {
-                    repository.huntUntick(mission.id, user).onSuccess {
-                        missions = it.missions
-                        status = "Unticked — the hunt continues."
-                    }.onFailure { status = it.message ?: "Could not save — please try again" }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    status = e.message ?: "Could not save — please try again"
-                } finally {
-                    busy = false
+        if (mission.doneBy.isNotBlank() && !huntCanUntick(mission, user)) {
+            status = "Only ${mission.doneBy} can untick that one."
+            return
+        }
+        val unticking = mission.doneBy.isNotBlank()
+        busy = true
+        status = "Saving…"
+        scope.launch {
+            try {
+                val result = if (unticking) {
+                    repository.huntUntick(mission.id, user)
+                } else {
+                    repository.huntTick(mission.id, user)
                 }
-            }
-        } else {
-            busy = true
-            scope.launch {
-                try {
-                    repository.huntTick(mission.id, user).onSuccess {
-                        missions = it.missions
-                        status = if (it.allDone) {
-                            "That's all twelve! 🎉"
-                        } else {
-                            "Nice one! ${HUNT_MISSION_COUNT - huntCountDone(it.missions)} to go."
-                        }
-                    }.onFailure { status = it.message ?: "Could not save — please try again" }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    status = e.message ?: "Could not save — please try again"
-                } finally {
-                    busy = false
+                result.onSuccess {
+                    writes++
+                    missions = it.missions
+                    status = if (unticking) {
+                        "Unticked — the hunt continues."
+                    } else if (it.allDone) {
+                        "That's all twelve! 🎉"
+                    } else {
+                        "Nice one! ${HUNT_MISSION_COUNT - huntCountDone(it.missions)} to go."
+                    }
+                }.onFailure {
+                    status = it.message ?: "Could not save — please try again"
+                    // The other person may have ticked this mission
+                    // first — reload so the row matches the server
+                    // instead of staying stale.
+                    fetchMissions(showError = false)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                status = e.message ?: "Could not save — please try again"
+                fetchMissions(showError = false)
+            } finally {
+                busy = false
             }
         }
     }
 
+    // The status sits pinned below the list, not at the end of it,
+    // so a message about a tap is visible without scrolling past
+    // all twelve missions.
+    Column(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
@@ -246,10 +260,15 @@ fun PhotoHuntScreen(repository: CharlotteRepository, user: String) {
                 }
             }
         }
-        if (status.isNotBlank()) {
-            item {
-                Text(status, color = SiteMuted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
-        }
+    }
+    if (status.isNotBlank()) {
+        Text(
+            status,
+            color = SiteMuted,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
     }
 }
