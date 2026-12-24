@@ -1,1 +1,74 @@
-{"coupons":[{"createdAt":"2026-12-24T00:00:00+08:00","emoji":"🎬","from":"Luke","id":"seed-pick-movie","note":"Your choice — no arguments, even if it is a rom-com.","redeemedAt":"","redeemedBy":"","title":"Pick the movie tonight"},{"createdAt":"2026-12-24T00:00:00+08:00","emoji":"🥞","from":"Luke","id":"seed-breakfast-bed","note":"Pancakes, delivered before you even get up.","redeemedAt":"","redeemedBy":"","title":"Breakfast in bed"},{"createdAt":"2026-12-24T00:00:00+08:00","emoji":"🤗","from":"Luke","id":"seed-long-hug","note":"A proper one, no letting go early.","redeemedAt":"","redeemedBy":"","title":"A long hug"},{"createdAt":"2026-12-24T00:00:00+08:00","emoji":"🎵","from":"Charlotte","id":"seed-car-song","note":"Your song, full volume, no skipping.","redeemedAt":"","redeemedBy":"","title":"Choose the song in the car"},{"createdAt":"2026-12-24T00:00:00+08:00","emoji":"🍽️","from":"Charlotte","id":"seed-no-dishes","note":"Your night off — I will do the washing up.","redeemedAt":"","redeemedBy":"","title":"No dishes tonight"},{"createdAt":"2026-12-24T00:00:00+08:00","emoji":"🕯️","from":"Charlotte","id":"seed-cosy-night","note":"Blankets, snacks and nowhere to be.","redeemedAt":"","redeemedBy":"","title":"A cosy night in"}]}
+{
+  "coupons": [
+    {
+      "id": "c-my0x7o4z-d9ho1j",
+      "title": "Test coupon — round-trip check",
+      "note": "Added live to verify saving works; removing right away.",
+      "emoji": "🎟️",
+      "from": "Luke",
+      "createdAt": "2026-12-24T02:06:34.739Z",
+      "redeemedBy": "",
+      "redeemedAt": ""
+    },
+    {
+      "id": "seed-pick-movie",
+      "title": "Pick the movie tonight",
+      "note": "Your choice — no arguments, even if it is a rom-com.",
+      "emoji": "🎬",
+      "from": "Luke",
+      "createdAt": "2026-12-24T00:00:00+08:00",
+      "redeemedBy": "",
+      "redeemedAt": ""
+    },
+    {
+      "id": "seed-breakfast-bed",
+      "title": "Breakfast in bed",
+      "note": "Pancakes, delivered before you even get up.",
+      "emoji": "🥞",
+      "from": "Luke",
+      "createdAt": "2026-12-24T00:00:00+08:00",
+      "redeemedBy": "",
+      "redeemedAt": ""
+    },
+    {
+      "id": "seed-long-hug",
+      "title": "A long hug",
+      "note": "A proper one, no letting go early.",
+      "emoji": "🤗",
+      "from": "Luke",
+      "createdAt": "2026-12-24T00:00:00+08:00",
+      "redeemedBy": "",
+      "redeemedAt": ""
+    },
+    {
+      "id": "seed-car-song",
+      "title": "Choose the song in the car",
+      "note": "Your song, full volume, no skipping.",
+      "emoji": "🎵",
+      "from": "Charlotte",
+      "createdAt": "2026-12-24T00:00:00+08:00",
+      "redeemedBy": "",
+      "redeemedAt": ""
+    },
+    {
+      "id": "seed-no-dishes",
+      "title": "No dishes tonight",
+      "note": "Your night off — I will do the washing up.",
+      "emoji": "🍽️",
+      "from": "Charlotte",
+      "createdAt": "2026-12-24T00:00:00+08:00",
+      "redeemedBy": "",
+      "redeemedAt": ""
+    },
+    {
+      "id": "seed-cosy-night",
+      "title": "A cosy night in",
+      "note": "Blankets, snacks and nowhere to be.",
+      "emoji": "🕯️",
+      "from": "Charlotte",
+      "createdAt": "2026-12-24T00:00:00+08:00",
+      "redeemedBy": "",
+      "redeemedAt": ""
+    }
+  ]
+}
