@@ -2325,6 +2325,54 @@ class CharlotteRepository(
         return parsed?.takeIf { it.isNotBlank() } ?: "HTTP ${response.code()}"
     }
 
+    /**
+     * Same as [wishErrorMessage] for the newer GitHub-JSON features
+     * (sweet dreams, date bingo, photo hunt, love coupons): the
+     * server's plain error from a non-2xx response, falling back to
+     * the HTTP status when the body carries no message.
+     */
+    private fun plainApiErrorMessage(response: retrofit2.Response<*>): String {
+        val text = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
+        val parsed = runCatching {
+            siteJson.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content
+        }.getOrNull()
+        return parsed?.takeIf { it.isNotBlank() } ?: "HTTP ${response.code()}"
+    }
+
+    // --- Sweet dreams (functions/api/sweet-dreams.js) ---
+    // GET → {dreams, sha}. POST add {text, feeling, by} → {ok, sha,
+    // dreams, id, dream}; remove {id, by} → {ok, sha, dreams, id}.
+    // Only the dreamer can remove their own dream (enforced by the
+    // server against the name sent; the plain message is kept).
+
+    suspend fun sweetDreams(): Result<SweetDreamsResponse> = runCatching {
+        val response = api.sweetDreams()
+        if (!response.isSuccessful) throw IllegalStateException(plainApiErrorMessage(response))
+        response.body() ?: throw IllegalStateException("Could not load dreams.")
+        // Let cancellation propagate instead of wrapping it in a failed
+        // Result: the screens catch it to stop writing state after
+        // disposal.
+    }.onFailure { if (it is CancellationException) throw it }
+
+    suspend fun addDream(text: String, feeling: String, by: String): Result<SweetDreamActionResponse> =
+        sweetDreamPost(buildJsonObject {
+            put("action", "add"); put("text", text); put("feeling", feeling); put("by", by)
+        })
+
+    suspend fun removeDream(id: String, by: String): Result<SweetDreamActionResponse> =
+        sweetDreamPost(buildJsonObject {
+            put("action", "remove"); put("id", id); put("by", by)
+        })
+
+    private suspend fun sweetDreamPost(body: JsonObject): Result<SweetDreamActionResponse> = runCatching {
+        val response = api.sweetDreamAction(body)
+        if (!response.isSuccessful) throw IllegalStateException(plainApiErrorMessage(response))
+        val res = response.body() ?: throw IllegalStateException("Could not save that dream.")
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not save that dream.")
+        res
+        // See sweetDreams(): let cancellation propagate.
+    }.onFailure { if (it is CancellationException) throw it }
+
     private fun requireUser(): String? = sessionStore.user?.takeIf { it.isNotBlank() }
 }
 

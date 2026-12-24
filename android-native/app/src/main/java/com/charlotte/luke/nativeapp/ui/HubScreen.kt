@@ -622,6 +622,13 @@ fun HubScreen(
                             icon = "⭐",
                         )
                     }
+                    Box(Modifier.clickable { onNavigate("sweet-dreams") }) {
+                        SiteRowCard(
+                            title = "Sweet dreams",
+                            subtitle = "The dreams we had last night",
+                            icon = "🌙",
+                        )
+                    }
                     Box(Modifier.clickable { onNavigate("love-store") }) {
                         SiteRowCard(
                             title = "Love store",

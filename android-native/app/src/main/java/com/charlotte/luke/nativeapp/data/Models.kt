@@ -1006,6 +1006,38 @@ data class WishActionResponse(
     val error: String? = null,
 )
 
+// --- Sweet dreams (sweet-dreams.html + functions/api/sweet-dreams.js) ---
+// GET /api/sweet-dreams → {dreams, sha}. POST add {text, feeling, by}
+// → {ok, sha, dreams, id, dream}; remove {id, by} → {ok, sha, dreams,
+// id}. Feelings are sweet/funny/weird/scary; text is 500 chars at
+// most; only the dreamer can remove their own dream.
+
+@Serializable
+data class DreamItem(
+    val id: String = "",
+    val text: String = "",
+    val feeling: String = "",
+    val from: String = "Unknown",
+    val at: String = "",
+)
+
+@Serializable
+data class SweetDreamsResponse(
+    val dreams: List<DreamItem> = emptyList(),
+    val sha: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class SweetDreamActionResponse(
+    val ok: Boolean = false,
+    val sha: String? = null,
+    val dreams: List<DreamItem> = emptyList(),
+    val id: String? = null,
+    val dream: DreamItem? = null,
+    val error: String? = null,
+)
+
 // --- Batch E (parity): two truths & a lie (two-truths.html +
 // question-room-worker two-truths-*). GET /api/question-room?
 // view=two-truths&user=... returns the public state: the other

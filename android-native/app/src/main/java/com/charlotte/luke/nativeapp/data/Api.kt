@@ -332,6 +332,19 @@ interface CharlotteApi {
 
     @POST("api/wishes")
     suspend fun wishAction(@Body body: kotlinx.serialization.json.JsonObject): retrofit2.Response<WishActionResponse>
+
+    // --- Sweet dreams (functions/api/sweet-dreams.js) ---
+    // GET → {dreams, sha}. POST add {text, feeling, by} → {ok, sha,
+    // dreams, id, dream}; remove {id, by} → {ok, sha, dreams, id}.
+    // Response<> so the plain server error ("Only the person who
+    // dreamt it can remove it", ...) survives instead of a bare
+    // HTTP status — same reason as wishes.
+
+    @GET("api/sweet-dreams")
+    suspend fun sweetDreams(): retrofit2.Response<SweetDreamsResponse>
+
+    @POST("api/sweet-dreams")
+    suspend fun sweetDreamAction(@Body body: kotlinx.serialization.json.JsonObject): retrofit2.Response<SweetDreamActionResponse>
 }
 
 interface GooglePhotosApi {

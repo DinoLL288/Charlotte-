@@ -81,6 +81,7 @@ import com.charlotte.luke.nativeapp.ui.AskTheHeartScreen
 import com.charlotte.luke.nativeapp.ui.StatsScreen
 import com.charlotte.luke.nativeapp.ui.StickersScreen
 import com.charlotte.luke.nativeapp.ui.StoryScreen
+import com.charlotte.luke.nativeapp.ui.SweetDreamsScreen
 import com.charlotte.luke.nativeapp.ui.TimelineScreen
 import com.charlotte.luke.nativeapp.ui.TwoTruthsScreen
 import com.charlotte.luke.nativeapp.ui.VaultScreen
@@ -389,6 +390,7 @@ private fun CharlotteApp(
             composable("love") { LoveScreen(repository, user) }
             composable("hugs") { HugsScreen(repository, user) }
             composable("wishes") { WishesScreen(repository, user) }
+            composable("sweet-dreams") { SweetDreamsScreen(repository, user) }
             composable("love-store") { LoveStoreScreen(repository, user) }
             composable("discoveries") { DiscoveriesScreen(repository, user, onNavigate = ::go) }
             composable("videos") { VideosScreen(repository, user, onNavigate = ::go) }
