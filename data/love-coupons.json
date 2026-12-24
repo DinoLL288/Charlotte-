@@ -1,16 +1,6 @@
 {
   "coupons": [
     {
-      "id": "c-my0x7o4z-d9ho1j",
-      "title": "Test coupon — round-trip check",
-      "note": "Added live to verify saving works; removing right away.",
-      "emoji": "🎟️",
-      "from": "Luke",
-      "createdAt": "2026-12-24T02:06:34.739Z",
-      "redeemedBy": "",
-      "redeemedAt": ""
-    },
-    {
       "id": "seed-pick-movie",
       "title": "Pick the movie tonight",
       "note": "Your choice — no arguments, even if it is a rom-com.",
