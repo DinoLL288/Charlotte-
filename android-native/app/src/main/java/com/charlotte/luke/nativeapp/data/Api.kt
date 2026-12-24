@@ -366,6 +366,17 @@ interface CharlotteApi {
 
     @POST("api/photo-hunt")
     suspend fun photoHuntAction(@Body body: kotlinx.serialization.json.JsonObject): retrofit2.Response<PhotoHuntActionResponse>
+
+    // --- Love coupons (functions/api/love-coupons.js) ---
+    // GET → {coupons, activeCount, redeemedCount, sha}. POST add
+    // {from, title, note, emoji} / redeem {by, id} / remove {by, id}
+    // → {ok, sha, coupons}.
+
+    @GET("api/love-coupons")
+    suspend fun loveCoupons(): retrofit2.Response<LoveCouponsResponse>
+
+    @POST("api/love-coupons")
+    suspend fun loveCouponAction(@Body body: kotlinx.serialization.json.JsonObject): retrofit2.Response<LoveCouponActionResponse>
 }
 
 interface GooglePhotosApi {

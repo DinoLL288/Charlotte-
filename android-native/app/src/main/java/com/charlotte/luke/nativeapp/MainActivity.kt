@@ -55,6 +55,7 @@ import com.charlotte.luke.nativeapp.ui.BucketListScreen
 import com.charlotte.luke.nativeapp.ui.CalendarScreen
 import com.charlotte.luke.nativeapp.ui.DateSpinnerScreen
 import com.charlotte.luke.nativeapp.ui.DateBingoScreen
+import com.charlotte.luke.nativeapp.ui.LoveCouponsScreen
 import com.charlotte.luke.nativeapp.ui.PhotoHuntScreen
 import com.charlotte.luke.nativeapp.ui.DiscoveriesScreen
 import com.charlotte.luke.nativeapp.ui.GalleryScreen
@@ -379,6 +380,7 @@ private fun CharlotteApp(
             composable("games") { GamesScreen(onNavigate = ::go) }
             composable("date-bingo") { DateBingoScreen(repository, user) }
             composable("photo-hunt") { PhotoHuntScreen(repository, user) }
+            composable("love-coupons") { LoveCouponsScreen(repository, user) }
             composable("four-in-a-row") { FourInARowScreen(repository, user) }
             composable("bubble-pop") { BubblePopScreen(repository, user) }
             composable("color-tap") { ColorTapScreen() }

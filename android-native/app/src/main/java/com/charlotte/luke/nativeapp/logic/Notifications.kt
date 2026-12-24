@@ -78,7 +78,7 @@ val APP_ROUTES = setOf(
     "plushie-claw", "two-truths", "whiteboard",
     "spinner", "love", "hugs", "wishes", "sweet-dreams", "love-store", "discoveries",
     "videos", "video-upload", "stickers", "achievements", "stats",
-    "roster-scan", "date-bingo", "photo-hunt",
+    "roster-scan", "date-bingo", "photo-hunt", "love-coupons",
     "about", "rules", "privacy", "terms", "watch", "journal",
     "wishlist", "bucket", "milestones", "timeline", "story", "profile",
 )

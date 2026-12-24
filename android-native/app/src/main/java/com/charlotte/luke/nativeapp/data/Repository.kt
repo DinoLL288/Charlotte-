@@ -2441,6 +2441,39 @@ class CharlotteRepository(
         // See photoHunt(): let cancellation propagate.
     }.onFailure { if (it is CancellationException) throw it }
 
+    // --- Love coupons (functions/api/love-coupons.js) ---
+    // GET → {coupons, activeCount, redeemedCount, sha}. POST add /
+    // redeem / remove → {ok, sha, coupons}. Only the other person
+    // can redeem a coupon; only the giver can take it back while it
+    // is unused — the server enforces both, and the screen only
+    // shows the buttons to the person who may use them.
+
+    suspend fun loveCoupons(): Result<LoveCouponsResponse> = runCatching {
+        val response = api.loveCoupons()
+        if (!response.isSuccessful) throw IllegalStateException(plainApiErrorMessage(response))
+        response.body() ?: throw IllegalStateException("Could not load the coupon book.")
+    }.onFailure { if (it is CancellationException) throw it }
+
+    suspend fun addCoupon(from: String, title: String, note: String, emoji: String): Result<LoveCouponActionResponse> =
+        couponPost(buildJsonObject {
+            put("action", "add"); put("from", from); put("title", title); put("note", note); put("emoji", emoji)
+        })
+
+    suspend fun redeemCoupon(id: String, by: String): Result<LoveCouponActionResponse> =
+        couponPost(buildJsonObject { put("action", "redeem"); put("id", id); put("by", by) })
+
+    suspend fun removeCoupon(id: String, by: String): Result<LoveCouponActionResponse> =
+        couponPost(buildJsonObject { put("action", "remove"); put("id", id); put("by", by) })
+
+    private suspend fun couponPost(body: JsonObject): Result<LoveCouponActionResponse> = runCatching {
+        val response = api.loveCouponAction(body)
+        if (!response.isSuccessful) throw IllegalStateException(plainApiErrorMessage(response))
+        val res = response.body() ?: throw IllegalStateException("Could not save that coupon.")
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not save that coupon.")
+        res
+        // See loveCoupons(): let cancellation propagate.
+    }.onFailure { if (it is CancellationException) throw it }
+
     private fun requireUser(): String? = sessionStore.user?.takeIf { it.isNotBlank() }
 }
 

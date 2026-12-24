@@ -1110,6 +1110,44 @@ data class PhotoHuntActionResponse(
     val error: String? = null,
 )
 
+// --- Love coupons (love-coupons.html + functions/api/love-coupons.js) ---
+// GET /api/love-coupons → {coupons, activeCount, redeemedCount, sha}.
+// POST add {from, title, note, emoji} / redeem {by, id} / remove
+// {by, id} → {ok, sha, coupons}. Only the other person can redeem
+// a coupon; only the giver can take it back while it is unused;
+// cashed-in ones stay as a memory. The server seeds 6 coupons when
+// the file is missing. Title max 80 chars, note max 200, emoji max
+// 4 code points; a new coupon goes first (newest first).
+
+@Serializable
+data class CouponItem(
+    val id: String = "",
+    val title: String = "",
+    val note: String = "",
+    val emoji: String = "",
+    val from: String = "",
+    val createdAt: String = "",
+    val redeemedBy: String = "",
+    val redeemedAt: String = "",
+)
+
+@Serializable
+data class LoveCouponsResponse(
+    val coupons: List<CouponItem> = emptyList(),
+    val activeCount: Int = 0,
+    val redeemedCount: Int = 0,
+    val sha: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class LoveCouponActionResponse(
+    val ok: Boolean = false,
+    val sha: String? = null,
+    val coupons: List<CouponItem> = emptyList(),
+    val error: String? = null,
+)
+
 // --- Batch E (parity): two truths & a lie (two-truths.html +
 // question-room-worker two-truths-*). GET /api/question-room?
 // view=two-truths&user=... returns the public state: the other

@@ -124,6 +124,13 @@ fun GamesScreen(onNavigate: (String) -> Unit) {
                         icon = "📸",
                     )
                 }
+                Box(Modifier.clickable { onNavigate("love-coupons") }) {
+                    SiteRowCard(
+                        title = "Love coupons",
+                        subtitle = "A book of promises — add one for them, cash one in",
+                        icon = "🎟️",
+                    )
+                }
             }
         }
     }
