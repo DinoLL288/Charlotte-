@@ -693,16 +693,22 @@ test('three consecutive conflicts give a 500', async function () {
 test('normalizeStore accepts the real committed data/working-on.json', function () {
   const raw = readFileSync(new URL('../data/working-on.json', import.meta.url), 'utf8');
   const store = normalizeStore(JSON.parse(raw));
-  assert.equal(store.entries.length, 1);
-  assert.equal(store.entries[0].id, 'seed-our-songs');
-  assert.equal(store.entries[0].title, 'Our songs');
-  // The entry's status and link change as the board is maintained
+  // The board grows as new previews are handed over, so pin the
+  // entries by id instead of the count — a board addition must not
+  // break this test.
+  assert.ok(store.entries.length >= 1);
+  const ourSongs = store.entries.find(function (e) { return e.id === 'seed-our-songs'; });
+  assert.ok(ourSongs);
+  assert.equal(ourSongs.title, 'Our songs');
+  // The entries' status and link change as the board is maintained
   // (testing → done, preview link → live page), so pin only that
   // they are valid — the point of this test is that a bad commit
-  // cannot take the board down, not the entry's current state.
-  assert.ok(['testing', 'done'].includes(store.entries[0].status));
-  assert.ok(/^https:\/\//.test(store.entries[0].testUrl));
-  assert.ok(!Number.isNaN(Date.parse(store.entries[0].addedAt)));
+  // cannot take the board down, not the entries' current state.
+  store.entries.forEach(function (entry) {
+    assert.ok(['testing', 'done'].includes(entry.status));
+    assert.ok(/^https:\/\//.test(entry.testUrl));
+    assert.ok(!Number.isNaN(Date.parse(entry.addedAt)));
+  });
 });
 
 test('sortEntries puts testing first, then done, newest first within each group', function () {
