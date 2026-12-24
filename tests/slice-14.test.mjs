@@ -16,16 +16,17 @@ import { fileURLToPath } from 'node:url';
 // Our songs (2026-12-20) added one page and one script, and Working on
 // (2026-12-20) added one page and one script: 60 pages, 67 scripts.
 // Sweet dreams (2026-12-21) added one page and one script: 61 pages,
-// 68 scripts.
+// 68 scripts. Date bingo (2026-12-22) added one page and one script:
+// 62 pages, 69 scripts.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const list = (dir) => fs.readdirSync(path.join(root, dir));
 
-test('all 61 pages exist, one per route', () => {
+test('all 62 pages exist, one per route', () => {
   const pages = list('.').filter((f) => f.endsWith('.html')
     && f !== 'googledb8f094e7c8fd3fa.html').sort();
-  assert.equal(pages.length, 61, `expected 61 pages, found ${pages.length}: ${pages.join(', ')}`);
+  assert.equal(pages.length, 62, `expected 62 pages, found ${pages.length}: ${pages.join(', ')}`);
   for (const page of pages) {
     assert.ok(fs.existsSync(path.join(root, page)), `${page} is missing`);
   }
@@ -75,7 +76,7 @@ test('deliberately dropped scripts stay dropped', () => {
 
 test('every script on disk is used somewhere', () => {
   const scripts = list('assets/js').filter((f) => f.endsWith('.js')).sort();
-  assert.equal(scripts.length, 68, `expected 68 scripts, found ${scripts.length}`);
+  assert.equal(scripts.length, 69, `expected 69 scripts, found ${scripts.length}`);
   const pages = list('.').filter((f) => f.endsWith('.html'))
     .map((f) => read(f)).join('\n');
   const js = scripts.map((f) => read(path.join('assets/js', f))).join('\n');

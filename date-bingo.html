@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="assets/js/site-shell-guard.js?v=2"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Date bingo · 25 little things to do together</title>
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d2c44">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Charlotte">
+  <script>try { if (!localStorage.getItem('charlotte-user')) location.href = 'login.html'; } catch (e) {}</script>
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
+  <style>
+    body { margin: 0; min-height: 100vh; font-family: var(--font-body); background: linear-gradient(160deg, #edf8ff, #badff5 100%); color: #123a58; }
+
+    .hero { padding: 78px 20px 48px; text-align: center; color: #fff; background: linear-gradient(160deg, #0b1e33, #0d2c44 55%, #2a78a8); }
+    .hero h1 { margin: 8px 0; font-size: clamp(2.2rem, 8vw, 3.5rem); }
+    .hero p { margin: 0 auto; max-width: 48ch; opacity: .9; }
+    .shell { width: min(680px, calc(100% - 32px)); margin: -28px auto 70px; }
+    .panel { padding: 18px; border-radius: 20px; background: rgba(255,255,255,.88); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 10px 30px rgba(29,90,128,.12); margin-bottom: 14px; }
+    .panel h2, .panel h3 { font-family: var(--font-display); margin: 0 0 12px; }
+    .top-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
+
+    .button { padding: 10px 16px; border-radius: 999px; background: #123a58; color: #fff; text-decoration: none; font-weight: 700; font-size: .9rem; border: 0; cursor: pointer; }
+    .button.secondary { background: #edf4f8; color: #123a58; }
+    .button:disabled { opacity: .55; cursor: default; }
+
+    .status { min-height: 1.4em; margin: 8px 0 0; color: #73591f; font-weight: 700; }
+    .status.error { color: #9b2c2c; }
+    .muted { color: #587186; }
+
+    .token-pill { display: inline-block; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.9); color: #123a58; font-weight: 700; }
+    .bingo-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; font-weight: 700; color: #587186; }
+    .bingo-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .bingo-cell { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; border-radius: 14px; border: 2px solid #d5e3ec; background: #fff; color: #123a58; font: inherit; cursor: pointer; }
+    .bingo-cell:hover { border-color: #2a78a8; }
+    .bingo-emoji { font-size: 1.4rem; line-height: 1; }
+    .bingo-label { font-size: .68rem; font-weight: 700; line-height: 1.25; }
+    .bingo-by { font-size: .6rem; color: #587186; }
+    .bingo-cell.done { background: #ffe9f2; border-color: #e58bb1; }
+    .bingo-cell.done .bingo-label { text-decoration: line-through; text-decoration-thickness: 2px; }
+    .bingo-cell.free { background: #fff3d6; border-color: #e0a92e; }
+    .bingo-actions { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+
+    @media (max-width: 720px) {
+      .shell { width: calc(100% - 20px); }
+      .bingo-emoji { font-size: 1.15rem; }
+      .bingo-label { font-size: .6rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar"><a class="button secondary" href="games.html">← Back to games</a></div>
+
+  <header class="hero">
+    <p style="text-transform:uppercase;letter-spacing:.12em;font-size:.8rem">Date bingo</p>
+    <h1>🎱 25 little things to do together</h1>
+    <p>One shared card, 25 cute dates. Tick a square when you've done it — finish a row, a column or a diagonal and the line pays 5 tokens.</p>
+    <p><span class="token-pill">🪙 Tokens: <span id="tokenCount">0</span></span></p>
+  </header>
+
+  <main class="shell">
+    <section class="panel">
+      <div class="bingo-meta">
+        <span id="bingoCount">Loading your card…</span>
+        <span id="bingoLines"></span>
+      </div>
+      <div class="bingo-grid" id="bingoGrid" role="group" aria-label="Date bingo card"></div>
+      <p class="status" id="bingoStatus" role="status" tabindex="-1"></p>
+      <div class="bingo-actions">
+        <button class="button" id="bingoNewCard" type="button" hidden>Deal a fresh card</button>
+      </div>
+      <div id="bingoEmpty" hidden>
+        <p class="muted">No card yet — deal your first one and start ticking things off together.</p>
+        <div class="bingo-actions">
+          <button class="button" id="bingoDeal" type="button">Deal our first card</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/dialog.js?v=2"></script>
+  <script src="assets/js/avatar.js?v=8"></script>
+  <script type="module" src="assets/js/date-bingo.js?v=1"></script>
+  <script src="assets/js/stickers-overlay.js?v=4"></script>
+</body>
+</html>
