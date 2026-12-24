@@ -771,12 +771,17 @@ export class QuestionNightRoom {
     bathroom.events.push(event);
     bathroom.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     bathroom.events = bathroom.events.slice(0, 5000);
-    if (event.action === 'start') {
+    // A backdated event can be sliced straight back off when the store
+    // is already full — it was not kept, so it must not be counted
+    // and the caller must not report it as added.
+    const kept = bathroom.events.some(item => item.id === event.id);
+    if (kept && event.action === 'start') {
       bathroom.stats.allTime[event.user] = (Number(bathroom.stats.allTime[event.user]) || 0) + 1;
       const day = bathroomDayKey(event.at);
       bathroom.stats.daily[day] ||= { Charlotte: 0, Luke: 0 };
       bathroom.stats.daily[day][event.user] = (Number(bathroom.stats.daily[day][event.user]) || 0) + 1;
     }
+    return kept;
   }
 
   async getFourInARowData() {
@@ -1390,19 +1395,24 @@ export class QuestionNightRoom {
         const startAt = new Date(body.startAt || '');
         const returnAt = body.returnAt ? new Date(body.returnAt) : null;
         const lowerBound = Date.now() - 10 * 365 * 24 * 60 * 60 * 1000;
-        if (!['Charlotte', 'Luke'].includes(user) || Number.isNaN(startAt.getTime()) || startAt.getTime() > Date.now() + 5 * 60 * 1000 || startAt.getTime() < lowerBound || (returnAt && (Number.isNaN(returnAt.getTime()) || returnAt.getTime() <= startAt.getTime() || returnAt.getTime() > Date.now() + 5 * 60 * 1000 || returnAt.getTime() < lowerBound))) {
+        if (!['Charlotte', 'Luke'].includes(user) || Number.isNaN(startAt.getTime()) || startAt.getTime() > Date.now() + 5 * 60 * 1000 || startAt.getTime() < lowerBound || (returnAt && (Number.isNaN(returnAt.getTime()) || returnAt.getTime() < startAt.getTime() || returnAt.getTime() > Date.now() + 5 * 60 * 1000 || returnAt.getTime() < lowerBound))) {
           return Response.json({ error: 'Choose a valid time for when we left and, if known, when we got back.' }, { status: 400 });
         }
+        // datetime-local only carries minutes: a return in the same minute
+        // as the start means "back within the minute", so keep it a second
+        // after the start instead of rejecting the whole break.
+        const effectiveReturnAt = returnAt && returnAt.getTime() <= startAt.getTime()
+          ? new Date(startAt.getTime() + 1000) : returnAt;
         const bathroom = await this.getBathroomData();
         const duplicateAt = (action, time) => bathroom.events.some(event => event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
-        if (duplicateAt('start', startAt) || (returnAt && duplicateAt('return', returnAt))) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
+        if (duplicateAt('start', startAt) || (effectiveReturnAt && duplicateAt('return', effectiveReturnAt))) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
         const newEvents = [];
         const startEvent = { id: crypto.randomUUID(), user, action: 'start', at: startAt.toISOString(), ...(bathroomAddedLater(startAt) ? { addedLater: true } : {}) };
-        this.recordBathroomEvent(bathroom, startEvent);
+        if (!this.recordBathroomEvent(bathroom, startEvent)) return Response.json({ error: 'That time is too far back for our history — it only keeps the latest 5,000 check-ins.' }, { status: 400 });
         newEvents.push(startEvent);
-        if (returnAt) {
-          const returnEvent = { id: crypto.randomUUID(), user, action: 'return', at: returnAt.toISOString(), ...(bathroomAddedLater(returnAt) ? { addedLater: true } : {}) };
-          this.recordBathroomEvent(bathroom, returnEvent);
+        if (effectiveReturnAt) {
+          const returnEvent = { id: crypto.randomUUID(), user, action: 'return', at: effectiveReturnAt.toISOString(), ...(bathroomAddedLater(effectiveReturnAt) ? { addedLater: true } : {}) };
+          if (!this.recordBathroomEvent(bathroom, returnEvent)) return Response.json({ error: 'That time is too far back for our history — it only keeps the latest 5,000 check-ins.' }, { status: 400 });
           newEvents.push(returnEvent);
         }
         await this.ctx.storage.put('bathroomData', bathroom);
@@ -1422,15 +1432,36 @@ export class QuestionNightRoom {
         const returnAt = body.returnAt ? new Date(body.returnAt) : null;
         const lowerBound = Date.now() - 10 * 365 * 24 * 60 * 60 * 1000;
         const badTime = time => !time || Number.isNaN(time.getTime()) || time.getTime() > Date.now() + 5 * 60 * 1000 || time.getTime() < lowerBound;
-        if (!['Charlotte', 'Luke'].includes(user) || (hasStart && (!startAt || badTime(startAt))) || (hasEnd && (!returnAt || badTime(returnAt))) || (startAt && badTime(startAt)) || (returnAt && badTime(returnAt)) || (startAt && returnAt && returnAt.getTime() <= startAt.getTime())) {
+        // A return in the same minute as the start is allowed through
+        // here — the form only carries minutes, and the effective time
+        // below keeps it a second after the start.
+        if (!['Charlotte', 'Luke'].includes(user) || (hasStart && (!startAt || badTime(startAt))) || (hasEnd && (!returnAt || badTime(returnAt))) || (startAt && badTime(startAt)) || (returnAt && badTime(returnAt)) || (startAt && returnAt && returnAt.getTime() < startAt.getTime())) {
           return Response.json({ error: 'Choose a valid time for when we left and, if known, when we got back.' }, { status: 400 });
         }
         const bathroom = await this.getBathroomData();
         const startEvent = body.startEventId ? bathroom.events.find(event => event.id === body.startEventId) : null;
         const endEvent = body.endEventId ? bathroom.events.find(event => event.id === body.endEventId) : null;
         if (!startEvent && !endEvent) return Response.json({ error: 'That check-in is no longer in our history.' }, { status: 404 });
+        // A sent id that is not found is a stale page, not a half edit:
+        // refuse the whole save instead of quietly updating only the
+        // half we did find.
+        if ((hasStart && !startEvent) || (hasEnd && !endEvent)) return Response.json({ error: 'That check-in is no longer in our history.' }, { status: 404 });
         if ((startEvent && startEvent.user !== user) || (endEvent && endEvent.user !== user)) return Response.json({ error: 'You can only change your own check-in times.' }, { status: 403 });
         if ((startEvent && startEvent.action !== 'start') || (endEvent && endEvent.action !== 'return')) return Response.json({ error: 'That check-in does not look like a break we can edit.' }, { status: 400 });
+        // Effective times: the form only carries minutes, so a time whose
+        // minute has not changed keeps its stored seconds — otherwise
+        // resaving a break shorter than a minute would collapse both ends
+        // to the same minute. A return typed in the same minute as the
+        // start means "back within the minute": keep it a second after
+        // the start instead of rejecting the break.
+        const sameMinute = (storedAt, typed) => Math.floor(Date.parse(storedAt) / 60_000) === Math.floor(typed.getTime() / 60_000);
+        let newStartMs = startAt ? startAt.getTime() : null;
+        let newReturnMs = returnAt ? returnAt.getTime() : null;
+        if (startEvent && startAt && sameMinute(startEvent.at, startAt)) newStartMs = Date.parse(startEvent.at);
+        if (endEvent && returnAt && sameMinute(endEvent.at, returnAt)) newReturnMs = Date.parse(endEvent.at);
+        if (newStartMs !== null && newReturnMs !== null && newReturnMs <= newStartMs) newReturnMs = newStartMs + 1000;
+        const newStartIso = newStartMs !== null ? new Date(newStartMs).toISOString() : null;
+        const newReturnIso = newReturnMs !== null ? new Date(newReturnMs).toISOString() : null;
         const clash = (action, time, skipId) => bathroom.events.some(event => event.id !== skipId && event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
         if (startEvent && clash('start', startAt, startEvent.id)) return Response.json({ error: 'There is already a leaving time at that minute.' }, { status: 400 });
         if (endEvent && returnAt && clash('return', returnAt, endEvent.id)) return Response.json({ error: 'There is already a return time at that minute.' }, { status: 400 });
@@ -1439,40 +1470,97 @@ export class QuestionNightRoom {
         // a new event in its place.
         if (!hasEnd && returnAt && clash('return', returnAt, null)) return Response.json({ error: 'There is already a return time at that minute.' }, { status: 400 });
         if (!hasStart && startAt && clash('start', startAt, null)) return Response.json({ error: 'There is already a leaving time at that minute.' }, { status: 400 });
+        // The user's events, oldest first, for the neighbour checks below.
+        const userEvents = bathroom.events.filter(event => event.user === user).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+        const tooFarBack = 'That time is too far back for our history — it only keeps the latest 5,000 check-ins.';
+        // A missing half is only still missing if no matching half sits
+        // between this break and the neighbouring one: a stale page, a
+        // second device or a repeat request must not add a second return
+        // (or start) for the same break.
+        if (!hasEnd && returnAt) {
+          const nextStart = userEvents.find(event => event.action === 'start' && event.id !== startEvent.id && Date.parse(event.at) > newStartMs);
+          const nextStartMs = nextStart ? Date.parse(nextStart.at) : Infinity;
+          if (userEvents.some(event => event.action === 'return' && Date.parse(event.at) > newStartMs && Date.parse(event.at) < nextStartMs)) {
+            return Response.json({ error: 'That break already has a return time — reload the page to see it.' }, { status: 400 });
+          }
+        }
+        if (!hasStart && startAt) {
+          const prevReturn = [...userEvents].reverse().find(event => event.action === 'return' && event.id !== endEvent.id && Date.parse(event.at) < newReturnMs);
+          const prevReturnMs = prevReturn ? Date.parse(prevReturn.at) : -Infinity;
+          if (userEvents.some(event => event.action === 'start' && Date.parse(event.at) > prevReturnMs && Date.parse(event.at) < newReturnMs)) {
+            return Response.json({ error: 'That break already has a leaving time — reload the page to see it.' }, { status: 400 });
+          }
+        }
+        // A moved or added time must not cross into a neighbouring break.
+        // A return stays before the next start after this break's start
+        // (or after itself, for a return with no start); a start stays
+        // after the return of the previous break; and nothing else may
+        // sit between this break's own start and return.
+        if (newReturnMs !== null) {
+          const anchorMs = newStartMs !== null ? newStartMs : newReturnMs;
+          const nextStart = userEvents.find(event => event.action === 'start' && event.id !== startEvent?.id && Date.parse(event.at) > anchorMs);
+          if (nextStart && newReturnMs > Date.parse(nextStart.at)) return Response.json({ error: 'That return time is after the start of the next break.' }, { status: 400 });
+        }
+        if (newStartMs !== null) {
+          const prevStart = [...userEvents].reverse().find(event => event.action === 'start' && event.id !== startEvent?.id && Date.parse(event.at) < newStartMs);
+          if (prevStart) {
+            const prevStartMs = Date.parse(prevStart.at);
+            const nextStartAfterPrev = userEvents.find(event => event.action === 'start' && event.id !== prevStart.id && Date.parse(event.at) > prevStartMs);
+            const boundMs = nextStartAfterPrev ? Date.parse(nextStartAfterPrev.at) : Infinity;
+            const prevReturn = userEvents.find(event => event.action === 'return' && event.id !== endEvent?.id && Date.parse(event.at) > prevStartMs && Date.parse(event.at) < boundMs);
+            if (prevReturn && Date.parse(prevReturn.at) > newStartMs) return Response.json({ error: 'That leaving time is before the return of the previous break.' }, { status: 400 });
+          }
+        }
+        if (newStartMs !== null && newReturnMs !== null && userEvents.some(event => event.id !== startEvent?.id && event.id !== endEvent?.id && Date.parse(event.at) > newStartMs && Date.parse(event.at) < newReturnMs)) {
+          return Response.json({ error: 'Those times overlap another break.' }, { status: 400 });
+        }
         const updated = [];
         if (startEvent) {
           // A start that moves to another day moves its leaderboard
           // count with it; the all-time total does not change.
           const oldDay = bathroomDayKey(startEvent.at);
-          const newDay = bathroomDayKey(startAt.toISOString());
+          const newDay = bathroomDayKey(newStartIso);
           if (oldDay !== newDay) {
             bathroom.stats.daily[oldDay] ||= { Charlotte: 0, Luke: 0 };
             bathroom.stats.daily[oldDay][user] = Math.max(0, (Number(bathroom.stats.daily[oldDay][user]) || 0) - 1);
             bathroom.stats.daily[newDay] ||= { Charlotte: 0, Luke: 0 };
             bathroom.stats.daily[newDay][user] = (Number(bathroom.stats.daily[newDay][user]) || 0) + 1;
           }
-          if (bathroom.status[user]?.active && bathroom.status[user].startedAt === startEvent.at) bathroom.status[user].startedAt = startAt.toISOString();
-          startEvent.at = startAt.toISOString();
+          if (bathroom.status[user]?.active && bathroom.status[user].startedAt === startEvent.at) bathroom.status[user].startedAt = newStartIso;
+          startEvent.at = newStartIso;
           updated.push(startEvent);
         }
         if (endEvent && returnAt) {
-          if (!bathroom.status[user]?.active && bathroom.status[user]?.returnedAt === endEvent.at) bathroom.status[user].returnedAt = returnAt.toISOString();
-          endEvent.at = returnAt.toISOString();
+          if (!bathroom.status[user]?.active && bathroom.status[user]?.returnedAt === endEvent.at) bathroom.status[user].returnedAt = newReturnIso;
+          endEvent.at = newReturnIso;
           updated.push(endEvent);
         }
         if (!hasEnd && returnAt) {
           // The break never had a return recorded: add one at the
           // time we just typed, so the break is whole. A return
           // never moves the leaderboard counts (those count starts).
-          const newReturn = { id: crypto.randomUUID(), user, action: 'return', at: returnAt.toISOString(), ...(bathroomAddedLater(returnAt) ? { addedLater: true } : {}) };
-          this.recordBathroomEvent(bathroom, newReturn);
+          const newReturn = { id: crypto.randomUUID(), user, action: 'return', at: newReturnIso, ...(bathroomAddedLater(new Date(newReturnMs)) ? { addedLater: true } : {}) };
+          if (!this.recordBathroomEvent(bathroom, newReturn)) return Response.json({ error: tooFarBack }, { status: 400 });
+          // If this return closes the break we are away on, we are back
+          // now — leaving the check-in marked away would let a later
+          // "got back" tap record a second return for the same break.
+          // For a break that is not the active one, the return is still
+          // the latest one we have when it is newer than the last return.
+          const status = bathroom.status[user] ||= {};
+          if (status.active && status.startedAt === newStartIso) {
+            status.active = false;
+            status.startedAt = null;
+            status.returnedAt = newReturnIso;
+          } else if (!status.active && (!status.returnedAt || newReturnMs > Date.parse(status.returnedAt))) {
+            status.returnedAt = newReturnIso;
+          }
           updated.push(newReturn);
         }
         if (!hasStart && startAt) {
           // The break never had a start logged: add one at the time
           // we just typed. A start does count, on its own day.
-          const newStart = { id: crypto.randomUUID(), user, action: 'start', at: startAt.toISOString(), ...(bathroomAddedLater(startAt) ? { addedLater: true } : {}) };
-          this.recordBathroomEvent(bathroom, newStart);
+          const newStart = { id: crypto.randomUUID(), user, action: 'start', at: newStartIso, ...(bathroomAddedLater(new Date(newStartMs)) ? { addedLater: true } : {}) };
+          if (!this.recordBathroomEvent(bathroom, newStart)) return Response.json({ error: tooFarBack }, { status: 400 });
           updated.push(newStart);
         }
         bathroom.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -1491,7 +1579,7 @@ export class QuestionNightRoom {
         const duplicate = bathroom.events.some(event => event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(at.getTime() / 60_000));
         if (duplicate) return Response.json({ ok: true, duplicate: true, bathroom: { status: bathroom.status, stats: bathroom.stats } });
         const newEvent = { id: crypto.randomUUID(), user, action, at: atIso, ...(bathroomAddedLater(at) ? { addedLater: true } : {}) };
-        this.recordBathroomEvent(bathroom, newEvent);
+        if (!this.recordBathroomEvent(bathroom, newEvent)) return Response.json({ error: 'That time is too far back for our history — it only keeps the latest 5,000 check-ins.' }, { status: 400 });
         await this.ctx.storage.put('bathroomData', bathroom);
         await this.broadcastBathroom(bathroom, newEvent);
         return Response.json({ ok: true, bathroom: { status: bathroom.status, stats: bathroom.stats }, event: newEvent });

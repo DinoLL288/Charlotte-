@@ -5,7 +5,10 @@ import { QuestionNightRoom } from '../question-room-worker/index.js';
 function makeContext(storage) {
   let gate = Promise.resolve();
   return {
-    storage: { get: async key => storage.get(key), put: async (key, value) => storage.set(key, value), delete: async key => storage.delete(key) },
+    // Real Durable Object storage serializes on put and get, so the
+    // object the handler mutates is never the stored one: a request
+    // refused before its put leaves the stored state alone.
+    storage: { get: async key => structuredClone(storage.get(key)), put: async (key, value) => storage.set(key, structuredClone(value)), delete: async key => storage.delete(key) },
     getWebSockets: () => [],
     blockConcurrencyWhile(callback) {
       const previous = gate;
@@ -205,7 +208,7 @@ test('leaving the missing half empty adds nothing', async () => {
   assert.equal(saved.events.length, 1);
 });
 
-test('a sent id that is not found never conjures a new event', async () => {
+test('a sent id that is not found refuses the whole save', async () => {
   const storage = new Map();
   const room = new QuestionNightRoom(makeContext(storage), {});
   const startAt = hoursAgo(3);
@@ -216,13 +219,13 @@ test('a sent id that is not found never conjures a new event', async () => {
   ]);
   const newStart = hoursAgo(4);
   const { status, json } = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-1', endEventId: 'bogus', startAt: newStart, returnAt });
-  assert.equal(status, 200);
-  // Only the start moved; no return was invented for the bogus id.
-  assert.equal(json.events.length, 1);
-  assert.equal(json.events[0].id, 'start-1');
+  assert.equal(status, 404);
+  assert.match(json.error, /no longer in our history/);
+  // Nothing was updated: a stale id must not silently save half a save.
   const saved = await storage.get('bathroomData');
   assert.equal(saved.events.length, 2);
-  assert.equal(saved.events.find(event => event.id === 'start-1').at, newStart);
+  assert.equal(saved.events.find(event => event.id === 'start-1').at, startAt);
+  assert.equal(saved.events.find(event => event.id === 'return-1').at, returnAt);
 });
 
 test('editing rejects another person’s break, bad order, clashes, and unknown ids', async () => {
@@ -249,4 +252,247 @@ test('editing rejects another person’s break, bad order, clashes, and unknown 
   const saved = await storage.get('bathroomData');
   assert.equal(saved.events.find(event => event.id === 'start-1').at, startAt);
   assert.equal(saved.events.find(event => event.id === 'return-1').at, returnAt);
+});
+
+function minuteFloor(value) {
+  return new Date(Math.floor(new Date(value).getTime() / 60_000) * 60_000).toISOString();
+}
+
+function seedFullHistory(storage, extraEvents = []) {
+  // 5,000 starts, one a minute, plus any extra events: the store is full.
+  const events = [];
+  const now = Date.now();
+  for (let i = 0; i < 5000; i++) {
+    events.push({ id: `bulk-${i}`, user: 'Luke', action: 'start', at: new Date(now - (i + 1) * 60 * 1000).toISOString() });
+  }
+  events.push(...extraEvents);
+  seedBathroom(storage, events);
+}
+
+test('adding a return to the active break marks the person back', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  const startAt = hoursAgo(2);
+  seedBathroom(storage, [
+    { id: 'start-1', user: 'Luke', action: 'start', at: startAt }
+  ], { Luke: { active: true, startedAt: startAt, returnedAt: null } });
+  const returnAt = hoursAgo(1);
+  const { status, json } = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-1', endEventId: '', startAt, returnAt });
+  assert.equal(status, 200);
+  assert.equal(json.bathroom.status.Luke.active, false);
+  assert.equal(json.bathroom.status.Luke.returnedAt, returnAt);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.status.Luke.active, false);
+  assert.equal(saved.status.Luke.returnedAt, returnAt);
+  assert.equal(saved.events.length, 2);
+  // A later "got back" tap must not record a second return for the break.
+  await post(room, { action: 'bathroom', user: 'Luke', active: false });
+  const afterTap = await storage.get('bathroomData');
+  assert.equal(afterTap.events.length, 2);
+});
+
+test('adding a return to an old break keeps the latest return time', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  const firstReturn = hoursAgo(4);
+  seedBathroom(storage, [
+    { id: 'start-1', user: 'Luke', action: 'start', at: hoursAgo(5) },
+    { id: 'return-1', user: 'Luke', action: 'return', at: firstReturn },
+    { id: 'start-2', user: 'Luke', action: 'start', at: hoursAgo(3) }
+  ], { Luke: { active: false, startedAt: null, returnedAt: firstReturn } });
+  const returnAt = hoursAgo(2);
+  const { status } = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-2', endEventId: '', startAt: hoursAgo(3), returnAt });
+  assert.equal(status, 200);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.status.Luke.active, false);
+  assert.equal(saved.status.Luke.returnedAt, returnAt);
+});
+
+test('adding an older return does not move the latest return time back', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  const latestReturn = hoursAgo(3);
+  seedBathroom(storage, [
+    { id: 'start-1', user: 'Luke', action: 'start', at: hoursAgo(6) },
+    { id: 'start-2', user: 'Luke', action: 'start', at: hoursAgo(4) },
+    { id: 'return-2', user: 'Luke', action: 'return', at: latestReturn }
+  ], { Luke: { active: false, startedAt: null, returnedAt: latestReturn } });
+  const { status } = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-1', endEventId: '', startAt: hoursAgo(6), returnAt: hoursAgo(5) });
+  assert.equal(status, 200);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.status.Luke.returnedAt, latestReturn);
+});
+
+test('a repeat add for the same missing return is refused', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  const startAt = hoursAgo(3);
+  seedBathroom(storage, [
+    { id: 'start-1', user: 'Luke', action: 'start', at: startAt }
+  ]);
+  const first = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-1', endEventId: '', startAt, returnAt: hoursAgo(2) });
+  assert.equal(first.status, 200);
+  // A stale page (or a second device) still shows no return: the repeat
+  // is in a different minute, so the clash check alone would allow it.
+  const repeat = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-1', endEventId: '', startAt, returnAt: minutesAgo(90) });
+  assert.equal(repeat.status, 400);
+  assert.match(repeat.json.error, /already has a return time/);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.events.length, 2);
+});
+
+test('a repeat add for the same missing start is refused', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  const returnAt = hoursAgo(1);
+  seedBathroom(storage, [
+    { id: 'return-1', user: 'Luke', action: 'return', at: returnAt }
+  ]);
+  const first = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: '', endEventId: 'return-1', startAt: hoursAgo(2), returnAt });
+  assert.equal(first.status, 200);
+  const repeat = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: '', endEventId: 'return-1', startAt: hoursAgo(3), returnAt });
+  assert.equal(repeat.status, 400);
+  assert.match(repeat.json.error, /already has a leaving time/);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.events.length, 2);
+});
+
+test('an added return after the next break start is refused', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  seedBathroom(storage, [
+    { id: 'start-1', user: 'Luke', action: 'start', at: hoursAgo(5) },
+    { id: 'start-2', user: 'Luke', action: 'start', at: hoursAgo(3) },
+    { id: 'return-2', user: 'Luke', action: 'return', at: hoursAgo(2) }
+  ]);
+  const { status, json } = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-1', endEventId: '', startAt: hoursAgo(5), returnAt: minutesAgo(150) });
+  assert.equal(status, 400);
+  assert.match(json.error, /after the start of the next break/);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.events.length, 3);
+});
+
+test('an added start before the previous break return is refused', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  seedBathroom(storage, [
+    { id: 'start-1', user: 'Luke', action: 'start', at: hoursAgo(5) },
+    { id: 'return-1', user: 'Luke', action: 'return', at: hoursAgo(4) },
+    { id: 'return-2', user: 'Luke', action: 'return', at: hoursAgo(1) }
+  ]);
+  const { status, json } = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: '', endEventId: 'return-2', startAt: minutesAgo(270), returnAt: hoursAgo(1) });
+  assert.equal(status, 400);
+  assert.match(json.error, /before the return of the previous break/);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.events.length, 3);
+});
+
+test('editing existing times across a neighbouring break is refused', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  const start1 = hoursAgo(5);
+  const return1 = hoursAgo(4);
+  const start2 = hoursAgo(3);
+  const return2 = hoursAgo(2);
+  seedBathroom(storage, [
+    { id: 'start-1', user: 'Luke', action: 'start', at: start1 },
+    { id: 'return-1', user: 'Luke', action: 'return', at: return1 },
+    { id: 'start-2', user: 'Luke', action: 'start', at: start2 },
+    { id: 'return-2', user: 'Luke', action: 'return', at: return2 }
+  ]);
+  const earlyStart = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-2', endEventId: 'return-2', startAt: minutesAgo(270), returnAt: return2 });
+  assert.equal(earlyStart.status, 400);
+  assert.match(earlyStart.json.error, /before the return of the previous break/);
+  const lateReturn = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-1', endEventId: 'return-1', startAt: start1, returnAt: minutesAgo(150) });
+  assert.equal(lateReturn.status, 400);
+  assert.match(lateReturn.json.error, /after the start of the next break/);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.events.find(event => event.id === 'start-2').at, start2);
+  assert.equal(saved.events.find(event => event.id === 'return-1').at, return1);
+});
+
+test('resaving a break shorter than a minute keeps its seconds', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  const start = new Date(Date.now() - 2 * 60 * 60 * 1000);
+  start.setSeconds(10, 0);
+  const ret = new Date(start.getTime() + 40 * 1000);
+  seedBathroom(storage, [
+    { id: 'start-1', user: 'Luke', action: 'start', at: start.toISOString() },
+    { id: 'return-1', user: 'Luke', action: 'return', at: ret.toISOString() }
+  ]);
+  // The form only sends minutes, so both ends arrive in the same minute.
+  const { status } = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-1', endEventId: 'return-1', startAt: minuteFloor(start), returnAt: minuteFloor(ret) });
+  assert.equal(status, 200);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.events.find(event => event.id === 'start-1').at, start.toISOString());
+  assert.equal(saved.events.find(event => event.id === 'return-1').at, ret.toISOString());
+});
+
+test('adding a return in the same minute as the start saves it just after the start', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  const start = new Date(Date.now() - 2 * 60 * 60 * 1000);
+  start.setSeconds(50, 0);
+  seedBathroom(storage, [
+    { id: 'start-1', user: 'Luke', action: 'start', at: start.toISOString() }
+  ]);
+  const { status, json } = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'start-1', endEventId: '', startAt: minuteFloor(start), returnAt: minuteFloor(start) });
+  assert.equal(status, 200);
+  const added = json.events.find(event => event.id !== 'start-1');
+  assert.equal(added.action, 'return');
+  assert.equal(added.at, new Date(start.getTime() + 1000).toISOString());
+});
+
+test('adding a session in one minute keeps the return a second after the start', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  seedBathroom(storage, []);
+  const startAt = minuteFloor(hoursAgo(2));
+  const { status, json } = await post(room, { action: 'bathroom-history-session', user: 'Luke', startAt, returnAt: startAt });
+  assert.equal(status, 200);
+  assert.equal(json.events.length, 2);
+  assert.equal(json.events[1].at, new Date(new Date(startAt).getTime() + 1000).toISOString());
+});
+
+test('adding a missing return when the history is full is refused', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  const oldStart = new Date(Date.now() - 6000 * 60 * 1000).toISOString();
+  seedFullHistory(storage, [
+    { id: 'old-start', user: 'Luke', action: 'start', at: oldStart }
+  ]);
+  const { status, json } = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: 'old-start', endEventId: '', startAt: oldStart, returnAt: new Date(Date.now() - 5999 * 60 * 1000).toISOString() });
+  assert.equal(status, 400);
+  assert.match(json.error, /too far back/);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.events.length, 5001);
+  assert.equal(saved.events.find(event => event.id === 'old-start').at, oldStart);
+});
+
+test('adding a missing start when the history is full is refused and not counted', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  const oldReturn = new Date(Date.now() - 6000 * 60 * 1000).toISOString();
+  seedFullHistory(storage, [
+    { id: 'old-return', user: 'Luke', action: 'return', at: oldReturn }
+  ]);
+  const { status, json } = await post(room, { action: 'bathroom-edit-session', user: 'Luke', startEventId: '', endEventId: 'old-return', startAt: new Date(Date.now() - 6001 * 60 * 1000).toISOString(), returnAt: oldReturn });
+  assert.equal(status, 400);
+  assert.match(json.error, /too far back/);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.events.length, 5001);
+  // The sliced-off start was not counted in the leaderboard.
+  assert.equal(saved.stats.allTime.Luke, 5000);
+});
+
+test('adding a session when the history is full is refused', async () => {
+  const storage = new Map();
+  const room = new QuestionNightRoom(makeContext(storage), {});
+  seedFullHistory(storage, []);
+  const { status, json } = await post(room, { action: 'bathroom-history-session', user: 'Luke', startAt: new Date(Date.now() - 6001 * 60 * 1000).toISOString(), returnAt: new Date(Date.now() - 6000 * 60 * 1000).toISOString() });
+  assert.equal(status, 400);
+  assert.match(json.error, /too far back/);
+  const saved = await storage.get('bathroomData');
+  assert.equal(saved.events.length, 5000);
 });

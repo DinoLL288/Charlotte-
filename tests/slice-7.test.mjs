@@ -61,7 +61,7 @@ test('plant page keeps its ids and module load', () => {
 
 test('bathroom page keeps its ids, form fields and bumped script tag', () => {
   const html = read('bathroom.html');
-  assert.ok(html.includes('assets/js/bathroom.js?v=4'), 'bathroom should load bathroom.js?v=4');
+  assert.ok(html.includes('assets/js/bathroom.js?v=5'), 'bathroom should load bathroom.js?v=5');
   assert.ok(html.includes('assets/js/format-time.js?v=1'), 'bathroom should load format-time.js?v=1');
   for (const id of ['bathroomPeople', 'bathroomStatus', 'leaderboardCaption',
     'bathroomLeaderboard', 'leaderboardNote', 'bathroomLaterForm', 'bathroomLaterStatus',

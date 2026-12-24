@@ -135,7 +135,7 @@ test('bathroom 10-minute added-later fix is on this branch’s worker copy', () 
     'worker should define bathroomAddedLater');
   assert.ok(worker.includes('bathroomAddedLater(startAt)'),
     'worker should apply it to session starts');
-  assert.ok(worker.includes('bathroomAddedLater(returnAt)'),
+  assert.ok(worker.includes('bathroomAddedLater(effectiveReturnAt)'),
     'worker should apply it to session returns');
   assert.ok(worker.includes('bathroomAddedLater(at)'),
     'worker should apply it to single events');

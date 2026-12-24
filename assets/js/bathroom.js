@@ -5,6 +5,12 @@
   const user = localStorage.getItem('charlotte-user') || '';
   const names = ['Charlotte', 'Luke'];
   const data = { status: {}, events: [], stats: { allTime: {}, daily: {}, baselineLimited: true } };
+  // History is newest first; a backdated event merged in must not sit
+  // above newer ones, or the "Break in progress" check (which reads the
+  // first start in the list) points at the wrong break.
+  function sortEventsDesc() {
+    data.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  }
   // Which history break is showing its fix-the-times form, if any.
   let editingKey = null;
   const photos = {};
@@ -199,6 +205,7 @@
     if (!response.ok) throw new Error(json.error || 'Could not load our check-ins');
     data.status = json.status || {};
     data.events = json.events || [];
+    sortEventsDesc();
     data.stats = json.stats || data.stats;
     render();
   }
@@ -248,6 +255,7 @@
         }
       }
       data.events = data.events.filter(e => e.id !== 'pending');
+      sortEventsDesc();
       render();
       if (!stateChanged)
         statusEl.textContent = active ? 'Our bathroom check-in is saved.' : 'We’re back together. Return recorded.';
@@ -332,7 +340,9 @@
       message.textContent = 'That time is still in the future.';
       return;
     }
-    if (startAt && returnAt && returnAt.getTime() <= startAt.getTime()) {
+    // A return in the same minute as the start is fine — the server
+    // keeps it a second after the start (the form only carries minutes).
+    if (startAt && returnAt && returnAt.getTime() < startAt.getTime()) {
       message.textContent = 'The return time needs to be after the leaving time.';
       return;
     }
@@ -362,6 +372,7 @@
           else data.events = [ev, ...data.events];
         }
       }
+      sortEventsDesc();
       editingKey = null;
       render();
       statusEl.textContent = 'Break times updated.';
@@ -401,7 +412,9 @@
       laterStatus.textContent = 'Choose when we stepped away.';
       return;
     }
-    if (returnedAt && (Number.isNaN(returnedAt.getTime()) || returnedAt.getTime() <= leftAt.getTime())) {
+    // A return in the same minute as the start is fine — the server
+    // keeps it a second after the start (the form only carries minutes).
+    if (returnedAt && (Number.isNaN(returnedAt.getTime()) || returnedAt.getTime() < leftAt.getTime())) {
       laterStatus.textContent = 'The return time needs to be after the leaving time.';
       return;
     }
@@ -429,6 +442,7 @@
         }
       }
       data.events = data.events.filter(e => e.id !== 'pending');
+      sortEventsDesc();
       render();
       laterStatus.textContent = json.duplicate
         ? 'A check-in at that time is already in our history, so nothing was duplicated.'
@@ -467,6 +481,7 @@
           else data.events = [ev, ...data.events];
         }
         data.events = data.events.filter(e => e.id !== 'pending');
+        sortEventsDesc();
         render();
       }
     };
