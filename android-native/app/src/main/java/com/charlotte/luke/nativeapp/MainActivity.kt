@@ -54,6 +54,7 @@ import com.charlotte.luke.nativeapp.ui.BathroomScreen
 import com.charlotte.luke.nativeapp.ui.BucketListScreen
 import com.charlotte.luke.nativeapp.ui.CalendarScreen
 import com.charlotte.luke.nativeapp.ui.DateSpinnerScreen
+import com.charlotte.luke.nativeapp.ui.BingoPayout
 import com.charlotte.luke.nativeapp.ui.DateBingoScreen
 import com.charlotte.luke.nativeapp.ui.LoveCouponsScreen
 import com.charlotte.luke.nativeapp.ui.PhotoHuntScreen
@@ -119,7 +120,7 @@ class MainActivity : FragmentActivity() {
         val app = application as CharlotteApplication
         setContent {
             CharlotteLukeTheme {
-                CharlotteApp(app.repository, app.sessionStore, app.updateChecker)
+                CharlotteApp(app.repository, app.sessionStore, app.updateChecker, app.bingoPayout)
             }
         }
     }
@@ -139,6 +140,7 @@ private fun CharlotteApp(
     repository: CharlotteRepository,
     sessionStore: SessionStore,
     updateChecker: AppUpdateChecker,
+    bingoPayout: BingoPayout,
 ) {
     var signedInUser by remember { mutableStateOf(sessionStore.user?.takeIf { sessionStore.isSignedIn }) }
 
@@ -378,7 +380,7 @@ private fun CharlotteApp(
             // Batch D: games + whiteboard (games.html, ball-course.html,
             // hangman.html, whiteboard.html).
             composable("games") { GamesScreen(onNavigate = ::go) }
-            composable("date-bingo") { DateBingoScreen(repository, user) }
+            composable("date-bingo") { DateBingoScreen(repository, user, bingoPayout) }
             composable("photo-hunt") { PhotoHuntScreen(repository, user) }
             composable("love-coupons") { LoveCouponsScreen(repository, user) }
             composable("four-in-a-row") { FourInARowScreen(repository, user) }

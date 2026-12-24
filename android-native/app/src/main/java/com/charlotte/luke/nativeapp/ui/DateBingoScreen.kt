@@ -29,9 +29,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -59,66 +62,67 @@ import kotlinx.coroutines.launch
  * when the board is done.
  */
 @Composable
-fun DateBingoScreen(repository: CharlotteRepository, user: String) {
+fun DateBingoScreen(repository: CharlotteRepository, user: String, bingoPayout: BingoPayout) {
     val scope = rememberCoroutineScope()
 
     var card by remember { mutableStateOf<List<BingoSquare>>(emptyList()) }
     var claimed by remember { mutableStateOf<List<String>>(emptyList()) }
     var cardsPlayed by remember { mutableStateOf(0) }
     var tokens by remember { mutableStateOf(0) }
-    var pendingTokens by remember { mutableStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDeal by remember { mutableStateOf(false) }
+    // The cardsPlayed value the deal dialog was opened with. The
+    // confirm must send that number, not the live one — a refresh
+    // while the dialog sits open could otherwise let the confirm
+    // pass the server's 409 guard against a card the partner has
+    // already replaced.
+    var dealCardsPlayed by remember { mutableStateOf(0) }
+    // How many writes have landed since this screen opened. A GET
+    // that started before a tap finished must not overwrite the
+    // newer card, so every fetch captures the generation it started
+    // in and only applies its result while it is still current.
+    var writes by remember { mutableStateOf(0) }
 
-    // Pay out tokens a finished line earned. One award call pays at
-    // most 50; anything over that stays queued for the next flush
-    // instead of being dropped. A failed award keeps its tokens
-    // queued — the next refresh tries again. (The site retries on a
-    // 5-second timer; the app retries on the next refresh instead.)
-    fun flushTokens() {
-        if (pendingTokens <= 0) return
-        val amount = minOf(pendingTokens, 50)
-        scope.launch {
-            try {
-                repository.awardTokens(user, amount).onSuccess {
-                    tokens = it
-                    pendingTokens -= amount
-                    if (pendingTokens > 0) flushTokens()
-                }.onFailure {
-                    // Nothing was paid: keep the rest queued.
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Nothing was paid: keep the rest queued.
-            }
+    // One GET path for the initial load, the silent refresh and the
+    // reload after a failed save. A successful fetch also clears an
+    // earlier load error. Tokens a finished line earned but an award
+    // hasn't paid yet are retried first, then the balance is read
+    // fresh — the award runs first so the balance can never be read
+    // before the payment lands.
+    fun fetchCard(showError: Boolean) {
+        val seen = writes
+        if (showError) {
+            loading = true
+            error = null
         }
-    }
-
-    fun load() {
-        loading = true
-        error = null
         scope.launch {
             try {
                 repository.dateBingo().onSuccess {
-                    card = it.card
-                    claimed = it.claimed
-                    cardsPlayed = it.cardsPlayed
-                }.onFailure { error = it.message ?: "The bingo card could not load right now" }
+                    if (seen == writes) {
+                        card = it.card
+                        claimed = it.claimed
+                        cardsPlayed = it.cardsPlayed
+                        error = null
+                    }
+                }.onFailure {
+                    if (showError && seen == writes) error = it.message ?: "The bingo card could not load right now"
+                }
+                bingoPayout.flush(user) { tokens = it }.join()
                 repository.playfulTokens(user).onSuccess { tokens = it }
-                flushTokens()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "The bingo card could not load right now"
+                if (showError && seen == writes) error = e.message ?: "The bingo card could not load right now"
             } finally {
-                loading = false
+                if (showError && seen == writes) loading = false
             }
         }
     }
+
+    fun load() = fetchCard(showError = true)
 
     LaunchedEffect(Unit) { load() }
 
@@ -127,21 +131,7 @@ fun DateBingoScreen(repository: CharlotteRepository, user: String) {
     // Failures are ignored — the last good card stays on screen.
     fun refresh() {
         if (busy) return
-        scope.launch {
-            try {
-                repository.dateBingo().onSuccess {
-                    card = it.card
-                    claimed = it.claimed
-                    cardsPlayed = it.cardsPlayed
-                }
-                repository.playfulTokens(user).onSuccess { tokens = it }
-                flushTokens()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Silent: keep the last good card.
-            }
-        }
+        fetchCard(showError = false)
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -159,28 +149,29 @@ fun DateBingoScreen(repository: CharlotteRepository, user: String) {
         scope.launch {
             try {
                 action().onSuccess { res ->
+                    writes++
                     card = res.card
                     claimed = res.claimed
                     cardsPlayed = res.cardsPlayed
                     if (res.newLines.isNotEmpty()) {
-                        pendingTokens += res.newLines.size * LINE_TOKENS
-                        flushTokens()
+                        // The payout queue lives in the Application,
+                        // so leaving the screen mid-award can't drop
+                        // tokens for a line the server already
+                        // claimed.
+                        bingoPayout.queue(user, res.newLines.size * LINE_TOKENS) { tokens = it }
                     }
                     status = onOk(res)
                 }.onFailure {
                     status = it.message ?: "Could not save — please try again"
                     // The screen may be showing an old card — reload
                     // it, so the squares match what the server has.
-                    repository.dateBingo().onSuccess {
-                        card = it.card
-                        claimed = it.claimed
-                        cardsPlayed = it.cardsPlayed
-                    }
+                    fetchCard(showError = false)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 status = e.message ?: "Could not save — please try again"
+                fetchCard(showError = false)
             } finally {
                 busy = false
             }
@@ -217,15 +208,18 @@ fun DateBingoScreen(repository: CharlotteRepository, user: String) {
         }
     }
 
-    fun dealCard() {
+    fun dealCard(played: Int) {
         runAction(
-            action = { repository.bingoNewCard(user, cardsPlayed) },
+            action = { repository.bingoNewCard(user, played) },
             onOk = { "Fresh card dealt — 25 new things to do together!" },
         )
     }
 
+    // The status sits pinned below the card, not at the end of the
+    // list, so a message about a tap is visible without scrolling.
+    Column(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
@@ -280,7 +274,7 @@ fun DateBingoScreen(repository: CharlotteRepository, user: String) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("No card yet — deal your first one below.", color = SiteMuted, fontSize = 14.sp)
                     Button(
-                        onClick = ::dealCard,
+                        onClick = { dealCard(cardsPlayed) },
                         enabled = !busy,
                         colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
                         modifier = Modifier.fillMaxWidth(),
@@ -309,7 +303,15 @@ fun DateBingoScreen(repository: CharlotteRepository, user: String) {
                                 disabledContentColor = SiteNavyHeading,
                             ),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp),
-                            modifier = Modifier.height(78.dp),
+                            modifier = Modifier.height(78.dp).semantics {
+                                if (done) {
+                                    stateDescription = if (square.free) {
+                                        "Free square, ticked"
+                                    } else {
+                                        "Ticked by ${square.doneBy}"
+                                    }
+                                }
+                            },
                         ) {
                             Column(
                                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
@@ -322,9 +324,18 @@ fun DateBingoScreen(repository: CharlotteRepository, user: String) {
                                     textAlign = TextAlign.Center,
                                     maxLines = 2,
                                     lineHeight = 11.sp,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 if (done && square.doneBy != "Free") {
-                                    Text(square.doneBy, fontSize = 9.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                    Text(
+                                        square.doneBy,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        lineHeight = 11.sp,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
                         }
@@ -333,18 +344,26 @@ fun DateBingoScreen(repository: CharlotteRepository, user: String) {
             }
             item {
                 Button(
-                    onClick = { confirmDeal = true },
+                    onClick = {
+                        dealCardsPlayed = cardsPlayed
+                        confirmDeal = true
+                    },
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Deal a fresh card") }
             }
         }
-        if (status.isNotBlank()) {
-            item {
-                Text(status, color = SiteMuted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
-        }
+    }
+    if (status.isNotBlank()) {
+        Text(
+            status,
+            color = SiteMuted,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
     }
 
     if (confirmDeal) {
@@ -355,7 +374,7 @@ fun DateBingoScreen(repository: CharlotteRepository, user: String) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmDeal = false
-                    dealCard()
+                    dealCard(dealCardsPlayed)
                 }) { Text("Deal a new card", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {

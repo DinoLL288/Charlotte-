@@ -10,6 +10,7 @@ import com.charlotte.luke.nativeapp.data.OfflineStore
 import com.charlotte.luke.nativeapp.data.SessionStore
 import com.charlotte.luke.nativeapp.data.VaultAutoLock
 import com.charlotte.luke.nativeapp.data.createCharlotteApi
+import com.charlotte.luke.nativeapp.ui.BingoPayout
 
 /**
  * Holds the app-wide objects once per process. They used to be built
@@ -24,6 +25,12 @@ class CharlotteApplication : Application() {
     val offlineStore: OfflineStore by lazy { OfflineStore(applicationContext) }
     val repository: CharlotteRepository by lazy {
         CharlotteRepository(createCharlotteApi(sessionStore), sessionStore, offlineStore)
+    }
+    // Bingo token payouts live here, not in the screen, so leaving
+    // the bingo screen or rotating the phone can't drop a payment
+    // for a line the server already claimed.
+    val bingoPayout: BingoPayout by lazy {
+        BingoPayout(award = repository::awardTokens)
     }
     val updateChecker: AppUpdateChecker by lazy { AppUpdateChecker() }
 
