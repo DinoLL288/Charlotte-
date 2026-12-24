@@ -47,6 +47,14 @@
    "status": "done",
    "testUrl": "https://charlotte-3ts.pages.dev/love-coupons",
    "title": "Love coupons"
+  },
+  {
+   "addedAt": "2026-12-25T00:39:53+08:00",
+   "description": "A jar full of reasons why — pull one out whenever you need a reminder, see today's shared reason, and add your own reasons for the other person to find.",
+   "id": "reasons-jar",
+   "status": "testing",
+   "testUrl": "https://idea-reasons-jar-v2.charlotte-3ts.pages.dev/reasons-jar",
+   "title": "Reasons jar"
   }
  ]
 }
