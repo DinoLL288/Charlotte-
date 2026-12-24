@@ -1412,15 +1412,17 @@ export class QuestionNightRoom {
         // Fix the times of one break already in our history (we tapped
         // at the wrong time, or typed it wrong when adding it later).
         // Only the person whose break it is can change it. A break
-        // with no start (or no return) only sends the time it has.
+        // with no start (or no return) only sends the time it has —
+        // and if we type a time for the missing half, this adds it
+        // instead of leaving that field greyed out.
         const user = body.user;
         const hasStart = Boolean(body.startEventId);
         const hasEnd = Boolean(body.endEventId);
-        const startAt = hasStart ? new Date(body.startAt || '') : null;
-        const returnAt = hasEnd && body.returnAt ? new Date(body.returnAt) : null;
+        const startAt = body.startAt ? new Date(body.startAt) : null;
+        const returnAt = body.returnAt ? new Date(body.returnAt) : null;
         const lowerBound = Date.now() - 10 * 365 * 24 * 60 * 60 * 1000;
         const badTime = time => !time || Number.isNaN(time.getTime()) || time.getTime() > Date.now() + 5 * 60 * 1000 || time.getTime() < lowerBound;
-        if (!['Charlotte', 'Luke'].includes(user) || (hasStart && badTime(startAt)) || (hasEnd && badTime(returnAt)) || (hasStart && hasEnd && returnAt.getTime() <= startAt.getTime())) {
+        if (!['Charlotte', 'Luke'].includes(user) || (hasStart && (!startAt || badTime(startAt))) || (hasEnd && (!returnAt || badTime(returnAt))) || (startAt && badTime(startAt)) || (returnAt && badTime(returnAt)) || (startAt && returnAt && returnAt.getTime() <= startAt.getTime())) {
           return Response.json({ error: 'Choose a valid time for when we left and, if known, when we got back.' }, { status: 400 });
         }
         const bathroom = await this.getBathroomData();
@@ -1432,6 +1434,11 @@ export class QuestionNightRoom {
         const clash = (action, time, skipId) => bathroom.events.some(event => event.id !== skipId && event.user === user && event.action === action && Math.floor(Date.parse(event.at) / 60_000) === Math.floor(time.getTime() / 60_000));
         if (startEvent && clash('start', startAt, startEvent.id)) return Response.json({ error: 'There is already a leaving time at that minute.' }, { status: 400 });
         if (endEvent && returnAt && clash('return', returnAt, endEvent.id)) return Response.json({ error: 'There is already a return time at that minute.' }, { status: 400 });
+        // A missing half is only added when no id was sent for it — a
+        // sent id that is not found stays a miss, it never conjures
+        // a new event in its place.
+        if (!hasEnd && returnAt && clash('return', returnAt, null)) return Response.json({ error: 'There is already a return time at that minute.' }, { status: 400 });
+        if (!hasStart && startAt && clash('start', startAt, null)) return Response.json({ error: 'There is already a leaving time at that minute.' }, { status: 400 });
         const updated = [];
         if (startEvent) {
           // A start that moves to another day moves its leaderboard
@@ -1452,6 +1459,21 @@ export class QuestionNightRoom {
           if (!bathroom.status[user]?.active && bathroom.status[user]?.returnedAt === endEvent.at) bathroom.status[user].returnedAt = returnAt.toISOString();
           endEvent.at = returnAt.toISOString();
           updated.push(endEvent);
+        }
+        if (!hasEnd && returnAt) {
+          // The break never had a return recorded: add one at the
+          // time we just typed, so the break is whole. A return
+          // never moves the leaderboard counts (those count starts).
+          const newReturn = { id: crypto.randomUUID(), user, action: 'return', at: returnAt.toISOString(), ...(bathroomAddedLater(returnAt) ? { addedLater: true } : {}) };
+          this.recordBathroomEvent(bathroom, newReturn);
+          updated.push(newReturn);
+        }
+        if (!hasStart && startAt) {
+          // The break never had a start logged: add one at the time
+          // we just typed. A start does count, on its own day.
+          const newStart = { id: crypto.randomUUID(), user, action: 'start', at: startAt.toISOString(), ...(bathroomAddedLater(startAt) ? { addedLater: true } : {}) };
+          this.recordBathroomEvent(bathroom, newStart);
+          updated.push(newStart);
         }
         bathroom.events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
         await this.ctx.storage.put('bathroomData', bathroom);
