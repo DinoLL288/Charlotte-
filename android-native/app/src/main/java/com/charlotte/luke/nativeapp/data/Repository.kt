@@ -2414,6 +2414,33 @@ class CharlotteRepository(
         // See dateBingo(): let cancellation propagate.
     }.onFailure { if (it is CancellationException) throw it }
 
+    // --- Photo hunt (functions/api/photo-hunt.js) ---
+    // GET → {missions, doneCount, allDone, sha}. POST tick / untick
+    // {id, by} → {ok, sha, missions, allDone}. Only the person who
+    // ticked a mission can untick it — the server enforces it and
+    // the screen hides the other person's ticks from unticking too.
+
+    suspend fun photoHunt(): Result<PhotoHuntResponse> = runCatching {
+        val response = api.photoHunt()
+        if (!response.isSuccessful) throw IllegalStateException(plainApiErrorMessage(response))
+        response.body() ?: throw IllegalStateException("Could not load the photo hunt.")
+    }.onFailure { if (it is CancellationException) throw it }
+
+    suspend fun huntTick(id: String, by: String): Result<PhotoHuntActionResponse> =
+        huntPost(buildJsonObject { put("action", "tick"); put("id", id); put("by", by) })
+
+    suspend fun huntUntick(id: String, by: String): Result<PhotoHuntActionResponse> =
+        huntPost(buildJsonObject { put("action", "untick"); put("id", id); put("by", by) })
+
+    private suspend fun huntPost(body: JsonObject): Result<PhotoHuntActionResponse> = runCatching {
+        val response = api.photoHuntAction(body)
+        if (!response.isSuccessful) throw IllegalStateException(plainApiErrorMessage(response))
+        val res = response.body() ?: throw IllegalStateException("Could not save that mission.")
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not save that mission.")
+        res
+        // See photoHunt(): let cancellation propagate.
+    }.onFailure { if (it is CancellationException) throw it }
+
     private fun requireUser(): String? = sessionStore.user?.takeIf { it.isNotBlank() }
 }
 

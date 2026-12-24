@@ -1077,6 +1077,39 @@ data class DateBingoActionResponse(
     val error: String? = null,
 )
 
+// --- Photo hunt (photo-hunt.html + functions/api/photo-hunt.js) ---
+// GET /api/photo-hunt → {missions, doneCount, allDone, sha}. POST
+// tick / untick {id, by} → {ok, sha, missions, allDone}. The 12
+// missions are fixed in the endpoint's MISSION_LIST. doneBy "" means
+// not done yet.
+
+@Serializable
+data class HuntMission(
+    val id: String = "",
+    val text: String = "",
+    val emoji: String = "",
+    val doneBy: String = "",
+    val doneAt: String = "",
+)
+
+@Serializable
+data class PhotoHuntResponse(
+    val missions: List<HuntMission> = emptyList(),
+    val doneCount: Int = 0,
+    val allDone: Boolean = false,
+    val sha: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class PhotoHuntActionResponse(
+    val ok: Boolean = false,
+    val sha: String? = null,
+    val missions: List<HuntMission> = emptyList(),
+    val allDone: Boolean = false,
+    val error: String? = null,
+)
+
 // --- Batch E (parity): two truths & a lie (two-truths.html +
 // question-room-worker two-truths-*). GET /api/question-room?
 // view=two-truths&user=... returns the public state: the other

@@ -28,6 +28,14 @@ fun formatShortDate(iso: String): String {
     return instant.atZone(PERTH).format(shortDate)
 }
 
+private val dayMonth = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+
+/** "22 Dec" from an ISO instant, in Perth time; "" when it cannot be parsed. */
+fun formatDayMonth(iso: String): String {
+    val instant = runCatching { Instant.parse(iso) }.getOrNull() ?: return ""
+    return instant.atZone(PERTH).format(dayMonth)
+}
+
 /** "October 2026" from a "YYYY-MM" key (story month headings). */
 fun formatMonthYear(monthKey: String): String {
     val date = runCatching { LocalDate.parse("$monthKey-01") }.getOrNull() ?: return monthKey

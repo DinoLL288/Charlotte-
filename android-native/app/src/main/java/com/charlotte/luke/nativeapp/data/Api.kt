@@ -356,6 +356,16 @@ interface CharlotteApi {
 
     @POST("api/date-bingo")
     suspend fun dateBingoAction(@Body body: kotlinx.serialization.json.JsonObject): retrofit2.Response<DateBingoActionResponse>
+
+    // --- Photo hunt (functions/api/photo-hunt.js) ---
+    // GET → {missions, doneCount, allDone, sha}. POST tick / untick
+    // {id, by} → {ok, sha, missions, allDone}.
+
+    @GET("api/photo-hunt")
+    suspend fun photoHunt(): retrofit2.Response<PhotoHuntResponse>
+
+    @POST("api/photo-hunt")
+    suspend fun photoHuntAction(@Body body: kotlinx.serialization.json.JsonObject): retrofit2.Response<PhotoHuntActionResponse>
 }
 
 interface GooglePhotosApi {

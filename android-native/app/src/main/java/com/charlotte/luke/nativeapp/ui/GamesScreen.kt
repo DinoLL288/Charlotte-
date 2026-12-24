@@ -117,6 +117,13 @@ fun GamesScreen(onNavigate: (String) -> Unit) {
                         icon = "🎱",
                     )
                 }
+                Box(Modifier.clickable { onNavigate("photo-hunt") }) {
+                    SiteRowCard(
+                        title = "Photo hunt",
+                        subtitle = "Twelve little photo missions — snap each one, then tap it",
+                        icon = "📸",
+                    )
+                }
             }
         }
     }
