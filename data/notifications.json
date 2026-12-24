@@ -1,1 +1,16 @@
-{"items":[]}
+{
+  "items": [
+    {
+      "id": "b6135d81-44df-43c0-9748-8ae337f12d04",
+      "kind": "hug",
+      "from": "Luke",
+      "to": "Charlotte",
+      "title": "Luke sent you a hug 🤗",
+      "body": "Tap to open hugs and hug them back.",
+      "link": "hugs.html",
+      "createdAt": "2026-12-24T14:35:39.531Z",
+      "read": false,
+      "readAt": null
+    }
+  ]
+}
