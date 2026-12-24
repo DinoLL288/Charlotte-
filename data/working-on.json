@@ -44,8 +44,8 @@
    "addedAt": "2026-12-24T00:22:33+08:00",
    "description": "Give each other little coupons for the little things — cash one in when the moment comes. Only the other person can redeem one.",
    "id": "love-coupons",
-   "status": "testing",
-   "testUrl": "https://idea-love-coupons.charlotte-3ts.pages.dev/love-coupons",
+   "status": "done",
+   "testUrl": "https://charlotte-3ts.pages.dev/love-coupons",
    "title": "Love coupons"
   }
  ]
