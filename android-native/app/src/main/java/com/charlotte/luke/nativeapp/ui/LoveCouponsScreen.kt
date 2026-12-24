@@ -1,15 +1,15 @@
 package com.charlotte.luke.nativeapp.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import com.charlotte.luke.nativeapp.logic.couponCountActive
 import com.charlotte.luke.nativeapp.logic.couponCountRedeemed
 import com.charlotte.luke.nativeapp.logic.couponGivenLabel
 import com.charlotte.luke.nativeapp.logic.couponRedeemedLabel
+import com.charlotte.luke.nativeapp.logic.truncateCodePoints
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
@@ -64,6 +66,7 @@ import kotlinx.coroutines.launch
  * take it back while it is still unused. Cashed-in ones stay in
  * the book as a memory.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoveCouponsScreen(repository: CharlotteRepository, user: String) {
     val scope = rememberCoroutineScope()
@@ -74,28 +77,48 @@ fun LoveCouponsScreen(repository: CharlotteRepository, user: String) {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
 
-    var title by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var emoji by remember { mutableStateOf(COUPON_EMOJI_OPTIONS.first().first) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
+    var emoji by rememberSaveable { mutableStateOf(COUPON_EMOJI_OPTIONS.first().first) }
     var confirmRedeem by remember { mutableStateOf<CouponItem?>(null) }
     var confirmRemove by remember { mutableStateOf<CouponItem?>(null) }
+    // How many writes have landed since this screen opened. A GET
+    // that started before an add, redeem or take-back finished must
+    // not overwrite the newer book, so every fetch captures the
+    // generation it started in and only applies its result while it
+    // is still current.
+    var writes by remember { mutableStateOf(0) }
 
-    fun load() {
-        loading = true
-        error = null
+    // One GET path for the initial load, the silent refresh and the
+    // reload after a failed action. A successful fetch also clears
+    // an earlier load error.
+    fun fetchBook(showError: Boolean) {
+        val seen = writes
+        if (showError) {
+            loading = true
+            error = null
+        }
         scope.launch {
             try {
-                repository.loveCoupons().onSuccess { coupons = it.coupons }
-                    .onFailure { error = it.message ?: "The coupon book could not load right now" }
+                repository.loveCoupons().onSuccess {
+                    if (seen == writes) {
+                        coupons = it.coupons
+                        error = null
+                    }
+                }.onFailure {
+                    if (showError && seen == writes) error = it.message ?: "The coupon book could not load right now"
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "The coupon book could not load right now"
+                if (showError && seen == writes) error = e.message ?: "The coupon book could not load right now"
             } finally {
-                loading = false
+                if (showError && seen == writes) loading = false
             }
         }
     }
+
+    fun load() = fetchBook(showError = true)
 
     LaunchedEffect(Unit) { load() }
 
@@ -104,15 +127,7 @@ fun LoveCouponsScreen(repository: CharlotteRepository, user: String) {
     // ignored — the last good book stays on screen.
     fun refresh() {
         if (busy) return
-        scope.launch {
-            try {
-                repository.loveCoupons().onSuccess { coupons = it.coupons }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Silent: keep the last good book.
-            }
-        }
+        fetchBook(showError = false)
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -135,16 +150,26 @@ fun LoveCouponsScreen(repository: CharlotteRepository, user: String) {
         scope.launch {
             try {
                 repository.addCoupon(user, trimmedTitle, note.trim(), emoji).onSuccess {
+                    writes++
                     coupons = it.coupons
+                    error = null
                     title = ""
                     note = ""
                     emoji = COUPON_EMOJI_OPTIONS.first().first
                     status = "Added to the book — they'll love this one."
-                }.onFailure { status = it.message ?: "Could not add that coupon — please try again" }
+                }.onFailure {
+                    status = it.message ?: "Could not add that coupon — please try again"
+                    // The server may have saved it and the reply
+                    // was lost — reload instead of leaving the new
+                    // coupon off the book, so tapping again can't
+                    // create a duplicate.
+                    fetchBook(showError = false)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 status = e.message ?: "Could not add that coupon — please try again"
+                fetchBook(showError = false)
             } finally {
                 busy = false
             }
@@ -157,13 +182,22 @@ fun LoveCouponsScreen(repository: CharlotteRepository, user: String) {
         scope.launch {
             try {
                 repository.redeemCoupon(coupon.id, user).onSuccess {
+                    writes++
                     coupons = it.coupons
+                    error = null
                     status = "Cashed in — enjoy it!"
-                }.onFailure { status = it.message ?: "Could not cash that in — please try again" }
+                }.onFailure {
+                    status = it.message ?: "Could not cash that in — please try again"
+                    // The other person may have cashed it in or
+                    // taken it back already — reload so the buttons
+                    // match the server instead of staying stale.
+                    fetchBook(showError = false)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 status = e.message ?: "Could not cash that in — please try again"
+                fetchBook(showError = false)
             } finally {
                 busy = false
             }
@@ -176,13 +210,22 @@ fun LoveCouponsScreen(repository: CharlotteRepository, user: String) {
         scope.launch {
             try {
                 repository.removeCoupon(coupon.id, user).onSuccess {
+                    writes++
                     coupons = it.coupons
+                    error = null
                     status = "Taken back — it's out of the book."
-                }.onFailure { status = it.message ?: "Could not take that back — please try again" }
+                }.onFailure {
+                    status = it.message ?: "Could not take that back — please try again"
+                    // The other person may have cashed it in
+                    // already — reload so the buttons match the
+                    // server instead of staying stale.
+                    fetchBook(showError = false)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 status = e.message ?: "Could not take that back — please try again"
+                fetchBook(showError = false)
             } finally {
                 busy = false
             }
@@ -192,8 +235,12 @@ fun LoveCouponsScreen(repository: CharlotteRepository, user: String) {
     val active = coupons.filter { it.redeemedBy.isBlank() }
     val redeemed = coupons.filter { it.redeemedBy.isNotBlank() }
 
+    // The status sits pinned below the book, not at the end of it,
+    // so a message about a tap is visible without scrolling past
+    // every coupon.
+    Column(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
@@ -220,21 +267,25 @@ fun LoveCouponsScreen(repository: CharlotteRepository, user: String) {
                     Text("Add a coupon", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = SiteNavyHeading)
                     OutlinedTextField(
                         value = title,
-                        onValueChange = { title = it.take(MAX_COUPON_TITLE) },
+                        onValueChange = { title = truncateCodePoints(it, MAX_COUPON_TITLE) },
                         label = { Text("What is it? (e.g. Pick the movie tonight)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         value = note,
-                        onValueChange = { note = it.take(MAX_COUPON_NOTE) },
+                        onValueChange = { note = truncateCodePoints(it, MAX_COUPON_NOTE) },
                         label = { Text("A little note (optional)") },
                         minLines = 2,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    // All ten options on show, wrapping onto a
+                    // second row — a scrolling row only ever showed
+                    // about half of them at phone width.
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         for ((option, label) in COUPON_EMOJI_OPTIONS) {
                             val selected = option == emoji
@@ -278,6 +329,11 @@ fun LoveCouponsScreen(repository: CharlotteRepository, user: String) {
                         Text("Try again")
                     }
                 }
+            }
+        }
+        if (!loading && error == null && coupons.isEmpty()) {
+            item {
+                Text("No coupons yet — add the first one above.", color = SiteMuted, fontSize = 14.sp)
             }
         }
         items(active, key = { it.id }) { coupon ->
@@ -346,11 +402,16 @@ fun LoveCouponsScreen(repository: CharlotteRepository, user: String) {
                 }
             }
         }
-        if (status.isNotBlank()) {
-            item {
-                Text(status, color = SiteMuted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
-        }
+    }
+    if (status.isNotBlank()) {
+        Text(
+            status,
+            color = SiteMuted,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
     }
 
     confirmRedeem?.let { coupon ->
