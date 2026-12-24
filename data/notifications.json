@@ -11,6 +11,18 @@
       "createdAt": "2026-12-24T14:35:39.531Z",
       "read": false,
       "readAt": null
+    },
+    {
+      "id": "f98703eb-edd0-42d3-a467-f122b4ffb42f",
+      "kind": "hug",
+      "from": "Luke",
+      "to": "Charlotte",
+      "title": "Luke sent you a hug 🤗",
+      "body": "Tap to open hugs and hug them back.",
+      "link": "hugs.html",
+      "createdAt": "2026-12-24T14:35:42.366Z",
+      "read": false,
+      "readAt": null
     }
   ]
 }
