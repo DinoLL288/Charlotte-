@@ -12,6 +12,8 @@ import {
   canRemove,
   addedLabel,
   validateReason,
+  comparableText,
+  seedReasonObjects,
   loadPullCount,
   savePullCount
 } from '../assets/js/reasons-jar.js';
@@ -34,9 +36,7 @@ function freshStore() {
 }
 
 function seedObjects() {
-  return DEFAULT_REASONS.map(function (text, i) {
-    return { id: 'seed-' + (i + 1), text: text, addedBy: '', addedAt: '' };
-  });
+  return seedReasonObjects();
 }
 
 function add(store, text, by = 'Luke') {
@@ -86,7 +86,44 @@ test('reasonForDate is the same reason for the same day, every time', function (
     seen.add(reasonForDate(reasons, '2026-12-' + String(d).padStart(2, '0')).id);
   }
   assert.ok(seen.size > 10, 'a month of days covers many reasons, got ' + seen.size);
+  // Consecutive days do not just walk the jar in order.
+  var steps = 0;
+  var prev = null;
+  for (var d2 = 1; d2 <= 30; d2++) {
+    var pick = reasonForDate(reasons, '2026-12-' + String(d2).padStart(2, '0'));
+    var index = reasons.indexOf(pick);
+    if (prev !== null && index === (prev + 1) % reasons.length) steps++;
+    prev = index;
+  }
+  assert.ok(steps < 15, 'consecutive days step forward ' + steps + ' times out of 29');
   assert.equal(reasonForDate([], '2026-12-25'), null);
+});
+
+test('today’s reason comes from the seed list, so adding reasons cannot move it', function () {
+  // The pick is hash % length, so a pick from the whole jar would
+  // move every time a reason is added or taken out. The page picks
+  // today's reason from the thirty the jar came with, which never
+  // changes length — the same day always shows the same reason,
+  // however many reasons are added afterwards.
+  var seeds = seedReasonObjects();
+  var withAdded = seeds.concat([
+    { id: 'r-1', text: 'A new reason', addedBy: 'Luke', addedAt: '' },
+    { id: 'r-2', text: 'Another new reason', addedBy: 'Charlotte', addedAt: '' }
+  ]);
+  // The hazard is real: on some December days the full-jar pick
+  // differs from the seed pick, so picking from the whole jar
+  // would move today's reason when the jar grows.
+  var moved = 0;
+  for (var d = 1; d <= 31; d++) {
+    var date = '2026-12-' + String(d).padStart(2, '0');
+    if (reasonForDate(withAdded, date).id !== reasonForDate(seeds, date).id) moved++;
+  }
+  assert.ok(moved > 0, 'a growing jar would move today’s reason on ' + moved + ' December days');
+  // …while the seed pick itself never moves.
+  for (var d2 = 1; d2 <= 31; d2++) {
+    var date2 = '2026-12-' + String(d2).padStart(2, '0');
+    assert.equal(reasonForDate(seedReasonObjects(), date2).id, reasonForDate(seeds, date2).id);
+  }
 });
 
 test('hashString is deterministic', function () {
@@ -138,6 +175,8 @@ test('addedLabel names the adder and the Perth date, and stays empty for seeds',
 test('validateReason checks before a reason is sent', function () {
   var reasons = seedObjects();
   assert.deepEqual(validateReason(reasons, '  '), { ok: false, error: 'Type a reason first!' });
+  // A reason of only invisible characters looks empty once shown.
+  assert.deepEqual(validateReason(reasons, '\u200B'), { ok: false, error: 'Type a reason first!' });
   assert.equal(validateReason(reasons, 'x'.repeat(MAX_REASON_LENGTH + 1)).ok, false);
   assert.equal(validateReason(reasons, 'x'.repeat(MAX_REASON_LENGTH)).ok, true);
   // Length counts code points, so a long run of emoji is too long.
@@ -147,6 +186,11 @@ test('validateReason checks before a reason is sent', function () {
   assert.equal(validateReason(reasons, DEFAULT_REASONS[0].toUpperCase()).ok, false);
   var withMine = reasons.concat([{ id: 'r-1', text: 'mine', addedBy: 'Luke', addedAt: '' }]);
   assert.equal(validateReason(withMine, 'MINE').ok, false);
+  // …and extra spacing or a curly apostrophe does not smuggle a copy in.
+  assert.equal(validateReason(withMine, '  mine  ').ok, false);
+  assert.equal(validateReason(withMine, 'mi  ne').ok, true);
+  var withApostrophe = reasons.concat([{ id: 'r-1', text: "you're lovely", addedBy: 'Luke', addedAt: '' }]);
+  assert.equal(validateReason(withApostrophe, 'you’re lovely').ok, false);
   // Trims and passes the clean text back.
   assert.deepEqual(validateReason(reasons, '  a new reason  '), { ok: true, text: 'a new reason' });
   // A full jar refuses more of your own — the seeds do not count.
@@ -164,6 +208,25 @@ test('pull count round-trips through storage and ignores junk', function () {
   assert.equal(storage.getItem(COUNT_KEY), '12');
   assert.equal(loadPullCount(fakeStorage({ [COUNT_KEY]: 'nope' })), 0);
   assert.equal(loadPullCount(fakeStorage({ [COUNT_KEY]: '-3' })), 0);
+});
+
+test('comparableText ignores spacing, case and apostrophe style', function () {
+  assert.equal(comparableText('  Hello   World  '), 'hello world');
+  assert.equal(comparableText('you’re lovely'), "you're lovely");
+  assert.equal(comparableText('you‘re lovely'), "you're lovely");
+  assert.equal(comparableText(null), '');
+  assert.equal(comparableText(''), '');
+});
+
+test('seedReasonObjects is the thirty the jar came with', function () {
+  const seeds = seedReasonObjects();
+  assert.equal(seeds.length, 30);
+  seeds.forEach(function (reason, i) {
+    assert.equal(reason.id, 'seed-' + (i + 1));
+    assert.equal(reason.text, DEFAULT_REASONS[i]);
+    assert.equal(reason.addedBy, '');
+  });
+  assert.deepEqual(seeds.map(function (r) { return r.text; }), SEED_REASONS.map(function (r) { return r.text; }));
 });
 
 /* ---------------- The seed reasons ---------------- */
@@ -240,6 +303,11 @@ test('add rejects bad input', function () {
   assert.throws(function () { add(store, DEFAULT_REASONS[0].toUpperCase(), 'Luke'); }, /already in the jar/);
   add(store, 'A new reason', 'Luke');
   assert.throws(function () { add(store, 'a new reason', 'Charlotte'); }, /already in the jar/);
+  // …and extra spacing or a curly apostrophe does not smuggle a copy in.
+  assert.throws(function () { add(store, '  a   new   reason  ', 'Charlotte'); }, /already in the jar/);
+  assert.throws(function () { add(store, 'a new reason', 'Charlotte'); }, /already in the jar/);
+  // A reason of only invisible characters is empty.
+  assert.throws(function () { add(store, '\u200B', 'Luke'); }, /needs some words/);
   assert.equal(store.reasons.length, SEED_COUNT + 1);
 });
 
@@ -468,6 +536,10 @@ test('POST refuses a non-JSON content type', async function () {
     // a preflight — it must not reach the store.
     const res = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'add', text: 'A surprise', by: 'Luke' }, 'text/plain') });
     assert.equal(res.status, 415);
+    assert.equal(stub.putCalls(), 0, 'a refused write never saves');
+    // …and a header that merely contains the words is not JSON.
+    const sneaky = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'add', text: 'A surprise', by: 'Luke' }, 'text/plain; application/json') });
+    assert.equal(sneaky.status, 415);
     assert.equal(stub.putCalls(), 0, 'a refused write never saves');
   } finally {
     ctx.restore();

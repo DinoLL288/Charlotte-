@@ -224,6 +224,12 @@ async function saveStore(context, store, message) {
   return json.content?.sha || null;
 }
 
+// How two reasons compare for duplicates: same words, whatever the
+// spacing or apostrophe style. The stored text stays as typed.
+function comparableText(text) {
+  return String(text || '').trim().replace(/\s+/g, ' ').replace(/[\u2019\u2018]/g, "'").toLowerCase();
+}
+
 // Collapse whitespace for commit messages: a label can carry
 // newlines when it arrives over the API, and a commit message
 // should stay on one line.
@@ -252,9 +258,10 @@ export function applyAction(store, body) {
     // rejected, not truncated — see normalizeReason.
     if (typeof body.text !== 'string') fail(400, 'A reason needs some words');
     const text = body.text.trim();
-    if (!text) fail(400, 'A reason needs some words');
+    // A reason of only invisible characters looks empty once shown.
+    if (!text.replace(/[\u200B-\u200D\uFEFF]/g, '')) fail(400, 'A reason needs some words');
     if ([...text].length > MAX_REASON_LENGTH) fail(400, 'Keep it under 120 characters');
-    if (store.reasons.some(function (reason) { return reason.text.toLowerCase() === text.toLowerCase(); })) {
+    if (store.reasons.some(function (reason) { return comparableText(reason.text) === comparableText(text); })) {
       fail(400, 'That reason is already in the jar');
     }
     const addedCount = store.reasons.filter(function (reason) { return Boolean(reason.addedBy); }).length;
@@ -328,9 +335,11 @@ export async function onRequestPost(context) {
     let body;
     // Only JSON writes: a plain form post from another site can
     // send text/plain without a preflight, so anything that is not
-    // JSON is refused before it is read.
-    const contentType = request.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
+    // JSON is refused before it is read. The media type itself must
+    // be JSON — a header that merely contains the words (for
+    // example text/plain with a JSON-looking parameter) is not.
+    const contentType = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (contentType !== 'application/json') {
       return jsonResponse({ error: 'JSON is required' }, 415);
     }
     try {

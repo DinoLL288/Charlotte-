@@ -63,7 +63,11 @@
     .add-row input[type="text"] { flex: 1 1 200px; max-width: 320px; padding: 10px 14px; border: 1px solid #c8dceb; border-radius: 12px; font: inherit; font-size: 1rem; }
     .custom-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
     .custom-list li { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-radius: 999px; background: #eef7fb; border: 1px solid #cddfe8; color: #315d78; font-size: .9rem; font-weight: 700; }
-    .remove-reason { border: 0; background: #d5e3ec; color: #315d78; width: 22px; height: 22px; border-radius: 50%; font: inherit; font-weight: 700; line-height: 1; cursor: pointer; }
+    .custom-list .reason-by { font-size: .75rem; color: #587186; font-weight: 400; }
+    .remove-reason { border: 0; background: #d5e3ec; color: #315d78; width: 28px; height: 28px; border-radius: 50%; font: inherit; font-weight: 700; line-height: 1; cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) {
+      .slip-card.pop { animation: none; }
+    }
   </style>
 </head>
 <body>
@@ -91,7 +95,7 @@
         </div>
       </div>
       <p class="jar-hint">Tap the jar 👆</p>
-      <div class="status" id="jarStatus" aria-live="polite">Tap the jar and see what you get. 🫙</div>
+      <div class="status" id="jarStatus" aria-live="polite" tabindex="-1">Tap the jar and see what you get. 🫙</div>
       <button class="btn" id="pullBtn" type="button">Pull a reason 🫙</button>
       <button class="btn secondary" id="againBtn" type="button" hidden>Pull another</button>
       <div class="slip-card" id="reasonSlip" aria-live="polite" hidden>
@@ -103,7 +107,7 @@
         <h3>Add your own reason 💡</h3>
         <p>Got a reason of your own? Fold it up and drop it in — the other person will see it too, and only you can take it back out.</p>
         <div class="add-row">
-          <input type="text" id="customReasonInput" maxlength="120" placeholder="e.g. The way you hum while you cook" aria-label="Your reason">
+          <input type="text" id="customReasonInput" placeholder="e.g. The way you hum while you cook" aria-label="Your reason">
           <button class="btn small" id="addReasonBtn" type="button">Add to jar</button>
         </div>
         <ul class="custom-list" id="customReasons"></ul>

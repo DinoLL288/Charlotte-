@@ -53,12 +53,16 @@ export function dateKey(date) {
 }
 
 // Small deterministic hash (djb2) so a date string always maps to the
-// same index.
+// same index. The avalanche at the end matters: consecutive dates
+// differ only in the last character, so without it the daily pick
+// walks the jar in order instead of jumping around it.
 export function hashString(str) {
   var h = 5381;
   for (var i = 0; i < str.length; i++) {
     h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
   }
+  h = Math.imul(h ^ (h >>> 16), 2246822519) >>> 0;
+  h = (h ^ (h >>> 13)) >>> 0;
   return h;
 }
 
@@ -108,15 +112,31 @@ export function addedLabel(reason) {
 // this is only so the page can answer straight away.
 export function validateReason(reasons, text) {
   var clean = (text || '').trim();
-  if (!clean) return { ok: false, error: 'Type a reason first!' };
+  // A reason of only invisible characters looks empty once shown.
+  if (!clean.replace(/[\u200B-\u200D\uFEFF]/g, '')) return { ok: false, error: 'Type a reason first!' };
   if ([...clean].length > MAX_REASON_LENGTH) return { ok: false, error: 'Keep it under 120 characters.' };
   var all = reasons || [];
-  if (all.some(function (r) { return r && typeof r.text === 'string' && r.text.toLowerCase() === clean.toLowerCase(); })) {
+  if (all.some(function (r) { return r && typeof r.text === 'string' && comparableText(r.text) === comparableText(clean); })) {
     return { ok: false, error: 'That reason is already in the jar!' };
   }
   var addedCount = all.filter(function (r) { return r && r.addedBy; }).length;
   if (addedCount >= MAX_CUSTOM_REASONS) return { ok: false, error: 'The jar is full (50 of your own) — take one out first.' };
   return { ok: true, text: clean };
+}
+
+// How two reasons compare for duplicates: same words, whatever the
+// spacing or apostrophe style. The stored text stays as typed.
+export function comparableText(text) {
+  return String(text || '').trim().replace(/\s+/g, ' ').replace(/[\u2019\u2018]/g, "'").toLowerCase();
+}
+
+// The thirty the jar came with, as reason objects — what the page
+// falls back to when the jar cannot load, and what today's reason
+// is picked from, so adding or removing a reason can never move it.
+export function seedReasonObjects() {
+  return DEFAULT_REASONS.map(function (text, i) {
+    return { id: 'seed-' + (i + 1), text: text, addedBy: '', addedAt: '' };
+  });
 }
 
 export function loadPullCount(storage) {
@@ -157,10 +177,17 @@ if (typeof document !== 'undefined') {
     var pulls = loadPullCount(storage);
     var lastIndex = -1;
     var busy = false;
-    // Whether the first load has settled, and which load is newest
-    // — a slow first response must not overwrite a newer save.
+    // Whether the first load has settled, which load is newest, and
+    // whether the jar itself loaded — a slow first response must
+    // not overwrite a newer save, and in fallback mode (the load
+    // failed) adding is off: the page only has the thirty starters
+    // then, so a save would be checked against the wrong jar.
     var loaded = false;
     var loadToken = 0;
+    var online = false;
+    // Which reason had the keyboard focus, so a re-render can put it
+    // back — taking a reason out destroys its own × button.
+    var focusedId = null;
 
     function setStatus(message, isError) {
       if (!statusEl) return;
@@ -171,7 +198,8 @@ if (typeof document !== 'undefined') {
     function refreshButtons() {
       if (pullBtn) pullBtn.disabled = busy || !loaded;
       if (againBtn) againBtn.disabled = busy;
-      if (addBtn) addBtn.disabled = busy || !loaded;
+      if (addBtn) addBtn.disabled = busy || !loaded || !online;
+      if (jarEl) jarEl.setAttribute('aria-disabled', String(busy || !loaded));
     }
 
     function setBusy(value) {
@@ -188,13 +216,19 @@ if (typeof document !== 'undefined') {
 
     function renderToday() {
       if (!todayEl) return;
-      var today = reasonForDate(reasons, dateKey());
+      // Today's reason comes from the thirty the jar came with, not
+      // from the whole jar: the pick is hash % length, so any add or
+      // removal would move it during the day, and the two of you
+      // could see different reasons.
+      var today = reasonForDate(seedReasonObjects(), dateKey());
       todayEl.textContent = today ? today.text : '';
     }
 
     // The reasons the two of you added, newest last, with a way to
     // take your own back out. The thirty the jar came with are not
-    // listed — they are in the jar already.
+    // listed — they are in the jar already. Who added each one is
+    // shown on the chip itself, not only in a tooltip — touch and
+    // keyboard users cannot see a tooltip.
     function renderAddedList() {
       if (!customListEl) return;
       customListEl.innerHTML = '';
@@ -205,11 +239,16 @@ if (typeof document !== 'undefined') {
         span.textContent = reason.text;
         span.title = addedLabel(reason);
         li.appendChild(span);
+        var by = document.createElement('span');
+        by.className = 'reason-by';
+        by.textContent = reason.addedBy;
+        li.appendChild(by);
         if (canRemove(reason, user)) {
           var remove = document.createElement('button');
           remove.type = 'button';
           remove.className = 'remove-reason';
           remove.textContent = '×';
+          remove.dataset.id = reason.id;
           remove.setAttribute('aria-label', 'Take out: ' + reason.text);
           remove.addEventListener('click', function () { onRemove(reason); });
           li.appendChild(remove);
@@ -223,6 +262,18 @@ if (typeof document !== 'undefined') {
       renderToday();
       renderAddedList();
       refreshButtons();
+      if (focusedId && customListEl) {
+        var again = customListEl.querySelector('[data-id="' + focusedId + '"]');
+        if (again) {
+          again.focus();
+        } else if (statusEl) {
+          // The chip is gone — the reason was taken out — so focus
+          // the status instead, which also scrolls it into view on
+          // a phone.
+          statusEl.focus();
+        }
+        focusedId = null;
+      }
     }
 
     function showSlip(reason) {
@@ -236,7 +287,11 @@ if (typeof document !== 'undefined') {
     }
 
     function pull() {
-      if (busy || !loaded) return;
+      if (busy) return;
+      if (!loaded) {
+        setStatus('Still loading the jar — one moment.', true);
+        return;
+      }
       if (!reasons.length) {
         setStatus('The jar is empty — add a reason below!', true);
         return;
@@ -263,18 +318,26 @@ if (typeof document !== 'undefined') {
         }
         reasons = data.reasons;
         loaded = true;
+        online = true;
         render();
       } catch (e) {
         if (token !== loadToken) return;
-        // The jar still works offline: the thirty starter reasons
-        // live in the page, so a pull and today's reason keep
-        // working — only adding is off until the jar loads.
-        reasons = DEFAULT_REASONS.map(function (text, i) {
-          return { id: 'seed-' + (i + 1), text: text, addedBy: '', addedAt: '' };
-        });
+        online = false;
         loaded = true;
-        render();
-        setStatus('Couldn’t reach the jar — showing the thirty it came with. Adding is off until it loads.', true);
+        if (!reasons.length) {
+          // The jar still works offline: the thirty starter reasons
+          // live in the page, so a pull and today's reason keep
+          // working — only adding is off until the jar loads.
+          reasons = seedReasonObjects();
+          render();
+          setStatus('Couldn’t reach the jar — showing the thirty it came with. Adding is off until it loads.', true);
+        } else {
+          // A reload after a failed save: keep the good list that
+          // is already on screen. Replacing it with the starters
+          // would make it look like the added reasons were lost.
+          render();
+          setStatus('Couldn’t refresh the jar — showing what was last saved.', true);
+        }
       } finally {
         refreshButtons();
       }
@@ -299,9 +362,28 @@ if (typeof document !== 'undefined') {
 
     // Taking a reason back out is one tap with no undo, so ask
     // first — the same confirm the bucket list and love coupons use.
+    // The site dialog (window.siteDialog) is the only confirm on
+    // the site — the browser's own confirm is swallowed in some web
+    // views, which is how deletes broke before. If dialog.js failed
+    // to load, load it on demand instead of removing blind.
+    var siteDialogPromise = null;
+    function ensureSiteDialog() {
+      if (window.siteDialog && typeof window.siteDialog.confirm === 'function') return Promise.resolve(window.siteDialog);
+      if (!siteDialogPromise) {
+        siteDialogPromise = new Promise(function (resolve, reject) {
+          var script = document.createElement('script');
+          script.src = '/assets/js/dialog.js?v=2';
+          script.onload = function () { resolve(window.siteDialog); };
+          script.onerror = function () { siteDialogPromise = null; reject(new Error('Could not load the site dialog')); };
+          document.head.appendChild(script);
+        });
+      }
+      return siteDialogPromise;
+    }
+
     async function confirmRemove(reason) {
-      var dialog = (typeof window !== 'undefined' && window.siteDialog) || null;
-      if (!dialog) return true;
+      var dialog = await ensureSiteDialog();
+      if (!dialog || typeof dialog.confirm !== 'function') throw new Error('Could not load the site dialog');
       return dialog.confirm('Take “' + reason.text + '” back out of the jar?', {
         title: 'Take this reason out?',
         confirmText: 'Take it out',
@@ -312,9 +394,16 @@ if (typeof document !== 'undefined') {
 
     async function onRemove(reason) {
       if (busy) return;
-      var confirmed = await confirmRemove(reason);
+      var confirmed;
+      try {
+        confirmed = await confirmRemove(reason);
+      } catch (e) {
+        setStatus('Could not ask first — please try again.', true);
+        return;
+      }
       if (!confirmed) return;
       setBusy(true);
+      focusedId = reason.id;
       setStatus('Taking it out…');
       try {
         const data = await post({ action: 'remove', id: reason.id, by: user });
@@ -340,6 +429,10 @@ if (typeof document !== 'undefined') {
       if (busy) return;
       if (!loaded) {
         setStatus('Still loading the jar — one moment.', true);
+        return;
+      }
+      if (!online) {
+        setStatus('Couldn’t reach the jar — adding is off until it loads.', true);
         return;
       }
       var checked = validateReason(reasons, addInput.value);
