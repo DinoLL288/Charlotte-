@@ -107,5 +107,17 @@ fun GamesScreen(onNavigate: (String) -> Unit) {
                 }
             }
         }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SiteSectionTitle("More games")
+                Box(Modifier.clickable { onNavigate("date-bingo") }) {
+                    SiteRowCard(
+                        title = "Date bingo",
+                        subtitle = "Tick off 25 cute dates — finish a line for 5 tokens",
+                        icon = "🎱",
+                    )
+                }
+            }
+        }
     }
 }

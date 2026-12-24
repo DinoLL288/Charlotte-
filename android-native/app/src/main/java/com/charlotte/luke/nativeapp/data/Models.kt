@@ -1038,6 +1038,45 @@ data class SweetDreamActionResponse(
     val error: String? = null,
 )
 
+// --- Date bingo (date-bingo.html + functions/api/date-bingo.js) ---
+// GET /api/date-bingo → {card, claimed, cardsPlayed, sha}. POST tick
+// / untick {index, by, cardsPlayed} and new-card {by, cardsPlayed}
+// → {ok, cardsPlayed, sha, card, claimed, newLines}. A finished
+// line is claimed here and pays 5 tokens, awarded by the client via
+// playful-award for the lines the tick completed. cardsPlayed is
+// the card the client is showing — a write against a stale card is
+// refused with 409. doneBy "" means unticked; "Free" is the free
+// middle square, already ticked.
+
+@Serializable
+data class BingoSquare(
+    val text: String = "",
+    val emoji: String = "",
+    val free: Boolean = false,
+    val doneBy: String = "",
+    val doneAt: String = "",
+)
+
+@Serializable
+data class DateBingoResponse(
+    val card: List<BingoSquare> = emptyList(),
+    val claimed: List<String> = emptyList(),
+    val cardsPlayed: Int = 0,
+    val sha: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class DateBingoActionResponse(
+    val ok: Boolean = false,
+    val sha: String? = null,
+    val card: List<BingoSquare> = emptyList(),
+    val claimed: List<String> = emptyList(),
+    val cardsPlayed: Int = 0,
+    val newLines: List<String> = emptyList(),
+    val error: String? = null,
+)
+
 // --- Batch E (parity): two truths & a lie (two-truths.html +
 // question-room-worker two-truths-*). GET /api/question-room?
 // view=two-truths&user=... returns the public state: the other

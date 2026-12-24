@@ -54,6 +54,7 @@ import com.charlotte.luke.nativeapp.ui.BathroomScreen
 import com.charlotte.luke.nativeapp.ui.BucketListScreen
 import com.charlotte.luke.nativeapp.ui.CalendarScreen
 import com.charlotte.luke.nativeapp.ui.DateSpinnerScreen
+import com.charlotte.luke.nativeapp.ui.DateBingoScreen
 import com.charlotte.luke.nativeapp.ui.DiscoveriesScreen
 import com.charlotte.luke.nativeapp.ui.GalleryScreen
 import com.charlotte.luke.nativeapp.ui.VideoUploadScreen
@@ -375,6 +376,7 @@ private fun CharlotteApp(
             // Batch D: games + whiteboard (games.html, ball-course.html,
             // hangman.html, whiteboard.html).
             composable("games") { GamesScreen(onNavigate = ::go) }
+            composable("date-bingo") { DateBingoScreen(repository, user) }
             composable("four-in-a-row") { FourInARowScreen(repository, user) }
             composable("bubble-pop") { BubblePopScreen(repository, user) }
             composable("color-tap") { ColorTapScreen() }

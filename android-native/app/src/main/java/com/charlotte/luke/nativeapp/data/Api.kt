@@ -345,6 +345,17 @@ interface CharlotteApi {
 
     @POST("api/sweet-dreams")
     suspend fun sweetDreamAction(@Body body: kotlinx.serialization.json.JsonObject): retrofit2.Response<SweetDreamActionResponse>
+
+    // --- Date bingo (functions/api/date-bingo.js) ---
+    // GET → {card, claimed, cardsPlayed, sha}. POST tick / untick
+    // {index, by, cardsPlayed} and new-card {by, cardsPlayed} →
+    // {ok, cardsPlayed, sha, card, claimed, newLines}.
+
+    @GET("api/date-bingo")
+    suspend fun dateBingo(): retrofit2.Response<DateBingoResponse>
+
+    @POST("api/date-bingo")
+    suspend fun dateBingoAction(@Body body: kotlinx.serialization.json.JsonObject): retrofit2.Response<DateBingoActionResponse>
 }
 
 interface GooglePhotosApi {

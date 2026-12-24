@@ -2373,6 +2373,47 @@ class CharlotteRepository(
         // See sweetDreams(): let cancellation propagate.
     }.onFailure { if (it is CancellationException) throw it }
 
+    // --- Date bingo (functions/api/date-bingo.js) ---
+    // GET → {card, claimed, cardsPlayed, sha}. POST tick / untick /
+    // new-card → {ok, cardsPlayed, sha, card, claimed, newLines}.
+    // Every write sends the cardsPlayed the screen is showing, so
+    // a tap never lands on a square from a newer card the partner
+    // dealt meanwhile — a stale card is refused with 409 and the
+    // screen reloads. A finished line is claimed by the server and
+    // pays 5 tokens per line, awarded by the screen via
+    // playful-award (see awardTokens) for the lines the tick
+    // completed.
+
+    suspend fun dateBingo(): Result<DateBingoResponse> = runCatching {
+        val response = api.dateBingo()
+        if (!response.isSuccessful) throw IllegalStateException(plainApiErrorMessage(response))
+        response.body() ?: throw IllegalStateException("Could not load the bingo card.")
+    }.onFailure { if (it is CancellationException) throw it }
+
+    suspend fun bingoTick(index: Int, by: String, cardsPlayed: Int): Result<DateBingoActionResponse> =
+        bingoPost(buildJsonObject {
+            put("action", "tick"); put("index", index); put("by", by); put("cardsPlayed", cardsPlayed)
+        })
+
+    suspend fun bingoUntick(index: Int, by: String, cardsPlayed: Int): Result<DateBingoActionResponse> =
+        bingoPost(buildJsonObject {
+            put("action", "untick"); put("index", index); put("by", by); put("cardsPlayed", cardsPlayed)
+        })
+
+    suspend fun bingoNewCard(by: String, cardsPlayed: Int): Result<DateBingoActionResponse> =
+        bingoPost(buildJsonObject {
+            put("action", "new-card"); put("by", by); put("cardsPlayed", cardsPlayed)
+        })
+
+    private suspend fun bingoPost(body: JsonObject): Result<DateBingoActionResponse> = runCatching {
+        val response = api.dateBingoAction(body)
+        if (!response.isSuccessful) throw IllegalStateException(plainApiErrorMessage(response))
+        val res = response.body() ?: throw IllegalStateException("Could not save that square.")
+        if (!res.ok) throw IllegalStateException(res.error ?: "Could not save that square.")
+        res
+        // See dateBingo(): let cancellation propagate.
+    }.onFailure { if (it is CancellationException) throw it }
+
     private fun requireUser(): String? = sessionStore.user?.takeIf { it.isNotBlank() }
 }
 
