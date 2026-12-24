@@ -4,6 +4,7 @@ import com.charlotte.luke.nativeapp.data.DreamItem
 import com.charlotte.luke.nativeapp.logic.DREAM_FEELINGS
 import com.charlotte.luke.nativeapp.logic.DREAM_FEELING_LABELS
 import com.charlotte.luke.nativeapp.logic.formatDreamDate
+import com.charlotte.luke.nativeapp.logic.isDreamBookFull
 import com.charlotte.luke.nativeapp.logic.isValidDream
 import com.charlotte.luke.nativeapp.logic.normalizeDream
 import com.charlotte.luke.nativeapp.logic.sortDreamsNewest
@@ -77,6 +78,14 @@ class SweetDreamsTest {
         assertEquals("1 Nov 2026", formatDreamDate("2026-10-31T22:18:00.000Z"))
         assertEquals("", formatDreamDate(""))
         assertEquals("", formatDreamDate("not-a-date"))
+    }
+
+    @Test
+    fun bookFullAtThreeHundredSixtyFive() {
+        assertFalse(isDreamBookFull(0))
+        assertFalse(isDreamBookFull(364))
+        assertTrue(isDreamBookFull(365))
+        assertTrue(isDreamBookFull(400))
     }
 
     @Test

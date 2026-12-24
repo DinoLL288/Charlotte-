@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -27,12 +25,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,10 +44,13 @@ import com.charlotte.luke.nativeapp.data.DreamItem
 import com.charlotte.luke.nativeapp.data.SweetDreamActionResponse
 import com.charlotte.luke.nativeapp.logic.DREAM_FEELINGS
 import com.charlotte.luke.nativeapp.logic.DREAM_FEELING_LABELS
+import com.charlotte.luke.nativeapp.logic.MAX_DREAMS
 import com.charlotte.luke.nativeapp.logic.MAX_DREAM_TEXT
 import com.charlotte.luke.nativeapp.logic.formatDreamDate
+import com.charlotte.luke.nativeapp.logic.isDreamBookFull
 import com.charlotte.luke.nativeapp.logic.isValidDream
 import com.charlotte.luke.nativeapp.logic.sortDreamsNewest
+import com.charlotte.luke.nativeapp.logic.truncateCodePoints
 import com.charlotte.luke.nativeapp.ui.theme.SiteBlue
 import com.charlotte.luke.nativeapp.ui.theme.SiteMuted
 import com.charlotte.luke.nativeapp.ui.theme.SiteNavyHeading
@@ -68,27 +71,46 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var addText by remember { mutableStateOf("") }
-    var feeling by remember { mutableStateOf("sweet") }
+    var addText by rememberSaveable { mutableStateOf("") }
+    var feeling by rememberSaveable { mutableStateOf("sweet") }
     var status by remember { mutableStateOf("") }
     var confirmRemove by remember { mutableStateOf<DreamItem?>(null) }
+    // How many writes have landed since this screen opened. A GET
+    // that started before a write finished must not overwrite the
+    // newer list, so every fetch captures the generation it started
+    // in and only applies its result while it is still current.
+    var writes by remember { mutableStateOf(0) }
 
-    fun load() {
-        loading = true
-        error = null
+    // One GET path for the initial load, the silent refresh and the
+    // reload after a failed save. A successful fetch also clears an
+    // earlier load error.
+    fun fetchDreams(showError: Boolean) {
+        val seen = writes
+        if (showError) {
+            loading = true
+            error = null
+        }
         scope.launch {
             try {
-                repository.sweetDreams().onSuccess { dreams = it.dreams }
-                    .onFailure { error = it.message ?: "Could not load dreams." }
+                repository.sweetDreams().onSuccess {
+                    if (seen == writes) {
+                        dreams = it.dreams
+                        error = null
+                    }
+                }.onFailure {
+                    if (showError && seen == writes) error = it.message ?: "Could not load dreams."
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Could not load dreams."
+                if (showError && seen == writes) error = e.message ?: "Could not load dreams."
             } finally {
-                loading = false
+                if (showError && seen == writes) loading = false
             }
         }
     }
+
+    fun load() = fetchDreams(showError = true)
 
     LaunchedEffect(Unit) { load() }
 
@@ -97,15 +119,7 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
     // Failures are ignored — the last good list stays on screen.
     fun refresh() {
         if (busy) return
-        scope.launch {
-            try {
-                repository.sweetDreams().onSuccess { dreams = it.dreams }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Silent: keep the last good list.
-            }
-        }
+        fetchDreams(showError = false)
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -120,9 +134,11 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
     fun runAction(action: suspend () -> Result<SweetDreamActionResponse>, successStatus: String) {
         if (busy) return
         busy = true
+        status = "Removing…"
         scope.launch {
             try {
                 action().onSuccess {
+                    writes++
                     dreams = it.dreams
                     status = successStatus
                 }.onFailure {
@@ -130,12 +146,13 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
                     // The list may be stale (e.g. the other person
                     // removed this dream) — refresh it so the screen
                     // matches the site.
-                    repository.sweetDreams().onSuccess { dreams = it.dreams }
+                    fetchDreams(showError = false)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 status = e.message ?: "Could not save that dream."
+                fetchDreams(showError = false)
             } finally {
                 busy = false
             }
@@ -143,6 +160,10 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
     }
 
     fun addDream() {
+        if (isDreamBookFull(dreams.size)) {
+            status = "The book is full — $MAX_DREAMS dreams is the limit for now."
+            return
+        }
         val text = addText.trim()
         if (!isValidDream(text, feeling, user)) {
             status = if (user != "Luke" && user != "Charlotte") {
@@ -158,16 +179,23 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
         scope.launch {
             try {
                 repository.addDream(text, feeling, user).onSuccess {
+                    writes++
                     dreams = it.dreams
                     addText = ""
                     status = "Written down — it is on the list now."
                 }.onFailure {
                     status = it.message ?: "Could not write it down"
+                    // The server may have saved it and the reply
+                    // was lost — reload instead of leaving the new
+                    // dream off the list, so tapping again can't
+                    // create a duplicate.
+                    fetchDreams(showError = false)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 status = e.message ?: "Could not write it down"
+                fetchDreams(showError = false)
             } finally {
                 busy = false
             }
@@ -175,9 +203,14 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
     }
 
     val ordered = sortDreamsNewest(dreams)
+    val bookFull = isDreamBookFull(dreams.size)
 
+    // The status sits pinned below the list, not at the end of it,
+    // so a message about a dream far down the list is visible
+    // without scrolling back to the form.
+    Column(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
@@ -204,16 +237,17 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
                     Text("Write down a dream", fontFamily = FontFamily.Serif, fontSize = 20.sp, color = SiteNavyHeading)
                     OutlinedTextField(
                         value = addText,
-                        // Truncate a long paste to 500 chars instead of
-                        // rejecting it whole; the server rejects over
-                        // 500, so the field must never send more.
-                        onValueChange = { addText = it.take(MAX_DREAM_TEXT) },
+                        // Truncate a long paste to 500 code points
+                        // instead of rejecting it whole; the server
+                        // rejects over 500, so the field must never
+                        // send more — and the cut must not split an
+                        // emoji in half.
+                        onValueChange = { addText = truncateCodePoints(it, MAX_DREAM_TEXT) },
                         label = { Text("What happened in your dream?") },
                         placeholder = { Text("e.g. We were flying over the beach on a giant turtle…") },
                         minLines = 3,
                         maxLines = 6,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { addDream() }),
+                        enabled = !busy && !bookFull,
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = SiteBlue,
@@ -241,7 +275,8 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
                                             containerColor = if (selected) SiteBlue else Color(0xFFE8F0F5),
                                             contentColor = if (selected) Color.White else SiteNavyHeading,
                                         ),
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.weight(1f)
+                                            .semantics { this.selected = selected },
                                     ) { Text(DREAM_FEELING_LABELS[option] ?: option) }
                                 }
                             }
@@ -249,12 +284,17 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
                     }
                     Button(
                         onClick = ::addDream,
-                        enabled = !busy,
+                        enabled = !busy && !bookFull,
                         colors = ButtonDefaults.buttonColors(containerColor = SiteBlue),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Write it down") }
-                    if (status.isNotBlank()) {
-                        Text(status, color = SiteMuted, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    if (bookFull) {
+                        Text(
+                            "The book is full — $MAX_DREAMS dreams is the limit for now.",
+                            color = SiteMuted,
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }
@@ -316,6 +356,16 @@ fun SweetDreamsScreen(repository: CharlotteRepository, user: String) {
                 }
             }
         }
+    }
+    if (status.isNotBlank()) {
+        Text(
+            status,
+            color = SiteMuted,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
     }
 
     val toRemove = confirmRemove

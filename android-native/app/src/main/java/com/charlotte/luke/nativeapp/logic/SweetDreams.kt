@@ -27,21 +27,10 @@ fun normalizeDreamPerson(value: String): String =
 fun normalizeDreamFeeling(value: String): String? =
     if (value in DREAM_FEELINGS) value else null
 
-/**
- * Cut a string to [max] code points, so an emoji at the limit is
- * dropped whole instead of being cut in half into a replacement
- * character. Counts surrogate pairs as one code point.
- */
-fun truncateCodePoints(value: String, max: Int): String {
-    var count = 0
-    var end = 0
-    while (end < value.length && count < max) {
-        val c = value[end]
-        end += if (c.isHighSurrogate() && end + 1 < value.length && value[end + 1].isLowSurrogate()) 2 else 1
-        count++
-    }
-    return value.substring(0, end)
-}
+// The server refuses a new dream once the book holds 365 — the
+// screen disables the form at the cap instead of letting a dream
+// be typed out and rejected.
+fun isDreamBookFull(dreamCount: Int): Boolean = dreamCount >= MAX_DREAMS
 
 // Is this dream valid to add — some words and a feeling, from a
 // known person?
