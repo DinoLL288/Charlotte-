@@ -55,6 +55,14 @@
    "status": "testing",
    "testUrl": "https://idea-reasons-jar-v2.charlotte-3ts.pages.dev/reasons-jar",
    "title": "Reasons jar"
+  },
+  {
+   "addedAt": "2026-12-26T00:22:00+08:00",
+   "description": "Seal a note for the other person and pick the day it opens — sealed notes stay locked until then, and only the person who sealed one can take it back.",
+   "id": "time-capsule",
+   "status": "testing",
+   "testUrl": "https://idea-time-capsule.charlotte-3ts.pages.dev/time-capsule",
+   "title": "Time capsule"
   }
  ]
 }
