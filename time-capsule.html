@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="assets/js/site-shell-guard.js?v=2"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Time Capsule · Little notes for later</title>
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d2c44">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Charlotte">
+  <script>try { if (!localStorage.getItem('charlotte-user')) location.href = 'login.html'; } catch (e) {}</script>
+  <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
+  <style>
+    body { margin: 0; min-height: 100vh; font-family: var(--font-body); background: linear-gradient(160deg, #eaf7ff, #c3e6fb 42%, #8ecbeb 100%); color: #10344f; }
+    .top-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); z-index: 2; display: flex; gap: 8px; flex-wrap: wrap; }
+    .button { padding: 10px 16px; border-radius: 999px; background: #123a58; color: #fff; text-decoration: none; font-weight: 700; font-size: .9rem; border: 0; cursor: pointer; }
+    .button.secondary { background: rgba(255,255,255,.85); color: #123a58; }
+    .hero { padding: 78px 20px 48px; text-align: center; color: #fff; background: linear-gradient(160deg, #0d2c44, #2a78a8); }
+    .hero .eyebrow { color: #ecd7a0; font-size: 1rem; font-family: var(--font-display); font-style: italic; }
+    .hero h1 { margin: 10px 0 8px; font-size: clamp(2rem, 7vw, 3.2rem); font-weight: 400; }
+    .hero p { margin: 0 auto; max-width: 52ch; color: #e6f3fc; line-height: 1.6; }
+    .shell { width: min(620px, calc(100% - 32px)); margin: -28px auto 70px; }
+    .panel { padding: clamp(20px, 5vw, 28px); border-radius: 22px; background: rgba(255,255,255,.88); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 20px 50px rgba(20,63,95,.13); text-align: center; }
+    .panel h2 { margin: 0; color: #123a58; font-size: 1.5rem; font-family: var(--font-display); }
+    .intro { margin: 8px 0 18px; color: #5c7c93; line-height: 1.5; }
+    .status { min-height: 1.4em; margin: 16px 0 0; color: #73591f; font-weight: 700; }
+    .status.error { color: #9b2c2c; }
+    .btn { border: 1px solid #143f5f; border-radius: 999px; padding: 12px 26px; color: #fff; background: #143f5f; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 16px; touch-action: manipulation; }
+    .btn:disabled { opacity: .5; cursor: wait; }
+    .seal-form { margin-top: 8px; padding-top: 18px; border-top: 1px dashed #c3d8e4; text-align: left; }
+    .seal-form h3 { margin: 0 0 4px; color: #123a58; font-size: 1.1rem; text-align: center; font-family: var(--font-display); }
+    .seal-form p { margin: 0 0 12px; color: #5c7c93; font-size: .9rem; text-align: center; }
+    .seal-form label { display: block; margin: 10px 0 4px; color: #315d78; font-size: .9rem; font-weight: 700; }
+    .seal-form input[type="text"], .seal-form input[type="date"], .seal-form textarea { width: 100%; box-sizing: border-box; padding: 10px 14px; border: 1px solid #c8dceb; border-radius: 12px; font: inherit; font-size: 1rem; background: #fff; color: #10344f; }
+    .seal-form textarea { min-height: 96px; resize: vertical; }
+    .seal-row { text-align: center; }
+    .capsule-count { margin: 14px 0 0; color: #5c7c93; font-size: .9rem; }
+    .capsule-section { margin-top: 24px; text-align: left; }
+    .capsule-section h3 { margin: 0 0 10px; color: #123a58; font-size: 1.1rem; font-family: var(--font-display); text-align: center; }
+    .capsule-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .capsule { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #eef7fb; border: 1px solid #cddfe8; }
+    .capsule.opened { background: #fffdf5; border-color: #e9d9b4; }
+    .capsule-lock { font-size: 1.4rem; line-height: 1.4; }
+    .capsule-body { flex: 1; min-width: 0; }
+    .capsule-body strong { color: #123a58; font-size: 1rem; }
+    .capsule-body p { margin: 4px 0 0; color: #5c7c93; font-size: .9rem; line-height: 1.5; }
+    .capsule-body .capsule-note { color: #123a58; font-size: 1.05rem; font-family: var(--font-display); font-style: italic; white-space: pre-wrap; word-break: break-word; }
+    .capsule-body .capsule-meta { font-size: .85rem; }
+    .remove-capsule { flex: none; border: 0; background: #d5e3ec; color: #315d78; width: 28px; height: 28px; border-radius: 50%; font: inherit; font-weight: 700; line-height: 1; cursor: pointer; }
+    .empty-note { margin: 0; color: #5c7c93; font-size: .9rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <a class="button" href="index.html">← Back to hub</a>
+  </div>
+  <header class="hero">
+    <p class="eyebrow">Little notes for later</p>
+    <h1>Time Capsule ⏳</h1>
+    <p>Seal a note for the other person and pick the day it opens — an anniversary, a birthday, or just a random Tuesday. Until that day, it stays locked.</p>
+  </header>
+  <main class="shell">
+    <div class="panel">
+      <h2>Seal a note for later</h2>
+      <p class="intro">Two notes are already sealed in here — one for our second anniversary, one for Luke&rsquo;s sixteenth birthday. Add your own below.</p>
+      <div class="seal-form">
+        <label for="capsuleTitle">Title (optional)</label>
+        <input type="text" id="capsuleTitle" maxlength="80" placeholder="e.g. For our anniversary" aria-label="Note title">
+        <label for="capsuleMessage">Your note</label>
+        <textarea id="capsuleMessage" maxlength="500" placeholder="Write something for them to find on the day…" aria-label="Your note"></textarea>
+        <label for="capsuleDate">Opens on</label>
+        <input type="date" id="capsuleDate" aria-label="Date it opens">
+        <div class="seal-row">
+          <button class="btn" id="sealBtn" type="button">Seal it 🔒</button>
+        </div>
+      </div>
+      <div class="status" id="capsuleStatus" aria-live="polite" tabindex="-1"></div>
+      <p class="capsule-count" id="capsuleCount"></p>
+      <div class="capsule-section">
+        <h3>Still sealed 🔒</h3>
+        <p class="empty-note" id="sealedEmpty">Nothing sealed yet — write the first note above.</p>
+        <ul class="capsule-list" id="sealedList"></ul>
+      </div>
+      <div class="capsule-section">
+        <h3>Opened 💌</h3>
+        <p class="empty-note" id="openedEmpty">Nothing has opened yet. The first note opens on its day.</p>
+        <ul class="capsule-list" id="openedList"></ul>
+      </div>
+    </div>
+  </main>
+  <script src="assets/js/dialog.js?v=2"></script>
+  <script src="assets/js/avatar.js?v=8"></script>
+  <script type="module" src="assets/js/time-capsule.js?v=1"></script>
+  <script src="assets/js/stickers-overlay.js?v=4"></script>
+</body>
+</html>
