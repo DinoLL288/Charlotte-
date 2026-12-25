@@ -15,11 +15,15 @@
 //
 // A capsule opens on its opensAt date. Whether a capsule is open
 // depends on whose "today" you ask — Perth is up to 8 hours ahead
-// of the server's UTC clock — so the endpoint never decides open
-// or sealed itself: it returns the capsules and the page works it
-// out in Perth time. The date checks below only reject dates that
-// are impossible or in the past, so a capsule can never be sealed
-// for a day that already happened.
+// of the server's UTC clock — so the server works out "today" in
+// Australia/Perth (see perthDateKey) and blanks the message of
+// every capsule that has not opened yet, in every response. The
+// saved file keeps the full text, and the page never sees a sealed
+// note's words — hiding them in the page alone would still leave
+// them readable in the network tab. What the server cannot hide is
+// the file itself: data/time-capsule.json is public in the repo,
+// like every other store on this site, so a sealed note is hidden
+// from the site, not from the repo.
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -116,15 +120,32 @@ export function isRealDate(value) {
     && date.getUTCDate() === day;
 }
 
-// Today's date in UTC, as YYYY-MM-DD. The server runs on UTC, so
-// this is the earliest "today" either of them could mean — a date
-// this check accepts can still be today in Perth, which only means
-// the capsule opens straight away.
-export function utcDateKey(date) {
+// Today's date in Australia/Perth, as YYYY-MM-DD. The server
+// runs on UTC, which is still yesterday in Perth until 8 am —
+// checking against UTC would accept yesterday's Perth date as a
+// future one, so every date decision here uses Perth time.
+export function perthDateKey(date) {
   const d = date || new Date();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  return d.getUTCFullYear() + '-' + m + '-' + day;
+  const parts = new Intl.DateTimeFormat('en-AU', {
+    timeZone: 'Australia/Perth',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(d);
+  const out = {};
+  parts.forEach(function (p) { out[p.type] = p.value; });
+  return out.year + '-' + out.month + '-' + out.day;
+}
+
+// What the API sends back: the same capsules, but a note that has
+// not opened yet carries an empty message. The copy keeps the
+// saved file untouched, and an opened note still carries its text.
+export function publicCapsules(capsules, todayKey) {
+  const today = todayKey || perthDateKey();
+  return capsules.map(function (capsule) {
+    if (capsule.opensAt > today) return { ...capsule, message: '' };
+    return { ...capsule };
+  });
 }
 
 function normalizeCapsule(value) {
@@ -289,8 +310,14 @@ export function applyAction(store, body) {
     if (body.title != null && typeof body.title !== 'string') fail(400, 'That title is not text');
     const title = (body.title || '').trim();
     if ([...title].length > MAX_TITLE) fail(400, 'Keep the title under 80 characters');
-    if (!isRealDate(body.opensAt)) fail(400, 'Pick a real date for it to open');
-    if (body.opensAt < utcDateKey()) fail(400, 'That day has already passed — pick a future date');
+    if (!isRealDate(body.opensAt)) {
+      // A date past the last year gets its own message instead of
+      // the generic "real date" one.
+      const year = Number(String(body.opensAt || '').slice(0, 4));
+      if (/^\d{4}-\d{2}-\d{2}$/.test(body.opensAt || '') && year > MAX_YEAR) fail(400, 'Pick a date before 2033');
+      fail(400, 'Pick a real date for it to open');
+    }
+    if (body.opensAt <= perthDateKey()) fail(400, 'That day has already passed — pick a future date');
     if (store.capsules.length >= MAX_CAPSULES) fail(400, 'The capsule is full (50 notes) — take one out first');
     const capsule = {
       id: newCapsuleId(),
@@ -339,7 +366,7 @@ export async function onRequestGet(context) {
     }
     const store = await getStore(context);
     return jsonResponse({
-      capsules: store.capsules,
+      capsules: publicCapsules(store.capsules),
       count: store.capsules.length,
       sha: store.sha
     });
@@ -387,10 +414,12 @@ export async function onRequestPost(context) {
       const outcome = applyAction(store, body);
       try {
         const sha = await saveStore(context, store, outcome.message);
+        // The save keeps the full text; the reply blanks sealed
+        // notes, like GET does.
         return jsonResponse({
           ok: true,
           sha,
-          ...outcome.result
+          capsules: publicCapsules(outcome.result.capsules)
         });
       } catch (e) {
         const conflict = e.status === 409 || (e.status === 422 && !store.sha);

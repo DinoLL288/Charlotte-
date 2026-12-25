@@ -21,7 +21,8 @@ import {
   SEED_CAPSULES,
   SEED_COUNT,
   isRealDate as serverIsRealDate,
-  utcDateKey,
+  perthDateKey as serverPerthDateKey,
+  publicCapsules,
   normalizeStore,
   applyAction,
   onRequestGet,
@@ -139,6 +140,16 @@ test('canRemove lets only the sealer take a note back', function () {
   assert.equal(canRemove(null, 'Luke'), false);
 });
 
+test('validateCapsule takes ordinary words and refuses invisible-only notes', function () {
+  // A note of capitals is a real note — the invisible-character
+  // check must only strip zero-width characters, never letters.
+  assert.equal(validateCapsule([], '', 'LOL', '2027-02-11', TODAY).ok, true);
+  assert.equal(validateCapsule([], '', 'XOXO', '2027-02-11', TODAY).ok, true);
+  assert.equal(validateCapsule([], '', 'YAY', '2027-02-11', TODAY).ok, true);
+  assert.equal(validateCapsule([], '', '\uFEFF', '2027-02-11', TODAY).ok, false);
+  assert.equal(validateCapsule([], '', '\u200B', '2027-02-11', TODAY).ok, false);
+});
+
 test('validateCapsule checks the note, the title and the opening date', function () {
   var ok = validateCapsule([], 'For you', 'A lovely note.', '2027-02-11', TODAY);
   assert.equal(ok.ok, true);
@@ -154,7 +165,7 @@ test('validateCapsule checks the note, the title and the opening date', function
   assert.equal(trimmed.message, 'hello');
   // Empty or invisible-only notes are refused.
   assert.equal(validateCapsule([], '', '  ', '2027-02-11', TODAY).ok, false);
-  assert.equal(validateCapsule([], '', '﻿', '2027-02-11', TODAY).ok, false);
+  assert.equal(validateCapsule([], '', '\uFEFF', '2027-02-11', TODAY).ok, false);
   // Over-length text is refused, not truncated.
   assert.equal(validateCapsule([], 'x'.repeat(MAX_TITLE + 1), 'ok', '2027-02-11', TODAY).ok, false);
   assert.equal(validateCapsule([], 'x'.repeat(MAX_TITLE), 'ok', '2027-02-11', TODAY).ok, true);
@@ -163,10 +174,14 @@ test('validateCapsule checks the note, the title and the opening date', function
   // The opening date must be a real future date.
   assert.equal(validateCapsule([], '', 'ok', '', TODAY).ok, false);
   assert.equal(validateCapsule([], '', 'ok', '2027-02-30', TODAY).ok, false);
+  assert.equal(validateCapsule([], '', 'ok', '2027-02-30', TODAY).error, 'Pick a real date for it to open.');
   assert.equal(validateCapsule([], '', 'ok', '2026-12-26', TODAY).ok, false, 'today is not a future date');
+  assert.equal(validateCapsule([], '', 'ok', '2026-12-26', TODAY).error, 'It has to open in the future — pick tomorrow or later.');
   assert.equal(validateCapsule([], '', 'ok', '2026-12-25', TODAY).ok, false, 'the past is not a future date');
+  assert.equal(validateCapsule([], '', 'ok', '2026-12-25', TODAY).error, 'That day has already passed — pick a future date.');
   assert.equal(validateCapsule([], '', 'ok', '2026-12-27', TODAY).ok, true, 'tomorrow is the earliest');
   assert.equal(validateCapsule([], '', 'ok', '2033-01-01', TODAY).ok, false, 'too far out');
+  assert.equal(validateCapsule([], '', 'ok', '2033-01-01', TODAY).error, 'Pick a date before 2033.');
   assert.equal(validateCapsule([], '', 'ok', MAX_OPENS_AT, TODAY).ok, true);
   // A full capsule refuses more.
   var full = Array.from({ length: MAX_CAPSULES }, function (_, i) { return capsule({ id: 'c' + i }); });
@@ -232,7 +247,11 @@ test('add refuses bad input before anything is stored', function () {
   assert.throws(function () { applyAction(freshStore(), { action: 'add', title: 'x'.repeat(MAX_TITLE + 1), message: 'hi', opensAt: '2030-06-15', from: 'Luke' }); }, /80 characters/);
   assert.throws(function () { applyAction(freshStore(), { action: 'add', message: 'hi', opensAt: '2030-02-30', from: 'Luke' }); }, /real date/);
   assert.throws(function () { applyAction(freshStore(), { action: 'add', message: 'hi', opensAt: '2026-01-01', from: 'Luke' }); }, /already passed/);
+  assert.throws(function () { applyAction(freshStore(), { action: 'add', message: 'hi', opensAt: '2033-01-01', from: 'Luke' }); }, /before 2033/);
   assert.throws(function () { applyAction(freshStore(), { action: 'add', message: 'hi', from: 'Luke' }); }, /real date/);
+  // Ordinary words are real notes, and invisible-only notes are not.
+  assert.doesNotThrow(function () { applyAction(freshStore(), { action: 'add', message: 'LOL', opensAt: '2030-06-15', from: 'Luke' }); });
+  assert.throws(function () { applyAction(freshStore(), { action: 'add', message: '\uFEFF', opensAt: '2030-06-15', from: 'Luke' }); }, /needs a note/);
   // A full capsule refuses more — and the store is untouched.
   var store = freshStore();
   store.capsules = Array.from({ length: MAX_CAPSULES }, function (_, i) { return capsule({ id: 'c' + i }); });
@@ -256,9 +275,24 @@ test('an unknown action is rejected', function () {
   assert.throws(function () { applyAction(freshStore(), { action: 'dance' }); }, /Unknown action/);
 });
 
-test('utcDateKey is today in UTC', function () {
-  assert.match(utcDateKey(), /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(utcDateKey(new Date('2026-12-25T16:00:00Z')), '2026-12-25');
+test('the server reads today in Perth, not UTC', function () {
+  assert.match(serverPerthDateKey(), /^\d{4}-\d{2}-\d{2}$/);
+  // 16:00 UTC is midnight in Perth — the next day there.
+  assert.equal(serverPerthDateKey(new Date('2026-12-25T16:00:00Z')), '2026-12-26');
+  assert.equal(serverPerthDateKey(new Date('2026-12-25T08:00:00Z')), '2026-12-25');
+});
+
+test('publicCapsules blanks sealed notes and keeps opened ones', function () {
+  var sealed = capsule({ id: 's', opensAt: '2027-02-11', message: 'Not yet.' });
+  var opened = capsule({ id: 'o', opensAt: '2026-12-01', message: 'Hello at last.' });
+  var out = publicCapsules([sealed, opened], TODAY);
+  assert.equal(out[0].message, '', 'a sealed note’s words never leave the server');
+  assert.equal(out[0].title, 'For later', 'the title still shows');
+  assert.equal(out[1].message, 'Hello at last.', 'an opened note still reads');
+  // The input is untouched — only the response copy is blanked.
+  assert.equal(sealed.message, 'Not yet.');
+  // On the day itself the note is open.
+  assert.equal(publicCapsules([capsule({ opensAt: TODAY, message: 'Today!' })], TODAY)[0].message, 'Today!');
 });
 
 /* ---------------- Handlers (fetch stubbed) ---------------- */
@@ -316,17 +350,24 @@ function postRequest(payload, contentType = 'application/json') {
   });
 }
 
-test('GET returns the capsules and the count', async function () {
+test('GET returns the capsules and the count, with sealed notes blanked', async function () {
   const store = freshStore();
-  const stub = makeFetch({ capsules: store.capsules });
+  const opened = capsule({ id: 't-opened', title: 'From last month', message: 'Hello at last.', from: 'Charlotte', opensAt: '2026-12-01' });
+  const stub = makeFetch({ capsules: [...store.capsules, opened] });
   const ctx = context(stub.fetchStub);
   try {
     const res = await onRequestGet({ env: ctx.env });
     assert.equal(res.status, 200);
     const data = await res.json();
-    assert.equal(data.capsules.length, SEED_COUNT);
-    assert.equal(data.count, SEED_COUNT);
+    assert.equal(data.capsules.length, SEED_COUNT + 1);
+    assert.equal(data.count, SEED_COUNT + 1);
     assert.equal(data.capsules[0].id, 'seed-anniversary');
+    // The seeds open in 2027, so their words never leave the server.
+    assert.equal(data.capsules[0].message, '');
+    assert.equal(data.capsules[1].message, '');
+    assert.equal(data.capsules[0].title, 'Two years of us', 'the title still shows');
+    // The opened note still reads.
+    assert.equal(data.capsules[2].message, 'Hello at last.');
   } finally {
     ctx.restore();
   }
@@ -378,6 +419,9 @@ test('POST add saves the capsule with the new note at the end', async function (
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.ok, true);
+    // The reply blanks the new note — it is sealed until 2030.
+    assert.equal(data.capsules[data.capsules.length - 1].message, '');
+    // The saved file keeps the full text.
     const saved = stub.savedStore();
     assert.equal(saved.capsules[saved.capsules.length - 1].message, 'For you, later.');
     assert.equal(saved.capsules[saved.capsules.length - 1].from, 'Charlotte');
@@ -394,6 +438,9 @@ test('POST remove saves the capsule without the note', async function () {
   try {
     const res = await onRequestPost({ env: ctx.env, request: postRequest({ action: 'remove', id: 'seed-birthday', by: 'Charlotte' }) });
     assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.capsules.length, SEED_COUNT - 1);
+    assert.equal(data.capsules[0].message, '', 'the remaining sealed note stays blanked in the reply');
     const saved = stub.savedStore();
     assert.equal(saved.capsules.length, SEED_COUNT - 1);
     assert.ok(!saved.capsules.some(function (c) { return c.id === 'seed-birthday'; }));
@@ -443,6 +490,10 @@ test('POST retries after a simultaneous save instead of erasing it', async funct
     assert.equal(saved.capsules.length, SEED_COUNT + 2, 'both notes survive');
     assert.ok(saved.capsules.some(function (c) { return c.id === 't-other'; }), 'the other person’s note is kept');
     assert.ok(saved.capsules.some(function (c) { return c.message === 'Sealed at the same moment.'; }));
+    // The saved file keeps both notes in full, but the reply blanks
+    // sealed ones — neither note's words leave the server early.
+    const data = await res.json();
+    assert.ok(data.capsules.every(function (c) { return c.message === ''; }), 'every note in the reply is still sealed');
   } finally {
     ctx.restore();
   }

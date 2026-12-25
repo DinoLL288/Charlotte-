@@ -128,9 +128,16 @@ export function validateCapsule(capsules, title, message, opensAt, todayKey) {
   if (!cleanMessage.replace(/[\u200B-\u200D\uFEFF]/g, '')) return { ok: false, error: 'Write a note to seal inside first!' };
   if ([...cleanMessage].length > MAX_MESSAGE) return { ok: false, error: 'Keep the note under 500 characters.' };
   if ([...cleanTitle].length > MAX_TITLE) return { ok: false, error: 'Keep the title under 80 characters.' };
-  if (!isRealDate(opensAt)) return { ok: false, error: 'Pick a date for it to open.' };
-  if (opensAt <= today) return { ok: false, error: 'That day has already passed — pick a future date.' };
-  if (opensAt > MAX_OPENS_AT) return { ok: false, error: 'Pick a date before 2033.' };
+  if (!opensAt) return { ok: false, error: 'Pick a date for it to open.' };
+  if (!isRealDate(opensAt)) {
+    // A date past the last year gets its own message instead of
+    // the generic "real date" one.
+    var year = Number(String(opensAt).slice(0, 4));
+    if (/^\d{4}-\d{2}-\d{2}$/.test(opensAt) && year > 2032) return { ok: false, error: 'Pick a date before 2033.' };
+    return { ok: false, error: 'Pick a real date for it to open.' };
+  }
+  if (opensAt === today) return { ok: false, error: 'It has to open in the future — pick tomorrow or later.' };
+  if (opensAt < today) return { ok: false, error: 'That day has already passed — pick a future date.' };
   var all = capsules || [];
   if (all.length >= MAX_CAPSULES) return { ok: false, error: 'The capsule is full (50 notes) — take one out first.' };
   return { ok: true, title: cleanTitle, message: cleanMessage, opensAt: opensAt };
@@ -207,7 +214,9 @@ if (typeof document !== 'undefined') {
       remove.className = 'remove-capsule';
       remove.textContent = '×';
       remove.dataset.id = capsule.id;
-      remove.setAttribute('aria-label', 'Take back: ' + (capsule.title || 'a sealed note'));
+      // Untitled notes would all read the same — the opening date
+      // tells them apart.
+      remove.setAttribute('aria-label', 'Take back: ' + (capsule.title || 'note opening ' + formatOpenDate(capsule.opensAt)));
       remove.addEventListener('click', function () { onRemove(capsule); });
       return remove;
     }
@@ -248,7 +257,7 @@ if (typeof document !== 'undefined') {
           var body = document.createElement('div');
           body.className = 'capsule-body';
           var title = document.createElement('strong');
-          title.textContent = capsule.title || 'A sealed note';
+          title.textContent = capsule.title || 'A note';
           body.appendChild(title);
           var note = document.createElement('p');
           note.className = 'capsule-note';
@@ -263,11 +272,19 @@ if (typeof document !== 'undefined') {
           openedListEl.appendChild(li);
         });
       }
-      if (sealedEmptyEl) sealedEmptyEl.hidden = sealed.length > 0;
-      if (openedEmptyEl) openedEmptyEl.hidden = opened.length > 0;
+      if (sealedEmptyEl) sealedEmptyEl.hidden = !loaded || sealed.length > 0;
+      if (openedEmptyEl) openedEmptyEl.hidden = !loaded || opened.length > 0;
     }
 
     function render() {
+      // "Today" is worked out fresh on every render, so a tab left
+      // open past midnight shows the new day's notes, not
+      // yesterday's, and the date picker stops offering yesterday.
+      var freshToday = perthDateKey();
+      if (freshToday !== todayKey) {
+        todayKey = freshToday;
+        if (dateInput) dateInput.min = nextDateKey(todayKey);
+      }
       renderCount();
       renderLists();
       refreshButtons();
@@ -304,27 +321,27 @@ if (typeof document !== 'undefined') {
         if (token !== loadToken) return;
         online = false;
         loaded = true;
-        if (!capsules.length) {
-          // The capsule still shows its two starter notes offline:
-          // they live in the page, so the wait is visible — only
-          // sealing is off until the capsule loads.
-          capsules = [
-            { id: 'seed-anniversary', title: 'Two years of us', message: '', from: 'Luke', createdAt: '', opensAt: '2027-02-11' },
-            { id: 'seed-birthday', title: 'Happy 16th', message: '', from: 'Charlotte', createdAt: '', opensAt: '2027-07-21' }
-          ];
-          render();
-          setStatus('Couldn’t reach the capsule — showing the two notes it came with. Sealing is off until it loads.', true);
-        } else {
-          // A reload after a failed save: keep the good list that
-          // is already on screen. Replacing it with the starters
-          // would make it look like the sealed notes were lost.
-          render();
-          setStatus('Couldn’t refresh the capsule — showing what was last saved.', true);
-        }
+        // No made-up notes on a failed load: showing the two
+        // starter notes from the page would bring back notes that
+        // were taken out, and offer to remove notes that are not
+        // really there. An empty capsule and an honest error instead.
+        render();
+        setStatus(capsules.length
+          ? 'Couldn’t refresh the capsule — showing what was last saved.'
+          : 'Couldn’t reach the capsule — please check your connection and try again.', true);
       } finally {
         refreshButtons();
       }
     }
+
+    // A tab left open past midnight, or one that failed to load:
+    // when it comes back into view, reload if the day has changed
+    // or the capsule never loaded — newly opened notes only arrive
+    // with a fresh load, since the server blanks sealed ones.
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      if (!online || perthDateKey() !== todayKey) load();
+    });
 
     async function post(body) {
       const res = await fetch('/api/time-capsule', {
@@ -367,10 +384,11 @@ if (typeof document !== 'undefined') {
     async function confirmRemove(capsule) {
       var dialog = await ensureSiteDialog();
       if (!dialog || typeof dialog.confirm !== 'function') throw new Error('Could not load the site dialog');
-      return dialog.confirm('Take “' + (capsule.title || 'this sealed note') + '” back out of the capsule?', {
+      var opened = isOpen(capsule, todayKey);
+      return dialog.confirm('Take “' + (capsule.title || 'this note') + '” back out of the capsule?', {
         title: 'Take this note back?',
         confirmText: 'Take it back',
-        cancelText: 'Keep it sealed',
+        cancelText: opened ? 'Keep it' : 'Keep it sealed',
         danger: true
       });
     }
@@ -417,6 +435,11 @@ if (typeof document !== 'undefined') {
         return;
       }
       setBusy(true);
+      // The fields go quiet while the save runs, so a half-typed
+      // edit cannot be wiped when they are cleared below.
+      titleInput.disabled = true;
+      messageInput.disabled = true;
+      dateInput.disabled = true;
       setStatus('Sealing your note…');
       try {
         const data = await post({ action: 'add', title: checked.title, message: checked.message, opensAt: checked.opensAt, from: user });
@@ -430,7 +453,13 @@ if (typeof document !== 'undefined') {
         await load();
         setStatus(err.fromApi ? err.message : 'Could not save — please try again.', true);
       } finally {
+        titleInput.disabled = false;
+        messageInput.disabled = false;
+        dateInput.disabled = false;
         setBusy(false);
+        // Disabling the focused button drops focus to the page, so
+        // put it back on the button once it is live again.
+        sealBtn.focus();
       }
     });
 
