@@ -171,3 +171,13 @@ Add a matching row for the `date-ratings` script.
 - [ ] Tested on the branch preview with a copy of real data; fixtures recorded
 - [ ] Claude review: before calling the feature done, have Claude check it over (fresh chat on the bot account, code pasted as text) and fix what it finds
 - [ ] Page weight no worse
+
+### Homepage navigation and pins
+
+Add a normal .calm-row link with a .calm-title inside .calm-wrap in index.html. The link URL is its saved pin key. Give links that share a URL distinct, stable data-pin-id values. Keep pin controls outside the link and let hub-pins.js create them.
+
+For a new group, use a .calm-section with an h2.calm-section-title inside .calm-wrap. hub-shell.js builds shortcuts from those headings. Use data-short-label on the heading if the name is long. Keep #pinnedSection outside .calm-wrap so it appears above the daily cards. Homepage styling lives in assets/css/theme.css. Regenerate site-bundle.css after editing the theme.
+
+### Matching the inner pages
+
+Add the universe-page class to the body and use a header.hero with an eyebrow, h1 and short description. Place it inside main.screen when the screen already reserves top spacing, or above main for a full-width heading. The shared rules live at the end of assets/css/site-polish.css. Keep special cases scoped to the page and regenerate site-bundle.css using the order in its header.

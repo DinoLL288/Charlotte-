@@ -344,7 +344,7 @@
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   
 </head>
-<body>
+<body class="universe-page" data-chapter="calendar">
   <div class="top-bar">
     <a class="button" href="index.html">← Back to hub</a>
   </div>
@@ -352,13 +352,16 @@
     <a class="button" href="tiktok.html">🎵 TikTok plans</a>
   </div>
   <main class="screen">
+    <header class="hero">
+      <p class="eyebrow">Our plans together</p>
     <h1>Calendar</h1>
-    <p class="subtitle">Click a day to add · click an event to edit</p>
+    <p class="subtitle">Choose a day to add a plan or an event to edit it.</p>
+    </header>
     <div class="countdown-banner" data-next-up="banner" hidden></div>
     <div class="calendar-header">
-      <button class="button" id="prevMonth">←</button>
+      <button class="button" id="prevMonth" aria-label="Previous month">←</button>
       <h2 id="monthLabel"></h2>
-      <button class="button" id="nextMonth">→</button>
+      <button class="button" id="nextMonth" aria-label="Next month">→</button>
       <button class="button" id="todayBtn">Today</button>
     </div>
     <p class="now-line" id="nowLabel"></p>

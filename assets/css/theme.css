@@ -241,3 +241,80 @@ a { color: var(--accent-ink); text-underline-offset: 0.2em; }
   html { scroll-behavior: auto; }
 }
 
+
+/* Keep the photo, sky and personal stickers at the centre of the hub. */
+.page-hub #hero-calm {
+  padding: 116px 18px 78px;
+  min-height: clamp(480px, 62vh, 650px);
+  background: #103453;
+}
+#hero-calm .hub-hero-photo::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, #09274466, #09274488 52%, #092744be);
+}
+#hero-calm .eyebrow { font-size: 1.18rem; color: #ffe6ae; }
+#hero-calm .eyebrow::before, #hero-calm .eyebrow::after {
+  content: "✦"; font: 12px serif; margin: 0 14px; vertical-align: middle;
+}
+#hero-calm h1 { letter-spacing: -.045em; text-wrap: balance; text-shadow: 0 3px 24px #08243f88; }
+#hero-calm .hub-hero-sub { text-wrap: balance; color: #fff; line-height: 1.55; }
+#hero-calm .together {
+  width: fit-content; max-width: 100%; margin: 26px auto 12px;
+  padding: 14px clamp(4px,2vw,24px); border: 1px solid #ffffff40;
+  background: #08274066; backdrop-filter: blur(12px); border-radius: 22px;
+}
+#hero-calm .together-since { color: #fff1d5; }
+.page-hub .universe-nav {
+  position: relative; display: flex; width: min(540px, 94%); margin: -28px auto 26px;
+  padding: 6px; background: #fffdf6; border: 1px solid white; border-radius: 28px;
+  box-shadow: 0 10px 26px #12395624; flex-wrap: wrap; justify-content: center;
+}
+.universe-nav button {
+  border: none; background: transparent; cursor: pointer; display: grid; place-items: center; flex: 1; min-height: 44px; padding: 0 5px;
+  font: 650 clamp(.8rem, 2.6vw, .96rem) var(--font-body, sans-serif);
+  color: #153954; border-radius: 22px; text-decoration: none;
+}
+.universe-nav button:is(:hover,:focus-visible) { background: #143954; color: white; }
+.page-hub :is(.emoji-day-card,.plant-side,.week-side,.wyr-side,.stickers-card) {
+  border-radius: 23px; box-shadow: 0 8px 22px #15476512; border: 1px solid #ffffffdd;
+}
+:is(#main-calm, #pinnedSection) .calm-section-title {
+  display: flex; align-items: center; gap: 16px; scroll-margin-top: 90px;
+  font-size: 1.55rem; color: #143854; letter-spacing: -.02em; text-transform: none;
+}
+:is(#main-calm, #pinnedSection) .calm-section-title::after {
+  content: ""; flex: 1; height: 1px; background: linear-gradient(90deg,#94723180,transparent);
+}
+:is(#main-calm, #pinnedSection) .calm-row {
+  border-radius: 20px; border: 1px solid #ffffffda; gap: 13px;
+  box-shadow: 0 4px 14px #1849700b; min-height: 84px;
+}
+:is(#main-calm, #pinnedSection) .calm-row:not(.is-pinned,.next-up) { background: #f8fcfff0; }
+:is(#main-calm, #pinnedSection) .calm-icon {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border-radius: 15px; background: linear-gradient(140deg,#fff7df,#dbefff);
+}
+:is(#main-calm, #pinnedSection) .calm-sub { color: #456078; font-size: .9rem; line-height: 1.45; }
+:is(#main-calm, #pinnedSection) .calm-title { font-size: 1.05rem; }
+:is(#main-calm, #pinnedSection) .calm-row-wrap { margin-bottom: 11px; }
+.page-hub #tokenBadge { position: absolute !important; top: 18px !important; right: 76px !important; }
+.page-hub .journey-marker { position: absolute !important; top: 16px !important; left: 16px !important; bottom: auto !important; }
+@media(max-width: 600px) {
+  :is(#main-calm, #pinnedSection) .calm-row.has-pin { padding-right: 46px; gap: 10px; }
+  :is(#main-calm, #pinnedSection) .calm-arrow { display: none; }
+  :is(#main-calm, #pinnedSection) .calm-icon { width: 36px; height: 38px; }
+  #hero-calm .together { gap: 0; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .page-hub *, .page-hub *::before, .page-hub *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+}
+.page-hub .universe-nav[hidden], #pinnedSection[hidden] { display: none; }
+#pinnedSection { width: min(620px, calc(100% - 32px)); margin: 24px auto; }
+#pinnedSection .calm-row { border: 1px solid #e5c887; }
+.page-hub .calm-row-wrap .pin-btn { width: 44px; height: 44px; right: 3px; opacity: .78; }
+.page-hub .pin-btn[aria-pressed="true"] { background: #fff2ce; }
+.page-hub :is(.pin-btn,.universe-nav button):focus-visible { outline: 3px solid #28679c; outline-offset: 2px; }
+.page-hub .universe-nav button { flex-basis: 58px; overflow-wrap: anywhere; }
+@media(max-width: 485px) {
+  .page-hub .universe-nav button { flex-basis: 23%; }
+}

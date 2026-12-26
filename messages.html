@@ -114,22 +114,25 @@
   </style>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
 </head>
-<body>
+<body class="universe-page" data-chapter="messages">
   <div class="top-bar">
     <a class="button" href="index.html">← Back to hub</a>
   </div>
 
   <main class="screen">
+    <header class="hero">
+      <p class="eyebrow">Charlotte &amp; Luke</p>
     <h1>Notes</h1>
     <p class="subtitle">Our messages</p>
+    </header>
     <section class="composer">
       <label class="composer-label" for="noteAuthor">Who wrote this note?</label>
       <select id="noteAuthor">
         <option value="Charlotte">Charlotte</option>
         <option value="Luke">Luke</option>
       </select>
-      <input id="noteTitle" placeholder="Title">
-      <textarea id="noteBody" placeholder="Write a note..."></textarea>
+      <input id="noteTitle" aria-label="Note title" placeholder="Title">
+      <textarea id="noteBody" aria-label="Note text" placeholder="Write a note..."></textarea>
       <p class="composer-hint">Only the writer can delete a note — unless the other person protects it.</p>
       <button class="button" id="addNote">Add note</button>
     </section>

@@ -895,3 +895,82 @@ html body #special-date-reminder { bottom: calc(12px + env(safe-area-inset-botto
 .page-settings .shared-account-actions .button {
   align-self: auto;
 }
+
+/* Shared interior pages. Opt in with universe-page and a hero header. */
+.universe-page {
+  --paper: linear-gradient(135deg, #fffdf6, #f5fbff 80%);
+  --lift: 0 10px 30px #10436812, inset 0 1px 0 white;
+  background: radial-gradient(ellipse at top, #fff9e7aa, transparent 440px),
+              linear-gradient(160deg, #d7f2ff, #a2dfff 65%, #beeaff) fixed;
+  color: #123954;
+}
+.universe-page :is(header.hero,header.gallery-hero) {
+  padding: 90px 18px 24px !important;
+  text-align: center;
+  display: block;
+}
+.universe-page .screen > header.hero { padding: 10px 0 16px !important; }
+.universe-page :is(.hero,.gallery-hero) .eyebrow {
+  font: italic 1.06rem/1.45 var(--font-display) !important;
+  color: #73531b !important;
+}
+.universe-page .eyebrow::before, .universe-page .eyebrow::after {
+  content: "✦"; display: inline-block; margin: 0 9px; font: .72rem serif; vertical-align: middle;
+}
+.universe-page :is(.hero,.gallery-hero) h1 {
+  font: 600 clamp(2.55rem,6vw,4rem)/1.1 var(--font-display) !important;
+  letter-spacing: -.042em; color: #123954 !important; text-wrap: balance;
+}
+.universe-page :is(.hero,.gallery-hero) p { text-wrap: balance; color: #355470 !important; }
+.universe-page :is(.composer,.note,.gallery-toolbar,.story-card,.envelope,.tool-card,.fold) {
+  background: var(--paper); border: 1px solid #ffffffde;
+  border-radius: 22px; box-shadow: var(--lift); color: #133853;
+}
+.universe-page .top-bar a.button {
+  background: #fffdf6; color: #123954; border: 1px solid white;
+  border-radius: 24px; box-shadow: var(--lift); min-height: 44px;
+}
+.universe-page :is(button,a,input,textarea,select,summary):focus-visible {
+  outline: 3px solid #205c87; outline-offset: 3px;
+}
+.universe-page :is(#addNote,.share-button,.gallery-view-tabs button[aria-pressed=true],#todayBtn) {
+  background: #123954; color: white; border-radius: 24px; min-height: 44px;
+}
+.universe-page .composer { padding: clamp(16px,3vw,32px); gap: 14px; }
+.universe-page .composer :is(input,textarea,select) { font-size: 1rem; background-color: white; border-radius: 14px; }
+.universe-page #noteBody {
+  min-height: 150px; line-height: 2rem; padding: 10px 16px;
+  background: repeating-linear-gradient(white 0 31px,#d9eaf5 31px 32px) 0 6px;
+}
+.universe-page .note { border-left: 4px solid #d5ac5d; }
+.universe-page .calendar-header {
+  padding: 8px; border-radius: 24px; background: #ffffffba; flex-wrap: wrap; gap: 8px;
+}
+.universe-page .calendar-header button { min-width: 44px; min-height: 44px; }
+.universe-page #monthLabel { font-family: var(--font-display); color: #123954; }
+.universe-page .day.today { background: #fff7df; box-shadow: inset 0 0 0 2px #b68a36; }
+.universe-page .story-month-title { font-family: var(--font-display); color: #123954; font-size: 1.5rem; }
+.universe-page .story-timeline::before { background: linear-gradient(#b58a40,#6097ba); }
+.universe-page .hero .days strong { color: #745017; }
+.universe-page[data-chapter=gallery] .screen { padding-top: 8px; }
+.universe-page .gallery-toolbar { padding: 14px; gap: 12px; }
+.universe-page .gallery-search { font-size: 1rem; border-radius: 16px; }
+.universe-page .tile { border: 4px solid white; border-radius: 18px; box-shadow: var(--lift); }
+.universe-page .envelope:not(.opened) {
+  background: linear-gradient(155deg,#fffdf5,#fff4dc); border-color: #fff;
+}
+.universe-page .envelope .seal { filter: drop-shadow(0 4px 5px #85541925); }
+.universe-page .fine-print { max-width: 58ch; margin-inline: auto; line-height: 1.65; }
+@media(max-width: 520px) {
+  .universe-page .calendar-header #monthLabel { flex: 1 1 100%; order: -1; text-align: center; }
+  .universe-page .calendar-header { justify-content: center; }
+  .universe-page .top-bar a.button { padding: 9px 12px; font-size: .87rem; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .universe-page :is(.envelope,.tile,.story-card,.note,.button) { transition: none; animation: none; }
+}
+.universe-page .story-status { margin-top: 0; }
+@media(max-width: 520px) {
+  .universe-page .gallery-view-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .universe-page .gallery-view-tabs button { width: 100%; min-height: 44px; }
+}

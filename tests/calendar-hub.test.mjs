@@ -111,7 +111,7 @@ test('the hub has a week panel beside the plant panel', async () => {
   const { readFileSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');
   const { dirname, join } = await import('node:path');
-  const root = dirname(fileURLToPath(import.meta.url)).replace(/\/tests$/, '');
+  const root = dirname(dirname(fileURLToPath(import.meta.url)));
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   // Slice 3 moved the hub styles out of index.html into the bundle.
   const bundle = readFileSync(join(root, 'assets', 'css', 'site-bundle.css'), 'utf8');

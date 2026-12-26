@@ -95,3 +95,26 @@
     document.documentElement.classList.toggle('hero-paused', document.hidden);
   });
 })();
+
+(function () {
+  // Section headings are the source of truth. Keep jumps inside the app frame.
+  const nav = document.getElementById('hubNavigation');
+  if (!nav) return;
+  const shortLabels = new Map([
+    ['Plans & dates', 'Plans'], ['Care & quiet', 'Care'],
+    ['Mood & wins', 'Mood'], ['Hidden fun', 'Secrets']
+  ]);
+  for (const heading of document.querySelectorAll('.calm-wrap .calm-section-title')) {
+    const title = heading.textContent.trim();
+    const jump = document.createElement('button');
+    jump.type = 'button';
+    jump.textContent = heading.dataset.shortLabel || shortLabels.get(title) || title;
+    heading.tabIndex = -1;
+    jump.addEventListener('click', () => {
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    nav.append(jump);
+  }
+  nav.hidden = !nav.childElementCount;
+})();
