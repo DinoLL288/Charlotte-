@@ -140,11 +140,35 @@
       .pill:active { transform: scale(0.97); transition-duration: 0.08s; }
     }
     @media (prefers-reduced-motion: reduce) { .spark { display: none; } }
+
+    .love-room #surpriseLayer { display: none; }
+    .love-room #tokenBadge { top: 14px !important; right: 72px !important; }
+    .love-room .backdrop-photo::after { background: linear-gradient(#0c2746aa,#102946a6 42%,#071c34ed); }
+    .love-room .screen { gap: 9px; padding-top: 88px; }
+    .love-room .eyebrow { margin: 0; color: #ffe3a5; }
+    .love-room .eyebrow::before,.love-room .eyebrow::after { content: "✦"; margin: 0 10px; font: 11px serif; }
+    .love-room #heart { width: min(76vw,36svh,324px); min-width: min(220px,76vw); margin: 7px auto 0; }
+    #heartSvg { filter: drop-shadow(0 15px 15px #06183177) drop-shadow(0 0 16px #ffdb932b); }
+    #heart .heart-line { stroke: url(#gold); stroke-width: 3.1; }
+    #heartText { inset: 0 15% 10%; line-height: 1.13; text-wrap: balance; font-size: clamp(1.1rem,5.6vw,1.55rem); }
+    #heart .heart-text { text-shadow: 0 2px 6px #001027; }
+    #heart:focus-visible { outline: 2px solid #ffe3a5; outline-offset: 4px; border-radius: 40%; }
+    .love-room #tapHint { color: #ffedc7; }
+    .love-room .together-block { padding: 13px 8px; max-width: 100%; gap: 8px; background: #0b213980; border: 1px solid #fff3; border-radius: 22px; }
+    .love-room .together-block .unit { min-width: 0; padding-inline: clamp(6px,2.6vw,18px); }
+    .love-room #revealButton { margin-top: 8px; background: linear-gradient(120deg,#ffefc4,#fffdf6); color: #142e48; }
+    #heart .star { fill: #abc6dc; opacity: .45; transition: opacity .3s; }
+    #heart .lit { fill: #ffe69d; opacity: 1; filter: drop-shadow(0 0 3px #ffc45e); }
+    #heart.complete #heartSvg { filter: drop-shadow(0 0 18px #ffce7888); }
+    #heart.touched :is(.heart-text,.heart-fill,.heart-line) { animation: none; }
+    .love-room #heart .spark { color: #ffe7b5; }
+    @media(prefers-reduced-motion:reduce){ #heart * { transition:none; animation:none; } }
+    @media(max-width:350px){ .love-room #tokenBadge { top:65px !important; right:12px !important; } }
   </style>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
 </head>
 
-<body>
+<body class="love-room">
   <div class="backdrop" aria-hidden="true"><div class="backdrop-photo"></div></div>
 
   <div class="top-bar">
@@ -155,28 +179,44 @@
     <section class="screen opening" id="opening">
       <p class="eyebrow">Charlotte &amp; Luke</p>
       <h1 id="heading"><span class="word" style="--i:0">I</span> <span class="word" style="--i:1">love</span> <span class="word" style="--i:2">you</span></h1>
-      <p class="subtitle">A little celebration of us.</p>
+      <p class="subtitle">Five stars for our little universe.</p>
 
-      <button class="heart-button" id="heart" type="button" aria-label="Our love. Tap for a little more.">
+      <button class="heart-button" id="heart" type="button" aria-label="Light the next star and reveal a message">
         <svg class="heart-svg" id="heartSvg" viewBox="0 0 200 180" aria-hidden="true">
           <defs>
-            <linearGradient id="heartFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#ffffff" stop-opacity="0.26"/>
-              <stop offset="1" stop-color="#ecd7a0" stop-opacity="0.14"/>
+            <radialGradient id="heartFill" cx=".34" cy=".22" r=".84">
+              <stop stop-color="#5187a9"/><stop offset=".48" stop-color="#204e72"/>
+              <stop offset=".83" stop-color="#102947"/><stop offset="1" stop-color="#386585"/>
+            </radialGradient>
+            <linearGradient id="gold" x2=".78" y2="1">
+              <stop stop-color="#bd8540"/><stop offset=".22" stop-color="#fff8d1"/>
+              <stop offset=".5" stop-color="#dbad62"/><stop offset=".76" stop-color="#fff4be"/>
+              <stop offset="1" stop-color="#b77b39"/>
             </linearGradient>
+            <path id="starShape" d="M0 -6 Q1 -1 5 0 Q1 1 0 6 Q-1 1 -5 0 Q-1 -1 0 -6"/>
           </defs>
           <path class="heart-fill" fill="url(#heartFill)" d="M100 168C40 120 8 88 8 52 8 26 28 8 54 8c20 0 36 10 46 26 10-16 26-26 46-26 26 0 46 18 46 44 0 36-32 68-92 116z"/>
           <path class="heart-line" pathLength="1" d="M100 168C40 120 8 88 8 52 8 26 28 8 54 8c20 0 36 10 46 26 10-16 26-26 46-26 26 0 46 18 46 44 0 36-32 68-92 116z"/>
+          <path d="M18 49Q24 11 63 17M142 18Q175 13 182 49" fill="none" stroke="#fff8" stroke-width="2" stroke-linecap="round"/>
+          <path d="M22 83Q42 115 100 158Q158 115 178 83" fill="none" stroke="#f4d89988"/>
+          <g class="stars">
+            <use class="star" href="#starShape" x="63" y="56"/>
+            <use class="star" href="#starShape" x="81" y="49"/>
+            <use class="star" href="#starShape" x="100" y="45"/>
+            <use class="star" href="#starShape" x="119" y="49"/>
+            <use class="star" href="#starShape" x="137" y="56"/>
+          </g>
+          <text x="100" y="120" text-anchor="middle" font-family="Georgia,serif" font-size="10" fill="#ffe2a4">C  ♡  L</text>
         </svg>
         <span class="heart-text" id="heartText">Us, always</span>
       </button>
-      <p class="tap-hint" id="tapHint">Tap the heart</p>
+      <p class="tap-hint" id="tapHint" role="status">Tap the heart to light a star</p>
 
       <div class="together-block">
         <div class="together" data-together role="timer" aria-label="Time we have been together"></div>
         <p class="together-since">Since 26 October 2026 · 5:46 pm</p>
       </div>
-      <button class="pill reveal-button" id="revealButton" type="button">One more thing…</button>
+      <button class="pill reveal-button" id="revealButton" type="button">Our photos →</button>
     </section>
 
     <section class="screen memory hidden" id="memory">
@@ -217,7 +257,7 @@
 
     /* ---------- The heart: tap for a pulse, a few small hearts, and a new line ---------- */
 
-    const phrases = ['Us, always', 'Our love 🤍', 'I love you', 'Us, always'];
+    const phrases = ['Us, always', 'Your laugh', 'Our walks', 'Your hand in mine', 'All our little jokes', 'I love you'];
     let phraseIndex = 0;
 
     function sparks() {
@@ -227,7 +267,8 @@
       for (let i = 0; i < count; i++) {
         const spark = document.createElement('span');
         spark.className = 'spark';
-        spark.textContent = '🤍';
+        spark.textContent = i % 2 ? '✦' : '♡';
+        spark.setAttribute('aria-hidden', 'true');
         spark.style.fontSize = 14 + Math.random() * 14 + 'px';
         spark.style.setProperty('--dx', (Math.random() * 150 - 75).toFixed(0) + 'px');
         spark.style.setProperty('--dy', (-90 - Math.random() * 110).toFixed(0) + 'px');
@@ -240,29 +281,35 @@
     }
 
     heartButton.addEventListener('click', () => {
-      heartSvg.classList.remove('is-beating');
-      void heartSvg.getBoundingClientRect();
-      heartSvg.classList.add('is-beating');
-      sparks();
-
-      phraseIndex = (phraseIndex + 1) % phrases.length;
-      heartText.classList.add('is-swapping');
-      setTimeout(() => {
-        heartText.textContent = phrases[phraseIndex];
-        heartText.classList.remove('is-swapping');
-      }, 260);
-
-      tapHint.classList.add('is-gone');
+      heartButton.classList.add('touched');
+      if (!reduceMotion()) {
+        heartSvg.classList.remove('is-beating');
+        void heartSvg.getBoundingClientRect();
+        heartSvg.classList.add('is-beating');
+        sparks();
+      }
+      const stars = heartSvg.querySelectorAll('.star');
+      phraseIndex = phraseIndex % stars.length + 1;
+      stars.forEach((star, i) => star.classList.toggle('lit', i < phraseIndex));
+      const complete = phraseIndex === stars.length;
+      heartButton.classList.toggle('complete', complete);
+      heartText.textContent = phrases[phraseIndex];
+      tapHint.textContent = complete ? 'All five lit · Tap to play again' : phraseIndex + ' of 5 · Tap for the next star';
+      heartButton.setAttribute('aria-label', heartText.textContent + '. ' + tapHint.textContent);
     });
 
     /* ---------- Moving between the two screens ---------- */
 
     function swapScreens(from, to, done) {
+      if (from.classList.contains('is-leaving')) return;
       const enter = () => {
         from.classList.add('hidden');
         from.classList.remove('is-leaving');
         to.classList.remove('hidden');
         window.scrollTo(0, 0);
+        const title = to.querySelector('h1');
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
         if (!reduceMotion()) {
           to.classList.add('is-entering');
           setTimeout(() => to.classList.remove('is-entering'), 800);
@@ -299,17 +346,39 @@
 
     // The frame keeps a steady 4:3 shape and the photo is fully contained inside it,
     // with a blurred copy filling the extra space. Nothing gets cropped.
+    reelPhoto.addEventListener('error', () => {
+      if (!reelPhotos.length) return;
+      const current = reelPhotos[reelIndex];
+      if (current.fullUrl && current.fullUrl !== current.url) {
+        current.fullUrl = '';
+        showReelPhoto();
+        return;
+      }
+      reelPhotos.splice(reelIndex, 1);
+      nextMemory.hidden = reelPhotos.length < 2;
+      if (reelPhotos.length) {
+        reelIndex %= reelPhotos.length;
+        showReelPhoto();
+      } else {
+        reelLoaded = false;
+        reelWrap.classList.add('is-empty');
+        reelEmpty.textContent = 'The photos couldn’t load. Go back and try again.';
+        reelEmpty.hidden = false;
+        reelCaption.textContent = '';
+      }
+    });
+
     function showReelPhoto() {
       if (!reelPhotos.length) return;
       const photo = reelPhotos[reelIndex];
 
-      reelPhoto.src = photo.url;
+      reelPhoto.src = photo.fullUrl || photo.url;
       reelPhoto.alt = photo.uploadedBy
         ? 'A photo of us, added by ' + photo.uploadedBy
         : 'A photo of us from the gallery';
       reelBackdrop.style.backgroundImage = 'url("' + photo.url.replace(/"/g, '\\"') + '")';
       reelCount.textContent = (reelIndex + 1) + ' / ' + reelPhotos.length;
-      reelCaption.textContent = 'A little more us.';
+      reelCaption.textContent = photo.caption || 'A little more us.';
 
       [reelPhoto, reelBackdrop].forEach(el => {
         el.classList.remove('reel-fade');
@@ -329,32 +398,18 @@
       reelLoaded = true;
 
       try {
-        const foldersRes = await fetch('/api/gallery');
-        const foldersJson = await foldersRes.json();
-        const folders = Array.isArray(foldersJson.folders) ? foldersJson.folders : [];
-
-        const realFolders = folders
-          .filter(folder => folder && folder !== 'All Photos')
-          .map(folder => folder === 'Old Photos' ? 'root' : folder);
-
-        const lists = await Promise.all(realFolders.map(async folder => {
-          try {
-            const res = await fetch('/api/gallery?folder=' + encodeURIComponent(folder));
-            const json = await res.json();
-            return Array.isArray(json.photos) ? json.photos : [];
-          } catch (e) {
-            return [];
-          }
-        }));
-
+        const response = await fetch('/api/gallery');
+        if (!response.ok) throw new Error('offline');
+        const { photos } = await response.json();
+        if (!Array.isArray(photos)) throw new Error('invalid gallery');
         const imagePattern = /\.(jpe?g|png|gif|webp|avif)$/i;
         const seen = new Set();
-        reelPhotos = lists.flat().filter(photo => {
+        reelPhotos = photos.filter(photo => {
           if (!photo || !photo.url) return false;
           if (!imagePattern.test(photo.name || photo.url)) return false;
           // The same picture can be stored twice under different names (or in two
           // folders), so compare by GitHub's content hash as well as the URL.
-          const key = photo.sha || photo.path || photo.url;
+          const key = photo.id || photo.sha || photo.path || photo.url;
           if (seen.has(key) || seen.has(photo.url)) return false;
           seen.add(key);
           seen.add(photo.url);
@@ -370,6 +425,8 @@
         reelIndex = 0;
         showReelPhoto();
       } catch (e) {
+        reelLoaded = false;
+        reelEmpty.textContent = e.message === 'empty' ? 'No photos yet. Add some in the gallery.' : 'Couldn’t reach the gallery. Go back and try again.';
         reelWrap.classList.add('is-empty');
         reelCaption.textContent = '';
         reelEmpty.hidden = false;
