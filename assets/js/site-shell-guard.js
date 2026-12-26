@@ -28,187 +28,146 @@
 })();
 
 // ---------- 2. Quiet Days ----------
-// A calm site-wide mode for a stretch of days (see /api/apart): a soft
-// lavender look, a banner at the top, and nothing alarming. The mode is
-// re-checked once a minute; if the check fails, the current look stays.
+// Quiet Days preserves photo headers and control states. Only the shared surfaces change.
 (function () {
-  var styleId = 'quiet-days-global-style';
-  var bannerId = 'quiet-days-global-banner';
+  const root = document.documentElement;
+  const byId = id => document.getElementById(id);
+  const style = document.createElement('style');
+  style.textContent = `
+    html[data-quiet-days="on"] {
+      --bg:#ede5fb; --surface:#fffbff; --surface-soft:#f3ecfc; --ink:#352449;
+      --ink-soft:#5f4c74; --accent:#694695; --accent-ink:#442969; --accent-soft:#e9dcfa;
+      --line:#ddcdeb; --line-strong:#bfa5dc; --gold-ink:#795525; --navy:#412759; --ocean:#73559a;
+    }
+    html[data-quiet-days="on"] body:not(.love-room) {
+      background:radial-gradient(ellipse at 30% 0%,#fff8fcaa,transparent 64%),linear-gradient(145deg,#cbb2ed,#e7d8fc 45%,#d4c6f6) fixed!important;
+      color:#352449;
+    }
+    html[data-quiet-days="on"] body:not(.love-room) :is(.card,.panel,.composer,.note,.gallery-toolbar,.story-card,.entry,.tool-card,.week-side,.plant-side,.wyr-side,.emoji-day-card,.stickers-link,.day:not(.today,.muted)) {
+      background:linear-gradient(135deg,#fffcff,#f5efff)!important; border-color:#ffffffce;
+      color:#38284f; box-shadow:0 8px 24px #44206810;
+    }
+    html[data-quiet-days="on"] :is(#main-calm,#pinnedSection) .calm-row:not(.is-pinned,.next-up) { background:#fcfaffed!important; }
+    html[data-quiet-days="on"] :is(#main-calm,#pinnedSection) :is(.calm-title,.calm-section-title,.calm-sub),
+    html[data-quiet-days="on"] .universe-page :is(.hero,.gallery-hero) :is(h1,p),
+    html[data-quiet-days="on"] .universe-nav button:not(:hover,:focus-visible) { color:#493161!important; }
+    html[data-quiet-days="on"] .page-hub .calm-icon { background:linear-gradient(145deg,#ffefd0,#e9dbfa)!important; }
+    html[data-quiet-days="on"] :is(#addNote,#saveApart,#todayBtn,#emojiRainButton,#waterBtn,.share-button,.gallery-view-tabs button[aria-pressed=true],.universe-nav button:is(:hover,:focus-visible)) { background:#563675!important; color:white!important; }
+    html[data-quiet-days="on"] #hero-calm .hub-hero-photo::after,
+    html[data-quiet-days="on"] .love-room .backdrop-photo::after { background:linear-gradient(#25113c85,#4321638c 45%,#20112de8); }
+    html[data-quiet-days="on"] :is(#hero-calm .together,.love-room .together-block) { background:#28133588; }
+    html[data-quiet-days="on"] #heartFill stop:first-child { stop-color:#a786cf; }
+    html[data-quiet-days="on"] #heartFill stop:nth-child(2) { stop-color:#724c97; }
+    html[data-quiet-days="on"] #heartFill stop:nth-child(3) { stop-color:#35204d; }
+    html[data-quiet-days="on"] #heartFill stop:last-child { stop-color:#885ca7; }
+    body[data-chapter="quiet"] #littleTools { position:absolute; bottom:auto; top:14px; left:auto; right:72px; }
+    body[data-chapter="quiet"] #littleTools #toolsPanel { top:52px; bottom:auto; right:0; }
+    body[data-chapter="quiet"] #surpriseLayer { display:none; }
+    @media(max-width:360px) {
+      body[data-chapter="quiet"] .top-bar a.button { font-size:13px; padding:8px; }
+      body[data-chapter="quiet"] #littleTools #toolsButton { padding-inline:10px; }
+    }
+    #quietBanner[hidden] { display:none!important; }
+    #quietBanner:not([hidden]) { width:min(620px,calc(100% - 32px)); margin:16px auto; padding:14px 18px; border-radius:20px; border:1px solid #fff7; background:linear-gradient(110deg,#35224f,#694591); color:white; }
+    #quietBanner .quiet-label { color:#ffebb7; }
+    #quietBanner .quiet-detail { color:#fff; }
+    #quietBanner .quiet-icon { color:#ffe6a2; font-size:2rem; }
+    #littleTools { position:fixed; z-index:2147483002; left:14px; bottom:calc(15px + env(safe-area-inset-bottom,0px)); text-align:left; font:600 14px system-ui,sans-serif; }
+    #littleTools button,#littleTools a { display:flex; align-items:center; gap:8px; font:inherit; min-height:44px; margin:0; padding:10px 15px; text-decoration:none; cursor:pointer; border:0; border-radius:15px; background:none; color:#263b55; }
+    #littleTools #toolsButton { border-radius:30px; border:1px solid #fff9; background:#133956; color:white; box-shadow:0 5px 18px #1a153c33; }
+    html[data-quiet-days="on"] #littleTools #toolsButton { color:#ffedbe; background:#43285f; }
+    #littleTools #toolsPanel { width:206px; padding:7px; background:#fffdfb; border:1px solid #fff; border-radius:22px; box-shadow:0 10px 40px #1b113944; position:absolute; bottom:54px; max-height:65svh; overflow:auto; }
+    #littleTools #toolsPanel > * { width:100%; box-sizing:border-box; }
+    #littleTools #toolsPanel :is(a,button):hover { background:var(--accent-soft,#edf3fa); }
+    #littleTools [hidden],html.has-tools body :is(#tokenBadge,#fidget-balls-toggle,#sticker-palette-btn) { display:none!important; }
+    html.has-tools #sticker-palette.open { bottom:76px!important; top:auto!important; left:12px!important; max-height:65svh; overflow:auto; }
+  `;
+  document.head.appendChild(style);
 
-  function todayString() {
-    var now = new Date();
-    var pad = function (value) { return String(value).padStart(2, '0'); };
-    return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-  }
-
-  function longDate(value) {
-    var parts = String(value || '').split('-').map(Number);
-    if (parts.length !== 3 || parts.some(Number.isNaN)) return value || '';
-    return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(undefined, {
-      weekday: 'long', day: 'numeric', month: 'long'
+  function setupTools() {
+    if (!document.body || byId('littleTools') || byId('loginForm')) return;
+    const dock = document.createElement('div');
+    dock.id = 'littleTools';
+    dock.innerHTML = '<button type="button" id="toolsButton" aria-controls="toolsPanel" aria-expanded="false"></button><div id="toolsPanel" hidden><a href="apart.html" id="quietLink">☾ Quiet days</a><button type="button" data-tool="sticker-palette-btn">✧ Stickers</button><button type="button" data-tool="fidget-balls-toggle">Fidget balls</button><button type="button" data-tool="shared-music-toggle">♫ Music</button><a id="tokensLink" href="discoveries.html">Tokens</a></div>';
+    document.body.appendChild(dock);
+    const button = byId('toolsButton'), panel = byId('toolsPanel');
+    function music() {
+      try { return window.parent.document.getElementById('shared-music-toggle'); }
+      catch { return null; }
+    }
+    function target(id) { return id === 'shared-music-toggle' ? music() : byId(id); }
+    function refresh() {
+      const on = root.dataset.quietDays === 'on';
+      button.textContent = on ? '☾  Tools' : '✦  Tools';
+      button.setAttribute('aria-label', on ? 'Tools, quiet days on' : 'Tools');
+      byId('quietLink').textContent = on ? '☾  Quiet days · On' : '☾  Quiet days';
+      const token = byId('tokenBadge');
+      byId('tokensLink').hidden = !token;
+      if (token) byId('tokensLink').textContent = '✧  ' + token.textContent;
+      for (const item of panel.querySelectorAll('[data-tool]')) {
+        const control = target(item.dataset.tool);
+        item.hidden = !control;
+        if (control && item.dataset.tool === 'fidget-balls-toggle') item.textContent = control.textContent;
+      }
+    }
+    function close() { panel.hidden = true; button.setAttribute('aria-expanded','false'); }
+    button.onclick = () => {
+      if (!panel.hidden) return close();
+      refresh();
+      panel.hidden = false;
+      button.setAttribute('aria-expanded','true');
+    };
+    panel.onclick = e => {
+      const action = e.target.closest('[data-tool]');
+      if (!action) return;
+      close();
+      button.focus({ preventScroll:true });
+      target(action.dataset.tool)?.click();
+    };
+    document.addEventListener('pointerdown', e => { if (!dock.contains(e.target)) close(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !panel.hidden) { close(); button.focus(); }
     });
-  }
-
-  // The whole Quiet Days look, injected once. Same rules as before, only
-  // the organisation changed: tokens, surfaces, headers, inputs, banner.
-  function ensureStyles() {
-    if (document.getElementById(styleId)) return;
-    var style = document.createElement('style');
-    style.id = styleId;
-    style.textContent = `
-      /* Whole-site Quiet Days: calm, gentle, clearly noticeable — never alarming. */
-      html[data-quiet-days="on"] {
-        color-scheme: light;
-        --bg: #e2d8f0;
-        --surface: #faf7ff;
-        --surface-soft: #f1ebf8;
-        --line: #d3c4e6;
-        --line-strong: #c0aed8;
-        --ink: #1f3448;
-        --ink-soft: #556a80;
-        --ink-faint: #6f8396;
-        --accent: #6b4d9e;
-        --accent-ink: #463467;
-        --accent-soft: #e5d9f3;
-        --gold: #b48a2e;
-        --gold-soft: #f1e3bf;
-        --gold-ink: #7a6530;
-        --danger-soft: #f8ecea;
-        --ok-soft: #e9f3ee;
-        --navy: #143f5f;
-        --ocean: #2a78a8;
-        --ice: #f2ecfa;
-        --cream: #fdf8ee;
-      }
-      html[data-quiet-days="on"],
-      html[data-quiet-days="on"] body {
-        background: linear-gradient(180deg,#cdb7e6 0%,#deebf5 38%,#f1ede3 100%)!important;
-        background-color: #e2d8f0!important;
-        background-image: radial-gradient(900px 420px at 12% -6%, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 60%), linear-gradient(180deg,#cdb7e6 0%,#deebf5 38%,#f1ede3 100%)!important;
-      }
-      html[data-quiet-days="on"] body {
-        padding-top:96px!important;
-        color: var(--ink)!important;
-      }
-      /* Theme the items/cards/surfaces across the site. */
-      html[data-quiet-days="on"] body :is(
-        .panel,.card,.tile,.item,.entry,.row,.group,.group-card,.hub-row,.door,.composer,.prompt,.moment,.plan,.note,
-        .toolbar,.gallery-toolbar,.upload-card,.modal,.dialog,.site-dialog,.list,.list-item,.history,.history-item,
-        .person,.profile-card,.settings-card,.memory,.status-card,.summary,.stat,.box,.container-card,.section-card,
-        .calendar-card,.month-card,.day-card,.event,.rule,.question,.answer,.message,.thread,.folder,.album,
-        .menu,.menu-item,.option,.setting,.pill-box,.badge-box,.info,.notice,.callout,.sheet,.drawer,.popover,
-        details,[class*="card"],[class*="panel"],[class*="tile"],[class*="item"],[class*="entry"],[class*="box"],[class*="section"]
-      ) {
-        background-color: var(--surface)!important;
-        background-image: none!important;
-        border-color: var(--line)!important;
-        color: var(--ink);
-        box-shadow: 0 8px 22px rgba(90,70,130,.10)!important;
-      }
-      /* Softer nested/inset items. */
-      html[data-quiet-days="on"] body :is(.panel,.card,.section-card,.settings-group,.group-card,.composer) :is(.item,.row,.entry,.note,.meta,.subitem,.list-item,.event,.day,.option,.choice,.tagline,[class*="item"],[class*="row"]) {
-        background-color: var(--surface-soft)!important;
-        border-color: #d9cde9!important;
-        box-shadow: none!important;
-      }
-      /* Calm headers/heroes, still light. */
-      html[data-quiet-days="on"] body :is(header,.hero,.gallery-hero,.hub-hero,.page-hero,.top-hero,[class*="hero"]) {
-        color: #f7f4fb;
-        border-color: rgba(255,255,255,.28)!important;
-      }
-      html[data-quiet-days="on"] body :is(header.hero,.hero,.gallery-hero,.hub-hero,.page-hero,.top-hero) {
-        background: linear-gradient(145deg,#5f7fa3,#7295ae 55%,#89afbe)!important;
-        background-image: radial-gradient(700px 260px at 50% -10%, rgba(236,215,160,.22) 0%, rgba(236,215,160,0) 70%), linear-gradient(145deg,#5f7fa3,#7295ae 55%,#89afbe)!important;
-      }
-      html[data-quiet-days="on"] body :is(header.hero,.hero,.gallery-hero,.hub-hero,.page-hero,.top-hero) :is(h1,h2,h3,p,.eyebrow,.subtitle,.hero-sub,.hub-hero-sub) {
-        color: #f8f5fc!important;
-        text-shadow: 0 2px 14px rgba(20,40,60,.18);
-      }
-      html[data-quiet-days="on"] body :is(header.hero,.hero,.gallery-hero,.hub-hero,.page-hero,.top-hero) .eyebrow { color: #f3e6c3!important; }
-      /* Inputs and controls. */
-      html[data-quiet-days="on"] body :is(input,textarea,select,.input) {
-        color: var(--ink)!important;
-        background-color: #fff!important;
-        background-image: none!important;
-        border-color: #c9badf!important;
-      }
-      html[data-quiet-days="on"] body :is(input,textarea,select)::placeholder { color: #7a8a98!important; }
-      html[data-quiet-days="on"] body :is(input,textarea,select):focus {
-        outline: 3px solid rgba(107,77,158,.22)!important;
-        border-color: #957bbe!important;
-      }
-      html[data-quiet-days="on"] body :is(button,.button,.small,.mini,.tab,.chip,.pill,.tag,.badge,.filter-btn,[role="button"]) {
-        border-color: #c9badf;
-      }
-      html[data-quiet-days="on"] body :is(button.button,.button.primary,.primary,button[type="submit"],.tab[aria-selected="true"],.filter-btn[aria-pressed="true"],.chip.active,.pill.active) {
-        color: #fff!important;
-        background: #6b4d9e!important;
-        background-image: none!important;
-        border-color: #6b4d9e!important;
-      }
-      html[data-quiet-days="on"] body :is(.button.secondary,.button.ghost,.small,.mini,.top-bar .button):not(.primary):not([aria-selected="true"]) {
-        color: #463467!important;
-        background: #f3ecfb!important;
-      }
-      html[data-quiet-days="on"] body a { color: var(--accent-ink); }
-      html[data-quiet-days="on"] body hr, html[data-quiet-days="on"] body :is(.divider,.separator) { border-color: var(--line)!important; }
-      /* Fixed quiet-days banner. */
-      #${bannerId} { position:fixed; z-index:2147483000; inset:0 0 auto; min-height:84px; display:flex; align-items:center; justify-content:center; gap:14px; padding:16px 22px; color:#2f2247; background:linear-gradient(100deg,#e6d8f4,#d8c6ea 45%,#e0d2f0 100%); border-bottom:4px solid #ad90cc; box-shadow:0 14px 34px rgba(90,70,130,.24); font:700 16px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif; letter-spacing:.05em; text-align:center; }
-      #${bannerId} .quiet-days-global-moon { color:#6b4d9e; font-size:32px; filter:drop-shadow(0 2px 8px rgba(107,77,158,.28)); }
-      #${bannerId} .quiet-days-global-pill { padding:6px 14px; border:1px solid #6b4d9e; border-radius:999px; color:#fff; background:#6b4d9e; font-size:11px; letter-spacing:.12em; font-weight:800; box-shadow:0 2px 8px rgba(107,77,158,.25); }
-      #${bannerId} .quiet-days-global-detail { color:#46365f; font-weight:600; letter-spacing:0; }
-      html[data-quiet-days="on"] body .top-bar { top:106px!important; }
-      @media(max-width:600px) { html[data-quiet-days="on"] body { padding-top:106px!important; } #${bannerId} { min-height:94px; flex-wrap:wrap; gap:4px 10px; padding:10px 12px; font-size:13px; } #${bannerId} .quiet-days-global-moon { font-size:26px; } #${bannerId} .quiet-days-global-detail { flex-basis:100%; } html[data-quiet-days="on"] body .top-bar { top:116px!important; } }
-      @media(prefers-reduced-motion:reduce) { #${bannerId} { scroll-behavior:auto; } }
-    `;
-    (document.head || document.documentElement).appendChild(style);
-  }
-
-  function setQuietDays(activeEntry) {
-    var active = Boolean(activeEntry);
-    if (!document.documentElement) return;
-    document.documentElement.dataset.quietDays = active ? 'on' : 'off';
-    var oldBanner = document.getElementById(bannerId);
-    if (!active) {
-      if (oldBanner) oldBanner.remove();
-      return;
+    // Keep the player's own close button available whenever playback UI is open.
+    if (window.parent !== window) {
+      try {
+        const outer = window.parent.document;
+        const rule = outer.createElement('style');
+        rule.textContent = '#shared-music-toggle[aria-expanded="false"] {display:none!important}';
+        const mount = () => outer.head.appendChild(rule);
+        mount();
+        window.addEventListener('pagehide', () => rule.remove());
+        window.addEventListener('pageshow', mount);
+      } catch { /* A cross-origin frame keeps its own music button. */ }
     }
-    ensureStyles();
-    if (!document.body) {
-      document.addEventListener('DOMContentLoaded', function () { setQuietDays(activeEntry); }, { once: true });
-      return;
-    }
-    var banner = document.getElementById(bannerId);
-    if (!banner) {
-      banner = document.createElement('aside');
-      banner.id = bannerId;
-      banner.setAttribute('role', 'status');
-      banner.setAttribute('aria-live', 'polite');
-      banner.innerHTML = '<span class="quiet-days-global-moon" aria-hidden="true">\u263e</span><span>QUIET DAYS MODE</span><span class="quiet-days-global-pill">ON</span><span class="quiet-days-global-detail"></span>';
-      document.body.appendChild(banner);
-    }
-    var detail = banner.querySelector('.quiet-days-global-detail');
-    if (detail) detail.textContent = 'A little breathing room until ' + longDate(activeEntry.until) + '.';
+    root.classList.add('has-tools');
+    document.addEventListener('quiet-change',refresh);
+    refresh();
   }
+  document.addEventListener('DOMContentLoaded',setupTools,{once:true});
 
+  function setQuietDays(entries) {
+    const now = new Date();
+    const today = [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+    root.dataset.quietDays = entries.some(e => e && e.from <= today && today <= e.until) ? 'on' : 'off';
+    document.dispatchEvent(new CustomEvent('quiet-change',{detail:entries}));
+  }
+  let revision = 0;
+  document.addEventListener('quiet-saved',e=>{ revision++; setQuietDays(e.detail); });
   async function refreshQuietDays() {
+    const request = ++revision;
     try {
-      var response = await fetch('/api/apart', { cache: 'no-store' });
+      const response = await fetch('/api/apart',{cache:'no-store'});
       if (!response.ok) return;
-      var data = await response.json();
-      var today = todayString();
-      var active = Array.isArray(data.entries)
-        ? data.entries.filter(function (entry) { return entry && entry.from <= today && today <= entry.until; })
-            .sort(function (a, b) { return String(a.until).localeCompare(String(b.until)); })[0]
-        : null;
-      setQuietDays(active || null);
-    } catch (error) {
-      // Preserve the current look if status cannot be checked right now.
-    }
+      const data = await response.json();
+      if (request === revision && Array.isArray(data.entries)) {
+        setQuietDays(data.entries);
+        return data;
+      }
+    } catch { /* Retain the last known state when offline. */ }
   }
-
-  refreshQuietDays();
-  window.setInterval(refreshQuietDays, 60 * 1000);
+  window.initialQuietDays = refreshQuietDays();
+  window.setInterval(refreshQuietDays,60000);
 })();
 
 // ---------- 3. Favicon ----------

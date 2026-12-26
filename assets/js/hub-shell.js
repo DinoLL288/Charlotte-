@@ -9,9 +9,12 @@
   var label = document.getElementById('quietLabel');
   var detail = document.getElementById('quietDetail');
   if (banner && label && detail) {
-    fetch('/api/apart')
-      .then(function (response) { return response.ok ? response.json() : null; })
-      .then(function (json) {
+    document.addEventListener('quiet-change', event => paintQuietDays({entries:event.detail}));
+    const initial = window.initialQuietDays || fetch('/api/apart')
+      .then(function (response) { return response.ok ? response.json() : null; });
+    initial.then(function (json) { if (json) paintQuietDays(json); }).catch(function () {});
+    function paintQuietDays(json) {
+        banner.hidden = true;
         if (!json || !Array.isArray(json.entries) || !json.entries.length) return;
 
         var today = new Date();
@@ -41,20 +44,17 @@
 
         if (active) {
           label.textContent = 'Quiet days are on';
-          detail.textContent = 'No visits until ' + longDate(active.until);
+          detail.textContent = 'Through ' + longDate(active.until);
         } else if (upcoming) {
-          var who = upcoming.author && upcoming.author !== 'Unknown' ? upcoming.author : 'Someone';
+
           label.textContent = 'Quiet days ahead';
-          detail.textContent = who + "'s quiet days start " + longDate(upcoming.from);
+          detail.textContent = 'Starting ' + longDate(upcoming.from);
         } else {
           return;
         }
 
         banner.hidden = false;
-      })
-      .catch(function () {
-        // No API yet — leave the banner hidden.
-      });
+    }
   }
 
   /* ---------- Prefetch links on hover and on scroll-into-view ----------
