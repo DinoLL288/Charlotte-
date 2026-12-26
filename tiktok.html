@@ -205,13 +205,13 @@
       <strong>Save a TikTok</strong>
       <form id="planForm">
         <div style="display:flex; flex-direction:column; gap:10px;">
-          <input id="planUrl" type="url" placeholder="Paste a TikTok link (https://www.tiktok.com/...)" required>
+          <input id="planUrl" type="url" placeholder="Paste a TikTok link (https://www.tiktok.com/...)" required aria-label="TikTok link">
           <div class="row">
-            <input id="planTitle" placeholder="Name this dance (optional)">
+            <input id="planTitle" placeholder="Name this dance (optional)" aria-label="Dance name (optional)">
             <input id="planDate" type="date" aria-label="Dance date">
             <input id="planTime" type="time" aria-label="Dance time">
           </div>
-          <textarea id="planNote" rows="2" placeholder="Moves, outfit, who's filming..."></textarea>
+          <textarea id="planNote" rows="2" placeholder="Moves, outfit, who's filming..." aria-label="Dance notes"></textarea>
           <div class="row" style="align-items:center; justify-content:space-between;">
             <span class="hint">Picking a date adds it to the calendar automatically.</span>
             <button class="button" id="savePlanBtn" type="submit">Save plan</button>

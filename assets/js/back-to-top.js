@@ -35,7 +35,7 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
     window.addEventListener('scroll', update, { passive: true });
     update();
     button.addEventListener('click', function () {
-      window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+      window.scrollTo({ top: 0, behavior: reduced || document.documentElement.dataset.reducedMotion === 'true' || document.documentElement.hasAttribute('data-calm-view') ? 'instant' : 'smooth' });
     });
   })();
 }

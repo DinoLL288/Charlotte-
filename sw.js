@@ -9,7 +9,7 @@
 // Cache version: bump CACHE_NAME whenever the precache list changes,
 // so every browser installs the new set instead of serving the old one.
 
-var CACHE_NAME = 'charlotte-v51';
+var CACHE_NAME = 'charlotte-v52';
 var OFFLINE_URL = '/offline.html';
 
 // Static assets to precache — keep in sync with what pages actually
@@ -32,6 +32,9 @@ var PRECACHE_ASSETS = [
   '/assets/js/avatar.js?v=8',
   '/assets/js/together.js?v=3',
   '/assets/js/hub-shell.js?v=1',
+  '/assets/js/hub-guide.js?v=1',
+  '/assets/js/hub-pins.js?v=4',
+  '/assets/js/back-to-top.js?v=1',
   '/assets/js/login.js?v=1',
   '/assets/js/settings.js?v=1',
   '/assets/js/last-known.js?v=3',

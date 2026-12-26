@@ -10,11 +10,11 @@ function b64(text) {
   return Buffer.from(text, 'utf8').toString('base64');
 }
 
-function makeEnv(events) {
+function makeEnv(events, entries = []) {
   const fetchStub = async function (url) {
     const path = String(url);
     const payload = path.includes('data/apart.json')
-      ? { entries: [] }
+      ? { entries }
       : { events };
     return new Response(JSON.stringify({ content: b64(JSON.stringify(payload)) }), {
       status: 200,
@@ -37,8 +37,8 @@ function makeEnv(events) {
   };
 }
 
-async function feedText(events) {
-  const { fetchStub, env } = makeEnv(events);
+async function feedText(events, entries) {
+  const { fetchStub, env } = makeEnv(events, entries);
   const realFetch = globalThis.fetch;
   globalThis.fetch = fetchStub;
   try {
@@ -77,4 +77,12 @@ test('all-day events stay date-only', async () => {
   });
   assert.match(text, /DTSTART;VALUE=DATE:20261207/);
   assert.match(text, /DTEND;VALUE=DATE:20261208/);
+});
+
+test('quiet dates sync without the author or message', async () => {
+  const text = await feedText({}, [{ id:'sample', author:'SampleAuthor', note:'PrivateMessage', from:'2027-01-08', until:'2027-01-09' }]);
+  assert.match(text, /SUMMARY:☾ Quiet days/);
+  assert.match(text, /DTSTART;VALUE=DATE:20270108/);
+  assert.match(text, /DTEND;VALUE=DATE:20270110/);
+  assert.doesNotMatch(text, /SampleAuthor|PrivateMessage/);
 });

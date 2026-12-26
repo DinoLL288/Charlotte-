@@ -147,8 +147,8 @@ test('shared game scripts are unchanged: bouncy balls and emoji rain', () => {
 
 test('no service-worker cache bump: no precached Slice 11 script changed', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v51'"),
-    'service worker cache should stay v47');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v52'"),
+    'service worker cache should stay v52');
   assert.ok(!sw.includes('ball-course.js') && !sw.includes('hangman.js')
     && !sw.includes('would-you-rather.js') && !sw.includes('ui-bouncy-balls.js')
     && !sw.includes('emoji-rain.js'),

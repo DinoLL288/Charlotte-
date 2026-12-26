@@ -185,7 +185,7 @@
     .event.now .event-clock { color: #1f7a4d; background: #ffffffc0; }
     .event.now .event-badge { background: #35a86b; color: #fff; }
     .event.soon .event-badge { background: #dff0ff; color: #2873a6; }
-    .event.done { opacity: 0.6; }
+    #daysGrid .event.done { opacity: 1; background:var(--surface-soft); color:var(--ink-soft); }
     .event.done .event-badge { background: #eef2f5; color: #7d8a94; }
     /* ---------- Event modal ---------- */
     .modal {
@@ -340,6 +340,44 @@
     .event.call-event { background:#fff0f4; color:#8a4561; }
     /* ---------- Narrow screens ---------- */
     @media(max-width:700px) { .calendar-tools { grid-template-columns:1fr; } }
+    .calendar-view { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+    .calendar-view button { background:var(--surface); color:var(--ink); border:1px solid var(--line-strong);
+      border-radius:24px; padding:9px 18px; min-height:44px; font:600 .94rem var(--font-body); cursor:pointer; }
+    #plansOnly[aria-pressed=true] { background:var(--navy); color:white; }
+    #plansOnly[aria-pressed=true]::before { content:'✓ '; }
+    #planSummary { margin:0; color:var(--ink); text-align:center; font-size:.92rem; }
+    #weekdayRow[hidden], #daysGrid.agenda .day:not(.with-plans) { display:none; }
+    #daysGrid.agenda { grid-template-columns:1fr; gap:10px; }
+    #daysGrid.agenda .day { min-height:0; padding:14px; }
+    #daysGrid.agenda .day-header { justify-content:flex-start; gap:10px; }
+    #daysGrid.agenda .day-number::after { content:' ' attr(data-dow); }
+    #daysGrid.agenda .add-btn { margin-left:auto; width:44px; height:44px; }
+    #daysGrid .event:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+    #daysGrid .day { overflow-wrap:anywhere; min-width:0; }
+    body:has(#eventModal.active) :is(#littleTools,#back-to-top,#surpriseLayer,#fidgetSpinner,#stressBall,#global-sticker-layer) { display:none!important; }
+    body:has(#eventModal.active) { overflow:hidden; }
+    #eventModal.active { z-index:2147483004; background:#14264099; backdrop-filter:blur(4px); }
+    #eventModal .modal-card { max-height:calc(100dvh - 40px); overflow:auto; overscroll-behavior:contain; }
+    #eventModal .modal-card :is(input,textarea) { font-size:1rem; min-width:0; }
+    #eventModal .event-hours { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #eventModal .event-hours label { display:grid; min-width:0; gap:5px; color:var(--ink); font-size:.88rem; font-weight:650; }
+    #eventModal .event-hours input { width:100%; padding-inline:6px; }
+    @media(max-width:365px) {
+      #eventModal .event-hours { grid-template-columns:1fr; }
+      .universe-page .top-bar { left:8px; }
+      .universe-page .top-bar-right { left:auto; right:62px; }
+      .universe-page .top-bar a.button { padding-inline:8px; font-size:.78rem; }
+    }
+    #daysGrid .event-clock { color:var(--accent-ink); background:var(--surface); }
+    #daysGrid .event.done .event-badge { color:var(--ink-soft); }
+    #daysGrid .event[role=button] { min-height:40px; }
+    #daysGrid.agenda { width:min(100%,700px); margin-inline:auto; }
+    @media(max-width:760px) {
+      .universe-page .top-bar { position:absolute; }
+      .universe-page .top-bar-right { right:68px; }
+      .universe-page .top-bar a.button { font-size:.83rem; padding-inline:10px; }
+      #daysGrid .event[role=button] { min-height:44px; }
+    }
   </style>
   <link rel="stylesheet" href="assets/css/site-bundle.css?v=5" data-site-polish="true" data-site-theme="true">
   
@@ -365,6 +403,11 @@
       <button class="button" id="todayBtn">Today</button>
     </div>
     <p class="now-line" id="nowLabel"></p>
+    <div class="calendar-view">
+      <button id="plansOnly" type="button" aria-pressed="false" aria-controls="daysGrid">Plans only</button>
+      <button id="quickAddPlan" type="button">＋ Add a plan</button>
+    </div>
+    <p class="plan-summary" id="planSummary" role="status"></p>
     <div class="calendar-grid" id="weekdayRow"></div>
     <div class="calendar-grid" id="daysGrid"></div>
     <details class="fold">
@@ -372,7 +415,7 @@
     <section class="calendar-tools">
       <div class="tool-card">
         <h2>Sync our calendar</h2>
-        <p>Subscribe from Google Calendar or Apple Calendar. The private link includes our events, birthdays, anniversary, and quiet days. Anyone with the link can view it.</p>
+        <p>Subscribe from Google Calendar or Apple Calendar. The private link includes our events, birthdays, anniversary, and quiet dates. Quiet notes and the person who marked them stay out of the feed. Anyone with the link can view it.</p>
         <div class="tool-actions">
           <button class="button" id="googleSync" type="button">Set up Google Calendar</button>
           <button class="button" id="appleSync" type="button">Subscribe in Apple Calendar</button>
@@ -412,18 +455,18 @@
     </section>
   </main>
 
-  <div class="modal" id="eventModal">
+  <div class="modal" id="eventModal" role="dialog" aria-modal="true" aria-labelledby="eventModalTitle">
     <div class="modal-card">
       <h3 class="modal-title" id="eventModalTitle">Add event</h3>
       <div class="modal-date" id="eventDateLabel"></div>
       <div class="modal-hint" id="eventHint"></div>
       <div class="title-row">
-        <input id="eventTitle" placeholder="Title">
+        <input id="eventTitle" placeholder="Title" aria-label="Event title">
         <input id="eventDate" type="date" aria-label="Event date" title="Event date">
       </div>
-      <div class="title-row">
-        <input id="eventStart" type="time" aria-label="Start time" title="Start time">
-        <input id="eventEnd" type="time" aria-label="End time" title="End time">
+      <div class="title-row event-hours">
+        <label>Start time<input id="eventStart" type="time" aria-label="Start time" title="Start time"></label>
+        <label>End time<input id="eventEnd" type="time" aria-label="End time" title="End time"></label>
       </div>
       <div class="title-row">
         <div class="modal-field">For
@@ -443,7 +486,7 @@
           <input id="eventRepeatUntil" type="date">
         </label>
       </div>
-      <textarea id="eventTime" rows="2" placeholder="Details (optional)"></textarea>
+      <textarea id="eventTime" rows="2" placeholder="Details (optional)" aria-label="Event details (optional)"></textarea>
       <div class="modal-actions">
         <button class="button danger" id="deleteEvent" type="button" style="display:none;">Delete</button>
         <button class="button" id="cancelEvent" type="button">Cancel</button>
@@ -458,6 +501,10 @@
     const monthLabel = document.getElementById('monthLabel');
     const weekdayRow = document.getElementById('weekdayRow');
     const daysGrid = document.getElementById('daysGrid');
+    const plansOnly = document.getElementById('plansOnly');
+    const planSummary = document.getElementById('planSummary');
+    let filterActive = false;
+    let calendarState = 'loading';
     const prevMonth = document.getElementById('prevMonth');
     const nextMonth = document.getElementById('nextMonth');
     const modal = document.getElementById('eventModal');
@@ -628,6 +675,31 @@
         });
     }
 
+    // Start on day one: 31 January + one month can otherwise land in March.
+    function adjacentMonth(date, step) {
+      return new Date(date.getFullYear(), date.getMonth() + step, 1);
+    }
+    function applyView() {
+      const count = daysGrid.querySelectorAll('.with-plans').length;
+      plansOnly.setAttribute('aria-pressed', String(filterActive));
+      daysGrid.classList.toggle('agenda', filterActive);
+      weekdayRow.hidden = filterActive;
+      const text = calendarState === 'loading' ? 'Loading plans…'
+        : calendarState === 'offline' ? 'Plans couldn’t load. Refresh to try again.'
+        : !count ? 'No plans this month yet.'
+        : count === 1 ? '1 day with plans' : count + ' days with plans';
+      if (planSummary.textContent !== text) planSummary.textContent = text;
+    }
+    plansOnly.addEventListener('click', () => {
+      filterActive = !filterActive;
+      applyView();
+    });
+    document.getElementById('quickAddPlan').addEventListener('click', () => {
+      const start = new Date(current.getFullYear(), current.getMonth(), 1);
+      const thisMonth = dateKeyOf(start).slice(0,7) === todayKey().slice(0,7);
+      openAdd(thisMonth ? todayKey() : dateKeyOf(start));
+    });
+
     function jumpToHash() {
       const match = /^#(\d{4})-(\d{2})-(\d{2})$/.exec(window.location.hash || '');
       if (!match) return;
@@ -641,16 +713,16 @@
     async function loadEvents() {
       try {
         const res = await fetch('/api/calendar');
+        if (!res.ok) throw new Error('Cannot load plans');
         const json = await res.json();
+        calendarState = 'ready';
         events = json.events || {};
         currentSha = json.sha || null;
       } catch (e) {
-        events = {};
-        currentSha = null;
+        calendarState = 'offline';
       }
       try {
-        const response = await fetch('/api/apart');
-        const json = await response.json();
+        const json = await window.initialQuietDays || await fetch('/api/apart').then(response => response.json());
         apartEntries = Array.isArray(json.entries) ? json.entries : [];
       } catch { apartEntries = []; }
       jumpToHash();
@@ -658,6 +730,12 @@
       render();
       refreshCallHistory();
     }
+
+    document.addEventListener('quiet-change', event => {
+      if (JSON.stringify(apartEntries) === JSON.stringify(event.detail)) return;
+      apartEntries = event.detail;
+      if (calendarState !== 'loading') render();
+    });
 
     window.addEventListener('hashchange', () => {
       jumpToHash();
@@ -691,6 +769,7 @@
         el.className = 'day' + (isToday ? ' today' : '');
         const todayTag = isToday ? '<span class="today-tag">Today</span>' : '';
         el.innerHTML = `<div class="day-header"><span class="day-number" data-dow="${new Date(year, month, d).toLocaleDateString(undefined, { weekday: 'short' })}">${d}</span>${todayTag}<button class="add-btn" title="Add event" aria-label="Add event on day ${d}">+</button></div>`;
+        el.dataset.date = dateKey;
         el.title = 'Click to add an event';
         el.addEventListener('click', (e) => {
           if (e.target.closest('.event') || e.target.closest('.add-btn')) return;
@@ -735,8 +814,8 @@
           title: `${item.icon} ${item.title}`, time: 'Every year · reminder', specialDate: true
         }));
         const quietEvents = apartEntries.filter(entry => entry.from <= dateKey && dateKey <= entry.until).map(entry => ({
-          title: '🌙 ' + (entry.author || 'Us') + ' · quiet day',
-          time: entry.note || 'A little space, with care',
+          title: '☾ Quiet day',
+          time: '',
           quietDay: true
         }));
         sortDayEvents([...(events[dateKey] || []), ...specialEvents, ...quietEvents]).forEach(({ event: ev, index }) => {
@@ -747,6 +826,13 @@
           evEl.title = ev.specialDate ? 'Repeats every year' : ev.quietDay ? 'From Quiet Days' : 'Click to edit · drag to move' + (isIndividual ? ' · ' + (ev.for === 'Luke' ? 'Luke only' : 'Charlotte only') : '');
           if (!ev.specialDate && !ev.quietDay) {
             evEl.draggable = true;
+            evEl.tabIndex = 0;
+            evEl.setAttribute('role', 'button');
+            evEl.addEventListener('keydown', event => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              evEl.click();
+            });
             evEl.dataset.evDate = dateKey;
             evEl.dataset.evIndex = String(index);
             evEl.dataset.evId = ev.id || '';
@@ -807,10 +893,12 @@
               e.dataTransfer.effectAllowed = 'move';
             });
           }
+          el.classList.add('with-plans');
           el.appendChild(evEl);
         });
         daysGrid.appendChild(el);
       }
+      applyView();
     }
 
     async function getFeedLink(rotate = false) {
@@ -886,13 +974,20 @@
       return div.innerHTML;
     }
 
+    let returnTarget;
     function showModal() {
+      returnTarget = document.activeElement;
       modal.classList.add('active');
       eventTitle.focus();
     }
 
     function closeModal() {
       modal.classList.remove('active');
+      const target = returnTarget;
+      requestAnimationFrame(() => {
+        if (modal.classList.contains('active')) return;
+        (target?.isConnected && target !== document.body ? target : plansOnly).focus({ preventScroll: true });
+      });
       editing = null;
       selectedDate = null;
       deleteEvent.style.display = 'none';
@@ -957,7 +1052,17 @@
       if (e.target === modal) closeModal();
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && modal.classList.contains('active')) closeModal();
+      if (!modal.classList.contains('active') || document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape') closeModal();
+      if (e.key === 'Tab') {
+        const controls = Array.from(modal.querySelectorAll('button,input,select,textarea,a[href]'))
+          .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+        const first = controls[0], last = controls[controls.length - 1];
+        if (first && document.activeElement === (e.shiftKey ? first : last)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
+      }
     });
 
     saveEvent.addEventListener('click', async () => {
@@ -1084,18 +1189,24 @@
       void daysGrid.offsetWidth;
       daysGrid.classList.add(direction > 0 ? 'slide-next' : 'slide-prev');
     }
-    prevMonth.addEventListener('click', () => { current.setMonth(current.getMonth() - 1); render(); slideMonth(-1); });
-    nextMonth.addEventListener('click', () => { current.setMonth(current.getMonth() + 1); render(); slideMonth(1); });
+    prevMonth.addEventListener('click', () => { current = adjacentMonth(current, -1); render(); slideMonth(-1); });
+    nextMonth.addEventListener('click', () => { current = adjacentMonth(current, 1); render(); slideMonth(1); });
     todayBtn.addEventListener('click', () => {
       current = new Date();
+      filterActive = false;
       render();
+      if (window.matchMedia('(max-width: 640px)').matches) {
+        const today = daysGrid.querySelector('.today .add-btn');
+        today?.focus({ preventScroll:true });
+        today?.scrollIntoView({ block:'center' });
+      }
     });
 
     function tick() {
       updateNowLine();
       const now = new Date();
       const key = dateKeyOf(now) + ' ' + now.getHours() + ':' + now.getMinutes();
-      if (key === lastTickKey) return;
+      if (key === lastTickKey || daysGrid.contains(document.activeElement)) return;
       lastTickKey = key;
       if (!modal.classList.contains('active')) render();
     }

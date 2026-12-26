@@ -665,7 +665,7 @@
       <div class="game-area compact">
         <div id="guessHint" style="font-size:1.2rem;text-align:center;margin:16px 0;color:#123a58;font-weight:700;">Tap Start to play.</div>
         <div style="text-align:center;margin:12px 0;">
-          <input type="number" class="guess-input" id="guessInput" min="1" max="100" placeholder="1–100">
+          <input type="number" class="guess-input" id="guessInput" min="1" max="100" placeholder="1–100" aria-label="Guess a number from 1 to 100">
           <button class="btn" id="guessSubmit">Guess</button>
         </div>
         <div id="guessHistory" style="text-align:center;color:#5c7c93;font-size:.9rem;margin-top:8px;"></div>
@@ -720,7 +720,7 @@
       <div class="game-area compact">
         <div class="scramble-word" id="scrambleWord">READY?</div>
         <div style="text-align:center;">
-          <input type="text" class="guess-input" id="scrambleInput" placeholder="type here" style="width:180px;">
+          <input type="text" class="guess-input" id="scrambleInput" placeholder="type here" style="width:180px;" aria-label="Unscrambled word">
         </div>
         <div style="text-align:center;margin-top:8px;"><button class="btn" id="scrambleSubmit">Check</button></div>
       </div>
@@ -734,7 +734,7 @@
       <p class="intro">Solve 10 addition/subtraction problems. 1 token per correct, 2 if you're fast (under 3s).</p>
       <div class="game-area compact">
         <div class="math-problem" id="mathProblem">Ready?</div>
-        <div style="text-align:center;"><input type="number" class="guess-input" id="mathInput" placeholder="?"></div>
+        <div style="text-align:center;"><input type="number" class="guess-input" id="mathInput" placeholder="?" aria-label="Your answer"></div>
         <div style="text-align:center;margin-top:8px;"><button class="btn" id="mathSubmit">Check</button></div>
       </div>
       <div class="status" id="mathStatus">Tap Start to play.</div>

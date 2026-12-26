@@ -26,6 +26,7 @@
       place-items: center;
       overflow-x: hidden;
     }
+    main { min-width: 0; max-width: 100%; }
     .screen {
       width: min(900px, 100%);
       min-height: 100vh;
@@ -51,7 +52,7 @@
     }
     .heart-area {
       position: relative;
-      width: min(90vw, 470px);
+      width: min(90vw, 470px, 100%);
       height: min(78vw, 410px);
       min-height: 300px;
       margin: 0 auto 20px;
@@ -100,7 +101,7 @@
       text-shadow: 0 1px 5px #428ec080;
     }
     .photo-frame {
-      width: min(88vw, 620px);
+      width: min(88vw, 620px, 100%);
       padding: 12px;
       border-radius: 24px;
       background: #ffffffd9;

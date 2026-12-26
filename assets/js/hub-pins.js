@@ -52,11 +52,21 @@ export function togglePin(pins, key) {
 // page never leaves a phantom pin behind.
 export function prunePins(pins, knownKeys) {
   const known = new Set(knownKeys);
-  return pins.filter((key) => known.has(key));
+  return [...new Set(pins.filter((key) => known.has(key)))];
+}
+
+// Return a new list so an undo can restore the exact previous order.
+export function shiftPin(pins, key, direction) {
+  const from = pins.indexOf(key);
+  const to = from + direction;
+  if (from < 0 || to < 0 || to >= pins.length || Math.abs(direction) !== 1) return pins;
+  const result = pins.slice();
+  [result[from], result[to]] = [result[to], result[from]];
+  return result;
 }
 
 // --- Browser wiring: pin buttons, the Pinned section, move rows. ---
-if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
+if (typeof document !== 'undefined') {
   (function initHubPins() {
     const wrap = document.querySelector('.calm-wrap');
     const pinnedSection = document.getElementById('pinnedSection');
@@ -82,6 +92,7 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
     // and remember where each wrapper lives when it is not pinned —
     // unpinning puts it back in its original spot, in the original order,
     // no matter how many rows were pinned or unpinned in between.
+    // Leave a stable marker even beside non-pinnable cards such as Photo of the day.
     const home = new Map();
     const wrappers = new Map();
     rows.forEach((row) => {
@@ -96,22 +107,108 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       holder.appendChild(row);
       row.classList.add('has-pin');
       wrappers.set(key, holder);
-      home.set(holder, { parent: holder.parentNode, index: Array.from(holder.parentNode.children).indexOf(holder) });
+      const marker = document.createComment('home of ' + key);
+      holder.parentNode.insertBefore(marker, holder);
+      home.set(holder, marker);
     });
     function restoreRow(holder) {
-      const place = home.get(holder);
-      if (!place) return;
-      const siblings = Array.from(place.parent.querySelectorAll('.calm-row-wrap'));
-      const after = siblings.find((other) => (home.get(other)?.index ?? 0) > place.index);
-      if (after) place.parent.insertBefore(holder, after);
-      else place.parent.appendChild(holder);
+      const marker = home.get(holder);
+      marker.parentNode.insertBefore(holder, marker.nextSibling);
     }
 
-    let pins = prunePins(readPins(localStorage), rows.map(rowKey));
-    savePins(localStorage, pins);
+    let storage;
+    try { storage = localStorage; } catch { /* Storage blocked. Keep this visit usable. */ }
+    let pins = prunePins(readPins(storage), rows.map(rowKey));
+    savePins(storage, pins);
+    const arrange = document.getElementById('arrangePins');
+    const feedback = document.getElementById('pinFeedback');
+    const message = document.getElementById('pinMessage');
+    const undo = document.getElementById('undoPin');
+    let arranging = false;
+    let previous = null;
+    let timer;
 
     function refreshSection() {
       pinnedSection.hidden = pins.length === 0;
+      if (!arrange) return;
+      arrange.hidden = pins.length < 2;
+      if (pins.length < 2) arranging = false;
+      arrange.setAttribute('aria-pressed', String(arranging));
+      arrange.textContent = arranging ? 'Done' : 'Arrange';
+      pinnedSection.classList.toggle('arranging', arranging);
+      for (const [i, key] of pins.entries()) {
+        const holder = wrappers.get(key);
+        if (arranging && !holder.querySelector('.pin-order')) {
+          addArrows(holder, holder.querySelector('.calm-row'), key);
+        }
+        for (const button of holder.querySelectorAll('[data-shift]')) {
+          button.disabled = Number(button.dataset.shift) < 0 ? i === 0 : i === pins.length - 1;
+        }
+      }
+    }
+
+    function dismiss() {
+      if (feedback) feedback.hidden = true;
+      clearTimeout(timer);
+      previous = null;
+    }
+
+    function notify(text, before, key) {
+      if (!feedback) return;
+      previous = { pins: before, key };
+      feedback.hidden = false;
+      message.textContent = text;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!feedback.contains(document.activeElement)) dismiss();
+      }, 8500);
+    }
+    feedback?.addEventListener('focusout', e => {
+      if (!feedback.contains(e.relatedTarget)) dismiss();
+    });
+    undo?.addEventListener('click', () => {
+      if (!previous) return;
+      const { pins: before, key } = previous;
+      pins = before;
+      moveRow(key, pins.includes(key));
+      for (const item of pins) pinnedRows.appendChild(wrappers.get(item));
+      savePins(storage, pins);
+      refreshSection();
+      dismiss();
+      const holder = wrappers.get(key);
+      const target = arranging ? holder.querySelector('[data-shift]:enabled') : holder.querySelector('.pin-btn');
+      target?.focus({preventScroll: true});
+    });
+    arrange?.addEventListener('click', () => {
+      arranging = !arranging;
+      refreshSection();
+    });
+
+    function addArrows(holder, row, key) {
+      if (!arrange) return;
+      const controls = document.createElement('div');
+      controls.className = 'pin-order';
+      for (const step of [-1, 1]) {
+        const arrow = document.createElement('button');
+        arrow.type = 'button';
+        arrow.dataset.shift = String(step);
+        arrow.textContent = step === -1 ? '↑' : '↓';
+        arrow.setAttribute('aria-label', 'Move ' + rowTitle(row) + (step === -1 ? ' up' : ' down'));
+        arrow.onclick = () => {
+          const before = pins;
+          pins = shiftPin(pins, key, step);
+          if (before === pins) return;
+          const neighbour = wrappers.get(before[before.indexOf(key) + step]);
+          pinnedRows.insertBefore(holder, step < 0 ? neighbour : neighbour.nextSibling);
+          savePins(storage, pins);
+          refreshSection();
+          (arrow.disabled ? controls.querySelector(':enabled') : arrow).focus({preventScroll:true});
+          holder.scrollIntoView({block:'nearest'});
+          notify(rowTitle(row) + ' · ' + (pins.indexOf(key)+1) + ' of ' + pins.length, before, key);
+        };
+        controls.appendChild(arrow);
+      }
+      holder.appendChild(controls);
     }
 
     function setPinned(row, holder, pinned) {
@@ -137,15 +234,18 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
     rows.forEach((row) => {
       const key = rowKey(row);
       const holder = wrappers.get(key);
-      if (!key || !holder) return;
+      if (!key || !holder || holder.querySelector('.calm-row') !== row) return;
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'pin-btn';
       button.textContent = '📌';
       button.addEventListener('click', () => {
+        const before = pins;
         pins = togglePin(pins, key);
-        savePins(localStorage, pins);
-        moveRow(key, pins.includes(key));
+        savePins(storage, pins);
+        const pinned = pins.includes(key);
+        moveRow(key, pinned);
+        notify((pinned ? 'Pinned ' : 'Unpinned ') + rowTitle(row), before, key);
       });
       holder.appendChild(button);
       setPinned(row, holder, pins.includes(key));

@@ -88,8 +88,8 @@ test('presence stays music-only: no online reporting anywhere in it', () => {
 
 test('no service-worker cache bump: no precached Slice 12 script changed', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v51'"),
-    'service worker cache should stay v47');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v52'"),
+    'service worker cache should stay v52');
   assert.ok(!sw.includes('watch-together.js') && !sw.includes('whiteboard.js')
     && !sw.includes('whiteboard-shapes.js'),
     'no changed Slice 12 script should be precached');

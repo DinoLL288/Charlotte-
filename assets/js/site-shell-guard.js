@@ -31,6 +31,18 @@
 // Quiet Days preserves photo headers and control states. Only the shared surfaces change.
 (function () {
   const root = document.documentElement;
+  // A local display choice, independent of the shared Quiet Days signal.
+  const calmKey = 'charlotte-calm-view';
+  function applyCalm(on) {
+    root.toggleAttribute('data-calm-view', on);
+    const balls = document.getElementById('fidget-balls-toggle');
+    if (on && balls?.getAttribute('aria-pressed') === 'true') balls.click();
+    if (on) document.getElementById('sticker-palette')?.classList.remove('open');
+  }
+  try { applyCalm(localStorage.getItem(calmKey) === 'on'); } catch { /* Optional storage. */ }
+  window.addEventListener('storage', event => {
+    if (event.key === calmKey) applyCalm(event.newValue === 'on');
+  });
   const byId = id => document.getElementById(id);
   const style = document.createElement('style');
   style.textContent = `
@@ -72,6 +84,20 @@
     #quietBanner .quiet-label { color:#ffebb7; }
     #quietBanner .quiet-detail { color:#fff; }
     #quietBanner .quiet-icon { color:#ffe6a2; font-size:2rem; }
+    html[data-calm-view] body :is(#surpriseLayer,#fidgetSpinner,#stressBall,#global-sticker-layer,.journey-marker) { display:none!important; }
+    html[data-calm-view] .page-hub #hero-calm { min-height:0; padding:82px 16px 48px; }
+    html[data-calm-view] .page-hub #hero-calm h1 { font-size:clamp(2rem,7vw,3rem); }
+    html[data-calm-view] .page-hub #hero-calm .together { margin:14px auto 0; padding:10px 8px; }
+    html[data-calm-view] .page-hub :is(.hub-hero-sub,.together-since,.calm-arrow,.calm-sub) { display:none; }
+    html[data-calm-view] .page-hub :is(#main-calm,#pinnedSection) .calm-row { min-height:60px; padding-block:8px; }
+    html[data-calm-view] body :is(.hub-hero *,.hero *,.heart-button,.heart-button *,.spark,.hub-sheet,.calm-row,.backdrop-photo) {
+      animation:none!important; transition:none!important;
+    }
+    html[data-calm-view] body .heart-button .spark { display:none!important; }
+    #littleTools #calmChoice { display:grid; gap:3px; text-align:left; font:inherit; background:var(--guide-light,#ecf4fb); margin:4px 0; }
+    #littleTools #calmChoice small { font-size:12px; line-height:1.4; font-weight:400; color:#425370; }
+    #littleTools #calmChoice[aria-pressed=true] { background:#e9f4ef; color:#184a3c; }
+    #littleTools :is(button,a):focus-visible { outline:3px solid #a0722c; outline-offset:1px; }
     #littleTools { position:fixed; z-index:2147483002; left:14px; bottom:calc(15px + env(safe-area-inset-bottom,0px)); text-align:left; font:600 14px system-ui,sans-serif; }
     #littleTools button,#littleTools a { display:flex; align-items:center; gap:8px; font:inherit; min-height:44px; margin:0; padding:10px 15px; text-decoration:none; cursor:pointer; border:0; border-radius:15px; background:none; color:#263b55; }
     #littleTools #toolsButton { border-radius:30px; border:1px solid #fff9; background:#133956; color:white; box-shadow:0 5px 18px #1a153c33; }
@@ -88,7 +114,7 @@
     if (!document.body || byId('littleTools') || byId('loginForm')) return;
     const dock = document.createElement('div');
     dock.id = 'littleTools';
-    dock.innerHTML = '<button type="button" id="toolsButton" aria-controls="toolsPanel" aria-expanded="false"></button><div id="toolsPanel" hidden><a href="apart.html" id="quietLink">☾ Quiet days</a><button type="button" data-tool="sticker-palette-btn">✧ Stickers</button><button type="button" data-tool="fidget-balls-toggle">Fidget balls</button><button type="button" data-tool="shared-music-toggle">♫ Music</button><a id="tokensLink" href="discoveries.html">Tokens</a></div>';
+    dock.innerHTML = '<button type="button" id="toolsButton" aria-controls="toolsPanel" aria-expanded="false"></button><div id="toolsPanel" hidden><button id="calmChoice" type="button" aria-pressed="false"><span>Calm view</span><small>Less motion and clutter, just on this device.</small></button><a href="apart.html" id="quietLink">☾ Quiet days</a><button type="button" data-tool="sticker-palette-btn">✧ Stickers</button><button type="button" data-tool="fidget-balls-toggle">Fidget balls</button><button type="button" data-tool="shared-music-toggle">♫ Music</button><a id="tokensLink" href="discoveries.html">Tokens</a></div>';
     document.body.appendChild(dock);
     const button = byId('toolsButton'), panel = byId('toolsPanel');
     function music() {
@@ -98,6 +124,9 @@
     function target(id) { return id === 'shared-music-toggle' ? music() : byId(id); }
     function refresh() {
       const on = root.dataset.quietDays === 'on';
+      const calm = root.hasAttribute('data-calm-view');
+      byId('calmChoice').setAttribute('aria-pressed',String(calm));
+      byId('calmChoice').querySelector('span').textContent = calm ? '✓  Calm view · On' : 'Calm view · Off';
       button.textContent = on ? '☾  Tools' : '✦  Tools';
       button.setAttribute('aria-label', on ? 'Tools, quiet days on' : 'Tools');
       byId('quietLink').textContent = on ? '☾  Quiet days · On' : '☾  Quiet days';
@@ -106,7 +135,7 @@
       if (token) byId('tokensLink').textContent = '✧  ' + token.textContent;
       for (const item of panel.querySelectorAll('[data-tool]')) {
         const control = target(item.dataset.tool);
-        item.hidden = !control;
+        item.hidden = !control || (calm && item.dataset.tool !== 'shared-music-toggle');
         if (control && item.dataset.tool === 'fidget-balls-toggle') item.textContent = control.textContent;
       }
     }
@@ -117,6 +146,15 @@
       panel.hidden = false;
       button.setAttribute('aria-expanded','true');
     };
+    byId('calmChoice').onclick = () => {
+      const on = !root.hasAttribute('data-calm-view');
+      applyCalm(on);
+      try { localStorage.setItem(calmKey,on ? 'on' : 'off'); } catch { /* Use this page only. */ }
+      refresh();
+    };
+    dock.addEventListener('focusout', event => {
+      if (event.relatedTarget && !dock.contains(event.relatedTarget)) close();
+    });
     panel.onclick = e => {
       const action = e.target.closest('[data-tool]');
       if (!action) return;

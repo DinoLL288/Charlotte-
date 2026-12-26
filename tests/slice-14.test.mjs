@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 // 68 scripts. Date bingo (2026-12-22) added one page and one script:
 // 62 pages, 69 scripts. Photo hunt (2026-12-23) added one page and one script:
 // 63 pages, 70 scripts. Love coupons (2026-12-24) added one page and one script:
-// 64 pages, 71 scripts.
+// 64 pages, 71 scripts. The hub guide adds one script, for 72.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -78,7 +78,7 @@ test('deliberately dropped scripts stay dropped', () => {
 
 test('every script on disk is used somewhere', () => {
   const scripts = list('assets/js').filter((f) => f.endsWith('.js')).sort();
-  assert.equal(scripts.length, 71, `expected 71 scripts, found ${scripts.length}`);
+  assert.equal(scripts.length, 72, `expected 72 scripts, found ${scripts.length}`);
   const pages = list('.').filter((f) => f.endsWith('.html'))
     .map((f) => read(f)).join('\n');
   const js = scripts.map((f) => read(path.join('assets/js', f))).join('\n');
@@ -150,6 +150,6 @@ test('bathroom 10-minute added-later fix is on this branch’s worker copy', () 
 
 test('service worker cache is v47 and the sweep changed no precached file', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v51'"),
-    'service worker cache should stay v47');
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v52'"),
+    'service worker cache should stay v52');
 });

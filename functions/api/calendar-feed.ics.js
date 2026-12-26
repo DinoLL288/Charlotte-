@@ -87,7 +87,7 @@ export async function onRequestGet({ request, env }) {
     for (const entry of apart.entries || []) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.from || '') || !/^\d{4}-\d{2}-\d{2}$/.test(entry.until || '')) continue;
       if (entry.until < entry.from) continue;
-      addAllDayRange(lines, `quiet-${entry.id}`, entry.from, entry.until, `🌙 ${entry.author || 'Us'} · quiet days`, entry.note || '');
+      addAllDayRange(lines, `quiet-${entry.id}`, entry.from, entry.until, '☾ Quiet days', '');
     }
     const yearNow = new Date().getUTCFullYear();
     for (const special of [

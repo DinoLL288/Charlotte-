@@ -1314,8 +1314,8 @@
     <section class="panel active" id="panel-jokes">
       <h2>Inside-joke dictionary</h2><p class="intro">Keep the phrases, nicknames, and tiny stories that make us laugh every time.</p>
       <form class="composer" data-type="insideJokes">
-        <input name="title" maxlength="120" placeholder="The phrase or nickname" required>
-        <textarea name="body" maxlength="700" placeholder="How did this become our thing?" required>
+        <input name="title" maxlength="120" placeholder="The phrase or nickname" required aria-label="Phrase or nickname">
+        <textarea name="body" maxlength="700" placeholder="How did this become our thing?" required aria-label="How it became our thing">
         </textarea>
         <button class="button" type="submit">Tuck it into our dictionary ✨</button>
       </form>
@@ -1325,7 +1325,7 @@
     <section class="panel" id="panel-bingo">
       <h2>Us bingo</h2><p class="intro">Make a board of moments we hope happen. Tap a square when we get to share one.</p>
       <form class="composer" data-type="bingo">
-        <input name="title" maxlength="150" placeholder="Laugh until we can’t breathe" required>
+        <input name="title" maxlength="150" placeholder="Laugh until we can’t breathe" required aria-label="Bingo square">
         <button class="button" type="submit">Add a square</button>
       </form>
       <div class="bingo-grid" id="list-bingo">
@@ -1334,8 +1334,8 @@
     <section class="panel" id="panel-hunt">
       <h2>Little clue hunts</h2><p class="intro">Set up a tiny trail for a surprise. We’ll reveal each clue one at a time.</p>
       <form class="composer" data-type="hunts">
-        <input name="title" maxlength="100" placeholder="A little surprise for one of us" required>
-        <textarea name="clues" maxlength="3000" placeholder="Write one clue per line (at least two)" required>
+        <input name="title" maxlength="100" placeholder="A little surprise for one of us" required aria-label="Surprise title">
+        <textarea name="clues" maxlength="3000" placeholder="Write one clue per line (at least two)" required aria-label="Clues, one per line">
         </textarea>
         <button class="button" type="submit">Make the hunt</button>
       </form>

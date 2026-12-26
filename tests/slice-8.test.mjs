@@ -123,7 +123,7 @@ test('bumped Slice 8 scripts are wired in their pages', () => {
 
 test('service worker cache was bumped and precaches the new scripts', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v51'"),
+  assert.ok(sw.includes("CACHE_NAME = 'charlotte-v52'"),
     'service worker cache should be v50 (precached gallery scripts changed)');
   for (const entry of [
     '/assets/js/gallery.js?v=14', '/assets/js/gallery-load.js?v=8',

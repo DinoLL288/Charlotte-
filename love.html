@@ -265,7 +265,7 @@
 
   <script>
     const reduceMotion = () =>
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.reducedMotion === 'true';
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.reducedMotion === 'true' || document.documentElement.hasAttribute('data-calm-view');
 
     const heartButton = document.getElementById('heart');
     const heartSvg = document.getElementById('heartSvg');

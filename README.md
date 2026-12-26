@@ -29,7 +29,13 @@ The site was rebuilt from the ground up in December 2026 — same features, clea
 - `presence.js` - Shared background music: the playlist and Spotify player, kept in sync between both browsers
 - `bathroom.html` - Shared bathroom check-ins with each person's profile picture and activity history
 - `vault.html`, `vault.js` - Our little safe: shared logins encrypted in the browser and saved as ciphertext through `/api/vault`
-- `tests/` - Node test suite (`npm test`, 805 tests) covering the pages, scripts and endpoints
+- `tests/` - Node test suite (`npm test`, run npm test for the current count) covering the pages, scripts and endpoints
+
+## Finding things on the hub
+
+Use **Find a page** or press `/` on the hub. Search uses page names and descriptions only. **Just us** offers short activities by time and mood. Pin at least two pages to use **Arrange**. **Undo** restores the previous order after a move or pin change.
+
+**Tools → Calm view** reduces motion and hides decorations on this device. It never turns on shared Quiet Days. The calendar has a **Plans only** view, and its subscription shows quiet dates without the author's name or note.
 
 ## Adding a feature
 

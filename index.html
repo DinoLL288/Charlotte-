@@ -54,10 +54,80 @@
     </span>
     <span class="quiet-arrow" aria-hidden="true">→</span>
   </a>
-      <div class="calm-section pinned-section" id="pinnedSection" hidden>
-        <h2 class="calm-section-title">📌 Pinned</h2>
-        <div id="pinnedRows"></div>
+  <div class="hub-actions" id="hubActions" hidden>
+    <button type="button" id="openFinder" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+      Find a page
+    </button>
+    <button type="button" id="openIdeas" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3q0 9 8 10-8 1-8 9-1-8-8-9 7-1 8-10Zm9-2v6m-3-3h6"/></svg>
+      Just us
+    </button>
+  </div>
+  <dialog class="hub-sheet" id="findFeature" aria-labelledby="findTitle">
+    <div class="hub-sheet-head">
+      <h2 id="findTitle">Find a page</h2>
+      <button type="button" class="sheet-close" aria-label="Close search">×</button>
+    </div>
+    <input id="pageSearch" type="search" placeholder="Try photos, maths or dates" aria-label="Search page names and descriptions" autocomplete="off" enterkeyhint="go">
+    <p class="search-status" id="finderCount" role="status"></p>
+    <div id="finderResults"></div>
+  </dialog>
+  <dialog class="hub-sheet" id="togetherIdeas" aria-labelledby="ideasTitle">
+    <div class="idea-sky">
+      <svg viewBox="0 0 480 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="ideaMoon" x2="1" y2="1"><stop stop-color="#fff8df"/><stop offset="1" stop-color="#e8bb69"/></linearGradient>
+          <radialGradient id="ideaGlow"><stop stop-color="#ffe5ad" stop-opacity=".33"/><stop offset="1" stop-color="#ffe5ad" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle cx="336" cy="56" r="82" fill="url(#ideaGlow)"/>
+        <path d="M347 26a32 32 0 1 0 19 47 34 34 0 0 1-19-47" fill="url(#ideaMoon)"/>
+        <g fill="#fff4d3">
+          <path d="M279 23q0 8 7 8-7 1-7 9-1-8-8-9 7 0 8-8m107 56q0 6 6 7-6 1-6 7-1-6-6-7 5-1 6-7m-124-6q0 5 5 6-5 0-5 6-1-6-5-6 4-1 5-6"/>
+          <circle cx="236" cy="16" r="1.5"/><circle cx="303" cy="74" r="1"/><circle cx="363" cy="17" r="1.5"/><circle cx="375" cy="60" r="1.5"/><circle cx="249" cy="52" r="1"/><circle cx="293" cy="54" r="1.3"/>
+        </g>
+        <path d="M0 139Q85 102 166 117T349 110T480 90V140H0" fill="#fff" opacity=".09"/>
+        <path d="M0 110Q65 101 176 126T379 123T480 96V140H0" fill="#fff" opacity=".1"/>
+      </svg>
+      <p>Charlotte &amp; Luke</p>
+      <h2 id="ideasTitle">Just us</h2>
+      <button type="button" class="sheet-close" aria-label="Close ideas">×</button>
+    </div>
+    <div class="idea-pad">
+      <fieldset id="ideaTime">
+        <legend>How long have we got?</legend>
+        <label><input type="radio" name="minutes" value="5" checked><span>5 min</span></label>
+        <label><input type="radio" name="minutes" value="15"><span>15 min</span></label>
+        <label><input type="radio" name="minutes" value="30"><span>30 min</span></label>
+      </fieldset>
+      <fieldset id="ideaMood">
+        <legend>What sounds good?</legend>
+        <label><input type="radio" name="feeling" value="cosy" checked><span>Cosy</span></label>
+        <label><input type="radio" name="feeling" value="laugh"><span>A laugh</span></label>
+        <label><input type="radio" name="feeling" value="make"><span>Create</span></label>
+      </fieldset>
+      <div class="idea-copy" aria-live="polite" aria-atomic="true">
+        <h3 id="ideaName"></h3>
+        <p id="ideaText"></p>
       </div>
+      <div class="idea-buttons">
+        <button type="button" id="ideaAgain">Another idea</button>
+        <a id="ideaGo"></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="calm-section pinned-section" id="pinnedSection" hidden>
+    <div class="pins-heading">
+      <h2 class="calm-section-title">📌 Pinned</h2>
+      <button type="button" id="arrangePins" aria-pressed="false" hidden>Arrange</button>
+    </div>
+    <div id="pinnedRows"></div>
+  </div>
+
+  <div id="pinFeedback" hidden>
+    <span id="pinMessage" role="status"></span>
+    <button type="button" id="undoPin">Undo</button>
+  </div>
 
   <section class="emoji-day-card" id="emojiDayCard" aria-label="Emoji of the day">
     <span class="emoji-day-emoji" id="emojiDayEmoji" aria-hidden="true">💛</span>
@@ -97,9 +167,9 @@
         <h2 class="wyr-side-title" id="wyrQuestion">Would you rather…</h2>
         <p class="wyr-side-date" id="wyrDate"></p>
         <div class="wyr-side-options">
-          <button class="wyr-option" id="wyrOptionA" type="button"><span class="wyr-option-text"></span></button>
+          <button class="wyr-option" id="wyrOptionA" type="button" disabled><span class="wyr-option-text">Loading first choice…</span></button>
           <p class="wyr-side-or">— OR —</p>
-          <button class="wyr-option" id="wyrOptionB" type="button"><span class="wyr-option-text"></span></button>
+          <button class="wyr-option" id="wyrOptionB" type="button" disabled><span class="wyr-option-text">Loading second choice…</span></button>
         </div>
         <p class="wyr-side-status is-loading" id="wyrStatus"><span class="skel-bar skel-w70"></span></p>
         <p class="last-known-note" id="wyrOfflineNote" hidden>Showing today's question as last saved — couldn't reach the site.</p>
@@ -209,6 +279,7 @@
   </footer>
 
   <script src="assets/js/hub-shell.js?v=1"></script>
+  <script type="module" src="assets/js/hub-guide.js?v=1"></script>
   <script src="assets/js/together.js?v=3"></script>
   <script src="assets/js/special-dates.js"></script>
   <script src="assets/js/last-known.js?v=3" data-site-helper="last-known.js?v=3"></script>
